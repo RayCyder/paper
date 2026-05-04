@@ -189,6 +189,18 @@ function App() {
     }
   }
 
+  async function previewAiFixes() {
+    if (!session) return;
+    const preview = await run(() =>
+      apiPost<FixPreviewPayload>(`/api/sessions/${session.session_id}/fixes/ai-preview`)
+    );
+    if (preview) {
+      setFixPreview(preview);
+      setSelectedPreviewIds([]);
+      setRepairRerun(null);
+    }
+  }
+
   async function applyPreviewFixes() {
     if (!session) return;
     const result = await run(() =>
@@ -288,6 +300,7 @@ function App() {
             selectedPreviewIds={selectedPreviewIds}
             repairRerun={repairRerun}
             onPreview={previewFixes}
+            onAiPreview={previewAiFixes}
             onApplyPreview={applyPreviewFixes}
             onTogglePreview={(previewId) => {
               setSelectedPreviewIds((current) =>
@@ -532,6 +545,7 @@ function FixesPanel({
   selectedPreviewIds,
   repairRerun,
   onPreview,
+  onAiPreview,
   onApplyPreview,
   onTogglePreview,
   onGenerate,
@@ -542,6 +556,7 @@ function FixesPanel({
   selectedPreviewIds: string[];
   repairRerun: RepairRerunPayload | null;
   onPreview: () => void;
+  onAiPreview: () => void;
   onApplyPreview: () => void;
   onTogglePreview: (previewId: string) => void;
   onGenerate: () => void;
@@ -556,6 +571,7 @@ function FixesPanel({
         <h2>修复审批</h2>
         <div className="actions">
           <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
+          <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
           <button type="button" onClick={onApplyPreview} disabled={selectedCount === 0}>
             应用并复跑
           </button>
@@ -593,6 +609,8 @@ function FixesPanel({
               />
               {String(item.status ?? "")}
             </label>
+            <span>{String(item.preview_kind ?? "dsl")}</span>
+            <span>{String(item.risk ?? "")}</span>
             <span>{String(item.fix_rule_id ?? "")}</span>
             <span>{String(item.block_index ?? item.field ?? "")}</span>
             <span className="diffText">{String(item.before ?? "")}</span>

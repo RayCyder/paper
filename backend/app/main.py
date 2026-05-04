@@ -279,6 +279,28 @@ def preview_fixes(session_id: str) -> dict[str, Any]:
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/fixes/ai-preview")
+def preview_ai_suggestion_fixes(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    tasks_meta = session.get("fix_tasks") or {}
+    suggestions = service.build_repair_suggestions(
+        results_dir=Path(session["artifacts_dir"]),
+        tasks_path=Path(payload.get("tasks_path") or tasks_meta["tasks_path"]) if payload.get("tasks_path") or tasks_meta.get("tasks_path") else None,
+    )
+    result = service.preview_ai_suggestions(
+        results_dir=Path(session["artifacts_dir"]),
+        suggestions_path=Path(suggestions["suggestions_path"]),
+        tasks_path=Path(payload.get("tasks_path") or tasks_meta["tasks_path"]) if payload.get("tasks_path") or tasks_meta.get("tasks_path") else None,
+    )
+    session["status"] = result["status"]
+    session["ai_suggestions"] = suggestions
+    session["fix_preview"] = result
+    _save_session(session)
+    task = _save_task("preview_ai_suggestion_fixes", {"suggestions": suggestions, "preview": result})
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/apply-preview")
 def apply_preview_fixes(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)
