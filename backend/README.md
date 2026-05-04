@@ -56,6 +56,7 @@ GET  /api/tasks/{task_id}
 
 ```text
 GET  /api/health
+GET  /api/fix-definition/validation
 POST /api/documents
 GET  /api/documents/{document_id}
 POST /api/documents/{document_id}/parse
@@ -65,6 +66,7 @@ POST /api/sessions/{session_id}/rules/run
 GET  /api/sessions/{session_id}/rule-report
 POST /api/sessions/{session_id}/fixes/propose
 GET  /api/sessions/{session_id}/fixes
+POST /api/sessions/{session_id}/fixes/preview
 POST /api/sessions/{session_id}/fixes/{fix_id}/approval
 POST /api/sessions/{session_id}/fixes/apply-approved
 POST /api/sessions/{session_id}/user-marks
@@ -123,6 +125,7 @@ backend/.data/          # 运行时创建，禁止提交
 4. 规则检查报告。
 5. 任务日志和错误。
 6. 用户标记、规则候选和修复候选草案。
+7. 修复方案 DSL 预览摘要和对应 `fix-plan-preview.json/md`。
 
 ## AI 配置
 
@@ -173,3 +176,17 @@ PY
 ```
 
 结果：后端语法验证通过；候选生成逻辑由 `paper-formater.PaperFormatterService` 覆盖，路由层只做参数校验、session 摘要保存和任务记录。
+
+修复方案 DSL 预览接口新增后补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-fix-dsl python3 -m py_compile backend/app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('backend/app/main.py').read_text())
+print('backend syntax ok')
+PY
+```
+
+结果：后端语法验证通过；`GET /api/fix-definition/validation` 和 `POST /api/sessions/{session_id}/fixes/preview` 均只调用 `PaperFormatterService`，不在路由层解释修复策略。

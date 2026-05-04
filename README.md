@@ -39,9 +39,10 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 1. FastAPI 后端骨架和本地文件系统会话存储。
 2. 上传、解析、结构读取、结构确认、规则运行、规则报告读取。
 3. 修复任务生成、修复队列读取、单项批准/拒绝、已批准修复应用。
-4. DOCX 生成、验收和受控下载。
-5. 用户主动标记问题，生成规则候选和修复候选草案。
-6. React + Vite 前端工作台骨架，覆盖上传、结构、规则、修复、标记和生成六个视图。
+4. 修复方案 DSL 定义校验和只读预览。
+5. DOCX 生成、验收和受控下载。
+6. 用户主动标记问题，生成规则候选和修复候选草案。
+7. React + Vite 前端工作台骨架，覆盖上传、结构、规则、修复、标记和生成六个视图。
 
 尚未落地：
 
@@ -50,6 +51,15 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 数据库、对象存储和用户账号。
 4. 候选规则晋级正式规则库的审核/回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test 和前端构建验证。
+
+## 修复方案 DSL 预览
+
+后端新增只读预览边界：
+
+1. `GET /api/fix-definition/validation`：调用 `paper-formater` 校验 `docs/fix-rule-definition.json`。
+2. `POST /api/sessions/{session_id}/fixes/preview`：基于当前 session 的规则失败报告和 `content-map` 生成 `fix-plan-preview.json/md`。
+
+预览不会修改 `content-map` 或 DOCX。低风险确定性修复可生成 before/after；语义改写、真实资产缺失和高风险修复只返回阻断原因，后续仍需要用户确认和应用阶段。
 
 ## 用户标记候选流
 

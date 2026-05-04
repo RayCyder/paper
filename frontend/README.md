@@ -54,7 +54,7 @@ frontend/
 1. 上传。
 2. 结构。
 3. 规则。
-4. 修复。
+4. 修复审批和 DSL 修复预览。
 5. 标记。
 6. 生成。
 
@@ -76,9 +76,10 @@ frontend/
 4. `structureDecisions`
 5. `ruleReport`
 6. `fixQueue`
-7. `userMarkCandidates`
-8. `taskStatus`
-9. `generatedArtifact`
+7. `fixPreview`
+8. `userMarkCandidates`
+9. `taskStatus`
+10. `generatedArtifact`
 
 所有持久化状态以后端为准。
 
@@ -145,6 +146,23 @@ PY
 ```
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+修复方案 DSL 预览入口新增后补充验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+json.loads(Path('frontend/package.json').read_text())
+json.loads(Path('frontend/tsconfig.json').read_text())
+text = Path('frontend/src/main.tsx').read_text()
+assert '/fixes/preview' in text
+assert '预览 DSL 修复' in text
+print('frontend static ok')
+PY
+```
+
+结果：静态检查通过；真实 TypeScript/Vite 构建仍等待依赖安装。
 
 本地启动：
 
