@@ -41,7 +41,7 @@ frontend/
 
 1. 上传页：上传 Word 论文，展示文件校验和解析任务状态。
 2. 结构确认页：展示论文结构树、文档块列表、低置信度对象和局部证据。
-3. 规则报告页：展示通过、失败、阻断和不适用规则，支持按章节、结构节点、规则类别筛选。
+3. 规则报告页：展示通过、失败、阻断和不适用规则，支持按章节、结构节点、规则类别筛选，并能触发 AI 规则判定就绪审计。
 
 第二阶段：
 
@@ -131,6 +131,13 @@ PY
 结果：JSON 与入口文件静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
 ## AI evidence packet 审计视图
+
+规则页新增“AI 规则审计”动作：
+
+1. 点击后调用 `GET /api/rules/ai-readiness`。
+2. 页面展示 overall status、规则数、engine 分布、AI usage 分布、readiness 分布、issue 和 warning。
+3. 该动作不调用 provider、不执行格式规则、不修改正式规则库；它只审计规则定义是否适合进入确定性判定、AI 辅助复核或 AI 主判定。
+4. 若存在 `needs_rule_design_repair`，应先修复规则定义、AI contract、人工确认或 post check，再启用真实 AI provider。
 
 修复页新增“AI 证据审计”动作：
 

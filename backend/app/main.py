@@ -132,6 +132,13 @@ def get_fix_definition_validation() -> dict[str, Any]:
     return service.validate_fix_definition()
 
 
+@app.get("/api/rules/ai-readiness")
+def get_ai_rule_readiness() -> dict[str, Any]:
+    result = service.audit_ai_rule_readiness(output_dir=DATA_ROOT / "rule-audits")
+    task = _save_task("audit_ai_rule_readiness", result)
+    return {"task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/documents")
 def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
     filename = file.filename or "uploaded.docx"

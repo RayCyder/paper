@@ -57,6 +57,7 @@ GET  /api/tasks/{task_id}
 ```text
 GET  /api/health
 GET  /api/fix-definition/validation
+GET  /api/rules/ai-readiness
 POST /api/documents
 GET  /api/documents/{document_id}
 POST /api/documents/{document_id}/parse
@@ -144,6 +145,14 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
 第一阶段可先不启用 AI；遇到 `ai_primary` 规则时返回阻断状态。
 
 AI provider 启用前应先调用：
+
+```text
+GET /api/rules/ai-readiness
+```
+
+该接口审计正式规则定义中的 AI 判定策略，确认 AI assisted / AI primary 规则具备 `ai_contract`、输出 schema、人工确认和 post check 边界。它不调用 provider、不执行论文规则检查、不写正式规则库。
+
+修复建议启用前还应调用：
 
 ```text
 POST /api/sessions/{session_id}/ai/evidence-audit

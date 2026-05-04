@@ -73,6 +73,20 @@ type AiEvidenceAuditPayload = {
   audit_markdown_path?: string;
 };
 
+type AiRuleReadinessPayload = {
+  summary?: {
+    overall_status?: string;
+    rule_count?: number;
+    engine_counts?: Record<string, unknown>;
+    ai_usage_counts?: Record<string, unknown>;
+    readiness_counts?: Record<string, unknown>;
+    issue_counts?: Record<string, unknown>;
+    warning_counts?: Record<string, unknown>;
+  };
+  audit_path?: string;
+  audit_markdown_path?: string;
+};
+
 type UserMarkCandidatesPayload = {
   candidates: {
     summary?: Record<string, unknown>;
@@ -161,6 +175,7 @@ function App() {
   const [session, setSession] = useState<SessionState | null>(null);
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
+  const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
   const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
   const [aiEvidenceAudit, setAiEvidenceAudit] = useState<AiEvidenceAuditPayload | null>(null);
@@ -245,6 +260,14 @@ function App() {
         apiGet<RuleReportPayload>(`/api/sessions/${session.session_id}/rule-report`)
       );
       if (report) setRuleReport(report);
+    }
+  }
+
+  async function auditAiRuleReadiness() {
+    const audit = await run(() => apiGet<ApiResult<AiRuleReadinessPayload>>("/api/rules/ai-readiness"));
+    if (audit) {
+      setAiRuleReadiness(audit.result);
+      setStage("rules");
     }
   }
 
@@ -459,7 +482,14 @@ function App() {
           />
         )}
         {stage === "rules" && (
-          <RulesPanel report={ruleReport} onRun={runRules} onFixes={proposeFixes} canRun={canUseSession} />
+          <RulesPanel
+            report={ruleReport}
+            aiRuleReadiness={aiRuleReadiness}
+            onRun={runRules}
+            onAuditAiRuleReadiness={auditAiRuleReadiness}
+            onFixes={proposeFixes}
+            canRun={canUseSession}
+          />
         )}
         {stage === "fixes" && (
           <FixesPanel
@@ -832,21 +862,27 @@ function StructurePanel({
 
 function RulesPanel({
   report,
+  aiRuleReadiness,
   onRun,
+  onAuditAiRuleReadiness,
   onFixes,
   canRun
 }: {
   report: RuleReportPayload | null;
+  aiRuleReadiness: AiRuleReadinessPayload | null;
   onRun: () => void;
+  onAuditAiRuleReadiness: () => void;
   onFixes: () => void;
   canRun: boolean;
 }) {
   const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
+  const readinessSummary = aiRuleReadiness?.summary ?? {};
   return (
     <div className="panel">
       <div className="panelHeader">
         <h2>规则报告</h2>
         <div className="actions">
+          <button type="button" onClick={onAuditAiRuleReadiness}>AI 规则审计</button>
           <button type="button" onClick={onRun} disabled={!canRun}>运行规则</button>
           <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
         </div>
@@ -857,6 +893,25 @@ function RulesPanel({
         <Metric label="阻断" value={blockedCount(counts)} />
         <Metric label="不适用" value={counts.not_applicable_no_target} />
       </div>
+      {aiRuleReadiness && (
+        <div className="subpanel">
+          <h3>AI 规则判定就绪</h3>
+          <div className="metrics compactMetrics">
+            <Metric label="状态" value={readinessSummary.overall_status} />
+            <Metric label="规则数" value={readinessSummary.rule_count} />
+            <Metric label="AI 引擎" value={JSON.stringify(readinessSummary.engine_counts ?? {})} />
+            <Metric label="就绪分布" value={JSON.stringify(readinessSummary.readiness_counts ?? {})} />
+          </div>
+          <JsonPreview
+            value={{
+              issue_counts: readinessSummary.issue_counts,
+              warning_counts: readinessSummary.warning_counts,
+              ai_usage_counts: readinessSummary.ai_usage_counts,
+              audit_path: aiRuleReadiness.audit_path
+            }}
+          />
+        </div>
+      )}
       <JsonPreview value={report?.batch ?? {}} />
     </div>
   );
