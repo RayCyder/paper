@@ -82,3 +82,13 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 2. 启动后端：见 `backend/README.md`。
 3. 启动前端：见 `frontend/README.md`。
+
+## 修复方案 DSL 审批应用
+
+后端已新增审批应用边界：
+
+1. `POST /api/sessions/{session_id}/fixes/apply-preview`：接收 `approved_preview_ids` 或 `approve_all_preview_ready`，调用 `paper-formater` 的 `apply_fix_plan`。
+2. 应用结果保存到 session 的 `fix_dsl_application`，生成接口优先消费其 `content_map_overrides`。
+3. Web 仍不直接修改 `content-map.json`；引擎只写 `content-map.approved-dsl-fixes.json` 这类派生产物。
+
+前端修复页现在能展示 DSL preview 摘要表，并提供最小“应用已确认预览”动作。当前按钮仍是阶段性实现，会批准全部 `preview_ready` 项；下一步应改成逐项勾选和 before/after diff。

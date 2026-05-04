@@ -190,3 +190,36 @@ PY
 ```
 
 结果：后端语法验证通过；`GET /api/fix-definition/validation` 和 `POST /api/sessions/{session_id}/fixes/preview` 均只调用 `PaperFormatterService`，不在路由层解释修复策略。
+
+## 修复方案 DSL 应用接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/fixes/apply-preview
+```
+
+请求体：
+
+```json
+{
+  "approved_preview_ids": ["preview-id"],
+  "approve_all_preview_ready": false
+}
+```
+
+当前实现只把审批输入传给 `PaperFormatterService.apply_fix_plan`，并把返回的 `content_map_overrides` 保存到 session 的 `fix_dsl_application`。`POST /api/sessions/{session_id}/generate` 会优先消费该 override，再回退到旧的 AI approval application override。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-fix-dsl-apply python3 -m py_compile app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('app/main.py').read_text())
+print('backend_ast_ok')
+PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。

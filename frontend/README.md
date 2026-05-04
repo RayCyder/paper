@@ -171,3 +171,38 @@ cd web/frontend
 npm install
 npm run dev
 ```
+
+## 修复方案 DSL 应用视图
+
+修复页已接入 DSL preview 表格字段：
+
+1. `preview_id`
+2. `status`
+3. `fix_rule_id`
+4. `block_index` 或 `field`
+5. `reason`
+
+当前“应用已确认预览”按钮调用：
+
+```text
+POST /api/sessions/{session_id}/fixes/apply-preview
+```
+
+阶段性行为是批准所有 `status=preview_ready` 的项目，用于验证后端 executor 和生成 override 边界。下一步应改为逐项勾选、展示 before/after，并在应用前弹出确认。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['package.json','tsconfig.json']:
+    json.loads(Path(path).read_text())
+source = Path('src/main.tsx').read_text()
+for needle in ['/fixes/apply-preview', 'onApplyPreview', 'preview_id']:
+    assert needle in source, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
