@@ -82,6 +82,13 @@ type CandidateDraftReplayPayload = {
   kind_counts?: Record<string, unknown>;
 };
 
+type CandidatePatchPreviewPayload = {
+  rule_patch_count?: number;
+  fix_patch_count?: number;
+  skipped_count?: number;
+  replay_status_counts?: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -104,6 +111,7 @@ function App() {
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
   const [candidateDraftExport, setCandidateDraftExport] = useState<CandidateDraftExportPayload | null>(null);
   const [candidateDraftReplay, setCandidateDraftReplay] = useState<CandidateDraftReplayPayload | null>(null);
+  const [candidatePatchPreview, setCandidatePatchPreview] = useState<CandidatePatchPreviewPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -300,6 +308,16 @@ function App() {
     if (replayed?.result.summary) setCandidateDraftReplay(replayed.result.summary);
   }
 
+  async function previewUserMarkPatches() {
+    if (!session) return;
+    const preview = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidatePatchPreviewPayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/preview-patches`
+      )
+    );
+    if (preview?.result.summary) setCandidatePatchPreview(preview.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -366,12 +384,14 @@ function App() {
             candidates={userMarks}
             draftExport={candidateDraftExport}
             draftReplay={candidateDraftReplay}
+            patchPreview={candidatePatchPreview}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
             onReview={reviewUserMarkCandidate}
             onExportDrafts={exportUserMarkDrafts}
             onReplayDrafts={replayUserMarkDrafts}
+            onPreviewPatches={previewUserMarkPatches}
           />
         )}
         {stage === "generate" && (
@@ -386,22 +406,26 @@ function UserMarksPanel({
   candidates,
   draftExport,
   draftReplay,
+  patchPreview,
   canCreate,
   onCreate,
   onReload,
   onReview,
   onExportDrafts,
-  onReplayDrafts
+  onReplayDrafts,
+  onPreviewPatches
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
   draftReplay: CandidateDraftReplayPayload | null;
+  patchPreview: CandidatePatchPreviewPayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
   onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
   onExportDrafts: () => void;
   onReplayDrafts: () => void;
+  onPreviewPatches: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -422,6 +446,7 @@ function UserMarksPanel({
           <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
           <button type="button" onClick={onExportDrafts} disabled={!canCreate}>导出草案库</button>
           <button type="button" onClick={onReplayDrafts} disabled={!canCreate || !draftExport}>样本回放</button>
+          <button type="button" onClick={onPreviewPatches} disabled={!canCreate || !draftReplay}>patch 预览</button>
         </div>
       </div>
       <div className="metrics">
@@ -435,6 +460,9 @@ function UserMarksPanel({
         <Metric label="可生成 patch" value={draftReplay?.status_counts?.ready_for_patch} />
         <Metric label="需修订" value={draftReplay?.status_counts?.needs_revision} />
         <Metric label="阻断" value={draftReplay?.status_counts?.blocked} />
+        <Metric label="规则 patch" value={patchPreview?.rule_patch_count} />
+        <Metric label="修复 patch" value={patchPreview?.fix_patch_count} />
+        <Metric label="跳过 patch" value={patchPreview?.skipped_count} />
       </div>
       <form
         className="markForm"
