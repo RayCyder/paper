@@ -169,6 +169,24 @@ POST /api/sessions/{session_id}/user-marks/plan-promotion
 
 当前验证：`paper-formater` 合成 service 流通过，Web 后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
 
+## 候选 patch 合并包
+
+晋级计划后，Web 现在可以生成只读合并包：
+
+```text
+POST /api/sessions/{session_id}/user-marks/build-merge-package
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.build_user_mark_patch_merge_package`。
+2. 合并包写入 session artifact 的 `candidate-drafts/review-package/merge-package/`。
+3. 合并包只生成 `format-rule-definition.next.json` 与 `fix-rule-definition.next.json`，不覆盖 `paper-formater/docs` 正式定义。
+4. React 标记页新增“合并包”按钮，展示写入 next 的项、合并阻断项和晋级计划阻断项。
+5. Web 不提供正式合并按钮；开发者仍需审阅 next 定义并复跑 coverage audit、样本回放、DOCX 验收和生成稿规则比较。
+
+当前验证：`paper-formater` 合成 service 流通过，Web 后端 `py_compile` 与 AST parse 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
+
 ## 候选 patch 预览
 
 样本回放输出 `ready_for_patch` 后，Web 现在可以触发只读 patch 预览：

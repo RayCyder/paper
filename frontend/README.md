@@ -173,6 +173,29 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## 候选合并包视图
+
+标记页新增“合并包”动作：
+
+1. 用户先完成候选审核、草案导出、样本回放、patch 预览、审阅包导出和晋级计划。
+2. 点击“合并包”调用 `POST /api/sessions/{session_id}/user-marks/build-merge-package`。
+3. 页面展示合并包处理项、写入 next 项、合并阻断项和晋级计划阻断项。
+4. 前端不展示正式写入按钮；`format-rule-definition.next.json` 和 `fix-rule-definition.next.json` 仍是开发者审阅产物。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text()
+for needle in ['/user-marks/build-merge-package', 'CandidateMergePackagePayload', 'MergePackageSummary', '合并包', 'blocked_by_plan_count']:
+    assert needle in source, needle
+print('frontend_merge_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 ## 候选审核与草案导出
 
 标记页现在支持候选生命周期的最小闭环：

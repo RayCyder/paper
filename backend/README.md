@@ -74,6 +74,11 @@ POST /api/sessions/{session_id}/user-marks
 GET  /api/sessions/{session_id}/user-marks
 POST /api/sessions/{session_id}/user-marks/{candidate_type}/{candidate_id}/review
 POST /api/sessions/{session_id}/user-marks/export-drafts
+POST /api/sessions/{session_id}/user-marks/replay-drafts
+POST /api/sessions/{session_id}/user-marks/preview-patches
+POST /api/sessions/{session_id}/user-marks/export-review-package
+POST /api/sessions/{session_id}/user-marks/plan-promotion
+POST /api/sessions/{session_id}/user-marks/build-merge-package
 POST /api/sessions/{session_id}/generate
 POST /api/sessions/{session_id}/validate
 GET  /api/sessions/{session_id}/download
@@ -236,6 +241,36 @@ import ast
 from pathlib import Path
 ast.parse(Path('app/main.py').read_text())
 print('backend_ast_ok')
+PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 候选合并包接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/user-marks/build-merge-package
+```
+
+该接口读取当前 session 的晋级计划，调用 `PaperFormatterService.build_user_mark_patch_merge_package`，生成只读合并包和 next 定义：
+
+1. `candidate-merge-package.json/md`
+2. `format-rule-definition.next.json`
+3. `fix-rule-definition.next.json`
+
+路由只传递 `drafts_dir`、`replay_path`、`preview_path`、`package_path` 和 `plan_path` 等可选参数；重复 ID、patch path、阻断项和 next 定义写入均由 `paper-formater` service 处理。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-merge python3 -m py_compile backend/app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('backend/app/main.py').read_text())
+print('backend syntax ok')
 PY
 ```
 
