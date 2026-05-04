@@ -74,6 +74,14 @@ type CandidateDraftExportPayload = {
   included_statuses?: Array<string>;
 };
 
+type CandidateDraftReplayPayload = {
+  rule_draft_count?: number;
+  fix_draft_count?: number;
+  replay_count?: number;
+  status_counts?: Record<string, unknown>;
+  kind_counts?: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -95,6 +103,7 @@ function App() {
   const [repairRerun, setRepairRerun] = useState<RepairRerunPayload | null>(null);
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
   const [candidateDraftExport, setCandidateDraftExport] = useState<CandidateDraftExportPayload | null>(null);
+  const [candidateDraftReplay, setCandidateDraftReplay] = useState<CandidateDraftReplayPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -281,6 +290,16 @@ function App() {
     if (exported?.result.summary) setCandidateDraftExport(exported.result.summary);
   }
 
+  async function replayUserMarkDrafts() {
+    if (!session) return;
+    const replayed = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidateDraftReplayPayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/replay-drafts`
+      )
+    );
+    if (replayed?.result.summary) setCandidateDraftReplay(replayed.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -346,11 +365,13 @@ function App() {
           <UserMarksPanel
             candidates={userMarks}
             draftExport={candidateDraftExport}
+            draftReplay={candidateDraftReplay}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
             onReview={reviewUserMarkCandidate}
             onExportDrafts={exportUserMarkDrafts}
+            onReplayDrafts={replayUserMarkDrafts}
           />
         )}
         {stage === "generate" && (
@@ -364,19 +385,23 @@ function App() {
 function UserMarksPanel({
   candidates,
   draftExport,
+  draftReplay,
   canCreate,
   onCreate,
   onReload,
   onReview,
-  onExportDrafts
+  onExportDrafts,
+  onReplayDrafts
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
+  draftReplay: CandidateDraftReplayPayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
   onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
   onExportDrafts: () => void;
+  onReplayDrafts: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -396,6 +421,7 @@ function UserMarksPanel({
         <div className="actions">
           <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
           <button type="button" onClick={onExportDrafts} disabled={!canCreate}>导出草案库</button>
+          <button type="button" onClick={onReplayDrafts} disabled={!canCreate || !draftExport}>样本回放</button>
         </div>
       </div>
       <div className="metrics">
@@ -405,6 +431,10 @@ function UserMarksPanel({
         <Metric label="状态" value={candidates?.candidates.store ? "ready" : "-"} />
         <Metric label="规则草案" value={draftExport?.rule_draft_count} />
         <Metric label="修复草案" value={draftExport?.fix_draft_count} />
+        <Metric label="回放项" value={draftReplay?.replay_count} />
+        <Metric label="可生成 patch" value={draftReplay?.status_counts?.ready_for_patch} />
+        <Metric label="需修订" value={draftReplay?.status_counts?.needs_revision} />
+        <Metric label="阻断" value={draftReplay?.status_counts?.blocked} />
       </div>
       <form
         className="markForm"

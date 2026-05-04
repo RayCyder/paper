@@ -437,6 +437,20 @@ def export_user_mark_candidate_drafts(session_id: str, payload: dict[str, Any] |
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/user-marks/replay-drafts")
+def replay_user_mark_candidate_drafts(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    result = service.replay_user_mark_candidate_drafts(
+        results_dir=Path(session["artifacts_dir"]),
+        drafts_dir=Path(payload["drafts_dir"]) if payload.get("drafts_dir") else None,
+    )
+    session["user_mark_draft_replay"] = result
+    _save_session(session)
+    task = _save_task("replay_user_mark_candidate_drafts", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/{fix_id}/approval")
 def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)
