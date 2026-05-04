@@ -169,6 +169,17 @@ POST /api/sessions/{session_id}/user-marks/replay-drafts
 
 当前验证：后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
 
+## 规则 readiness drilldown
+
+规则页现在不只展示 AI 规则审计汇总，还能把失败/阻断规则与 `paper-formater` 返回的规则级 readiness 条目关联起来：
+
+1. `GET /api/rules/ai-readiness` 继续作为只读接口使用，返回 summary、audit artifact 路径和规则级 `rules` 列表。
+2. React 规则页展示失败/阻断规则列表，点击规则后显示 execution policy、AI readiness、AI contract 摘要和 fix policy 摘要。
+3. 如果用户已经运行 AI evidence packet 审计，规则详情里会同时展示 evidence audit 的总体状态、readiness、issue 和 target locator 分布。
+4. 前端只展示 service 产物，不解释规则语义、不修改规则库、不触发自动修复。
+
+当前验证：Web 后端 `py_compile` 通过，前端静态检查确认 `AiRuleReadinessItem`、`ruleDrilldown`、`extractRuleRows`、`evidence_packet_audit` 存在；由于 `frontend/node_modules` 尚未安装，未完成 `npm run build`。
+
 ## 候选 patch 晋级计划
 
 审阅包导出后，Web 现在可以生成只读晋级计划：

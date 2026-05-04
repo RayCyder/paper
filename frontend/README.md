@@ -165,6 +165,31 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## 规则 readiness drilldown 视图
+
+规则页新增 drilldown 面板：
+
+1. 先运行规则，页面从 `rule_results` 中提取失败和阻断规则。
+2. 点击“AI 规则审计”后，页面读取 `AiRuleReadinessPayload.rules`。
+3. 用户点击某条失败/阻断规则，可看到 rule id、节点、类别、级别、检查方法、execution policy、AI readiness、AI contract 摘要和 fix policy 摘要。
+4. 如果已经在修复页运行 AI 证据审计，规则详情会展示 evidence packet 的总体状态、readiness、issue 和 target locator 分布。
+5. drilldown 只读，不提供规则编辑或自动修复入口；正式修复仍走 preview、人工确认、生成和复跑。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+main = Path('src/main.tsx').read_text(encoding='utf-8')
+css = Path('src/styles.css').read_text(encoding='utf-8')
+for needle in ['AiRuleReadinessItem', 'ruleDrilldown', 'extractRuleRows', 'evidence_packet_audit', 'selectedRuleId']:
+    assert needle in main + css, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前 `node_modules` 尚未安装，`npm run build` 未完成。
+
 ## 候选 patch 晋级计划视图
 
 标记页新增“晋级计划”动作：

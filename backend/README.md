@@ -265,6 +265,31 @@ PY
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
 
+## 规则 readiness drilldown 数据
+
+现有接口继续承担规则治理只读入口：
+
+```text
+GET /api/rules/ai-readiness
+```
+
+接口返回值现在会包含 `result.rules`，其中每项由 `PaperFormatterService.audit_ai_rule_readiness` 生成，包含：
+
+1. `rule_id`、`node_id`、`category`、`level`、`check_method_type`
+2. `engine`、`ai_usage`、`fallback`、`requires_human_approval`、`auto_apply_fix`
+3. `readiness`、`issues`、`warnings`
+4. `ai_contract` 摘要和 `fix_policy` 摘要
+
+后端仍不解释这些字段，只保存 task 记录并把 service 结果返回给前端。规则语义、AI contract 判断和 fix policy 判断全部保留在 `paper-formater`。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-rule-drilldown python3 -m py_compile backend/app/main.py
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
 ## 候选合并包接口
 
 新增接口：
