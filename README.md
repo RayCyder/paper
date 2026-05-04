@@ -133,3 +133,20 @@ POST /api/sessions/{session_id}/fixes/ai-preview
 1. AI preview 必须由用户逐项勾选，不能被批量自动应用。
 2. 应用后仍写入派生 `content-map`，再进入生成、验收和规则复跑。
 3. 当前环境未配置真实 AI provider；已有建议文件的接入和安全门禁已在 `paper-formater` 合成流中验证。
+
+## 候选草案样本回放
+
+用户标记候选导出后，Web 现在可以触发只读样本回放：
+
+```text
+POST /api/sessions/{session_id}/user-marks/replay-drafts
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.replay_user_mark_candidate_drafts`。
+2. 回放报告由 `paper-formater` 生成，包含目标定位、重复 ID 风险、晋级要求、后置检查和 coverage audit 摘要。
+3. 前端标记页新增“样本回放”按钮，并展示回放项、可生成 patch、需修订和阻断数量。
+4. 回放不会修改正式规则库或修复库；`ready_for_patch` 只代表可以生成待审 patch 预览。
+
+当前验证：后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。

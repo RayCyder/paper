@@ -290,3 +290,29 @@ PY
 ```
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+## 候选草案样本回放视图
+
+标记页新增“样本回放”动作：
+
+1. 用户先审核候选并导出草案库。
+2. 点击“样本回放”调用 `POST /api/sessions/{session_id}/user-marks/replay-drafts`。
+3. 页面展示回放项、可生成 patch、需修订和阻断数量。
+4. 具体回放判断仍由 `paper-formater` 负责；前端不解释规则候选语义。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['package.json','tsconfig.json']:
+    json.loads(Path(path).read_text())
+source = Path('src/main.tsx').read_text()
+for needle in ['/user-marks/replay-drafts', 'replayUserMarkDrafts', '样本回放', 'CandidateDraftReplayPayload']:
+    assert needle in source, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。

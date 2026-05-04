@@ -298,3 +298,21 @@ PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-rerun python3 -m py_compile backend
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 候选草案回放接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/user-marks/replay-drafts
+```
+
+该接口读取当前 session artifact 下的 `candidate-drafts`，调用 `PaperFormatterService.replay_user_mark_candidate_drafts`，并把摘要保存到 session 的 `user_mark_draft_replay`。路由层不解释候选规则、不生成正式 patch、不修改 `paper-formater/docs`。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-candidate-replay python3 -m py_compile app/main.py app/__init__.py
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
