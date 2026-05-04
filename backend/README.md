@@ -73,6 +73,7 @@ POST /api/sessions/{session_id}/fixes/apply-approved
 POST /api/sessions/{session_id}/user-marks
 GET  /api/sessions/{session_id}/user-marks
 POST /api/sessions/{session_id}/user-marks/{candidate_type}/{candidate_id}/review
+POST /api/sessions/{session_id}/user-marks/export-drafts
 POST /api/sessions/{session_id}/generate
 POST /api/sessions/{session_id}/validate
 GET  /api/sessions/{session_id}/download
@@ -127,6 +128,7 @@ backend/.data/          # 运行时创建，禁止提交
 5. 任务日志和错误。
 6. 用户标记、规则候选和修复候选草案。
 7. 修复方案 DSL 预览摘要和对应 `fix-plan-preview.json/md`。
+8. 已审核候选导出的规则库/修复库草案摘要。
 
 ## AI 配置
 
@@ -177,6 +179,20 @@ PY
 ```
 
 结果：后端语法验证通过；候选生成逻辑由 `paper-formater.PaperFormatterService` 覆盖，路由层只做参数校验、session 摘要保存和任务记录。
+
+候选草案导出接口新增后补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-candidate-export python3 -m py_compile app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('app/main.py').read_text())
+print('backend_ast_ok')
+PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。导出逻辑由 `PaperFormatterService.export_user_mark_candidate_drafts` 覆盖，路由层只保存 session 摘要和 task 记录。
 
 修复方案 DSL 预览接口新增后补充验证：
 

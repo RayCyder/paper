@@ -423,6 +423,20 @@ def review_user_mark_candidate(
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/user-marks/export-drafts")
+def export_user_mark_candidate_drafts(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    result = service.export_user_mark_candidate_drafts(
+        results_dir=Path(session["artifacts_dir"]),
+        include_statuses=[str(item) for item in payload.get("include_statuses") or ["accepted"]],
+    )
+    session["user_mark_draft_export"] = result
+    _save_session(session)
+    task = _save_task("export_user_mark_candidate_drafts", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/{fix_id}/approval")
 def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)

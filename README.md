@@ -50,7 +50,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 1. 真实在线预览。
 2. 异步任务队列和长任务进度流。
 3. 数据库、对象存储和用户账号。
-4. 候选规则晋级正式规则库的审核/回放/coverage audit 流程。
+4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test 和前端构建验证。
 
 ## 修复方案 DSL 预览
@@ -71,6 +71,13 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. `fix_candidate`：待审修复候选，类型为 `rule_fix` 或 `ai_fix`。
 
 候选默认是 `draft`，只保存在 session artifact 中；不能直接写入正式规则库，也不能直接修改生成稿。
+
+当前已补齐候选草案导出：
+
+1. 用户可将规则候选和修复候选审核为 `accepted`、`needs_revision` 或 `rejected`。
+2. `POST /api/sessions/{session_id}/user-marks/export-drafts` 会把 `accepted` 候选导出为草案库文件。
+3. 导出文件仍是待审草案，不覆盖 `paper-formater` 的正式规则定义或修复定义。
+4. 下一步需要对草案跑样本回放和 coverage audit，再生成可人工审阅的正式规则 patch。
 
 ## 本地开发顺序
 

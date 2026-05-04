@@ -68,6 +68,12 @@ type UserMarkCandidatesPayload = {
   };
 };
 
+type CandidateDraftExportPayload = {
+  rule_draft_count?: number;
+  fix_draft_count?: number;
+  included_statuses?: Array<string>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -88,6 +94,7 @@ function App() {
   const [selectedPreviewIds, setSelectedPreviewIds] = useState<string[]>([]);
   const [repairRerun, setRepairRerun] = useState<RepairRerunPayload | null>(null);
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
+  const [candidateDraftExport, setCandidateDraftExport] = useState<CandidateDraftExportPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -252,6 +259,28 @@ function App() {
     if (loaded) setUserMarks(loaded);
   }
 
+  async function reviewUserMarkCandidate(candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) {
+    if (!session) return;
+    const reviewed = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(
+        `/api/sessions/${session.session_id}/user-marks/${candidateType}/${candidateId}/review`,
+        { review_status: reviewStatus, notes: "reviewed in web workspace" }
+      )
+    );
+    if (reviewed) await loadUserMarks();
+  }
+
+  async function exportUserMarkDrafts() {
+    if (!session) return;
+    const exported = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidateDraftExportPayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/export-drafts`,
+        { include_statuses: ["accepted"] }
+      )
+    );
+    if (exported?.result.summary) setCandidateDraftExport(exported.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -316,9 +345,12 @@ function App() {
         {stage === "marks" && (
           <UserMarksPanel
             candidates={userMarks}
+            draftExport={candidateDraftExport}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
+            onReview={reviewUserMarkCandidate}
+            onExportDrafts={exportUserMarkDrafts}
           />
         )}
         {stage === "generate" && (
@@ -331,14 +363,20 @@ function App() {
 
 function UserMarksPanel({
   candidates,
+  draftExport,
   canCreate,
   onCreate,
-  onReload
+  onReload,
+  onReview,
+  onExportDrafts
 }: {
   candidates: UserMarkCandidatesPayload | null;
+  draftExport: CandidateDraftExportPayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
+  onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
+  onExportDrafts: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -355,13 +393,18 @@ function UserMarksPanel({
     <div className="panel">
       <div className="panelHeader">
         <h2>主动标记</h2>
-        <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
+        <div className="actions">
+          <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
+          <button type="button" onClick={onExportDrafts} disabled={!canCreate}>导出草案库</button>
+        </div>
       </div>
       <div className="metrics">
         <Metric label="标记" value={summary.source_mark_count} />
         <Metric label="规则候选" value={summary.rule_candidate_count} />
         <Metric label="修复候选" value={summary.fix_candidate_count} />
         <Metric label="状态" value={candidates?.candidates.store ? "ready" : "-"} />
+        <Metric label="规则草案" value={draftExport?.rule_draft_count} />
+        <Metric label="修复草案" value={draftExport?.fix_draft_count} />
       </div>
       <form
         className="markForm"
@@ -409,8 +452,20 @@ function UserMarksPanel({
         <button type="submit" disabled={!canCreate || !description.trim()}>生成候选</button>
       </form>
       <div className="split">
-        <CandidateList title="规则候选" items={ruleCandidates} fields={["proposed_rule_id", "candidate_kind", "review_status"]} />
-        <CandidateList title="修复候选" items={fixCandidates} fields={["fix_kind", "risk", "review_status"]} />
+        <CandidateList
+          title="规则候选"
+          candidateType="rule"
+          items={ruleCandidates}
+          fields={["proposed_rule_id", "candidate_kind", "review_status"]}
+          onReview={onReview}
+        />
+        <CandidateList
+          title="修复候选"
+          candidateType="fix"
+          items={fixCandidates}
+          fields={["fix_kind", "risk", "review_status"]}
+          onReview={onReview}
+        />
       </div>
     </div>
   );
@@ -418,12 +473,16 @@ function UserMarksPanel({
 
 function CandidateList({
   title,
+  candidateType,
   items,
-  fields
+  fields,
+  onReview
 }: {
   title: string;
+  candidateType: "rule" | "fix";
   items: Array<Record<string, unknown>>;
   fields: string[];
+  onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
 }) {
   return (
     <section className="candidateList">
@@ -434,6 +493,11 @@ function CandidateList({
             {fields.map((field) => (
               <span key={field}>{String(item[field] ?? "")}</span>
             ))}
+            <span className="inlineActions">
+              <button type="button" onClick={() => onReview(candidateType, String(item.candidate_id), "accepted")}>通过</button>
+              <button type="button" onClick={() => onReview(candidateType, String(item.candidate_id), "needs_revision")}>退修</button>
+              <button type="button" onClick={() => onReview(candidateType, String(item.candidate_id), "rejected")}>拒绝</button>
+            </span>
           </div>
         ))}
       </div>

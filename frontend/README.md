@@ -147,6 +147,33 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## 候选审核与草案导出
+
+标记页现在支持候选生命周期的最小闭环：
+
+1. 用户提交主动标记后，后端生成规则候选和修复候选。
+2. 前端可将每个候选标记为“通过”“退修”或“拒绝”。
+3. “导出草案库”只导出已通过的候选，生成规则库/修复库草案。
+4. 草案仍需样本回放和 coverage audit 后才能合并正式规则库。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['package.json','tsconfig.json']:
+    json.loads(Path(path).read_text())
+source = Path('src/main.tsx').read_text()
+for needle in ['/user-marks/export-drafts', 'reviewUserMarkCandidate', '导出草案库', 'CandidateDraftExportPayload']:
+    assert needle in source, needle
+assert 'inlineActions' in Path('src/styles.css').read_text()
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 ## DSL 修复逐项确认视图
 
 修复页已从“批准全部 `preview_ready`”改为逐项勾选：

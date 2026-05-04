@@ -143,6 +143,17 @@ button:disabled,
   justify-content: flex-end;
 }
 
+.inlineActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.inlineActions button {
+  min-height: 30px;
+  padding: 5px 8px;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(130px, 1fr));
