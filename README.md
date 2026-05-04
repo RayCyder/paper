@@ -1,0 +1,45 @@
+# paper web
+
+## 定位
+
+`web` 是论文格式化产品的前后端共享仓库。它不承载论文解析、格式规则或 DOCX 生成核心逻辑；这些能力由 sibling 仓库 `../paper-formater` 提供。
+
+```text
+web/
+  backend/     FastAPI 编排层
+  frontend/    React + Vite 交互层
+```
+
+## 仓库边界
+
+1. `paper-formater`：独立 Python 包和 CLI，负责 DOCX 解析、规则检查、修复方案执行、模板生成和验收。
+2. `web/backend`：负责上传、会话、任务、AI provider 配置、审批流、产物存储和 API。
+3. `web/frontend`：负责结构确认、规则报告、修复审批、预览和下载交互。
+
+Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater` 的规则/修复 DSL。
+
+## 第一阶段目标
+
+1. 后端通过 editable install 依赖 `../paper-formater`。
+2. 打通上传 Word -> 解析 -> 结构展示 -> 用户确认 -> 规则检查 -> 报告展示。
+3. 会话和产物先保存到本地文件系统，后续再替换为数据库和对象存储。
+4. 暂不实现真实在线协同编辑；修复审批和下载在第二阶段完成。
+
+## 第二阶段目标
+
+1. 支持 AI/规则修复候选队列。
+2. 支持逐项用户批准、拒绝或修改修复输入。
+3. 支持生成 DOCX、规则复跑、在线预览和下载。
+4. 支持用户主动标记问题，并把问题转成规则候选和修复候选。
+
+## 本地开发顺序
+
+1. 安装引擎：
+
+   ```bash
+   cd ../paper-formater
+   python3 -m pip install -e . --no-build-isolation --no-use-pep517
+   ```
+
+2. 启动后端：见 `backend/README.md`。
+3. 启动前端：见 `frontend/README.md`。

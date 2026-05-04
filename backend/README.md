@@ -1,0 +1,118 @@
+# web backend
+
+## 技术选型
+
+后端采用 FastAPI。第一阶段只做编排层，不重写 `paper-formater` 的规则逻辑。
+
+建议目录：
+
+```text
+backend/
+  README.md
+  pyproject.toml
+  app/
+    main.py
+    api/
+    core/
+    services/
+    schemas/
+    storage/
+```
+
+## 依赖边界
+
+后端通过本地安装复用引擎：
+
+```bash
+cd ../../paper-formater
+python3 -m pip install -e . --no-build-isolation --no-use-pep517
+```
+
+后端允许调用：
+
+1. `paper_formater` 的公开 Python API。
+2. `paper-formater` CLI，作为异步任务或兼容路径。
+3. 版本化规则定义和修复方案 DSL。
+
+后端禁止：
+
+1. 在 API 路由里硬编码格式规则。
+2. 直接修改 DOCX OOXML。
+3. 把 AI 返回内容未经用户确认写入生成稿。
+4. 让前端传入任意文件路径访问服务器文件。
+
+## 核心 API
+
+第一阶段：
+
+```text
+POST /api/documents
+POST /api/documents/{document_id}/parse
+GET  /api/sessions/{session_id}/structure
+POST /api/sessions/{session_id}/structure-confirmations
+POST /api/sessions/{session_id}/rules/run
+GET  /api/sessions/{session_id}/rule-report
+GET  /api/tasks/{task_id}
+```
+
+第二阶段：
+
+```text
+POST /api/sessions/{session_id}/fixes/propose
+GET  /api/sessions/{session_id}/fixes
+POST /api/sessions/{session_id}/fixes/{fix_id}/approval
+POST /api/sessions/{session_id}/generate
+GET  /api/sessions/{session_id}/preview
+GET  /api/sessions/{session_id}/download
+```
+
+## 会话状态
+
+```text
+uploaded
+parsed
+structure_confirming
+structure_confirmed
+rules_running
+rules_ready
+fixes_proposed
+fixes_approved
+generating
+generated
+validated
+failed
+```
+
+## 存储
+
+第一阶段使用文件系统：
+
+```text
+backend/.data/
+  documents/
+  sessions/
+  tasks/
+  artifacts/
+```
+
+每个 session 保存：
+
+1. 上传文件哈希和原始文件路径。
+2. `content-map`、`chapter-map`、`template-map`。
+3. 用户结构确认记录。
+4. 规则检查报告。
+5. 任务日志和错误。
+
+## AI 配置
+
+AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出摘要，不能看到密钥。
+
+第一阶段可先不启用 AI；遇到 `ai_primary` 规则时返回阻断状态。
+
+## 验证标准
+
+1. 上传非 `.docx` 被拒绝。
+2. 同一文件可重复解析，产物路径隔离。
+3. 规则报告只来自 `paper-formater`。
+4. 后端错误能在任务状态中被查询。
+5. 不启用 AI 时，AI primary 规则不会被伪造为通过。

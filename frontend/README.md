@@ -1,0 +1,83 @@
+# web frontend
+
+## 技术选型
+
+前端采用 React + Vite。第一阶段重点是工作台式交互，不做营销页。
+
+建议目录：
+
+```text
+frontend/
+  README.md
+  package.json
+  index.html
+  src/
+    main.tsx
+    app/
+    pages/
+    components/
+    api/
+    state/
+```
+
+## 页面流
+
+第一阶段：
+
+1. 上传页：上传 Word 论文，展示文件校验和解析任务状态。
+2. 结构确认页：展示论文结构树、文档块列表、低置信度对象和局部证据。
+3. 规则报告页：展示通过、失败、阻断和不适用规则，支持按章节、结构节点、规则类别筛选。
+
+第二阶段：
+
+1. 修复审批页：展示规则修复和 AI 修复建议，支持逐项批准、拒绝或修改。
+2. 生成结果页：展示生成状态、验收结果、规则复跑结果、预览和下载。
+3. 问题标记页：用户可标记文本块或规则项，提交“转规则/转修复方案”分析。
+
+## 交互原则
+
+1. 所有证据都应能回到结构块或规则项。
+2. 用户确认结构前，不允许执行高风险修复。
+3. AI 建议必须显示 evidence、风险和需要人工确认的原因。
+4. 修复审批使用明确状态：待建议、待确认、已批准、已拒绝、已应用、跳过。
+5. 前端不直接编辑 DOCX，只提交用户决策。
+
+## 状态模型
+
+前端本地状态只缓存 API 数据：
+
+1. `document`
+2. `session`
+3. `structureMap`
+4. `structureDecisions`
+5. `ruleReport`
+6. `fixQueue`
+7. `taskStatus`
+8. `generatedArtifact`
+
+所有持久化状态以后端为准。
+
+## 组件规划
+
+1. `DocumentUploader`
+2. `TaskProgress`
+3. `StructureTree`
+4. `BlockEvidencePanel`
+5. `StructureDecisionControls`
+6. `RuleReportTable`
+7. `RuleFailureDetail`
+8. `FixProposalList`
+9. `FixDiffViewer`
+10. `GeneratedPreview`
+
+## API 客户端
+
+前端只调用 `/api/*`，不读取本地文件路径。下载和预览通过后端生成的受控 URL。
+
+## 验证标准
+
+1. 小屏和桌面视口均能查看结构确认和规则报告。
+2. 长规则名称、长路径、长摘要文本不撑破表格。
+3. 任务失败时能展示后端错误摘要和可重试动作。
+4. 未启用 AI 时，AI 阻断项显示为需要配置或人工处理。
+5. 所有“应用修复”动作都需要用户明确确认。
