@@ -88,6 +88,8 @@ GET  /api/sessions/{session_id}/download
 GET  /api/tasks/{task_id}
 ```
 
+规则 drilldown 到用户标记的联动不新增后端接口。前端只把规则详情映射为 `POST /api/sessions/{session_id}/user-marks` 的结构化 `target` 与 `evidence`，候选生成仍由 `PaperFormatterService.create_user_mark` 执行。
+
 第二阶段：
 
 ```text

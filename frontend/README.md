@@ -213,6 +213,32 @@ PY
 
 结果：静态检查通过；当前 `node_modules` 尚未安装，`npm run build` 未完成。
 
+## 规则 drilldown 转标记视图
+
+规则详情面板新增“转为标记”：
+
+1. 选中失败或阻断规则后，按钮会生成 `UserMarkDraft` 并切到“标记”页。
+2. 标记页会预填结构化目标和证据，用户可以在 JSON 文本框中补充或修改。
+3. 提交后仍调用既有用户标记接口，由后端和 `paper-formater` 生成规则候选与修复候选。
+4. 该动作不会自动审核候选，不会导出草案，也不会写入正式规则库。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text(encoding='utf-8')
+style = Path('src/styles.css').read_text(encoding='utf-8')
+for needle in ['UserMarkDraft', 'draftRuleUserMark', 'buildRuleMarkDraft', 'parseStructuredInput', '转为标记', 'source: "rule_drilldown"']:
+    assert needle in source, needle
+for needle in ['.sectionHeader', 'justify-content: space-between']:
+    assert needle in style, needle
+print('frontend_rule_mark_handoff_static_ok')
+PY
+```
+
+结果：静态检查通过；当前 `node_modules` 仍未安装，`npm run build` 未完成。
+
 ## 候选 patch 晋级计划视图
 
 标记页新增“晋级计划”动作：

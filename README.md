@@ -234,6 +234,18 @@ POST /api/sessions/{session_id}/user-marks/gate-merge
 
 当前验证：`paper-formater` 合成 service 流返回 `gate_status=blocked`，原因是候选规则仍被晋级计划阻断；Web 后端 `py_compile` 通过，前端静态检查通过。当前环境仍缺 FastAPI 和前端依赖，未运行 HTTP smoke test 或 `npm run build`。
 
+## 规则 drilldown 转主动标记
+
+规则页现在支持从失败/阻断规则详情预填用户标记：
+
+1. 用户运行规则报告并选择失败或阻断规则。
+2. 点击“转为标记”后，前端切到“标记”页，并预填来源、目标、问题类型、问题描述、期望、当前表现和证据。
+3. 预填目标包含 `rule_id`、`node_id`、`category`、`level`、`status`、`student` 和 `check_method_type`。
+4. 预填证据包含规则 readiness 和 AI evidence packet audit 摘要；用户可编辑后再生成候选。
+5. 后端接口未新增，仍复用 `POST /api/sessions/{session_id}/user-marks`；Web 不直接写规则库或修复库。
+
+当前验证：前端静态检查确认 `UserMarkDraft`、`buildRuleMarkDraft`、`parseStructuredInput` 和“转为标记”存在；后端 `py_compile` 与 AST parse 通过。当前 `frontend/node_modules` 缺失，未运行 `npm run build`。
+
 ## 候选 patch 预览
 
 样本回放输出 `ready_for_patch` 后，Web 现在可以触发只读 patch 预览：
