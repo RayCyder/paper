@@ -1,0 +1,387 @@
+import React, { useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { apiGet, apiPost, type ApiResult } from "./api/client";
+import "./styles.css";
+
+type Stage = "upload" | "structure" | "rules" | "fixes" | "generate";
+
+type DocumentRecord = {
+  document_id: string;
+  filename: string;
+  sha256: string;
+};
+
+type SessionState = {
+  session_id: string;
+  status?: string;
+  document_id?: string;
+};
+
+type StructurePayload = {
+  session: SessionState;
+  content_map: Record<string, unknown>;
+  chapter_map: Record<string, unknown>;
+};
+
+type RuleReportPayload = {
+  batch: Record<string, unknown>;
+  reports: Array<Record<string, unknown>>;
+};
+
+type FixQueuePayload = {
+  queue: {
+    queue_count?: number;
+    pending_ai_suggestion_count?: number;
+    pending_human_approval_count?: number;
+    approved_count?: number;
+    items?: Array<Record<string, unknown>>;
+  };
+};
+
+const stages: Array<{ id: Stage; label: string }> = [
+  { id: "upload", label: "上传" },
+  { id: "structure", label: "结构" },
+  { id: "rules", label: "规则" },
+  { id: "fixes", label: "修复" },
+  { id: "generate", label: "生成" }
+];
+
+function App() {
+  const [stage, setStage] = useState<Stage>("upload");
+  const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(null);
+  const [session, setSession] = useState<SessionState | null>(null);
+  const [structure, setStructure] = useState<StructurePayload | null>(null);
+  const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
+  const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
+  const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const canUseSession = Boolean(session?.session_id);
+  const downloadUrl = useMemo(
+    () => (session ? `/api/sessions/${session.session_id}/download` : ""),
+    [session]
+  );
+
+  async function run<T>(action: () => Promise<T>): Promise<T | null> {
+    setBusy(true);
+    setError("");
+    try {
+      return await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function upload(file: File) {
+    const body = new FormData();
+    body.append("file", file);
+    const uploaded = await run(() => apiPost<DocumentRecord>("/api/documents", body));
+    if (uploaded) {
+      setDocumentRecord(uploaded);
+      const parsed = await run(() =>
+        apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${uploaded.document_id}/parse`)
+      );
+      if (parsed?.session_id) {
+        setSession({ session_id: parsed.session_id, document_id: uploaded.document_id });
+        setStage("structure");
+        await loadStructure(parsed.session_id);
+      }
+    }
+  }
+
+  async function loadStructure(sessionId = session?.session_id) {
+    if (!sessionId) return;
+    const loaded = await run(() => apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`));
+    if (loaded) {
+      setStructure(loaded);
+      setSession(loaded.session);
+    }
+  }
+
+  async function confirmStructure() {
+    if (!session) return;
+    const confirmed = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(
+        `/api/sessions/${session.session_id}/structure-confirmations`,
+        { decisions: [], notes: "confirmed in web workspace" }
+      )
+    );
+    if (confirmed) {
+      setStage("rules");
+    }
+  }
+
+  async function runRules() {
+    if (!session) return;
+    const result = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/rules/run`)
+    );
+    if (result) {
+      const report = await run(() =>
+        apiGet<RuleReportPayload>(`/api/sessions/${session.session_id}/rule-report`)
+      );
+      if (report) setRuleReport(report);
+    }
+  }
+
+  async function proposeFixes() {
+    if (!session) return;
+    const proposed = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/propose`)
+    );
+    if (proposed) {
+      const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${session.session_id}/fixes`));
+      if (queue) {
+        setFixQueue(queue);
+        setStage("fixes");
+      }
+    }
+  }
+
+  async function generate() {
+    if (!session) return;
+    const result = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/generate`, {
+        table_fill_mode: "structured-cells"
+      })
+    );
+    if (result) {
+      setGenerated(result.result);
+      await run(() => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`));
+      setStage("generate");
+    }
+  }
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <div>
+          <h1>论文格式化工作台</h1>
+          <p>{documentRecord?.filename ?? "等待上传 Word 论文"}</p>
+        </div>
+        <div className="status">
+          <span>{session?.status ?? "未开始"}</span>
+          {busy && <span>处理中</span>}
+        </div>
+      </header>
+
+      <nav className="tabs" aria-label="工作流阶段">
+        {stages.map((item) => (
+          <button
+            key={item.id}
+            className={stage === item.id ? "active" : ""}
+            onClick={() => setStage(item.id)}
+            type="button"
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      {error && <div className="error">{error}</div>}
+
+      <section className="workspace">
+        {stage === "upload" && <UploadPanel onUpload={upload} busy={busy} documentRecord={documentRecord} />}
+        {stage === "structure" && (
+          <StructurePanel
+            structure={structure}
+            canConfirm={canUseSession}
+            onReload={() => loadStructure()}
+            onConfirm={confirmStructure}
+          />
+        )}
+        {stage === "rules" && (
+          <RulesPanel report={ruleReport} onRun={runRules} onFixes={proposeFixes} canRun={canUseSession} />
+        )}
+        {stage === "fixes" && <FixesPanel queue={fixQueue} onGenerate={generate} canGenerate={canUseSession} />}
+        {stage === "generate" && (
+          <GeneratePanel generated={generated} downloadUrl={downloadUrl} canDownload={Boolean(generated)} />
+        )}
+      </section>
+    </main>
+  );
+}
+
+function UploadPanel({
+  onUpload,
+  busy,
+  documentRecord
+}: {
+  onUpload: (file: File) => void;
+  busy: boolean;
+  documentRecord: DocumentRecord | null;
+}) {
+  return (
+    <div className="panel">
+      <h2>上传论文</h2>
+      <input
+        type="file"
+        accept=".docx"
+        disabled={busy}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) onUpload(file);
+        }}
+      />
+      {documentRecord && (
+        <dl className="meta">
+          <dt>文件</dt>
+          <dd>{documentRecord.filename}</dd>
+          <dt>编号</dt>
+          <dd>{documentRecord.document_id}</dd>
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function StructurePanel({
+  structure,
+  canConfirm,
+  onReload,
+  onConfirm
+}: {
+  structure: StructurePayload | null;
+  canConfirm: boolean;
+  onReload: () => void;
+  onConfirm: () => void;
+}) {
+  const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
+  const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
+  return (
+    <div className="panel">
+      <div className="panelHeader">
+        <h2>结构确认</h2>
+        <div className="actions">
+          <button type="button" onClick={onReload} disabled={!canConfirm}>刷新</button>
+          <button type="button" onClick={onConfirm} disabled={!canConfirm}>确认结构</button>
+        </div>
+      </div>
+      <div className="metrics">
+        <Metric label="内容块" value={contentSummary.block_count} />
+        <Metric label="待复核" value={contentSummary.needs_review_count} />
+        <Metric label="章节数" value={chapterSummary.chapter_count} />
+        <Metric label="章节复核" value={chapterSummary.needs_review_count} />
+      </div>
+      <JsonPreview value={structure?.chapter_map ?? {}} />
+    </div>
+  );
+}
+
+function RulesPanel({
+  report,
+  onRun,
+  onFixes,
+  canRun
+}: {
+  report: RuleReportPayload | null;
+  onRun: () => void;
+  onFixes: () => void;
+  canRun: boolean;
+}) {
+  const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
+  return (
+    <div className="panel">
+      <div className="panelHeader">
+        <h2>规则报告</h2>
+        <div className="actions">
+          <button type="button" onClick={onRun} disabled={!canRun}>运行规则</button>
+          <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
+        </div>
+      </div>
+      <div className="metrics">
+        <Metric label="通过" value={counts.passed} />
+        <Metric label="失败" value={counts.failed} />
+        <Metric label="阻断" value={blockedCount(counts)} />
+        <Metric label="不适用" value={counts.not_applicable_no_target} />
+      </div>
+      <JsonPreview value={report?.batch ?? {}} />
+    </div>
+  );
+}
+
+function FixesPanel({
+  queue,
+  onGenerate,
+  canGenerate
+}: {
+  queue: FixQueuePayload | null;
+  onGenerate: () => void;
+  canGenerate: boolean;
+}) {
+  return (
+    <div className="panel">
+      <div className="panelHeader">
+        <h2>修复审批</h2>
+        <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
+      </div>
+      <div className="metrics">
+        <Metric label="队列" value={queue?.queue.queue_count} />
+        <Metric label="待 AI" value={queue?.queue.pending_ai_suggestion_count} />
+        <Metric label="待确认" value={queue?.queue.pending_human_approval_count} />
+        <Metric label="已批准" value={queue?.queue.approved_count} />
+      </div>
+      <div className="table">
+        {(queue?.queue.items ?? []).slice(0, 20).map((item) => (
+          <div className="row" key={String(item.task_id)}>
+            <span>{String(item.approval_status ?? "")}</span>
+            <span>{String(item.rule_id ?? "")}</span>
+            <span>{String(item.risk ?? "")}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GeneratePanel({
+  generated,
+  downloadUrl,
+  canDownload
+}: {
+  generated: Record<string, unknown> | null;
+  downloadUrl: string;
+  canDownload: boolean;
+}) {
+  return (
+    <div className="panel">
+      <div className="panelHeader">
+        <h2>生成结果</h2>
+        <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
+          下载 DOCX
+        </a>
+      </div>
+      <JsonPreview value={generated ?? {}} />
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: unknown }) {
+  return (
+    <div className="metric">
+      <span>{label}</span>
+      <strong>{value === undefined || value === null ? "-" : String(value)}</strong>
+    </div>
+  );
+}
+
+function JsonPreview({ value }: { value: unknown }) {
+  return <pre className="json">{JSON.stringify(value, null, 2)}</pre>;
+}
+
+function blockedCount(counts: Record<string, unknown>) {
+  return Object.entries(counts)
+    .filter(([key]) => key.startsWith("blocked_"))
+    .reduce((total, [, value]) => total + Number(value || 0), 0);
+}
+
+createRoot(document.getElementById("root") as HTMLElement).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+

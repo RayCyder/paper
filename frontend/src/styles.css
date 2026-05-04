@@ -1,0 +1,264 @@
+:root {
+  color: #1f2933;
+  background: #eef2f5;
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input,
+a {
+  font: inherit;
+}
+
+button,
+.buttonLink {
+  border: 1px solid #b7c3cf;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #18324a;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 0 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+button:hover,
+.buttonLink:hover {
+  border-color: #52708f;
+}
+
+button:disabled,
+.buttonLink.disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  padding: 20px 28px;
+  background: #ffffff;
+  border-bottom: 1px solid #d8e0e8;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.topbar p {
+  margin: 4px 0 0;
+  color: #617386;
+  font-size: 14px;
+}
+
+.status {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.status span {
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  background: #f7fafc;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 28px;
+  background: #f9fbfc;
+  border-bottom: 1px solid #d8e0e8;
+  overflow-x: auto;
+}
+
+.tabs button {
+  min-width: 72px;
+}
+
+.tabs button.active {
+  background: #1d4f7a;
+  border-color: #1d4f7a;
+  color: #ffffff;
+}
+
+.workspace {
+  padding: 24px 28px;
+}
+
+.panel {
+  max-width: 1180px;
+  display: grid;
+  gap: 18px;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.panelHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.metric {
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 12px;
+  min-height: 72px;
+  display: grid;
+  gap: 8px;
+}
+
+.metric span {
+  color: #607286;
+  font-size: 13px;
+}
+
+.metric strong {
+  font-size: 24px;
+  color: #172b3d;
+  letter-spacing: 0;
+}
+
+.json {
+  margin: 0;
+  max-height: 56vh;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 14px;
+}
+
+.meta dt {
+  color: #607286;
+}
+
+.meta dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 16px 28px 0;
+  max-width: 1180px;
+  border: 1px solid #d7a0a0;
+  background: #fff6f6;
+  color: #842424;
+  border-radius: 6px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+
+.table {
+  display: grid;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(200px, 1fr) minmax(80px, 140px);
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e7edf2;
+  min-width: 0;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .topbar,
+  .panelHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace {
+    padding: 18px;
+  }
+
+  .tabs {
+    padding: 10px 18px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
