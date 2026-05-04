@@ -279,6 +279,23 @@ def preview_fixes(session_id: str) -> dict[str, Any]:
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/fixes/apply-preview")
+def apply_preview_fixes(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    session = _get_session(session_id)
+    preview_meta = session.get("fix_preview") or {}
+    result = service.apply_fix_plan(
+        results_dir=Path(session["artifacts_dir"]),
+        preview_path=Path(preview_meta["preview_path"]) if preview_meta.get("preview_path") else None,
+        approved_preview_ids=[str(item) for item in payload.get("approved_preview_ids") or []],
+        approve_all_preview_ready=bool(payload.get("approve_all_preview_ready") or False),
+    )
+    session["status"] = result["status"]
+    session["fix_dsl_application"] = result
+    _save_session(session)
+    task = _save_task("apply_preview_fixes", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/user-marks")
 def create_user_mark(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)
@@ -398,7 +415,11 @@ def apply_approved_fixes(session_id: str) -> dict[str, Any]:
 def generate_document(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     session = _get_session(session_id)
     payload = payload or {}
-    content_map_overrides = (session.get("fix_application") or {}).get("content_map_overrides") or None
+    content_map_overrides = (
+        (session.get("fix_dsl_application") or {}).get("content_map_overrides")
+        or (session.get("fix_application") or {}).get("content_map_overrides")
+        or None
+    )
     result = service.generate_document(
         results_dir=Path(session["artifacts_dir"]),
         template_docx=Path(payload.get("template_docx") or DEFAULT_TEMPLATE_DOCX),

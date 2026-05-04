@@ -46,6 +46,7 @@ type FixPreviewPayload = {
       status_counts?: Record<string, unknown>;
       validation_issue_count?: number;
     };
+    previews?: Array<Record<string, unknown>>;
   };
 };
 
@@ -175,6 +176,19 @@ function App() {
     if (preview) setFixPreview(preview);
   }
 
+  async function applyPreviewFixes() {
+    if (!session) return;
+    const result = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/apply-preview`, {
+        approve_all_preview_ready: true
+      })
+    );
+    if (result) {
+      setGenerated({ dsl_application: result.result });
+      setStage("fixes");
+    }
+  }
+
   async function generate() {
     if (!session) return;
     const result = await run(() =>
@@ -254,6 +268,7 @@ function App() {
             queue={fixQueue}
             preview={fixPreview}
             onPreview={previewFixes}
+            onApplyPreview={applyPreviewFixes}
             onGenerate={generate}
             canGenerate={canUseSession}
           />
@@ -488,22 +503,28 @@ function FixesPanel({
   queue,
   preview,
   onPreview,
+  onApplyPreview,
   onGenerate,
   canGenerate
 }: {
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
   onPreview: () => void;
+  onApplyPreview: () => void;
   onGenerate: () => void;
   canGenerate: boolean;
 }) {
   const summary = preview?.result?.summary ?? {};
+  const previews = preview?.result?.previews ?? [];
   return (
     <div className="panel">
       <div className="panelHeader">
         <h2>修复审批</h2>
         <div className="actions">
           <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
+          <button type="button" onClick={onApplyPreview} disabled={!previews.some((item) => item.status === "preview_ready")}>
+            应用已确认预览
+          </button>
           <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
         </div>
       </div>
@@ -521,6 +542,16 @@ function FixesPanel({
             <span>{String(item.approval_status ?? "")}</span>
             <span>{String(item.rule_id ?? "")}</span>
             <span>{String(item.risk ?? "")}</span>
+          </div>
+        ))}
+      </div>
+      <div className="table">
+        {previews.slice(0, 20).map((item) => (
+          <div className="row" key={String(item.preview_id)}>
+            <span>{String(item.status ?? "")}</span>
+            <span>{String(item.fix_rule_id ?? "")}</span>
+            <span>{String(item.block_index ?? item.field ?? "")}</span>
+            <span>{String(item.reason ?? "")}</span>
           </div>
         ))}
       </div>
