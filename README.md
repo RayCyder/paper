@@ -91,4 +91,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 2. 应用结果保存到 session 的 `fix_dsl_application`，生成接口优先消费其 `content_map_overrides`。
 3. Web 仍不直接修改 `content-map.json`；引擎只写 `content-map.approved-dsl-fixes.json` 这类派生产物。
 
-前端修复页现在能展示 DSL preview 摘要表，并提供最小“应用已确认预览”动作。当前按钮仍是阶段性实现，会批准全部 `preview_ready` 项；下一步应改成逐项勾选和 before/after diff。
+前端修复页现在能展示 DSL preview 摘要表，并支持逐项勾选 `preview_ready` 项、查看 before/after，并触发应用后生成与复跑。
+
+## DSL 修复逐项确认与复跑
+
+已新增完整闭环接口：
+
+```text
+POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun
+```
+
+请求体提交用户勾选的 `approved_preview_ids`。后端按顺序调用 `paper-formater` service：
+
+1. 应用已批准 DSL preview，写入派生 `content-map`。
+2. 使用派生结构生成 DOCX。
+3. 验收生成 DOCX。
+4. 解析生成稿、复跑格式规则，并比较源稿与生成稿规则报告。
+
+前端修复页已改为逐项勾选，显示 before/after，并在应用后展示应用、生成、验收、复跑四段摘要。规则比较仍在 `paper-formater` 内执行，Web 不解释格式规则。

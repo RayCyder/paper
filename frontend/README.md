@@ -147,6 +147,36 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## DSL 修复逐项确认视图
+
+修复页已从“批准全部 `preview_ready`”改为逐项勾选：
+
+1. 用户先点击“预览 DSL 修复”。
+2. 表格展示每个 preview 的状态、修复规则、目标块/字段、before、after。
+3. 只有 `status=preview_ready` 的项可勾选。
+4. “应用并复跑”提交 `approved_preview_ids` 到后端。
+5. 应用后页面展示应用、生成、验收、复跑四段摘要。
+
+当前调用：
+
+```text
+POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun
+```
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text()
+for needle in ['/fixes/apply-preview-and-rerun', 'selectedPreviewIds', 'before', 'after']:
+    assert needle in source, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 修复方案 DSL 预览入口新增后补充验证：
 
 ```bash

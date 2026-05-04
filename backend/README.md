@@ -223,3 +223,37 @@ PY
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 修复应用与复跑接口
+
+新增编排接口：
+
+```text
+POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun
+```
+
+请求体：
+
+```json
+{
+  "approved_preview_ids": ["preview-id"],
+  "table_fill_mode": "structured-cells"
+}
+```
+
+执行顺序：
+
+1. `PaperFormatterService.apply_fix_plan`
+2. `PaperFormatterService.generate_document`
+3. `PaperFormatterService.validate_document`
+4. `PaperFormatterService.compare_generated_rules`
+
+路由层只保存 session 状态和任务记录，不实现格式规则比较、不直接修改 DOCX。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-rerun python3 -m py_compile backend/app/main.py backend/app/__init__.py
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
