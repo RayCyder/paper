@@ -151,6 +151,24 @@ POST /api/sessions/{session_id}/user-marks/replay-drafts
 
 当前验证：后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
 
+## 候选 patch 晋级计划
+
+审阅包导出后，Web 现在可以生成只读晋级计划：
+
+```text
+POST /api/sessions/{session_id}/user-marks/plan-promotion
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.plan_user_mark_patch_promotion`。
+2. 晋级计划写入 `candidate-drafts/review-package/candidate-promotion-plan.json/md`。
+3. 计划展示可人工合并数量、阻断数量、阻断原因和 skipped issues/warnings。
+4. React 标记页新增“晋级计划”按钮，并展开 skipped 详情，仍不提供正式合并按钮。
+5. 正式规则库和修复库保持只读；`candidate_requires_implementation` 会阻断候选规则直接晋级。
+
+当前验证：`paper-formater` 合成 service 流通过，Web 后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
+
 ## 候选 patch 预览
 
 样本回放输出 `ready_for_patch` 后，Web 现在可以触发只读 patch 预览：

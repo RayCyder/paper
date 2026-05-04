@@ -147,6 +147,32 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## 候选 patch 晋级计划视图
+
+标记页新增“晋级计划”动作：
+
+1. 用户先审核候选、导出草案库、完成样本回放、生成 patch 预览并导出审阅包。
+2. 点击“晋级计划”调用 `POST /api/sessions/{session_id}/user-marks/plan-promotion`。
+3. 页面展示晋级可合并数量、晋级阻断数量、patch 阻断原因和 skipped issues/warnings。
+4. 具体晋级判断仍由 `paper-formater` 负责；前端不解释 patch 语义，也不提供正式合并按钮。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text()
+style = Path('src/styles.css').read_text()
+for needle in ['/user-marks/plan-promotion', 'CandidatePromotionPlanPayload', 'SkippedIssuesList', '晋级计划', 'blocker_counts']:
+    assert needle in source, needle
+for needle in ['.issueRow', '.compactMetrics']:
+    assert needle in style, needle
+print('frontend_promotion_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 ## 候选审核与草案导出
 
 标记页现在支持候选生命周期的最小闭环：

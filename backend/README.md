@@ -241,6 +241,29 @@ PY
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
 
+## 候选 patch 晋级计划接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/user-marks/plan-promotion
+```
+
+该接口读取当前 session 的回放、patch 预览和审阅包摘要，调用 `PaperFormatterService.plan_user_mark_patch_promotion`，并把晋级计划摘要保存到 session 的 `user_mark_promotion_plan`。路由层不解释 patch 内容、不执行正式合并，也不修改 `paper-formater/docs`。
+
+晋级计划产物由 `paper-formater` 写入：
+
+1. `candidate-drafts/review-package/candidate-promotion-plan.json`
+2. `candidate-drafts/review-package/candidate-promotion-plan.md`
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-promotion python3 -m py_compile app/main.py app/__init__.py
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
 ## AI 建议 preview 接口
 
 新增接口：
