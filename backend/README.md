@@ -60,8 +60,16 @@ POST /api/documents
 GET  /api/documents/{document_id}
 POST /api/documents/{document_id}/parse
 GET  /api/sessions/{session_id}/structure
+POST /api/sessions/{session_id}/structure-confirmations
 POST /api/sessions/{session_id}/rules/run
 GET  /api/sessions/{session_id}/rule-report
+POST /api/sessions/{session_id}/fixes/propose
+GET  /api/sessions/{session_id}/fixes
+POST /api/sessions/{session_id}/fixes/{fix_id}/approval
+POST /api/sessions/{session_id}/fixes/apply-approved
+POST /api/sessions/{session_id}/generate
+POST /api/sessions/{session_id}/validate
+GET  /api/sessions/{session_id}/download
 GET  /api/tasks/{task_id}
 ```
 
@@ -133,3 +141,17 @@ cd web/backend
 python3 -m pip install -e .
 python3 -m uvicorn app.main:app --reload
 ```
+
+当前验证记录：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache python3 -m py_compile backend/app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('backend/app/main.py').read_text())
+print('backend syntax ok')
+PY
+```
+
+结果：语法验证通过；当前 Python 环境缺少 `fastapi`，未运行 `TestClient` 或 `uvicorn` smoke test。

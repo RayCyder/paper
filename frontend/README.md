@@ -20,6 +20,21 @@ frontend/
     state/
 ```
 
+当前已创建：
+
+```text
+frontend/
+  README.md
+  package.json
+  index.html
+  tsconfig.json
+  vite.config.ts
+  src/
+    api/client.ts
+    main.tsx
+    styles.css
+```
+
 ## 页面流
 
 第一阶段：
@@ -81,3 +96,29 @@ frontend/
 3. 任务失败时能展示后端错误摘要和可重试动作。
 4. 未启用 AI 时，AI 阻断项显示为需要配置或人工处理。
 5. 所有“应用修复”动作都需要用户明确确认。
+
+当前验证记录：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['frontend/package.json','frontend/tsconfig.json']:
+    json.loads(Path(path).read_text())
+print('frontend json ok')
+for path in ['frontend/src/main.tsx','frontend/src/api/client.ts','frontend/vite.config.ts','frontend/src/styles.css','frontend/index.html']:
+    text = Path(path).read_text()
+    assert text.strip(), path
+print('frontend files present')
+PY
+```
+
+结果：JSON 与入口文件静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+本地启动：
+
+```bash
+cd web/frontend
+npm install
+npm run dev
+```
