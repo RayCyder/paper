@@ -177,6 +177,33 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## AI 建议 preview 视图
+
+修复页新增“预览 AI 建议”按钮：
+
+1. 调用 `POST /api/sessions/{session_id}/fixes/ai-preview`。
+2. AI 建议以同一 preview 表格展示。
+3. 表格新增来源 `preview_kind` 和 `risk`。
+4. 用户仍需逐项勾选；未勾选项不会应用。
+5. 应用与复跑继续使用 `POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun`。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['frontend/package.json','frontend/tsconfig.json']:
+    json.loads(Path(path).read_text())
+source = Path('frontend/src/main.tsx').read_text()
+for needle in ['/fixes/ai-preview', '预览 AI 建议', 'preview_kind', 'selectedPreviewIds']:
+    assert needle in source, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 修复方案 DSL 预览入口新增后补充验证：
 
 ```bash

@@ -43,6 +43,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 5. DOCX 生成、验收和受控下载。
 6. 用户主动标记问题，生成规则候选和修复候选草案。
 7. React + Vite 前端工作台骨架，覆盖上传、结构、规则、修复、标记和生成六个视图。
+8. AI 修复建议可转换为同形 preview 项，进入逐项勾选、应用、生成、验收和复跑闭环。
 
 尚未落地：
 
@@ -109,3 +110,19 @@ POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun
 4. 解析生成稿、复跑格式规则，并比较源稿与生成稿规则报告。
 
 前端修复页已改为逐项勾选，显示 before/after，并在应用后展示应用、生成、验收、复跑四段摘要。规则比较仍在 `paper-formater` 内执行，Web 不解释格式规则。
+
+## AI 建议 preview 流
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/fixes/ai-preview
+```
+
+后端调用 `PaperFormatterService.build_repair_suggestions` 与 `PaperFormatterService.preview_ai_suggestions`，把 AI 建议转成与 DSL preview 同形的项。前端修复页新增“预览 AI 建议”按钮，并展示来源与风险。
+
+边界：
+
+1. AI preview 必须由用户逐项勾选，不能被批量自动应用。
+2. 应用后仍写入派生 `content-map`，再进入生成、验收和规则复跑。
+3. 当前环境未配置真实 AI provider；已有建议文件的接入和安全门禁已在 `paper-formater` 合成流中验证。

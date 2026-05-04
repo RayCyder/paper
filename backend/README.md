@@ -67,6 +67,7 @@ GET  /api/sessions/{session_id}/rule-report
 POST /api/sessions/{session_id}/fixes/propose
 GET  /api/sessions/{session_id}/fixes
 POST /api/sessions/{session_id}/fixes/preview
+POST /api/sessions/{session_id}/fixes/ai-preview
 POST /api/sessions/{session_id}/fixes/{fix_id}/approval
 POST /api/sessions/{session_id}/fixes/apply-approved
 POST /api/sessions/{session_id}/user-marks
@@ -220,6 +221,30 @@ from pathlib import Path
 ast.parse(Path('app/main.py').read_text())
 print('backend_ast_ok')
 PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## AI 建议 preview 接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/fixes/ai-preview
+```
+
+执行顺序：
+
+1. 生成或读取 AI 修复建议。
+2. 调用 `PaperFormatterService.preview_ai_suggestions` 生成 `fix-plan-ai-preview.json/md`。
+3. 把结果保存为 session 的当前 `fix_preview`，供同一个 `apply-preview-and-rerun` 接口消费。
+
+路由层不解释 AI 建议、不直接改内容；AI preview 项仍需要用户显式提交 `approved_preview_ids`。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-ai-preview python3 -m py_compile backend/app/main.py
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
