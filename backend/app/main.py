@@ -263,6 +263,73 @@ def get_fixes(session_id: str) -> dict[str, Any]:
     return {"session": session, "queue": _read_json(queue_path)}
 
 
+@app.post("/api/sessions/{session_id}/user-marks")
+def create_user_mark(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    session = _get_session(session_id)
+    required = ["surface", "target", "issue_type", "description"]
+    missing = [key for key in required if not payload.get(key)]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"missing fields: {', '.join(missing)}")
+    result = service.create_user_mark(
+        results_dir=Path(session["artifacts_dir"]),
+        surface=str(payload["surface"]),
+        target=dict(payload["target"]),
+        issue_type=str(payload["issue_type"]),
+        description=str(payload["description"]),
+        expected=payload.get("expected"),
+        actual=payload.get("actual"),
+        evidence=payload.get("evidence") or {},
+        created_by=payload.get("created_by") or "web-user",
+    )
+    session["status"] = "user_mark_candidates_ready"
+    session["user_mark_candidates"] = {
+        "candidate_store_path": result["candidate_store_path"],
+        "candidate_markdown_path": result["candidate_markdown_path"],
+        "summary": result["summary"],
+    }
+    _save_session(session)
+    task = _save_task("create_user_mark", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
+@app.get("/api/sessions/{session_id}/user-marks")
+def get_user_mark_candidates(session_id: str) -> dict[str, Any]:
+    session = _get_session(session_id)
+    result = service.list_user_mark_candidates(results_dir=Path(session["artifacts_dir"]))
+    return {"session": session, "candidates": result}
+
+
+@app.post("/api/sessions/{session_id}/user-marks/{candidate_type}/{candidate_id}/review")
+def review_user_mark_candidate(
+    session_id: str,
+    candidate_type: str,
+    candidate_id: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    session = _get_session(session_id)
+    try:
+        result = service.review_user_mark_candidate(
+            results_dir=Path(session["artifacts_dir"]),
+            candidate_type=candidate_type,
+            candidate_id=candidate_id,
+            review_status=str(payload.get("review_status") or ""),
+            reviewer=payload.get("reviewer") or "web-user",
+            notes=payload.get("notes") or "",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"candidate not found: {exc}") from exc
+    session["user_mark_candidates"] = {
+        "candidate_store_path": result["candidate_store_path"],
+        "candidate_markdown_path": result["candidate_markdown_path"],
+        "summary": result["summary"],
+    }
+    _save_session(session)
+    task = _save_task("review_user_mark_candidate", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/{fix_id}/approval")
 def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)

@@ -17,6 +17,8 @@ body {
 
 button,
 input,
+select,
+textarea,
 a {
   font: inherit;
 }
@@ -239,6 +241,63 @@ button:disabled,
   overflow-wrap: anywhere;
 }
 
+.markForm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 14px;
+}
+
+.markForm label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #607286;
+  font-size: 13px;
+}
+
+.markForm input,
+.markForm select,
+.markForm textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #b7c3cf;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2933;
+  padding: 8px 10px;
+}
+
+.markForm textarea {
+  min-height: 78px;
+  resize: vertical;
+}
+
+.markForm button {
+  align-self: end;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.candidateList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.candidateList h3 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
 @media (max-width: 760px) {
   .topbar,
   .panelHeader {
@@ -248,6 +307,11 @@ button:disabled,
 
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .markForm,
+  .split {
+    grid-template-columns: 1fr;
   }
 
   .workspace {

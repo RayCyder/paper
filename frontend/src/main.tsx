@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { apiGet, apiPost, type ApiResult } from "./api/client";
 import "./styles.css";
 
-type Stage = "upload" | "structure" | "rules" | "fixes" | "generate";
+type Stage = "upload" | "structure" | "rules" | "fixes" | "marks" | "generate";
 
 type DocumentRecord = {
   document_id: string;
@@ -38,11 +38,23 @@ type FixQueuePayload = {
   };
 };
 
+type UserMarkCandidatesPayload = {
+  candidates: {
+    summary?: Record<string, unknown>;
+    store?: {
+      source_marks?: Array<Record<string, unknown>>;
+      rule_candidates?: Array<Record<string, unknown>>;
+      fix_candidates?: Array<Record<string, unknown>>;
+    };
+  };
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
   { id: "rules", label: "规则" },
   { id: "fixes", label: "修复" },
+  { id: "marks", label: "标记" },
   { id: "generate", label: "生成" }
 ];
 
@@ -53,6 +65,7 @@ function App() {
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
+  const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -156,6 +169,25 @@ function App() {
     }
   }
 
+  async function createUserMark(payload: Record<string, unknown>) {
+    if (!session) return;
+    const created = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/user-marks`, payload)
+    );
+    if (created) {
+      await loadUserMarks();
+      setStage("marks");
+    }
+  }
+
+  async function loadUserMarks() {
+    if (!session) return;
+    const loaded = await run(() =>
+      apiGet<UserMarkCandidatesPayload>(`/api/sessions/${session.session_id}/user-marks`)
+    );
+    if (loaded) setUserMarks(loaded);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -198,11 +230,131 @@ function App() {
           <RulesPanel report={ruleReport} onRun={runRules} onFixes={proposeFixes} canRun={canUseSession} />
         )}
         {stage === "fixes" && <FixesPanel queue={fixQueue} onGenerate={generate} canGenerate={canUseSession} />}
+        {stage === "marks" && (
+          <UserMarksPanel
+            candidates={userMarks}
+            canCreate={canUseSession}
+            onCreate={createUserMark}
+            onReload={loadUserMarks}
+          />
+        )}
         {stage === "generate" && (
           <GeneratePanel generated={generated} downloadUrl={downloadUrl} canDownload={Boolean(generated)} />
         )}
       </section>
     </main>
+  );
+}
+
+function UserMarksPanel({
+  candidates,
+  canCreate,
+  onCreate,
+  onReload
+}: {
+  candidates: UserMarkCandidatesPayload | null;
+  canCreate: boolean;
+  onCreate: (payload: Record<string, unknown>) => void;
+  onReload: () => void;
+}) {
+  const [surface, setSurface] = useState("structure_view");
+  const [target, setTarget] = useState("abstract_zh");
+  const [issueType, setIssueType] = useState("摘要关键词覆盖不足");
+  const [description, setDescription] = useState("");
+  const [expected, setExpected] = useState("");
+  const [actual, setActual] = useState("");
+  const summary = candidates?.candidates.summary ?? {};
+  const store = candidates?.candidates.store ?? {};
+  const ruleCandidates = store.rule_candidates ?? [];
+  const fixCandidates = store.fix_candidates ?? [];
+
+  return (
+    <div className="panel">
+      <div className="panelHeader">
+        <h2>主动标记</h2>
+        <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
+      </div>
+      <div className="metrics">
+        <Metric label="标记" value={summary.source_mark_count} />
+        <Metric label="规则候选" value={summary.rule_candidate_count} />
+        <Metric label="修复候选" value={summary.fix_candidate_count} />
+        <Metric label="状态" value={candidates?.candidates.store ? "ready" : "-"} />
+      </div>
+      <form
+        className="markForm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onCreate({
+            surface,
+            target: { selector: target },
+            issue_type: issueType,
+            description,
+            expected,
+            actual,
+            evidence: { source: "web_form" }
+          });
+        }}
+      >
+        <label>
+          来源
+          <select value={surface} onChange={(event) => setSurface(event.target.value)} disabled={!canCreate}>
+            <option value="structure_view">结构视图</option>
+            <option value="rule_report">规则报告</option>
+            <option value="preview">预览</option>
+          </select>
+        </label>
+        <label>
+          对象
+          <input value={target} onChange={(event) => setTarget(event.target.value)} disabled={!canCreate} />
+        </label>
+        <label>
+          类型
+          <input value={issueType} onChange={(event) => setIssueType(event.target.value)} disabled={!canCreate} />
+        </label>
+        <label>
+          问题
+          <textarea value={description} onChange={(event) => setDescription(event.target.value)} disabled={!canCreate} />
+        </label>
+        <label>
+          期望
+          <textarea value={expected} onChange={(event) => setExpected(event.target.value)} disabled={!canCreate} />
+        </label>
+        <label>
+          当前
+          <textarea value={actual} onChange={(event) => setActual(event.target.value)} disabled={!canCreate} />
+        </label>
+        <button type="submit" disabled={!canCreate || !description.trim()}>生成候选</button>
+      </form>
+      <div className="split">
+        <CandidateList title="规则候选" items={ruleCandidates} fields={["proposed_rule_id", "candidate_kind", "review_status"]} />
+        <CandidateList title="修复候选" items={fixCandidates} fields={["fix_kind", "risk", "review_status"]} />
+      </div>
+    </div>
+  );
+}
+
+function CandidateList({
+  title,
+  items,
+  fields
+}: {
+  title: string;
+  items: Array<Record<string, unknown>>;
+  fields: string[];
+}) {
+  return (
+    <section className="candidateList">
+      <h3>{title}</h3>
+      <div className="table">
+        {items.slice(-10).map((item) => (
+          <div className="row" key={String(item.candidate_id)}>
+            {fields.map((field) => (
+              <span key={field}>{String(item[field] ?? "")}</span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -384,4 +536,3 @@ createRoot(document.getElementById("root") as HTMLElement).render(
     <App />
   </React.StrictMode>
 );
-
