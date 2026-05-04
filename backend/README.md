@@ -4,7 +4,7 @@
 
 后端采用 FastAPI。第一阶段只做编排层，不重写 `paper-formater` 的规则逻辑。
 
-建议目录：
+当前最小骨架：
 
 ```text
 backend/
@@ -12,12 +12,9 @@ backend/
   pyproject.toml
   app/
     main.py
-    api/
-    core/
-    services/
-    schemas/
-    storage/
 ```
+
+后续业务变复杂后，再把 `main.py` 拆成 `api/`、`core/`、`services/`、`schemas/` 和 `storage/`。
 
 ## 依赖边界
 
@@ -30,7 +27,7 @@ python3 -m pip install -e . --no-build-isolation --no-use-pep517
 
 后端允许调用：
 
-1. `paper_formater` 的公开 Python API。
+1. `paper_formater.PaperFormatterService` 公开 Python API。
 2. `paper-formater` CLI，作为异步任务或兼容路径。
 3. 版本化规则定义和修复方案 DSL。
 
@@ -50,6 +47,19 @@ POST /api/documents
 POST /api/documents/{document_id}/parse
 GET  /api/sessions/{session_id}/structure
 POST /api/sessions/{session_id}/structure-confirmations
+POST /api/sessions/{session_id}/rules/run
+GET  /api/sessions/{session_id}/rule-report
+GET  /api/tasks/{task_id}
+```
+
+当前已落地的最小接口：
+
+```text
+GET  /api/health
+POST /api/documents
+GET  /api/documents/{document_id}
+POST /api/documents/{document_id}/parse
+GET  /api/sessions/{session_id}/structure
 POST /api/sessions/{session_id}/rules/run
 GET  /api/sessions/{session_id}/rule-report
 GET  /api/tasks/{task_id}
@@ -88,11 +98,10 @@ failed
 第一阶段使用文件系统：
 
 ```text
-backend/.data/
+backend/.data/          # 运行时创建，禁止提交
   documents/
   sessions/
   tasks/
-  artifacts/
 ```
 
 每个 session 保存：
@@ -116,3 +125,11 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
 3. 规则报告只来自 `paper-formater`。
 4. 后端错误能在任务状态中被查询。
 5. 不启用 AI 时，AI primary 规则不会被伪造为通过。
+
+当前受限环境未安装 FastAPI 依赖，语法验证使用 AST parse；安装依赖后可启动：
+
+```bash
+cd web/backend
+python3 -m pip install -e .
+python3 -m uvicorn app.main:app --reload
+```

@@ -1,0 +1,16 @@
+[project]
+name = "paper-web-backend"
+version = "0.1.0"
+description = "FastAPI orchestration layer for paper-formater."
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "python-multipart>=0.0.9",
+  "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+dev = []
+
+[tool.uvicorn]
+factory = false
