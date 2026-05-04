@@ -517,6 +517,36 @@ def plan_user_mark_patch_promotion(session_id: str, payload: dict[str, Any] | No
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/user-marks/build-merge-package")
+def build_user_mark_patch_merge_package(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    replay_meta = session.get("user_mark_draft_replay") or {}
+    preview_meta = session.get("user_mark_patch_preview") or {}
+    package_meta = session.get("user_mark_review_package") or {}
+    promotion_meta = session.get("user_mark_promotion_plan") or {}
+    result = service.build_user_mark_patch_merge_package(
+        results_dir=Path(session["artifacts_dir"]),
+        drafts_dir=Path(payload["drafts_dir"]) if payload.get("drafts_dir") else None,
+        replay_path=Path(payload.get("replay_path") or replay_meta["replay_path"])
+        if payload.get("replay_path") or replay_meta.get("replay_path")
+        else None,
+        preview_path=Path(payload.get("preview_path") or preview_meta["preview_path"])
+        if payload.get("preview_path") or preview_meta.get("preview_path")
+        else None,
+        package_path=Path(payload.get("package_path") or package_meta["package_path"])
+        if payload.get("package_path") or package_meta.get("package_path")
+        else None,
+        plan_path=Path(payload.get("plan_path") or promotion_meta["plan_path"])
+        if payload.get("plan_path") or promotion_meta.get("plan_path")
+        else None,
+    )
+    session["user_mark_merge_package"] = result
+    _save_session(session)
+    task = _save_task("build_user_mark_patch_merge_package", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/{fix_id}/approval")
 def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)

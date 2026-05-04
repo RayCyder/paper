@@ -119,6 +119,17 @@ type CandidatePromotionPlanPayload = {
   skipped?: Array<CandidateSkippedItem>;
 };
 
+type CandidateMergePackagePayload = {
+  item_count?: number;
+  added_count?: number;
+  blocked_count?: number;
+  blocked_by_plan_count?: number;
+  skipped_count?: number;
+  status_counts?: Record<string, unknown>;
+  kind_counts?: Record<string, unknown>;
+  issue_counts?: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -144,6 +155,7 @@ function App() {
   const [candidatePatchPreview, setCandidatePatchPreview] = useState<CandidatePatchPreviewPayload | null>(null);
   const [candidateReviewPackage, setCandidateReviewPackage] = useState<CandidateReviewPackagePayload | null>(null);
   const [candidatePromotionPlan, setCandidatePromotionPlan] = useState<CandidatePromotionPlanPayload | null>(null);
+  const [candidateMergePackage, setCandidateMergePackage] = useState<CandidateMergePackagePayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -370,6 +382,16 @@ function App() {
     if (planned?.result.summary) setCandidatePromotionPlan(planned.result.summary);
   }
 
+  async function buildUserMarkMergePackage() {
+    if (!session) return;
+    const built = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidateMergePackagePayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/build-merge-package`
+      )
+    );
+    if (built?.result.summary) setCandidateMergePackage(built.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -439,6 +461,7 @@ function App() {
             patchPreview={candidatePatchPreview}
             reviewPackage={candidateReviewPackage}
             promotionPlan={candidatePromotionPlan}
+            mergePackage={candidateMergePackage}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
@@ -448,6 +471,7 @@ function App() {
             onPreviewPatches={previewUserMarkPatches}
             onExportReviewPackage={exportUserMarkReviewPackage}
             onPlanPromotion={planUserMarkPromotion}
+            onBuildMergePackage={buildUserMarkMergePackage}
           />
         )}
         {stage === "generate" && (
@@ -465,6 +489,7 @@ function UserMarksPanel({
   patchPreview,
   reviewPackage,
   promotionPlan,
+  mergePackage,
   canCreate,
   onCreate,
   onReload,
@@ -473,7 +498,8 @@ function UserMarksPanel({
   onReplayDrafts,
   onPreviewPatches,
   onExportReviewPackage,
-  onPlanPromotion
+  onPlanPromotion,
+  onBuildMergePackage
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
@@ -481,6 +507,7 @@ function UserMarksPanel({
   patchPreview: CandidatePatchPreviewPayload | null;
   reviewPackage: CandidateReviewPackagePayload | null;
   promotionPlan: CandidatePromotionPlanPayload | null;
+  mergePackage: CandidateMergePackagePayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
@@ -490,6 +517,7 @@ function UserMarksPanel({
   onPreviewPatches: () => void;
   onExportReviewPackage: () => void;
   onPlanPromotion: () => void;
+  onBuildMergePackage: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -513,6 +541,7 @@ function UserMarksPanel({
           <button type="button" onClick={onPreviewPatches} disabled={!canCreate || !draftReplay}>patch 预览</button>
           <button type="button" onClick={onExportReviewPackage} disabled={!canCreate || !patchPreview}>导出审阅包</button>
           <button type="button" onClick={onPlanPromotion} disabled={!canCreate || !reviewPackage}>晋级计划</button>
+          <button type="button" onClick={onBuildMergePackage} disabled={!canCreate || !promotionPlan}>合并包</button>
         </div>
       </div>
       <div className="metrics">
@@ -535,12 +564,16 @@ function UserMarksPanel({
         <Metric label="审阅退修" value={reviewPackage?.needs_revision_count} />
         <Metric label="晋级可合并" value={promotionPlan?.ready_for_manual_merge_count} />
         <Metric label="晋级阻断" value={promotionPlan?.blocked_count} />
+        <Metric label="合并加入" value={mergePackage?.added_count} />
+        <Metric label="合并阻断" value={mergePackage?.blocked_count} />
+        <Metric label="计划阻断" value={mergePackage?.blocked_by_plan_count} />
       </div>
       <SkippedIssuesList
         title="patch 跳过详情"
         items={patchPreview?.skipped ?? reviewPackage?.skipped ?? promotionPlan?.skipped ?? []}
       />
       <PromotionPlanSummary plan={promotionPlan} />
+      <MergePackageSummary mergePackage={mergePackage} />
       <form
         className="markForm"
         onSubmit={(event) => {
@@ -675,6 +708,28 @@ function PromotionPlanSummary({ plan }: { plan: CandidatePromotionPlanPayload | 
         <Metric label="skipped" value={plan.skipped_count} />
       </div>
       <JsonPreview value={{ status_counts: plan.status_counts, blocker_counts: plan.blocker_counts }} />
+    </section>
+  );
+}
+
+function MergePackageSummary({ mergePackage }: { mergePackage: CandidateMergePackagePayload | null }) {
+  if (!mergePackage) return null;
+  return (
+    <section className="candidateList">
+      <h3>合并包</h3>
+      <div className="metrics compactMetrics">
+        <Metric label="处理项" value={mergePackage.item_count} />
+        <Metric label="写入 next" value={mergePackage.added_count} />
+        <Metric label="合并阻断" value={mergePackage.blocked_count} />
+        <Metric label="计划阻断" value={mergePackage.blocked_by_plan_count} />
+      </div>
+      <JsonPreview
+        value={{
+          status_counts: mergePackage.status_counts,
+          kind_counts: mergePackage.kind_counts,
+          issue_counts: mergePackage.issue_counts
+        }}
+      />
     </section>
   );
 }
