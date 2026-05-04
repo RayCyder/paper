@@ -316,3 +316,29 @@ PY
 ```
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+## 候选 patch 预览视图
+
+标记页新增“patch 预览”动作：
+
+1. 用户先审核候选、导出草案库并完成样本回放。
+2. 点击“patch 预览”调用 `POST /api/sessions/{session_id}/user-marks/preview-patches`。
+3. 页面展示规则 patch、修复 patch 和跳过 patch 数量。
+4. 具体 patch 定义仍由 `paper-formater` 负责；前端不解释规则候选语义，也不提供正式合并按钮。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['package.json','tsconfig.json']:
+    json.loads(Path(path).read_text())
+source = Path('src/main.tsx').read_text()
+for needle in ['/user-marks/preview-patches', 'previewUserMarkPatches', 'patch 预览', 'CandidatePatchPreviewPayload', '规则 patch', '修复 patch', '跳过 patch']:
+    assert needle in source, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。

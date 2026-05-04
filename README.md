@@ -150,3 +150,20 @@ POST /api/sessions/{session_id}/user-marks/replay-drafts
 4. 回放不会修改正式规则库或修复库；`ready_for_patch` 只代表可以生成待审 patch 预览。
 
 当前验证：后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
+
+## 候选 patch 预览
+
+样本回放输出 `ready_for_patch` 后，Web 现在可以触发只读 patch 预览：
+
+```text
+POST /api/sessions/{session_id}/user-marks/preview-patches
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.preview_user_mark_candidate_patches`。
+2. 预览只读取候选草案和回放报告，输出规则 patch、修复 patch 和 skipped 摘要。
+3. 预览不会修改 `paper-formater/docs/format-rule-definition.json` 或 `paper-formater/docs/fix-rule-definition.json`。
+4. 前端标记页新增“patch 预览”按钮，并展示规则 patch、修复 patch 和跳过数量。
+
+当前验证：后端 `py_compile` 与 AST parse 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。

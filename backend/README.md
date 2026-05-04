@@ -316,3 +316,27 @@ PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-candidate-replay python3 -m py_comp
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 候选 patch 预览接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/user-marks/preview-patches
+```
+
+该接口读取当前 session 的候选草案与回放结果，调用 `PaperFormatterService.preview_user_mark_candidate_patches`，并把摘要保存到 session 的 `user_mark_patch_preview`。路由层不生成正式 patch、不修改 `paper-formater/docs`，也不解释规则候选语义。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-candidate-patch-final python3 -m py_compile app/main.py app/__init__.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('app/main.py').read_text())
+print('backend_ast_ok')
+PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
