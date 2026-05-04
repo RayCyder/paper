@@ -66,6 +66,7 @@ POST /api/sessions/{session_id}/rules/run
 GET  /api/sessions/{session_id}/rule-report
 POST /api/sessions/{session_id}/fixes/propose
 GET  /api/sessions/{session_id}/fixes
+POST /api/sessions/{session_id}/ai/evidence-audit
 POST /api/sessions/{session_id}/fixes/preview
 POST /api/sessions/{session_id}/fixes/ai-preview
 POST /api/sessions/{session_id}/fixes/{fix_id}/approval
@@ -134,12 +135,21 @@ backend/.data/          # 运行时创建，禁止提交
 6. 用户标记、规则候选和修复候选草案。
 7. 修复方案 DSL 预览摘要和对应 `fix-plan-preview.json/md`。
 8. 已审核候选导出的规则库/修复库草案摘要。
+9. AI evidence packet 审计摘要和对应 `ai-evidence-packet-audit.json/md`。
 
 ## AI 配置
 
 AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出摘要，不能看到密钥。
 
 第一阶段可先不启用 AI；遇到 `ai_primary` 规则时返回阻断状态。
+
+AI provider 启用前应先调用：
+
+```text
+POST /api/sessions/{session_id}/ai/evidence-audit
+```
+
+该接口只审计 `ai-repair-tasks.json` 和结构解析对象，不调用 provider、不修改规则库、不写入生成稿。前端应把 `overall_status`、readiness、issue、warning 和 target locator 分布展示给用户或管理员。
 
 ## 验证标准
 

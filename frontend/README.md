@@ -65,6 +65,7 @@ frontend/
 3. AI 建议必须显示 evidence、风险和需要人工确认的原因。
 4. 修复审批使用明确状态：待建议、待确认、已批准、已拒绝、已应用、跳过。
 5. 前端不直接编辑 DOCX，只提交用户决策。
+6. 真实 AI provider 启用前，前端应先展示 evidence packet 审计结果，避免在目标定位或证据不足时让用户预览 AI 建议。
 
 ## 状态模型
 
@@ -77,9 +78,10 @@ frontend/
 5. `ruleReport`
 6. `fixQueue`
 7. `fixPreview`
-8. `userMarkCandidates`
-9. `taskStatus`
-10. `generatedArtifact`
+8. `aiEvidenceAudit`
+9. `userMarkCandidates`
+10. `taskStatus`
+11. `generatedArtifact`
 
 所有持久化状态以后端为准。
 
@@ -127,6 +129,15 @@ PY
 ```
 
 结果：JSON 与入口文件静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+## AI evidence packet 审计视图
+
+修复页新增“AI 证据审计”动作：
+
+1. 点击后调用 `POST /api/sessions/{session_id}/ai/evidence-audit`。
+2. 页面展示 overall status、AI 任务数、readiness、issue、target locator 和 application lane 分布。
+3. 该动作不调用 provider，也不应用修复；它只判断 `ai-repair-tasks.json` 是否具备进入 AI 建议阶段的证据质量。
+4. 若存在 `needs_evidence`，用户应先修复规则证据、目标定位或结构确认问题，再预览 AI 建议。
 
 用户标记视图新增后补充验证：
 

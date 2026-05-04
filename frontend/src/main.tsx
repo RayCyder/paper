@@ -57,6 +57,22 @@ type RepairRerunPayload = {
   comparison?: Record<string, unknown>;
 };
 
+type AiEvidenceAuditPayload = {
+  summary?: {
+    overall_status?: string;
+    task_count?: number;
+    readiness_counts?: Record<string, unknown>;
+    issue_counts?: Record<string, unknown>;
+    warning_counts?: Record<string, unknown>;
+    target_locator_counts?: Record<string, unknown>;
+    application_lane_counts?: Record<string, unknown>;
+    structure_review_candidate_count?: number;
+    structure_risk_counts?: Record<string, unknown>;
+  };
+  audit_path?: string;
+  audit_markdown_path?: string;
+};
+
 type UserMarkCandidatesPayload = {
   candidates: {
     summary?: Record<string, unknown>;
@@ -147,6 +163,7 @@ function App() {
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
   const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
+  const [aiEvidenceAudit, setAiEvidenceAudit] = useState<AiEvidenceAuditPayload | null>(null);
   const [selectedPreviewIds, setSelectedPreviewIds] = useState<string[]>([]);
   const [repairRerun, setRepairRerun] = useState<RepairRerunPayload | null>(null);
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
@@ -266,6 +283,17 @@ function App() {
       setFixPreview(preview);
       setSelectedPreviewIds([]);
       setRepairRerun(null);
+    }
+  }
+
+  async function auditAiEvidence() {
+    if (!session) return;
+    const audit = await run(() =>
+      apiPost<ApiResult<AiEvidenceAuditPayload>>(`/api/sessions/${session.session_id}/ai/evidence-audit`)
+    );
+    if (audit) {
+      setAiEvidenceAudit(audit.result);
+      setStage("fixes");
     }
   }
 
@@ -437,10 +465,12 @@ function App() {
           <FixesPanel
             queue={fixQueue}
             preview={fixPreview}
+            aiEvidenceAudit={aiEvidenceAudit}
             selectedPreviewIds={selectedPreviewIds}
             repairRerun={repairRerun}
             onPreview={previewFixes}
             onAiPreview={previewAiFixes}
+            onAuditAiEvidence={auditAiEvidence}
             onApplyPreview={applyPreviewFixes}
             onTogglePreview={(previewId) => {
               setSelectedPreviewIds((current) =>
@@ -835,10 +865,12 @@ function RulesPanel({
 function FixesPanel({
   queue,
   preview,
+  aiEvidenceAudit,
   selectedPreviewIds,
   repairRerun,
   onPreview,
   onAiPreview,
+  onAuditAiEvidence,
   onApplyPreview,
   onTogglePreview,
   onGenerate,
@@ -846,16 +878,19 @@ function FixesPanel({
 }: {
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
+  aiEvidenceAudit: AiEvidenceAuditPayload | null;
   selectedPreviewIds: string[];
   repairRerun: RepairRerunPayload | null;
   onPreview: () => void;
   onAiPreview: () => void;
+  onAuditAiEvidence: () => void;
   onApplyPreview: () => void;
   onTogglePreview: (previewId: string) => void;
   onGenerate: () => void;
   canGenerate: boolean;
 }) {
   const summary = preview?.result?.summary ?? {};
+  const auditSummary = aiEvidenceAudit?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
   const selectedCount = selectedPreviewIds.length;
   return (
@@ -864,6 +899,7 @@ function FixesPanel({
         <h2>修复审批</h2>
         <div className="actions">
           <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
+          <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
           <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
           <button type="button" onClick={onApplyPreview} disabled={selectedCount === 0}>
             应用并复跑
@@ -876,11 +912,21 @@ function FixesPanel({
         <Metric label="待 AI" value={queue?.queue.pending_ai_suggestion_count} />
         <Metric label="待确认" value={queue?.queue.pending_human_approval_count} />
         <Metric label="已批准" value={queue?.queue.approved_count} />
+        <Metric label="AI 审计" value={auditSummary.overall_status} />
+        <Metric label="AI 任务" value={auditSummary.task_count} />
         <Metric label="DSL 预览" value={summary.preview_count} />
         <Metric label="定义有效" value={summary.definition_valid} />
         <Metric label="已选择" value={selectedCount} />
         <Metric label="复跑状态" value={repairRerun?.comparison?.status} />
       </div>
+      {aiEvidenceAudit && (
+        <div className="split">
+          <SummaryCard title="证据 readiness" value={auditSummary.readiness_counts} />
+          <SummaryCard title="证据问题" value={auditSummary.issue_counts} />
+          <SummaryCard title="目标定位" value={auditSummary.target_locator_counts} />
+          <SummaryCard title="应用车道" value={auditSummary.application_lane_counts} />
+        </div>
+      )}
       <div className="table">
         {(queue?.queue.items ?? []).slice(0, 20).map((item) => (
           <div className="row" key={String(item.task_id)}>

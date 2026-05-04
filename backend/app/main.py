@@ -268,6 +268,28 @@ def get_fixes(session_id: str) -> dict[str, Any]:
     return {"session": session, "queue": _read_json(queue_path)}
 
 
+@app.post("/api/sessions/{session_id}/ai/evidence-audit")
+def audit_ai_evidence_packets(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    tasks_meta = session.get("fix_tasks") or {}
+    result = service.audit_ai_evidence_packets(
+        results_dir=Path(session["artifacts_dir"]),
+        tasks_path=Path(payload.get("tasks_path") or tasks_meta["tasks_path"])
+        if payload.get("tasks_path") or tasks_meta.get("tasks_path")
+        else None,
+    )
+    session["status"] = result["status"]
+    session["ai_evidence_audit"] = {
+        "audit_path": result["audit_path"],
+        "audit_markdown_path": result["audit_markdown_path"],
+        "summary": result["summary"],
+    }
+    _save_session(session)
+    task = _save_task("audit_ai_evidence_packets", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/preview")
 def preview_fixes(session_id: str) -> dict[str, Any]:
     session = _get_session(session_id)

@@ -44,6 +44,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 6. 用户主动标记问题，生成规则候选和修复候选草案。
 7. React + Vite 前端工作台骨架，覆盖上传、结构、规则、修复、标记和生成六个视图。
 8. AI 修复建议可转换为同形 preview 项，进入逐项勾选、应用、生成、验收和复跑闭环。
+9. AI evidence packet 审计可在 Web 修复页触发，作为真实 provider 启用前的证据质量门禁。
 
 尚未落地：
 
@@ -119,6 +120,14 @@ POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun
 前端修复页已改为逐项勾选，显示 before/after，并在应用后展示应用、生成、验收、复跑四段摘要。规则比较仍在 `paper-formater` 内执行，Web 不解释格式规则。
 
 ## AI 建议 preview 流
+
+前置审计接口：
+
+```text
+POST /api/sessions/{session_id}/ai/evidence-audit
+```
+
+该接口只检查 AI 任务包的 evidence、目标定位、结构复核候选和模板填充应用车道，不调用 provider。前端修复页展示审计摘要后，再让用户决定是否继续预览 AI 建议。
 
 新增接口：
 
