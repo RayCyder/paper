@@ -82,11 +82,21 @@ type CandidateDraftReplayPayload = {
   kind_counts?: Record<string, unknown>;
 };
 
+type CandidateSkippedItem = {
+  kind?: string;
+  id?: string;
+  candidate_id?: string;
+  status?: string;
+  issues?: Array<string>;
+  warnings?: Array<string>;
+};
+
 type CandidatePatchPreviewPayload = {
   rule_patch_count?: number;
   fix_patch_count?: number;
   skipped_count?: number;
   replay_status_counts?: Record<string, unknown>;
+  skipped?: Array<CandidateSkippedItem>;
 };
 
 type CandidateReviewPackagePayload = {
@@ -96,6 +106,17 @@ type CandidateReviewPackagePayload = {
   blocked_count?: number;
   needs_revision_count?: number;
   replay_status_counts?: Record<string, unknown>;
+  skipped?: Array<CandidateSkippedItem>;
+};
+
+type CandidatePromotionPlanPayload = {
+  item_count?: number;
+  ready_for_manual_merge_count?: number;
+  blocked_count?: number;
+  skipped_count?: number;
+  status_counts?: Record<string, unknown>;
+  blocker_counts?: Record<string, unknown>;
+  skipped?: Array<CandidateSkippedItem>;
 };
 
 const stages: Array<{ id: Stage; label: string }> = [
@@ -122,6 +143,7 @@ function App() {
   const [candidateDraftReplay, setCandidateDraftReplay] = useState<CandidateDraftReplayPayload | null>(null);
   const [candidatePatchPreview, setCandidatePatchPreview] = useState<CandidatePatchPreviewPayload | null>(null);
   const [candidateReviewPackage, setCandidateReviewPackage] = useState<CandidateReviewPackagePayload | null>(null);
+  const [candidatePromotionPlan, setCandidatePromotionPlan] = useState<CandidatePromotionPlanPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -338,6 +360,16 @@ function App() {
     if (exported?.result.summary) setCandidateReviewPackage(exported.result.summary);
   }
 
+  async function planUserMarkPromotion() {
+    if (!session) return;
+    const planned = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidatePromotionPlanPayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/plan-promotion`
+      )
+    );
+    if (planned?.result.summary) setCandidatePromotionPlan(planned.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -406,6 +438,7 @@ function App() {
             draftReplay={candidateDraftReplay}
             patchPreview={candidatePatchPreview}
             reviewPackage={candidateReviewPackage}
+            promotionPlan={candidatePromotionPlan}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
@@ -414,6 +447,7 @@ function App() {
             onReplayDrafts={replayUserMarkDrafts}
             onPreviewPatches={previewUserMarkPatches}
             onExportReviewPackage={exportUserMarkReviewPackage}
+            onPlanPromotion={planUserMarkPromotion}
           />
         )}
         {stage === "generate" && (
@@ -430,6 +464,7 @@ function UserMarksPanel({
   draftReplay,
   patchPreview,
   reviewPackage,
+  promotionPlan,
   canCreate,
   onCreate,
   onReload,
@@ -437,13 +472,15 @@ function UserMarksPanel({
   onExportDrafts,
   onReplayDrafts,
   onPreviewPatches,
-  onExportReviewPackage
+  onExportReviewPackage,
+  onPlanPromotion
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
   draftReplay: CandidateDraftReplayPayload | null;
   patchPreview: CandidatePatchPreviewPayload | null;
   reviewPackage: CandidateReviewPackagePayload | null;
+  promotionPlan: CandidatePromotionPlanPayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
@@ -452,6 +489,7 @@ function UserMarksPanel({
   onReplayDrafts: () => void;
   onPreviewPatches: () => void;
   onExportReviewPackage: () => void;
+  onPlanPromotion: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -474,6 +512,7 @@ function UserMarksPanel({
           <button type="button" onClick={onReplayDrafts} disabled={!canCreate || !draftExport}>样本回放</button>
           <button type="button" onClick={onPreviewPatches} disabled={!canCreate || !draftReplay}>patch 预览</button>
           <button type="button" onClick={onExportReviewPackage} disabled={!canCreate || !patchPreview}>导出审阅包</button>
+          <button type="button" onClick={onPlanPromotion} disabled={!canCreate || !reviewPackage}>晋级计划</button>
         </div>
       </div>
       <div className="metrics">
@@ -494,7 +533,14 @@ function UserMarksPanel({
         <Metric label="审阅修复" value={reviewPackage?.fix_patch_count} />
         <Metric label="审阅阻断" value={reviewPackage?.blocked_count} />
         <Metric label="审阅退修" value={reviewPackage?.needs_revision_count} />
+        <Metric label="晋级可合并" value={promotionPlan?.ready_for_manual_merge_count} />
+        <Metric label="晋级阻断" value={promotionPlan?.blocked_count} />
       </div>
+      <SkippedIssuesList
+        title="patch 跳过详情"
+        items={patchPreview?.skipped ?? reviewPackage?.skipped ?? promotionPlan?.skipped ?? []}
+      />
+      <PromotionPlanSummary plan={promotionPlan} />
       <form
         className="markForm"
         onSubmit={(event) => {
@@ -590,6 +636,45 @@ function CandidateList({
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+function SkippedIssuesList({ title, items }: { title: string; items: Array<CandidateSkippedItem> }) {
+  if (!items.length) return null;
+  return (
+    <section className="candidateList">
+      <h3>{title}</h3>
+      <div className="table">
+        {items.slice(0, 12).map((item) => {
+          const reasons = [...(item.issues ?? []), ...(item.warnings ?? [])].join("；");
+          return (
+            <div className="row issueRow" key={`${item.kind}-${item.id}-${item.candidate_id}`}>
+              <span>{item.status ?? ""}</span>
+              <span>{item.kind ?? ""}</span>
+              <span>{item.id ?? ""}</span>
+              <span>{item.candidate_id ?? ""}</span>
+              <span>{reasons}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function PromotionPlanSummary({ plan }: { plan: CandidatePromotionPlanPayload | null }) {
+  if (!plan) return null;
+  return (
+    <section className="candidateList">
+      <h3>晋级计划</h3>
+      <div className="metrics compactMetrics">
+        <Metric label="patch 项" value={plan.item_count} />
+        <Metric label="可人工合并" value={plan.ready_for_manual_merge_count} />
+        <Metric label="阻断" value={plan.blocked_count} />
+        <Metric label="skipped" value={plan.skipped_count} />
+      </div>
+      <JsonPreview value={{ status_counts: plan.status_counts, blocker_counts: plan.blocker_counts }} />
     </section>
   );
 }
