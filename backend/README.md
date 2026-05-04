@@ -67,6 +67,9 @@ POST /api/sessions/{session_id}/fixes/propose
 GET  /api/sessions/{session_id}/fixes
 POST /api/sessions/{session_id}/fixes/{fix_id}/approval
 POST /api/sessions/{session_id}/fixes/apply-approved
+POST /api/sessions/{session_id}/user-marks
+GET  /api/sessions/{session_id}/user-marks
+POST /api/sessions/{session_id}/user-marks/{candidate_type}/{candidate_id}/review
 POST /api/sessions/{session_id}/generate
 POST /api/sessions/{session_id}/validate
 GET  /api/sessions/{session_id}/download
@@ -119,6 +122,7 @@ backend/.data/          # 运行时创建，禁止提交
 3. 用户结构确认记录。
 4. 规则检查报告。
 5. 任务日志和错误。
+6. 用户标记、规则候选和修复候选草案。
 
 ## AI 配置
 
@@ -155,3 +159,17 @@ PY
 ```
 
 结果：语法验证通过；当前 Python 环境缺少 `fastapi`，未运行 `TestClient` 或 `uvicorn` smoke test。
+
+用户标记接口新增后补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-user-marks python3 -m py_compile backend/app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('backend/app/main.py').read_text())
+print('backend syntax ok')
+PY
+```
+
+结果：后端语法验证通过；候选生成逻辑由 `paper-formater.PaperFormatterService` 覆盖，路由层只做参数校验、session 摘要保存和任务记录。

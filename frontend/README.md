@@ -49,6 +49,15 @@ frontend/
 2. 生成结果页：展示生成状态、验收结果、规则复跑结果、预览和下载。
 3. 问题标记页：用户可标记文本块或规则项，提交“转规则/转修复方案”分析。
 
+当前工作台已覆盖：
+
+1. 上传。
+2. 结构。
+3. 规则。
+4. 修复。
+5. 标记。
+6. 生成。
+
 ## 交互原则
 
 1. 所有证据都应能回到结构块或规则项。
@@ -67,8 +76,9 @@ frontend/
 4. `structureDecisions`
 5. `ruleReport`
 6. `fixQueue`
-7. `taskStatus`
-8. `generatedArtifact`
+7. `userMarkCandidates`
+8. `taskStatus`
+9. `generatedArtifact`
 
 所有持久化状态以后端为准。
 
@@ -83,7 +93,9 @@ frontend/
 7. `RuleFailureDetail`
 8. `FixProposalList`
 9. `FixDiffViewer`
-10. `GeneratedPreview`
+10. `UserMarkForm`
+11. `CandidateList`
+12. `GeneratedPreview`
 
 ## API 客户端
 
@@ -114,6 +126,25 @@ PY
 ```
 
 结果：JSON 与入口文件静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+用户标记视图新增后补充验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['frontend/package.json','frontend/tsconfig.json']:
+    json.loads(Path(path).read_text())
+for path in ['frontend/src/main.tsx','frontend/src/api/client.ts','frontend/vite.config.ts','frontend/src/styles.css','frontend/index.html']:
+    text = Path(path).read_text()
+    assert text.strip(), path
+assert 'user-marks' in Path('frontend/src/main.tsx').read_text()
+assert '主动标记' in Path('frontend/src/main.tsx').read_text()
+print('frontend static ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
 本地启动：
 
