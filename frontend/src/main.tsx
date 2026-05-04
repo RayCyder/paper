@@ -89,6 +89,15 @@ type CandidatePatchPreviewPayload = {
   replay_status_counts?: Record<string, unknown>;
 };
 
+type CandidateReviewPackagePayload = {
+  rule_patch_count?: number;
+  fix_patch_count?: number;
+  skipped_count?: number;
+  blocked_count?: number;
+  needs_revision_count?: number;
+  replay_status_counts?: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -112,6 +121,7 @@ function App() {
   const [candidateDraftExport, setCandidateDraftExport] = useState<CandidateDraftExportPayload | null>(null);
   const [candidateDraftReplay, setCandidateDraftReplay] = useState<CandidateDraftReplayPayload | null>(null);
   const [candidatePatchPreview, setCandidatePatchPreview] = useState<CandidatePatchPreviewPayload | null>(null);
+  const [candidateReviewPackage, setCandidateReviewPackage] = useState<CandidateReviewPackagePayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -318,6 +328,16 @@ function App() {
     if (preview?.result.summary) setCandidatePatchPreview(preview.result.summary);
   }
 
+  async function exportUserMarkReviewPackage() {
+    if (!session) return;
+    const exported = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidateReviewPackagePayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/export-review-package`
+      )
+    );
+    if (exported?.result.summary) setCandidateReviewPackage(exported.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -385,6 +405,7 @@ function App() {
             draftExport={candidateDraftExport}
             draftReplay={candidateDraftReplay}
             patchPreview={candidatePatchPreview}
+            reviewPackage={candidateReviewPackage}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
@@ -392,6 +413,7 @@ function App() {
             onExportDrafts={exportUserMarkDrafts}
             onReplayDrafts={replayUserMarkDrafts}
             onPreviewPatches={previewUserMarkPatches}
+            onExportReviewPackage={exportUserMarkReviewPackage}
           />
         )}
         {stage === "generate" && (
@@ -407,18 +429,21 @@ function UserMarksPanel({
   draftExport,
   draftReplay,
   patchPreview,
+  reviewPackage,
   canCreate,
   onCreate,
   onReload,
   onReview,
   onExportDrafts,
   onReplayDrafts,
-  onPreviewPatches
+  onPreviewPatches,
+  onExportReviewPackage
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
   draftReplay: CandidateDraftReplayPayload | null;
   patchPreview: CandidatePatchPreviewPayload | null;
+  reviewPackage: CandidateReviewPackagePayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
@@ -426,6 +451,7 @@ function UserMarksPanel({
   onExportDrafts: () => void;
   onReplayDrafts: () => void;
   onPreviewPatches: () => void;
+  onExportReviewPackage: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -447,6 +473,7 @@ function UserMarksPanel({
           <button type="button" onClick={onExportDrafts} disabled={!canCreate}>导出草案库</button>
           <button type="button" onClick={onReplayDrafts} disabled={!canCreate || !draftExport}>样本回放</button>
           <button type="button" onClick={onPreviewPatches} disabled={!canCreate || !draftReplay}>patch 预览</button>
+          <button type="button" onClick={onExportReviewPackage} disabled={!canCreate || !patchPreview}>导出审阅包</button>
         </div>
       </div>
       <div className="metrics">
@@ -463,6 +490,10 @@ function UserMarksPanel({
         <Metric label="规则 patch" value={patchPreview?.rule_patch_count} />
         <Metric label="修复 patch" value={patchPreview?.fix_patch_count} />
         <Metric label="跳过 patch" value={patchPreview?.skipped_count} />
+        <Metric label="审阅规则" value={reviewPackage?.rule_patch_count} />
+        <Metric label="审阅修复" value={reviewPackage?.fix_patch_count} />
+        <Metric label="审阅阻断" value={reviewPackage?.blocked_count} />
+        <Metric label="审阅退修" value={reviewPackage?.needs_revision_count} />
       </div>
       <form
         className="markForm"

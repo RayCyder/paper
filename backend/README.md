@@ -340,3 +340,30 @@ PY
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 候选 patch 审阅包接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/user-marks/export-review-package
+```
+
+该接口读取当前 session 的草案回放和 patch 预览结果，调用 `PaperFormatterService.export_user_mark_patch_review_package`，并把审阅包摘要保存到 session 的 `user_mark_review_package`。路由层不解释 patch 内容、不执行正式合并，也不修改 `paper-formater/docs`。
+
+审阅包产物由 `paper-formater` 写入：
+
+1. `candidate-drafts/review-package/review-package.json`
+2. `candidate-drafts/review-package/review-package.md`
+3. `candidate-drafts/review-package/rule-patches.json`
+4. `candidate-drafts/review-package/fix-patches.json`
+5. `candidate-drafts/review-package/replay-results.json`
+6. `candidate-drafts/review-package/suggested-commit-message.txt`
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-review-package python3 -m py_compile app/main.py app/__init__.py
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。

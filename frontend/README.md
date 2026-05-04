@@ -342,3 +342,29 @@ PY
 ```
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+## 候选 patch 审阅包视图
+
+标记页新增“导出审阅包”动作：
+
+1. 用户先审核候选、导出草案库、完成样本回放并生成 patch 预览。
+2. 点击“导出审阅包”调用 `POST /api/sessions/{session_id}/user-marks/export-review-package`。
+3. 页面展示审阅规则、审阅修复、审阅阻断和审阅退修数量。
+4. 审阅包内容仍由 `paper-formater` 负责；前端不解释 patch 语义，也不提供正式合并按钮。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+for path in ['package.json','tsconfig.json']:
+    json.loads(Path(path).read_text())
+source = Path('src/main.tsx').read_text()
+for needle in ['/user-marks/export-review-package', 'exportUserMarkReviewPackage', '导出审阅包', 'CandidateReviewPackagePayload', '审阅规则', '审阅修复', '审阅阻断', '审阅退修']:
+    assert needle in source, needle
+print('frontend_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。

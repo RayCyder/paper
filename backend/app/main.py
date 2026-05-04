@@ -469,6 +469,28 @@ def preview_user_mark_candidate_patches(session_id: str, payload: dict[str, Any]
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/user-marks/export-review-package")
+def export_user_mark_patch_review_package(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    replay_meta = session.get("user_mark_draft_replay") or {}
+    preview_meta = session.get("user_mark_patch_preview") or {}
+    result = service.export_user_mark_patch_review_package(
+        results_dir=Path(session["artifacts_dir"]),
+        drafts_dir=Path(payload["drafts_dir"]) if payload.get("drafts_dir") else None,
+        replay_path=Path(payload.get("replay_path") or replay_meta["replay_path"])
+        if payload.get("replay_path") or replay_meta.get("replay_path")
+        else None,
+        preview_path=Path(payload.get("preview_path") or preview_meta["preview_path"])
+        if payload.get("preview_path") or preview_meta.get("preview_path")
+        else None,
+    )
+    session["user_mark_review_package"] = result
+    _save_session(session)
+    task = _save_task("export_user_mark_patch_review_package", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/{fix_id}/approval")
 def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)

@@ -167,3 +167,21 @@ POST /api/sessions/{session_id}/user-marks/preview-patches
 4. 前端标记页新增“patch 预览”按钮，并展示规则 patch、修复 patch 和跳过数量。
 
 当前验证：后端 `py_compile` 与 AST parse 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
+
+## 候选 patch 审阅包
+
+patch 预览后，Web 现在可以导出人工审阅包：
+
+```text
+POST /api/sessions/{session_id}/user-marks/export-review-package
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.export_user_mark_patch_review_package`。
+2. 审阅包写入当前 session artifact 的 `candidate-drafts/review-package/`。
+3. 审阅包包含规则 patch、修复 patch、回放结果、skipped 详情、coverage 摘要和建议提交说明。
+4. 前端标记页新增“导出审阅包”按钮，并展示审阅规则、审阅修复、审阅阻断和审阅退修数量。
+5. 审阅包仍是只读产物，不合并正式规则库、不修改 DOCX。
+
+当前验证：后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
