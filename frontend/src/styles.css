@@ -238,6 +238,11 @@ button:disabled,
   overflow: hidden;
 }
 
+.compactTable {
+  max-height: 440px;
+  overflow: auto;
+}
+
 .row {
   display: grid;
   grid-template-columns: minmax(120px, 180px) minmax(200px, 1fr) minmax(80px, 140px);
@@ -351,6 +356,44 @@ button:disabled,
   letter-spacing: 0;
 }
 
+.ruleDrilldown {
+  align-items: start;
+}
+
+.ruleButton {
+  display: grid;
+  grid-template-columns: minmax(90px, 120px) minmax(0, 1fr) minmax(130px, 180px);
+  gap: 10px;
+  width: 100%;
+  min-height: auto;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid #e7edf2;
+  border-radius: 0;
+  color: #1f2933;
+  text-align: left;
+}
+
+.ruleButton:last-child {
+  border-bottom: 0;
+}
+
+.ruleButton:hover,
+.ruleButton.active {
+  background: #edf5fb;
+}
+
+.ruleButton strong,
+.ruleButton span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.ruleButton strong {
+  font-weight: 650;
+}
+
 @media (max-width: 760px) {
   .topbar,
   .panelHeader {
@@ -380,6 +423,10 @@ button:disabled,
   }
 
   .previewRow {
+    grid-template-columns: 1fr;
+  }
+
+  .ruleButton {
     grid-template-columns: 1fr;
   }
 }

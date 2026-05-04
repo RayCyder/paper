@@ -71,6 +71,25 @@ type AiEvidenceAuditPayload = {
   };
   audit_path?: string;
   audit_markdown_path?: string;
+  report?: Record<string, unknown>;
+};
+
+type AiRuleReadinessItem = {
+  rule_id?: string;
+  node_id?: string;
+  category?: string;
+  level?: string;
+  check_method_type?: string;
+  engine?: string;
+  ai_usage?: string;
+  fallback?: string;
+  readiness?: string;
+  issues?: Array<string>;
+  warnings?: Array<string>;
+  requires_human_approval?: boolean;
+  auto_apply_fix?: boolean;
+  ai_contract?: Record<string, unknown>;
+  fix_policy?: Record<string, unknown>;
 };
 
 type AiRuleReadinessPayload = {
@@ -83,6 +102,7 @@ type AiRuleReadinessPayload = {
     issue_counts?: Record<string, unknown>;
     warning_counts?: Record<string, unknown>;
   };
+  rules?: Array<AiRuleReadinessItem>;
   audit_path?: string;
   audit_markdown_path?: string;
 };
@@ -482,12 +502,13 @@ function App() {
           />
         )}
         {stage === "rules" && (
-          <RulesPanel
-            report={ruleReport}
-            aiRuleReadiness={aiRuleReadiness}
-            onRun={runRules}
-            onAuditAiRuleReadiness={auditAiRuleReadiness}
-            onFixes={proposeFixes}
+            <RulesPanel
+              report={ruleReport}
+              aiRuleReadiness={aiRuleReadiness}
+              aiEvidenceAudit={aiEvidenceAudit}
+              onRun={runRules}
+              onAuditAiRuleReadiness={auditAiRuleReadiness}
+              onFixes={proposeFixes}
             canRun={canUseSession}
           />
         )}
@@ -863,6 +884,7 @@ function StructurePanel({
 function RulesPanel({
   report,
   aiRuleReadiness,
+  aiEvidenceAudit,
   onRun,
   onAuditAiRuleReadiness,
   onFixes,
@@ -870,13 +892,23 @@ function RulesPanel({
 }: {
   report: RuleReportPayload | null;
   aiRuleReadiness: AiRuleReadinessPayload | null;
+  aiEvidenceAudit: AiEvidenceAuditPayload | null;
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onFixes: () => void;
   canRun: boolean;
 }) {
+  const [selectedRuleId, setSelectedRuleId] = useState("");
   const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
   const readinessSummary = aiRuleReadiness?.summary ?? {};
+  const ruleRows = useMemo(() => extractRuleRows(report), [report]);
+  const readinessByRuleId = useMemo(() => {
+    return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));
+  }, [aiRuleReadiness]);
+  const selectedRule = selectedRuleId
+    ? readinessByRuleId.get(selectedRuleId) ?? null
+    : null;
+  const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   return (
     <div className="panel">
       <div className="panelHeader">
@@ -910,6 +942,69 @@ function RulesPanel({
               audit_path: aiRuleReadiness.audit_path
             }}
           />
+        </div>
+      )}
+      {ruleRows.length > 0 && (
+        <div className="split ruleDrilldown">
+          <section className="summaryCard">
+            <h3>失败与阻断规则</h3>
+            <div className="table compactTable">
+              {ruleRows.slice(0, 30).map((item) => {
+                const ruleId = String(item.rule_id ?? "");
+                const readiness = readinessByRuleId.get(ruleId);
+                return (
+                  <button
+                    className={selectedRuleId === ruleId ? "ruleButton active" : "ruleButton"}
+                    key={`${String(item.student ?? "")}-${ruleId}-${String(item.status ?? "")}`}
+                    type="button"
+                    onClick={() => setSelectedRuleId(ruleId)}
+                  >
+                    <span>{String(item.status ?? "")}</span>
+                    <strong>{ruleId}</strong>
+                    <span>{String(readiness?.readiness ?? "未审计")}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="summaryCard">
+            <h3>规则详情</h3>
+            <JsonPreview
+              value={
+                selectedRule
+                  ? {
+                      rule_id: selectedRule.rule_id,
+                      node_id: selectedRule.node_id,
+                      category: selectedRule.category,
+                      level: selectedRule.level,
+                      check_method_type: selectedRule.check_method_type,
+                      execution_policy: {
+                        engine: selectedRule.engine,
+                        ai_usage: selectedRule.ai_usage,
+                        fallback: selectedRule.fallback,
+                        requires_human_approval: selectedRule.requires_human_approval,
+                        auto_apply_fix: selectedRule.auto_apply_fix
+                      },
+                      ai_readiness: {
+                        readiness: selectedRule.readiness,
+                        issues: selectedRule.issues,
+                        warnings: selectedRule.warnings,
+                        ai_contract: selectedRule.ai_contract
+                      },
+                      fix_policy: selectedRule.fix_policy,
+                      evidence_packet_audit: aiEvidenceAudit
+                        ? {
+                            overall_status: evidenceSummary.overall_status,
+                            readiness_counts: evidenceSummary.readiness_counts,
+                            issue_counts: evidenceSummary.issue_counts,
+                            target_locator_counts: evidenceSummary.target_locator_counts
+                          }
+                        : "未运行 AI 证据审计"
+                    }
+                  : { hint: "选择左侧失败或阻断规则查看详情" }
+              }
+            />
+          </section>
         </div>
       )}
       <JsonPreview value={report?.batch ?? {}} />
@@ -1072,6 +1167,25 @@ function blockedCount(counts: Record<string, unknown>) {
   return Object.entries(counts)
     .filter(([key]) => key.startsWith("blocked_"))
     .reduce((total, [, value]) => total + Number(value || 0), 0);
+}
+
+function extractRuleRows(report: RuleReportPayload | null) {
+  const rows: Array<Record<string, unknown>> = [];
+  for (const studentReport of report?.reports ?? []) {
+    const student = studentReport.student;
+    for (const result of (studentReport.rule_results as Array<Record<string, unknown>> | undefined) ?? []) {
+      const status = String(result.status ?? "");
+      if (status === "passed" || status.startsWith("not_applicable")) continue;
+      rows.push({
+        student,
+        rule_id: result.rule_id,
+        status: result.status,
+        category: result.category,
+        level: result.level
+      });
+    }
+  }
+  return rows;
 }
 
 createRoot(document.getElementById("root") as HTMLElement).render(
