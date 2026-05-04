@@ -356,6 +356,19 @@ button:disabled,
   letter-spacing: 0;
 }
 
+.sectionHeader {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.sectionHeader h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .ruleDrilldown {
   align-items: start;
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { apiGet, apiPost, type ApiResult } from "./api/client";
 import "./styles.css";
@@ -193,6 +193,16 @@ type CandidateMergeAcceptancePayload = {
   coverage_summary?: Record<string, unknown>;
 };
 
+type UserMarkDraft = {
+  surface: string;
+  target: Record<string, unknown>;
+  issueType: string;
+  description: string;
+  expected: string;
+  actual: string;
+  evidence: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -222,6 +232,7 @@ function App() {
   const [candidatePromotionPlan, setCandidatePromotionPlan] = useState<CandidatePromotionPlanPayload | null>(null);
   const [candidateMergePackage, setCandidateMergePackage] = useState<CandidateMergePackagePayload | null>(null);
   const [candidateMergeAcceptance, setCandidateMergeAcceptance] = useState<CandidateMergeAcceptancePayload | null>(null);
+  const [userMarkDraft, setUserMarkDraft] = useState<UserMarkDraft | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -487,6 +498,11 @@ function App() {
     if (gated?.result.summary) setCandidateMergeAcceptance(gated.result.summary);
   }
 
+  function draftRuleUserMark(draft: UserMarkDraft) {
+    setUserMarkDraft(draft);
+    setStage("marks");
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -533,7 +549,8 @@ function App() {
               onRun={runRules}
               onAuditAiRuleReadiness={auditAiRuleReadiness}
               onFixes={proposeFixes}
-            canRun={canUseSession}
+              onDraftMark={draftRuleUserMark}
+              canRun={canUseSession}
           />
         )}
         {stage === "fixes" && (
@@ -568,6 +585,7 @@ function App() {
             promotionPlan={candidatePromotionPlan}
             mergePackage={candidateMergePackage}
             mergeAcceptance={candidateMergeAcceptance}
+            draft={userMarkDraft}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
@@ -598,6 +616,7 @@ function UserMarksPanel({
   promotionPlan,
   mergePackage,
   mergeAcceptance,
+  draft,
   canCreate,
   onCreate,
   onReload,
@@ -618,6 +637,7 @@ function UserMarksPanel({
   promotionPlan: CandidatePromotionPlanPayload | null;
   mergePackage: CandidateMergePackagePayload | null;
   mergeAcceptance: CandidateMergeAcceptancePayload | null;
+  draft: UserMarkDraft | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
@@ -636,10 +656,22 @@ function UserMarksPanel({
   const [description, setDescription] = useState("");
   const [expected, setExpected] = useState("");
   const [actual, setActual] = useState("");
+  const [evidence, setEvidence] = useState("{}");
   const summary = candidates?.candidates.summary ?? {};
   const store = candidates?.candidates.store ?? {};
   const ruleCandidates = store.rule_candidates ?? [];
   const fixCandidates = store.fix_candidates ?? [];
+
+  useEffect(() => {
+    if (!draft) return;
+    setSurface(draft.surface);
+    setTarget(JSON.stringify(draft.target, null, 2));
+    setIssueType(draft.issueType);
+    setDescription(draft.description);
+    setExpected(draft.expected);
+    setActual(draft.actual);
+    setEvidence(JSON.stringify(draft.evidence, null, 2));
+  }, [draft]);
 
   return (
     <div className="panel">
@@ -695,12 +727,12 @@ function UserMarksPanel({
           event.preventDefault();
           onCreate({
             surface,
-            target: { selector: target },
+            target: parseStructuredInput(target),
             issue_type: issueType,
             description,
             expected,
             actual,
-            evidence: { source: "web_form" }
+            evidence: parseStructuredInput(evidence)
           });
         }}
       >
@@ -714,7 +746,7 @@ function UserMarksPanel({
         </label>
         <label>
           对象
-          <input value={target} onChange={(event) => setTarget(event.target.value)} disabled={!canCreate} />
+          <textarea value={target} onChange={(event) => setTarget(event.target.value)} disabled={!canCreate} />
         </label>
         <label>
           类型
@@ -731,6 +763,10 @@ function UserMarksPanel({
         <label>
           当前
           <textarea value={actual} onChange={(event) => setActual(event.target.value)} disabled={!canCreate} />
+        </label>
+        <label>
+          证据
+          <textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} disabled={!canCreate} />
         </label>
         <button type="submit" disabled={!canCreate || !description.trim()}>生成候选</button>
       </form>
@@ -946,6 +982,7 @@ function RulesPanel({
   onRun,
   onAuditAiRuleReadiness,
   onFixes,
+  onDraftMark,
   canRun
 }: {
   report: RuleReportPayload | null;
@@ -954,6 +991,7 @@ function RulesPanel({
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onFixes: () => void;
+  onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
 }) {
   const [selectedRuleId, setSelectedRuleId] = useState("");
@@ -965,6 +1003,9 @@ function RulesPanel({
   }, [aiRuleReadiness]);
   const selectedRule = selectedRuleId
     ? readinessByRuleId.get(selectedRuleId) ?? null
+    : null;
+  const selectedRuleRow = selectedRuleId
+    ? ruleRows.find((item) => String(item.rule_id ?? "") === selectedRuleId) ?? null
     : null;
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   return (
@@ -1026,7 +1067,19 @@ function RulesPanel({
             </div>
           </section>
           <section className="summaryCard">
-            <h3>规则详情</h3>
+            <div className="sectionHeader">
+              <h3>规则详情</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedRuleId) return;
+                  onDraftMark(buildRuleMarkDraft(selectedRuleRow, selectedRule, evidenceSummary));
+                }}
+                disabled={!selectedRuleId}
+              >
+                转为标记
+              </button>
+            </div>
             <JsonPreview
               value={
                 selectedRule
@@ -1225,6 +1278,66 @@ function blockedCount(counts: Record<string, unknown>) {
   return Object.entries(counts)
     .filter(([key]) => key.startsWith("blocked_"))
     .reduce((total, [, value]) => total + Number(value || 0), 0);
+}
+
+function parseStructuredInput(value: string): Record<string, unknown> {
+  const trimmed = value.trim();
+  if (!trimmed) return {};
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    return { selector: trimmed };
+  }
+  return { selector: trimmed };
+}
+
+function buildRuleMarkDraft(
+  row: Record<string, unknown> | null,
+  readiness: AiRuleReadinessItem | null,
+  evidenceSummary: Record<string, unknown>
+): UserMarkDraft {
+  const ruleId = String(row?.rule_id ?? readiness?.rule_id ?? "");
+  const status = String(row?.status ?? "");
+  return {
+    surface: "rule_report",
+    target: {
+      rule_id: ruleId,
+      node_id: readiness?.node_id ?? row?.node_id,
+      category: readiness?.category ?? row?.category,
+      level: readiness?.level ?? row?.level,
+      status,
+      student: row?.student,
+      check_method_type: readiness?.check_method_type
+    },
+    issueType: `规则失败：${ruleId || "未命名规则"}`,
+    description: `规则报告中 ${ruleId || "所选规则"} 状态为 ${status || "待复核"}，需要确认是否应转为规则候选或修复候选。`,
+    expected: "规则失败对象有明确结构定位、证据和可复跑的修复后置检查。",
+    actual: "来自规则 drilldown 的失败/阻断项，需要用户补充问题描述和期望结果。",
+    evidence: {
+      source: "rule_drilldown",
+      rule_status: status,
+      ai_readiness: readiness
+        ? {
+            readiness: readiness.readiness,
+            engine: readiness.engine,
+            ai_usage: readiness.ai_usage,
+            issues: readiness.issues,
+            warnings: readiness.warnings
+          }
+        : null,
+      evidence_packet_audit: evidenceSummary
+        ? {
+            overall_status: evidenceSummary.overall_status,
+            readiness_counts: evidenceSummary.readiness_counts,
+            issue_counts: evidenceSummary.issue_counts,
+            target_locator_counts: evidenceSummary.target_locator_counts
+          }
+        : null
+    }
+  };
 }
 
 function extractRuleRows(report: RuleReportPayload | null) {
