@@ -50,6 +50,13 @@ type FixPreviewPayload = {
   };
 };
 
+type RepairRerunPayload = {
+  application?: Record<string, unknown>;
+  generation?: Record<string, unknown>;
+  validation?: Record<string, unknown>;
+  comparison?: Record<string, unknown>;
+};
+
 type UserMarkCandidatesPayload = {
   candidates: {
     summary?: Record<string, unknown>;
@@ -78,6 +85,8 @@ function App() {
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
   const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
+  const [selectedPreviewIds, setSelectedPreviewIds] = useState<string[]>([]);
+  const [repairRerun, setRepairRerun] = useState<RepairRerunPayload | null>(null);
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,18 +182,27 @@ function App() {
     const preview = await run(() =>
       apiPost<FixPreviewPayload>(`/api/sessions/${session.session_id}/fixes/preview`)
     );
-    if (preview) setFixPreview(preview);
+    if (preview) {
+      setFixPreview(preview);
+      setSelectedPreviewIds([]);
+      setRepairRerun(null);
+    }
   }
 
   async function applyPreviewFixes() {
     if (!session) return;
     const result = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/apply-preview`, {
-        approve_all_preview_ready: true
-      })
+      apiPost<ApiResult<RepairRerunPayload>>(
+        `/api/sessions/${session.session_id}/fixes/apply-preview-and-rerun`,
+        {
+          approved_preview_ids: selectedPreviewIds,
+          table_fill_mode: "structured-cells"
+        }
+      )
     );
     if (result) {
-      setGenerated({ dsl_application: result.result });
+      setRepairRerun(result.result);
+      setGenerated(result.result);
       setStage("fixes");
     }
   }
@@ -267,8 +285,17 @@ function App() {
           <FixesPanel
             queue={fixQueue}
             preview={fixPreview}
+            selectedPreviewIds={selectedPreviewIds}
+            repairRerun={repairRerun}
             onPreview={previewFixes}
             onApplyPreview={applyPreviewFixes}
+            onTogglePreview={(previewId) => {
+              setSelectedPreviewIds((current) =>
+                current.includes(previewId)
+                  ? current.filter((item) => item !== previewId)
+                  : [...current, previewId]
+              );
+            }}
             onGenerate={generate}
             canGenerate={canUseSession}
           />
@@ -502,28 +529,35 @@ function RulesPanel({
 function FixesPanel({
   queue,
   preview,
+  selectedPreviewIds,
+  repairRerun,
   onPreview,
   onApplyPreview,
+  onTogglePreview,
   onGenerate,
   canGenerate
 }: {
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
+  selectedPreviewIds: string[];
+  repairRerun: RepairRerunPayload | null;
   onPreview: () => void;
   onApplyPreview: () => void;
+  onTogglePreview: (previewId: string) => void;
   onGenerate: () => void;
   canGenerate: boolean;
 }) {
   const summary = preview?.result?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
+  const selectedCount = selectedPreviewIds.length;
   return (
     <div className="panel">
       <div className="panelHeader">
         <h2>修复审批</h2>
         <div className="actions">
           <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
-          <button type="button" onClick={onApplyPreview} disabled={!previews.some((item) => item.status === "preview_ready")}>
-            应用已确认预览
+          <button type="button" onClick={onApplyPreview} disabled={selectedCount === 0}>
+            应用并复跑
           </button>
           <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
         </div>
@@ -535,6 +569,8 @@ function FixesPanel({
         <Metric label="已批准" value={queue?.queue.approved_count} />
         <Metric label="DSL 预览" value={summary.preview_count} />
         <Metric label="定义有效" value={summary.definition_valid} />
+        <Metric label="已选择" value={selectedCount} />
+        <Metric label="复跑状态" value={repairRerun?.comparison?.status} />
       </div>
       <div className="table">
         {(queue?.queue.items ?? []).slice(0, 20).map((item) => (
@@ -547,15 +583,41 @@ function FixesPanel({
       </div>
       <div className="table">
         {previews.slice(0, 20).map((item) => (
-          <div className="row" key={String(item.preview_id)}>
-            <span>{String(item.status ?? "")}</span>
+          <div className="row previewRow" key={String(item.preview_id)}>
+            <label className="checkCell">
+              <input
+                type="checkbox"
+                checked={selectedPreviewIds.includes(String(item.preview_id))}
+                disabled={item.status !== "preview_ready"}
+                onChange={() => onTogglePreview(String(item.preview_id))}
+              />
+              {String(item.status ?? "")}
+            </label>
             <span>{String(item.fix_rule_id ?? "")}</span>
             <span>{String(item.block_index ?? item.field ?? "")}</span>
-            <span>{String(item.reason ?? "")}</span>
+            <span className="diffText">{String(item.before ?? "")}</span>
+            <span className="diffText">{String(item.after ?? item.reason ?? "")}</span>
           </div>
         ))}
       </div>
+      {repairRerun && (
+        <div className="split">
+          <SummaryCard title="应用" value={repairRerun.application} />
+          <SummaryCard title="生成" value={repairRerun.generation} />
+          <SummaryCard title="验收" value={repairRerun.validation} />
+          <SummaryCard title="复跑" value={repairRerun.comparison} />
+        </div>
+      )}
     </div>
+  );
+}
+
+function SummaryCard({ title, value }: { title: string; value: unknown }) {
+  return (
+    <section className="summaryCard">
+      <h3>{title}</h3>
+      <JsonPreview value={(value as Record<string, unknown>)?.summary ?? value ?? {}} />
+    </section>
   );
 }
 

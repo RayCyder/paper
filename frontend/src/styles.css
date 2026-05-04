@@ -241,6 +241,28 @@ button:disabled,
   overflow-wrap: anywhere;
 }
 
+.previewRow {
+  grid-template-columns: minmax(120px, 150px) minmax(180px, 1fr) minmax(70px, 100px) minmax(180px, 1fr) minmax(180px, 1fr);
+}
+
+.checkCell {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.checkCell input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.diffText {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .markForm {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -298,6 +320,18 @@ button:disabled,
   letter-spacing: 0;
 }
 
+.summaryCard {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.summaryCard h3 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
 @media (max-width: 760px) {
   .topbar,
   .panelHeader {
@@ -323,6 +357,10 @@ button:disabled,
   }
 
   .row {
+    grid-template-columns: 1fr;
+  }
+
+  .previewRow {
     grid-template-columns: 1fr;
   }
 }
