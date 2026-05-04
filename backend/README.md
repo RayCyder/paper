@@ -81,6 +81,7 @@ POST /api/sessions/{session_id}/user-marks/preview-patches
 POST /api/sessions/{session_id}/user-marks/export-review-package
 POST /api/sessions/{session_id}/user-marks/plan-promotion
 POST /api/sessions/{session_id}/user-marks/build-merge-package
+POST /api/sessions/{session_id}/user-marks/gate-merge
 POST /api/sessions/{session_id}/generate
 POST /api/sessions/{session_id}/validate
 GET  /api/sessions/{session_id}/download
@@ -261,6 +262,31 @@ from pathlib import Path
 ast.parse(Path('app/main.py').read_text())
 print('backend_ast_ok')
 PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 候选合并验收门接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/user-marks/gate-merge
+```
+
+该接口读取当前 session 的晋级计划和合并包，调用 `PaperFormatterService.gate_user_mark_merge_acceptance`，并把验收摘要保存到 `session.user_mark_merge_acceptance_gate`。路由层不解释 next 定义、不运行自定义规则判断、不覆盖 `paper-formater/docs`。
+
+验收门产物由 `paper-formater` 写入：
+
+1. `candidate-drafts/review-package/merge-package/acceptance-gate/candidate-merge-acceptance-gate.json`
+2. `candidate-drafts/review-package/merge-package/acceptance-gate/candidate-merge-acceptance-gate.md`
+3. `candidate-drafts/review-package/merge-package/acceptance-gate/coverage-audit.next.json`
+4. `candidate-drafts/review-package/merge-package/acceptance-gate/coverage-audit.next.md`
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-acceptance python3 -m py_compile app/main.py
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。

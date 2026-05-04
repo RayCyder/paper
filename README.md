@@ -216,6 +216,24 @@ POST /api/sessions/{session_id}/user-marks/build-merge-package
 
 当前验证：`paper-formater` 合成 service 流通过，Web 后端 `py_compile` 与 AST parse 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
 
+## 候选合并验收门
+
+合并包之后，Web 现在可以触发只读验收门：
+
+```text
+POST /api/sessions/{session_id}/user-marks/gate-merge
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.gate_user_mark_merge_acceptance`。
+2. 验收门读取合并包中的 `format-rule-definition.next.json` 与 `fix-rule-definition.next.json`。
+3. 验收门检查 next JSON、重复 ID、修复 DSL、晋级计划阻断项和 coverage audit 回归。
+4. React 标记页新增“验收门”按钮，展示状态、阻断、警告、修复 DSL 有效性和 coverage regression。
+5. Web 仍不提供正式规则库写入按钮；开发者需人工审阅 next 定义并单独提交正式库改动。
+
+当前验证：`paper-formater` 合成 service 流返回 `gate_status=blocked`，原因是候选规则仍被晋级计划阻断；Web 后端 `py_compile` 通过，前端静态检查通过。当前环境仍缺 FastAPI 和前端依赖，未运行 HTTP smoke test 或 `npm run build`。
+
 ## 候选 patch 预览
 
 样本回放输出 `ready_for_patch` 后，Web 现在可以触发只读 patch 预览：

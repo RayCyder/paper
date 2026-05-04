@@ -165,6 +165,29 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## 候选合并验收门视图
+
+标记页新增“验收门”动作：
+
+1. 用户先完成候选审核、草案导出、样本回放、patch 预览、审阅包导出、晋级计划和合并包生成。
+2. 点击“验收门”调用 `POST /api/sessions/{session_id}/user-marks/gate-merge`。
+3. 页面展示验收状态、阻断数、警告数、修复 DSL 是否有效、coverage regression 和阻断原因。
+4. 前端不解释 next 定义、不提供正式合并按钮；正式库写入仍由开发者审阅后在 `paper-formater` 仓库提交。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text()
+for needle in ['/user-marks/gate-merge', 'CandidateMergeAcceptancePayload', 'MergeAcceptanceSummary', '验收门', 'coverage_regressions']:
+    assert needle in source, needle
+print('frontend_acceptance_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 ## 规则 readiness drilldown 视图
 
 规则页新增 drilldown 面板：
