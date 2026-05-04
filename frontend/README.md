@@ -165,6 +165,32 @@ PY
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
 
+## 结构复核转标记视图
+
+结构页新增“待复核结构项”列表：
+
+1. 页面从 `content_map` 与 `chapter_map` 中提取 `needs_review=true`、低置信度、`rule_guess` 和复核原因。
+2. 每项展示来源、对象类型、置信度、文本摘要和原因。
+3. 点击“转为标记”会预填主动标记表单，携带 `source: "structure_review"`、结构路径、对象类型、置信度和压缩证据。
+4. 该动作不提交候选、不修改结构确认结果；正式候选仍由用户在标记页确认后调用既有用户标记接口。
+
+补充静态验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text(encoding='utf-8')
+style = Path('src/styles.css').read_text(encoding='utf-8')
+for needle in ['StructureReviewItem', 'extractStructureReviewItems', 'collectReviewItems', 'buildStructureMarkDraft', 'source: "structure_review"', '待复核结构项']:
+    assert needle in source, needle
+for needle in ['.structureReviewRow', 'grid-template-columns: 1fr']:
+    assert needle in style, needle
+print('frontend_structure_mark_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
 ## 候选合并验收门视图
 
 标记页新增“验收门”动作：
