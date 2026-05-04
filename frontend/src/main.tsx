@@ -180,6 +180,19 @@ type CandidateMergePackagePayload = {
   issue_counts?: Record<string, unknown>;
 };
 
+type CandidateMergeAcceptancePayload = {
+  gate_status?: string;
+  blocker_count?: number;
+  warning_count?: number;
+  blockers?: Array<string>;
+  warnings?: Array<string>;
+  merge_summary?: Record<string, unknown>;
+  definition_counts?: Record<string, unknown>;
+  fix_definition_valid?: boolean;
+  coverage_regressions?: Record<string, unknown>;
+  coverage_summary?: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -208,6 +221,7 @@ function App() {
   const [candidateReviewPackage, setCandidateReviewPackage] = useState<CandidateReviewPackagePayload | null>(null);
   const [candidatePromotionPlan, setCandidatePromotionPlan] = useState<CandidatePromotionPlanPayload | null>(null);
   const [candidateMergePackage, setCandidateMergePackage] = useState<CandidateMergePackagePayload | null>(null);
+  const [candidateMergeAcceptance, setCandidateMergeAcceptance] = useState<CandidateMergeAcceptancePayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -463,6 +477,16 @@ function App() {
     if (built?.result.summary) setCandidateMergePackage(built.result.summary);
   }
 
+  async function gateUserMarkMergeAcceptance() {
+    if (!session) return;
+    const gated = await run(() =>
+      apiPost<ApiResult<{ summary?: CandidateMergeAcceptancePayload }>>(
+        `/api/sessions/${session.session_id}/user-marks/gate-merge`
+      )
+    );
+    if (gated?.result.summary) setCandidateMergeAcceptance(gated.result.summary);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -543,6 +567,7 @@ function App() {
             reviewPackage={candidateReviewPackage}
             promotionPlan={candidatePromotionPlan}
             mergePackage={candidateMergePackage}
+            mergeAcceptance={candidateMergeAcceptance}
             canCreate={canUseSession}
             onCreate={createUserMark}
             onReload={loadUserMarks}
@@ -553,6 +578,7 @@ function App() {
             onExportReviewPackage={exportUserMarkReviewPackage}
             onPlanPromotion={planUserMarkPromotion}
             onBuildMergePackage={buildUserMarkMergePackage}
+            onGateMergeAcceptance={gateUserMarkMergeAcceptance}
           />
         )}
         {stage === "generate" && (
@@ -571,6 +597,7 @@ function UserMarksPanel({
   reviewPackage,
   promotionPlan,
   mergePackage,
+  mergeAcceptance,
   canCreate,
   onCreate,
   onReload,
@@ -580,7 +607,8 @@ function UserMarksPanel({
   onPreviewPatches,
   onExportReviewPackage,
   onPlanPromotion,
-  onBuildMergePackage
+  onBuildMergePackage,
+  onGateMergeAcceptance
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
@@ -589,6 +617,7 @@ function UserMarksPanel({
   reviewPackage: CandidateReviewPackagePayload | null;
   promotionPlan: CandidatePromotionPlanPayload | null;
   mergePackage: CandidateMergePackagePayload | null;
+  mergeAcceptance: CandidateMergeAcceptancePayload | null;
   canCreate: boolean;
   onCreate: (payload: Record<string, unknown>) => void;
   onReload: () => void;
@@ -599,6 +628,7 @@ function UserMarksPanel({
   onExportReviewPackage: () => void;
   onPlanPromotion: () => void;
   onBuildMergePackage: () => void;
+  onGateMergeAcceptance: () => void;
 }) {
   const [surface, setSurface] = useState("structure_view");
   const [target, setTarget] = useState("abstract_zh");
@@ -623,6 +653,7 @@ function UserMarksPanel({
           <button type="button" onClick={onExportReviewPackage} disabled={!canCreate || !patchPreview}>导出审阅包</button>
           <button type="button" onClick={onPlanPromotion} disabled={!canCreate || !reviewPackage}>晋级计划</button>
           <button type="button" onClick={onBuildMergePackage} disabled={!canCreate || !promotionPlan}>合并包</button>
+          <button type="button" onClick={onGateMergeAcceptance} disabled={!canCreate || !mergePackage}>验收门</button>
         </div>
       </div>
       <div className="metrics">
@@ -648,6 +679,8 @@ function UserMarksPanel({
         <Metric label="合并加入" value={mergePackage?.added_count} />
         <Metric label="合并阻断" value={mergePackage?.blocked_count} />
         <Metric label="计划阻断" value={mergePackage?.blocked_by_plan_count} />
+        <Metric label="验收状态" value={mergeAcceptance?.gate_status} />
+        <Metric label="验收阻断" value={mergeAcceptance?.blocker_count} />
       </div>
       <SkippedIssuesList
         title="patch 跳过详情"
@@ -655,6 +688,7 @@ function UserMarksPanel({
       />
       <PromotionPlanSummary plan={promotionPlan} />
       <MergePackageSummary mergePackage={mergePackage} />
+      <MergeAcceptanceSummary acceptance={mergeAcceptance} />
       <form
         className="markForm"
         onSubmit={(event) => {
@@ -809,6 +843,30 @@ function MergePackageSummary({ mergePackage }: { mergePackage: CandidateMergePac
           status_counts: mergePackage.status_counts,
           kind_counts: mergePackage.kind_counts,
           issue_counts: mergePackage.issue_counts
+        }}
+      />
+    </section>
+  );
+}
+
+function MergeAcceptanceSummary({ acceptance }: { acceptance: CandidateMergeAcceptancePayload | null }) {
+  if (!acceptance) return null;
+  return (
+    <section className="candidateList">
+      <h3>合并验收门</h3>
+      <div className="metrics compactMetrics">
+        <Metric label="状态" value={acceptance.gate_status} />
+        <Metric label="阻断" value={acceptance.blocker_count} />
+        <Metric label="警告" value={acceptance.warning_count} />
+        <Metric label="修复 DSL" value={acceptance.fix_definition_valid ? "valid" : "invalid"} />
+      </div>
+      <JsonPreview
+        value={{
+          blockers: acceptance.blockers,
+          warnings: acceptance.warnings,
+          definition_counts: acceptance.definition_counts,
+          coverage_regressions: acceptance.coverage_regressions,
+          coverage_summary: acceptance.coverage_summary
         }}
       />
     </section>

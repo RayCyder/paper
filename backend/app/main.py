@@ -576,6 +576,28 @@ def build_user_mark_patch_merge_package(session_id: str, payload: dict[str, Any]
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/user-marks/gate-merge")
+def gate_user_mark_merge_acceptance(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    promotion_meta = session.get("user_mark_promotion_plan") or {}
+    merge_meta = session.get("user_mark_merge_package") or {}
+    result = service.gate_user_mark_merge_acceptance(
+        results_dir=Path(session["artifacts_dir"]),
+        drafts_dir=Path(payload["drafts_dir"]) if payload.get("drafts_dir") else None,
+        plan_path=Path(payload.get("plan_path") or promotion_meta["plan_path"])
+        if payload.get("plan_path") or promotion_meta.get("plan_path")
+        else None,
+        merge_package_path=Path(payload.get("merge_package_path") or merge_meta["package_path"])
+        if payload.get("merge_package_path") or merge_meta.get("package_path")
+        else None,
+    )
+    session["user_mark_merge_acceptance_gate"] = result
+    _save_session(session)
+    task = _save_task("gate_user_mark_merge_acceptance", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/fixes/{fix_id}/approval")
 def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)
