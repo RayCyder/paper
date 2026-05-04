@@ -38,6 +38,17 @@ type FixQueuePayload = {
   };
 };
 
+type FixPreviewPayload = {
+  result?: {
+    summary?: {
+      definition_valid?: boolean;
+      preview_count?: number;
+      status_counts?: Record<string, unknown>;
+      validation_issue_count?: number;
+    };
+  };
+};
+
 type UserMarkCandidatesPayload = {
   candidates: {
     summary?: Record<string, unknown>;
@@ -65,6 +76,7 @@ function App() {
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
+  const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,6 +167,14 @@ function App() {
     }
   }
 
+  async function previewFixes() {
+    if (!session) return;
+    const preview = await run(() =>
+      apiPost<FixPreviewPayload>(`/api/sessions/${session.session_id}/fixes/preview`)
+    );
+    if (preview) setFixPreview(preview);
+  }
+
   async function generate() {
     if (!session) return;
     const result = await run(() =>
@@ -229,7 +249,15 @@ function App() {
         {stage === "rules" && (
           <RulesPanel report={ruleReport} onRun={runRules} onFixes={proposeFixes} canRun={canUseSession} />
         )}
-        {stage === "fixes" && <FixesPanel queue={fixQueue} onGenerate={generate} canGenerate={canUseSession} />}
+        {stage === "fixes" && (
+          <FixesPanel
+            queue={fixQueue}
+            preview={fixPreview}
+            onPreview={previewFixes}
+            onGenerate={generate}
+            canGenerate={canUseSession}
+          />
+        )}
         {stage === "marks" && (
           <UserMarksPanel
             candidates={userMarks}
@@ -458,24 +486,34 @@ function RulesPanel({
 
 function FixesPanel({
   queue,
+  preview,
+  onPreview,
   onGenerate,
   canGenerate
 }: {
   queue: FixQueuePayload | null;
+  preview: FixPreviewPayload | null;
+  onPreview: () => void;
   onGenerate: () => void;
   canGenerate: boolean;
 }) {
+  const summary = preview?.result?.summary ?? {};
   return (
     <div className="panel">
       <div className="panelHeader">
         <h2>修复审批</h2>
-        <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
+        <div className="actions">
+          <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
+          <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
+        </div>
       </div>
       <div className="metrics">
         <Metric label="队列" value={queue?.queue.queue_count} />
         <Metric label="待 AI" value={queue?.queue.pending_ai_suggestion_count} />
         <Metric label="待确认" value={queue?.queue.pending_human_approval_count} />
         <Metric label="已批准" value={queue?.queue.approved_count} />
+        <Metric label="DSL 预览" value={summary.preview_count} />
+        <Metric label="定义有效" value={summary.definition_valid} />
       </div>
       <div className="table">
         {(queue?.queue.items ?? []).slice(0, 20).map((item) => (

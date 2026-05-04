@@ -127,6 +127,11 @@ def health() -> dict[str, Any]:
     }
 
 
+@app.get("/api/fix-definition/validation")
+def get_fix_definition_validation() -> dict[str, Any]:
+    return service.validate_fix_definition()
+
+
 @app.post("/api/documents")
 def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
     filename = file.filename or "uploaded.docx"
@@ -261,6 +266,17 @@ def get_fixes(session_id: str) -> dict[str, Any]:
     queue = session.get("fix_queue") or {}
     queue_path = Path(queue.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
     return {"session": session, "queue": _read_json(queue_path)}
+
+
+@app.post("/api/sessions/{session_id}/fixes/preview")
+def preview_fixes(session_id: str) -> dict[str, Any]:
+    session = _get_session(session_id)
+    result = service.preview_fix_plan(results_dir=Path(session["artifacts_dir"]))
+    session["status"] = result["status"]
+    session["fix_preview"] = result
+    _save_session(session)
+    task = _save_task("preview_fixes", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @app.post("/api/sessions/{session_id}/user-marks")
