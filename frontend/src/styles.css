@@ -269,6 +269,10 @@ button:disabled,
   grid-template-columns: minmax(90px, 120px) minmax(70px, 100px) minmax(120px, 180px) minmax(120px, 180px) minmax(220px, 1fr);
 }
 
+.structureReviewRow {
+  grid-template-columns: minmax(90px, 120px) minmax(150px, 220px) minmax(70px, 100px) minmax(180px, 1fr) minmax(160px, 1fr) minmax(90px, 120px);
+}
+
 .checkCell {
   display: flex;
   gap: 8px;
@@ -436,6 +440,10 @@ button:disabled,
   }
 
   .previewRow {
+    grid-template-columns: 1fr;
+  }
+
+  .structureReviewRow {
     grid-template-columns: 1fr;
   }
 

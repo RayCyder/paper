@@ -203,6 +203,20 @@ type UserMarkDraft = {
   evidence: Record<string, unknown>;
 };
 
+type StructureReviewItem = {
+  review_id: string;
+  source: "content_map" | "chapter_map";
+  path: string;
+  index?: number;
+  object_type?: string;
+  confidence?: number;
+  needs_review?: boolean;
+  rule_guess?: unknown;
+  reason?: string;
+  text?: string;
+  evidence: Record<string, unknown>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -539,6 +553,7 @@ function App() {
             canConfirm={canUseSession}
             onReload={() => loadStructure()}
             onConfirm={confirmStructure}
+            onDraftMark={draftRuleUserMark}
           />
         )}
         {stage === "rules" && (
@@ -946,15 +961,18 @@ function StructurePanel({
   structure,
   canConfirm,
   onReload,
-  onConfirm
+  onConfirm,
+  onDraftMark
 }: {
   structure: StructurePayload | null;
   canConfirm: boolean;
   onReload: () => void;
   onConfirm: () => void;
+  onDraftMark: (draft: UserMarkDraft) => void;
 }) {
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
+  const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
   return (
     <div className="panel">
       <div className="panelHeader">
@@ -970,6 +988,27 @@ function StructurePanel({
         <Metric label="章节数" value={chapterSummary.chapter_count} />
         <Metric label="章节复核" value={chapterSummary.needs_review_count} />
       </div>
+      {reviewItems.length > 0 && (
+        <section className="candidateList">
+          <h3>待复核结构项</h3>
+          <div className="table">
+            {reviewItems.slice(0, 30).map((item) => (
+              <div className="row structureReviewRow" key={item.review_id}>
+                <span>{item.source}</span>
+                <span>{item.object_type ?? item.path}</span>
+                <span>{item.confidence ?? "-"}</span>
+                <span className="diffText">{item.text ?? item.reason ?? ""}</span>
+                <span>{item.reason ?? ""}</span>
+                <span className="inlineActions">
+                  <button type="button" onClick={() => onDraftMark(buildStructureMarkDraft(item))}>
+                    转为标记
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <JsonPreview value={structure?.chapter_map ?? {}} />
     </div>
   );
@@ -1338,6 +1377,150 @@ function buildRuleMarkDraft(
         : null
     }
   };
+}
+
+function buildStructureMarkDraft(item: StructureReviewItem): UserMarkDraft {
+  const label = item.object_type || item.path;
+  return {
+    surface: "structure_view",
+    target: {
+      source: item.source,
+      path: item.path,
+      index: item.index,
+      object_type: item.object_type,
+      confidence: item.confidence,
+      needs_review: item.needs_review,
+      rule_guess: item.rule_guess
+    },
+    issueType: `结构复核：${label}`,
+    description: `${label} 需要人工确认结构解析是否正确。`,
+    expected: "结构对象应有明确类型、章节归属、文本边界和可复跑的解析证据。",
+    actual: item.reason || "解析器输出低置信度、待复核或 rule_guess 证据，需要用户补充判断。",
+    evidence: {
+      source: "structure_review",
+      text: item.text,
+      reason: item.reason,
+      confidence: item.confidence,
+      needs_review: item.needs_review,
+      rule_guess: item.rule_guess,
+      raw: item.evidence
+    }
+  };
+}
+
+function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  if (!structure) return [];
+  const items: StructureReviewItem[] = [];
+  collectReviewItems(structure.content_map, "content_map", "content_map", items);
+  collectReviewItems(structure.chapter_map, "chapter_map", "chapter_map", items);
+  return dedupeReviewItems(items).slice(0, 80);
+}
+
+function collectReviewItems(
+  value: unknown,
+  source: StructureReviewItem["source"],
+  path: string,
+  items: StructureReviewItem[]
+) {
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => collectReviewItems(entry, source, `${path}.${index}`, items));
+    return;
+  }
+  if (!isRecord(value)) return;
+
+  const confidence = numericValue(value.confidence);
+  const needsReview = value.needs_review === true || value.needsReview === true;
+  const ruleGuess = value.rule_guess ?? value.ruleGuess;
+  const reason = firstText(value.review_reason, value.reason, value.note, value.issue, value.status_reason);
+  const shouldShow =
+    needsReview ||
+    confidence !== undefined && confidence < 0.82 ||
+    ruleGuess !== undefined ||
+    Boolean(reason && /review|复核|uncertain|ambiguous|low/i.test(reason));
+
+  if (shouldShow && path !== source) {
+    items.push({
+      review_id: `${source}:${path}`,
+      source,
+      path,
+      index: numericValue(value.index) ?? numericValue(value.block_index) ?? numericValue(value.paragraph_index),
+      object_type: firstText(value.type, value.kind, value.block_type, value.content_type, value.role, value.node_type),
+      confidence,
+      needs_review: needsReview,
+      rule_guess: ruleGuess,
+      reason,
+      text: summarizeStructureText(value),
+      evidence: compactEvidence(value)
+    });
+  }
+
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "raw_xml" || key === "xml") continue;
+    if (Array.isArray(child) || isRecord(child)) {
+      collectReviewItems(child, source, `${path}.${key}`, items);
+    }
+  }
+}
+
+function dedupeReviewItems(items: StructureReviewItem[]) {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.source}:${item.path}:${item.text ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function compactEvidence(value: Record<string, unknown>) {
+  const evidence: Record<string, unknown> = {};
+  for (const key of [
+    "id",
+    "index",
+    "block_index",
+    "paragraph_index",
+    "type",
+    "kind",
+    "block_type",
+    "content_type",
+    "role",
+    "node_type",
+    "confidence",
+    "needs_review",
+    "rule_guess",
+    "review_reason",
+    "chapter_id",
+    "parent_id",
+    "heading_level"
+  ]) {
+    if (value[key] !== undefined) evidence[key] = value[key];
+  }
+  const text = summarizeStructureText(value);
+  if (text) evidence.text = text;
+  return evidence;
+}
+
+function summarizeStructureText(value: Record<string, unknown>) {
+  const text = firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
+  if (!text) return "";
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+function firstText(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function numericValue(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function extractRuleRows(report: RuleReportPayload | null) {
