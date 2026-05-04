@@ -21,6 +21,9 @@ type StructurePayload = {
   session: SessionState;
   content_map: Record<string, unknown>;
   chapter_map: Record<string, unknown>;
+  structure_confirmation?: {
+    result?: StructureConfirmationPayload;
+  };
 };
 
 type RuleReportPayload = {
@@ -217,6 +220,30 @@ type StructureReviewItem = {
   evidence: Record<string, unknown>;
 };
 
+type StructureDecision = {
+  decision_id?: string;
+  target: Record<string, unknown>;
+  action: string;
+  review_status: "accepted" | "needs_revision";
+  confidence?: number;
+  notes?: string;
+};
+
+type StructureConfirmationPayload = {
+  gate_status?: string;
+  summary?: {
+    decision_count?: number;
+    review_item_count?: number;
+    covered_review_item_count?: number;
+    uncovered_review_item_count?: number;
+    decision_status_counts?: Record<string, unknown>;
+  };
+  blockers?: Array<string>;
+  review_items?: Array<StructureReviewItem>;
+  uncovered_review_items?: Array<StructureReviewItem>;
+  decisions?: Array<StructureDecision>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -231,6 +258,8 @@ function App() {
   const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(null);
   const [session, setSession] = useState<SessionState | null>(null);
   const [structure, setStructure] = useState<StructurePayload | null>(null);
+  const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
+  const [structureConfirmation, setStructureConfirmation] = useState<StructureConfirmationPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
@@ -293,6 +322,7 @@ function App() {
     if (loaded) {
       setStructure(loaded);
       setSession(loaded.session);
+      setStructureConfirmation(loaded.structure_confirmation?.result ?? null);
     }
   }
 
@@ -301,12 +331,37 @@ function App() {
     const confirmed = await run(() =>
       apiPost<ApiResult<Record<string, unknown>>>(
         `/api/sessions/${session.session_id}/structure-confirmations`,
-        { decisions: [], notes: "confirmed in web workspace" }
+        {
+          decisions: Object.values(structureDecisions),
+          notes: "confirmed in web workspace"
+        }
       )
     );
     if (confirmed) {
-      setStage("rules");
+      setStructureConfirmation(confirmed.result as StructureConfirmationPayload);
+      setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
+      if ((confirmed.result as Record<string, unknown>).gate_status === "ready") {
+        setStage("rules");
+      }
     }
+  }
+
+  function updateStructureDecision(item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) {
+    setStructureDecisions((current) => {
+      const next = { ...current };
+      next[item.review_id] = buildStructureDecision(item, reviewStatus);
+      return next;
+    });
+  }
+
+  function acceptAllStructureReviewItems(items: StructureReviewItem[]) {
+    setStructureDecisions((current) => {
+      const next = { ...current };
+      for (const item of items) {
+        next[item.review_id] = buildStructureDecision(item, "accepted");
+      }
+      return next;
+    });
   }
 
   async function runRules() {
@@ -554,6 +609,10 @@ function App() {
             onReload={() => loadStructure()}
             onConfirm={confirmStructure}
             onDraftMark={draftRuleUserMark}
+            decisions={structureDecisions}
+            confirmation={structureConfirmation}
+            onDecisionChange={updateStructureDecision}
+            onAcceptAll={acceptAllStructureReviewItems}
           />
         )}
         {stage === "rules" && (
@@ -962,23 +1021,37 @@ function StructurePanel({
   canConfirm,
   onReload,
   onConfirm,
-  onDraftMark
+  onDraftMark,
+  decisions,
+  confirmation,
+  onDecisionChange,
+  onAcceptAll
 }: {
   structure: StructurePayload | null;
   canConfirm: boolean;
   onReload: () => void;
   onConfirm: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
+  decisions: Record<string, StructureDecision>;
+  confirmation: StructureConfirmationPayload | null;
+  onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
+  onAcceptAll: (items: StructureReviewItem[]) => void;
 }) {
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
   const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
+  const confirmationSummary = confirmation?.summary ?? {};
+  const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
+  const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
   return (
     <div className="panel">
       <div className="panelHeader">
         <h2>结构确认</h2>
         <div className="actions">
           <button type="button" onClick={onReload} disabled={!canConfirm}>刷新</button>
+          <button type="button" onClick={() => onAcceptAll(reviewItems)} disabled={!canConfirm || reviewItems.length === 0}>
+            全部接受
+          </button>
           <button type="button" onClick={onConfirm} disabled={!canConfirm}>确认结构</button>
         </div>
       </div>
@@ -987,6 +1060,10 @@ function StructurePanel({
         <Metric label="待复核" value={contentSummary.needs_review_count} />
         <Metric label="章节数" value={chapterSummary.chapter_count} />
         <Metric label="章节复核" value={chapterSummary.needs_review_count} />
+        <Metric label="已接受" value={acceptedCount} />
+        <Metric label="需退修" value={needsRevisionCount} />
+        <Metric label="确认门" value={confirmation?.gate_status} />
+        <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count} />
       </div>
       {reviewItems.length > 0 && (
         <section className="candidateList">
@@ -1000,14 +1077,37 @@ function StructurePanel({
                 <span className="diffText">{item.text ?? item.reason ?? ""}</span>
                 <span>{item.reason ?? ""}</span>
                 <span className="inlineActions">
+                  <button
+                    className={decisions[item.review_id]?.review_status === "accepted" ? "selectedAction" : ""}
+                    type="button"
+                    onClick={() => onDecisionChange(item, "accepted")}
+                  >
+                    接受
+                  </button>
+                  <button
+                    className={decisions[item.review_id]?.review_status === "needs_revision" ? "selectedAction" : ""}
+                    type="button"
+                    onClick={() => onDecisionChange(item, "needs_revision")}
+                  >
+                    退修
+                  </button>
                   <button type="button" onClick={() => onDraftMark(buildStructureMarkDraft(item))}>
-                    转为标记
+                    标记
                   </button>
                 </span>
               </div>
             ))}
           </div>
         </section>
+      )}
+      {confirmation && (
+        <div className="split">
+          <SummaryCard title="确认摘要" value={confirmation.summary} />
+          <SummaryCard
+            title="确认阻断"
+            value={{ blockers: confirmation.blockers, uncovered_review_items: confirmation.uncovered_review_items?.slice(0, 10) }}
+          />
+        </div>
       )}
       <JsonPreview value={structure?.chapter_map ?? {}} />
     </div>
@@ -1384,6 +1484,7 @@ function buildStructureMarkDraft(item: StructureReviewItem): UserMarkDraft {
   return {
     surface: "structure_view",
     target: {
+      review_id: item.review_id,
       source: item.source,
       path: item.path,
       index: item.index,
@@ -1408,12 +1509,43 @@ function buildStructureMarkDraft(item: StructureReviewItem): UserMarkDraft {
   };
 }
 
+function buildStructureDecision(
+  item: StructureReviewItem,
+  reviewStatus: StructureDecision["review_status"]
+): StructureDecision {
+  return {
+    target: {
+      review_id: item.review_id,
+      source: item.source,
+      path: item.path,
+      object_type: item.object_type,
+      confidence: item.confidence
+    },
+    action: reviewStatus === "accepted" ? "accept" : "request_revision",
+    review_status: reviewStatus,
+    confidence: reviewStatus === "accepted" ? 1 : 0.4,
+    notes: reviewStatus === "accepted" ? "结构项已人工接受" : "结构项需要退修或补充规则"
+  };
+}
+
 function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
+  const serviceItems = structure.structure_confirmation?.result?.review_items;
+  if (serviceItems?.length) return serviceItems.map(normalizeServiceReviewItem).slice(0, 80);
   const items: StructureReviewItem[] = [];
   collectReviewItems(structure.content_map, "content_map", "content_map", items);
   collectReviewItems(structure.chapter_map, "chapter_map", "chapter_map", items);
   return dedupeReviewItems(items).slice(0, 80);
+}
+
+function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewItem {
+  return {
+    ...item,
+    review_id: String(item.review_id),
+    source: item.source === "chapter_map" ? "chapter_map" : "content_map",
+    path: String(item.path ?? ""),
+    evidence: item.evidence ?? {}
+  };
 }
 
 function collectReviewItems(

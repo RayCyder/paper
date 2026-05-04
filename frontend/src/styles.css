@@ -154,6 +154,12 @@ button:disabled,
   padding: 5px 8px;
 }
 
+.inlineActions button.selectedAction {
+  background: #1d4f7a;
+  border-color: #1d4f7a;
+  color: #ffffff;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(130px, 1fr));
