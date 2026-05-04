@@ -208,27 +208,42 @@ def parse_document(document_id: str) -> dict[str, Any]:
 def get_structure(session_id: str) -> dict[str, Any]:
     session = _get_session(session_id)
     parse = session.get("parse") or {}
+    confirmation = service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
     return {
         "session": session,
         "content_map": _read_json(Path(parse["content_map_path"])),
         "chapter_map": _read_json(Path(parse["chapter_map_path"])),
+        "structure_confirmation": confirmation,
     }
 
 
 @app.post("/api/sessions/{session_id}/structure-confirmations")
 def confirm_structure(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     session = _get_session(session_id)
-    confirmation = {
-        "confirmed_at": _now(),
-        "confirmed_by": payload.get("confirmed_by") or "web-user",
-        "decisions": payload.get("decisions") or [],
-        "notes": payload.get("notes") or "",
+    confirmation = service.confirm_structure(
+        results_dir=Path(session["artifacts_dir"]),
+        decisions=payload.get("decisions") or [],
+        notes=payload.get("notes") or "",
+        created_by=payload.get("confirmed_by") or "web-user",
+    )
+    session["structure_confirmation"] = {
+        "gate_status": confirmation["gate_status"],
+        "confirmation_path": confirmation["confirmation_path"],
+        "confirmation_markdown_path": confirmation["confirmation_markdown_path"],
+        "summary": confirmation["summary"],
+        "blockers": confirmation["blockers"],
     }
-    session["structure_confirmation"] = confirmation
-    session["status"] = "structure_confirmed"
+    session["status"] = confirmation["status"]
     _save_session(session)
     task = _save_task("confirm_structure", confirmation)
     return {"session_id": session_id, "task_id": task["task_id"], "result": confirmation}
+
+
+@app.get("/api/sessions/{session_id}/structure-confirmations")
+def get_structure_confirmation(session_id: str) -> dict[str, Any]:
+    session = _get_session(session_id)
+    result = service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
+    return {"session": session, "result": result}
 
 
 @app.post("/api/sessions/{session_id}/rules/run")
