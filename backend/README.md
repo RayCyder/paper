@@ -1070,3 +1070,65 @@ PY
 ```
 
 结果：后端 Python 编译通过，AST 解析通过；当前环境仍未运行 FastAPI HTTP smoke。
+
+## 会话任务时间线轻量摘要
+
+会话任务列表现在默认返回轻量任务摘要：
+
+```text
+GET /api/sessions/{session_id}/tasks?limit=12
+```
+
+返回结构：
+
+```json
+{
+  "session_id": "...",
+  "limit": 12,
+  "include_result": false,
+  "tasks": [
+    {
+      "task_id": "...",
+      "kind": "run_rules",
+      "status": "completed",
+      "context": {"session_id": "..."},
+      "execution": {"mode": "inline"},
+      "progress": {"phase": "run_rules"},
+      "has_result": true,
+      "error": null
+    }
+  ]
+}
+```
+
+边界：
+
+1. 默认 `include_result=false`，时间线不返回完整 `result`，避免轮询时重复传输结构解析、规则报告、修复 preview、AI evidence 或生成验收大对象。
+2. 调试需要完整结果时，可显式传 `include_result=true`，但前端常规时间线不使用该模式。
+3. 单任务详情 `GET /api/tasks/{task_id}` 保持完整任务 JSON，是追溯 `result/error/context` 的主入口。
+4. `limit` 在后端限制到 `1..200`，当前前端使用 `12` 条。
+5. 任务摘要不解释规则、修复 DSL、DOCX 或 AI 结果；这些仍由对应 artifact endpoint 展示。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-summary-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+sessions = Path('app/api/sessions.py').read_text()
+tasks = Path('app/services/tasks.py').read_text()
+assert 'include_result' in sessions
+assert 'summarize_task' in tasks
+assert 'has_result' in tasks
+print('task summary static ok')
+PY
+```
+
+结果：后端编译、AST 解析和静态契约检查通过；当前环境仍未运行 FastAPI HTTP smoke。

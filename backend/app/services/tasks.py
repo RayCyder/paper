@@ -68,7 +68,36 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
     return task
 
 
-def list_session_tasks(session_id: str, *, limit: int = 50) -> list[dict[str, Any]]:
+def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dict[str, Any]:
+    """Return the stable task shape used by timeline views."""
+    if include_result:
+        return task
+
+    summary = {
+        key: task.get(key)
+        for key in (
+            "task_id",
+            "kind",
+            "status",
+            "created_at",
+            "updated_at",
+            "completed_at",
+            "context",
+            "execution",
+            "progress",
+            "error",
+        )
+    }
+    summary["has_result"] = task.get("result") is not None
+    return summary
+
+
+def list_session_tasks(
+    session_id: str,
+    *,
+    limit: int = 50,
+    include_result: bool = False,
+) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     for path in sorted(TASKS_DIR.glob("*.json")):
         task = read_json(path)
@@ -76,7 +105,7 @@ def list_session_tasks(session_id: str, *, limit: int = 50) -> list[dict[str, An
         if context.get("session_id") == session_id:
             tasks.append(task)
     tasks.sort(key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""), reverse=True)
-    return tasks[:limit]
+    return [summarize_task(task, include_result=include_result) for task in tasks[:limit]]
 
 
 def run_tracked_task(

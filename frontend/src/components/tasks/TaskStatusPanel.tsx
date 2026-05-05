@@ -43,6 +43,7 @@ export function TaskStatusPanel({ task, taskId, history, busy, autoRefresh, onRe
               <span className={`taskDot ${item.status ?? "unknown"}`} />
               <strong>{item.kind ?? item.task_id}</strong>
               <span>{item.progress?.phase ?? item.status ?? "unknown"}</span>
+              {item.has_result && <span>有结果</span>}
               <time>{item.updated_at ?? item.created_at ?? ""}</time>
               {item.error?.message && <em>{item.error.message}</em>}
             </li>

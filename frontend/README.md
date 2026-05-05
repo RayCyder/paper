@@ -969,6 +969,25 @@ rg "isTaskPolling|autoRefresh|执行：|自动刷新中|execution\\?|setInterval
 
 结果：React/Vite 生产构建通过，静态检查确认轮询状态、执行模式展示和活动任务判断均存在。未运行浏览器端真实后端联调。
 
+## 轻量会话任务时间线
+
+前端任务面板现在使用轻量会话时间线：
+
+1. `useWorkflowController` 请求 `/api/sessions/{session_id}/tasks?limit=12`，只拉取最近 `12` 条任务摘要。
+2. `TaskRecord` 增加 `has_result`，用于提示该任务存在完整结果。
+3. `TaskStatusPanel` 的时间线仍显示 `kind/status/phase/updated_at/error`，并在任务有结果时显示“有结果”。
+4. 最近任务详情仍通过 `/api/tasks/{task_id}` 单独读取完整 task JSON。
+5. 页面不读取或解释任务 `result` 中的结构解析、规则报告、修复 DSL、AI evidence 或生成验收内容。
+
+验证：
+
+```bash
+npm run build
+rg "tasks\\?limit=12|has_result|有结果|TaskHistoryPayload" src -n
+```
+
+结果：TypeScript 与 Vite build 通过，静态检查确认轻量时间线请求、`has_result` 类型和任务面板展示存在。未运行浏览器端真实后端联调。
+
 ## 生成页在线预览
 
 生成页现在支持在线审阅预览：

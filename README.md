@@ -1160,3 +1160,49 @@ rg "save_task|run_tracked_task|context=|phase=" app/api app/services -n
 3. 模板生成与内容填充：`apply-preview-and-rerun` 现在作为一个可追踪任务串联修复应用、DOCX 生成、验收和生成后规则对比，适合后续替换为后台任务。
 4. 修复方案设计：纯文档 DSL 的编译、preview、审批和应用仍由 `paper-formater` 执行；Web 只负责把每个阶段变成可查询任务，不解释修复操作。
 5. 用户主动标记与 AI 能力：主动标记候选从创建、审核、导出、回放、晋级、合并到验收门都具备任务轨迹。下一步应把 `system.py` 的 AI readiness 审计也迁入 runner，并在前端加任务轮询/失败详情面板。
+
+## 会话任务时间线轻量化结果
+
+已完成：
+
+1. `backend/app/services/tasks.py` 新增 `summarize_task()`，会话任务列表默认剥离完整 `result`，只返回任务元数据和 `has_result`。
+2. `GET /api/sessions/{session_id}/tasks` 增加 `limit` 与 `include_result` 参数，默认返回轻量时间线；单任务详情 `GET /api/tasks/{task_id}` 继续返回完整任务 JSON。
+3. `frontend/src/app/useWorkflowController.ts` 的会话时间线请求改为 `?limit=12`。
+4. `frontend/src/types/workflow.ts` 新增 `TaskRecord.has_result`，`TaskStatusPanel` 在时间线中标记有完整结果的任务。
+5. 本轮未修改 `paper-formater` 引擎、规则库、修复 DSL、模板生成或 AI 审计产物。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-summary-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+sessions = Path('app/api/sessions.py').read_text()
+tasks = Path('app/services/tasks.py').read_text()
+assert 'include_result' in sessions
+assert 'limit: int = 50' in sessions
+assert 'summarize_task' in tasks
+assert 'has_result' in tasks
+print('task summary static ok')
+PY
+cd ../frontend
+npm run build
+rg "tasks\\?limit=12|has_result|有结果|TaskHistoryPayload" src -n
+```
+
+结果：后端 Python 编译、AST 解析和静态契约检查通过；前端 React/Vite 生产构建通过，静态检查确认轻量时间线请求和 `has_result` 展示存在。当前仍未运行 live FastAPI/browser smoke。
+
+二次分析：
+
+1. 论文结构解析：时间线只展示解析任务状态，不再在列表响应里携带完整结构解析结果。
+2. 格式规则分析：规则报告仍由 `/rule-report` 展示；时间线只区分任务成功、失败、运行阶段和是否存在结果。
+3. 模板生成与内容填充：生成和验收任务可在时间线追踪，完整结果仍通过单任务详情、预览和下载入口获取。
+4. Web 框架分离：任务摘要是 Web 编排层视图，没有把规则、修复 DSL 或 DOCX 产物复制到前端时间线。

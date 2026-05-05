@@ -29,6 +29,7 @@ export type TaskRecord = {
     phase?: string;
     [key: string]: unknown;
   };
+  has_result?: boolean;
   result?: unknown;
   error?: {
     type?: string;
@@ -54,6 +55,57 @@ export type StructurePayload = {
 export type RuleReportPayload = {
   batch: Record<string, unknown>;
   reports: Array<Record<string, unknown>>;
+};
+
+export type FormatRuleCatalogItem = {
+  rule_id?: string;
+  node_id?: string;
+  category?: string;
+  level?: string;
+  description?: string;
+  check_method_type?: string;
+  required_evidence?: Array<unknown>;
+  source?: unknown;
+  execution_policy?: {
+    engine?: string;
+    ai_usage?: string;
+    fallback?: string;
+    requires_human_approval?: boolean;
+    auto_apply_fix?: boolean;
+  };
+  ai_readiness?: {
+    readiness?: string;
+    issues?: Array<string>;
+    warnings?: Array<string>;
+    ai_contract?: Record<string, unknown>;
+  };
+  fix_policy?: Record<string, unknown>;
+  repair_coverage?: {
+    covered?: boolean;
+    fix_rule_count?: number;
+    fix_rules?: Array<Record<string, unknown>>;
+  };
+};
+
+export type FormatRuleCatalogPayload = {
+  artifact?: string;
+  definition_id?: string;
+  version?: string;
+  rule_count?: number;
+  summary?: {
+    rule_count?: number;
+    category_counts?: Record<string, unknown>;
+    level_counts?: Record<string, unknown>;
+    node_count?: number;
+    top_node_counts?: Record<string, unknown>;
+    check_method_counts?: Record<string, unknown>;
+    engine_counts?: Record<string, unknown>;
+    ai_usage_counts?: Record<string, unknown>;
+    readiness_counts?: Record<string, unknown>;
+    repair_covered_rule_count?: number;
+    repair_uncovered_rule_count?: number;
+  };
+  items?: Array<FormatRuleCatalogItem>;
 };
 
 export type FixQueuePayload = {

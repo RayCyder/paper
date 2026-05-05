@@ -34,6 +34,7 @@ import type {
   FixDefinitionCatalogPayload,
   FixPreviewPayload,
   FixQueuePayload,
+  FormatRuleCatalogPayload,
   PreviewPayload,
   RepairRerunPayload,
   RuleReportPayload,
@@ -75,6 +76,7 @@ export function useWorkflowController() {
   const [structureApplication, setStructureApplication] = useState<StructureApplicationPayload | null>(null);
   const [structureRevisionMarks, setStructureRevisionMarks] = useState<StructureRevisionMarksPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
+  const [formatRuleCatalog, setFormatRuleCatalog] = useState<FormatRuleCatalogPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
@@ -139,14 +141,14 @@ export function useWorkflowController() {
     if (!sessionId) return;
     if (options.silent) {
       try {
-        const history = await apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks`);
+        const history = await apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks?limit=12`);
         setTaskHistory(history.tasks ?? []);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
       return;
     }
-    const history = await run(() => apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks`));
+    const history = await run(() => apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks?limit=12`));
     if (history) setTaskHistory(history.tasks ?? []);
   }
 
@@ -175,8 +177,23 @@ export function useWorkflowController() {
   const isTaskPolling = isTaskActive(lastTask);
 
   useEffect(() => {
+    void loadFormatRuleCatalog({ silent: true });
     void loadFixDefinitionCatalog({ silent: true });
   }, []);
+
+  async function loadFormatRuleCatalog(options: { silent?: boolean } = {}) {
+    if (options.silent) {
+      try {
+        const catalog = await apiGet<FormatRuleCatalogPayload>("/api/rules/catalog");
+        setFormatRuleCatalog(catalog);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    const catalog = await run(() => apiGet<FormatRuleCatalogPayload>("/api/rules/catalog"));
+    if (catalog) setFormatRuleCatalog(catalog);
+  }
 
   async function loadFixDefinitionCatalog(options: { silent?: boolean } = {}) {
     if (options.silent) {
@@ -602,6 +619,7 @@ export function useWorkflowController() {
     fixDefinitionCatalog,
     fixPreview,
     fixQueue,
+    formatRuleCatalog,
     gateUserMarkMergeAcceptance,
     generate,
     generated,
@@ -610,6 +628,7 @@ export function useWorkflowController() {
     taskHistory,
     isTaskPolling,
     loadStructure,
+    loadFormatRuleCatalog,
     loadFixDefinitionCatalog,
     loadTask,
     loadTaskHistory,

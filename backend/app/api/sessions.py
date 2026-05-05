@@ -22,9 +22,23 @@ router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
 
 @router.get("/{session_id}/tasks")
-def get_session_tasks(session_id: str) -> dict[str, Any]:
+def get_session_tasks(
+    session_id: str,
+    limit: int = 50,
+    include_result: bool = False,
+) -> dict[str, Any]:
     get_session(session_id)
-    return {"session_id": session_id, "tasks": list_session_tasks(session_id)}
+    bounded_limit = max(1, min(limit, 200))
+    return {
+        "session_id": session_id,
+        "limit": bounded_limit,
+        "include_result": include_result,
+        "tasks": list_session_tasks(
+            session_id,
+            limit=bounded_limit,
+            include_result=include_result,
+        ),
+    }
 
 
 @router.get("/{session_id}/structure")
