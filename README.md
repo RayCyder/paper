@@ -280,3 +280,22 @@ POST /api/sessions/{session_id}/user-marks/export-review-package
 5. 审阅包仍是只读产物，不合并正式规则库、不修改 DOCX。
 
 当前验证：后端 `py_compile` 通过，前端静态检查通过；由于环境缺 FastAPI 和前端依赖，仍未运行 HTTP smoke test 或 `npm run build`。
+
+## 结构确认层
+
+结构页现在不再把“确认结构”作为纯 session 状态处理，而是提交到 `paper-formater` 的结构确认层：
+
+```text
+GET /api/sessions/{session_id}/structure-confirmations
+POST /api/sessions/{session_id}/structure-confirmations
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.read_structure_confirmation` 与 `PaperFormatterService.confirm_structure`。
+2. 确认报告写入 session artifact 的 `structure-confirmation.json/md`。
+3. React 结构页展示引擎返回的待复核项，支持逐项“接受/退修”、全部接受和确认门摘要。
+4. 确认层只做 gate 和审计，不改写 `content-map.json` 或 `chapter-map.json`。
+5. 后续规则检查和模板生成若要消费确认结果，应通过新的派生结构产物，而不是读取 Web session 字段。
+
+当前验证：`paper-formater` 合成 service 流确认无 decision 时 blocked、覆盖 review_id 后 ready；Web 后端 `py_compile` 与 AST parse 通过，前端静态检查通过。当前环境仍缺 FastAPI 和前端依赖，未运行 HTTP smoke test 或 `npm run build`。

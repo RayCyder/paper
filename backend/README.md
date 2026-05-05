@@ -497,3 +497,57 @@ PYTHONPYCACHEPREFIX=/tmp/web-backend-pycache-review-package python3 -m py_compil
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 结构确认接口
+
+结构确认接口现在通过 `paper-formater` 引擎生成可复跑 artifact：
+
+```text
+GET /api/sessions/{session_id}/structure-confirmations
+POST /api/sessions/{session_id}/structure-confirmations
+```
+
+`GET /structure` 也会附带 `structure_confirmation` 摘要，便于前端优先展示引擎识别的复核项。
+
+请求体示例：
+
+```json
+{
+  "confirmed_by": "web-user",
+  "notes": "confirmed in web workspace",
+  "decisions": [
+    {
+      "target": {
+        "review_id": "content_map:blocks[0]",
+        "source": "content_map",
+        "path": "blocks[0]"
+      },
+      "action": "accept",
+      "review_status": "accepted",
+      "confidence": 1,
+      "notes": "结构项已人工接受"
+    }
+  ]
+}
+```
+
+路由职责：
+
+1. 读取 session 的 `artifacts_dir`。
+2. 调用 `PaperFormatterService.confirm_structure`。
+3. 把 `gate_status`、artifact 路径、summary 和 blockers 保存到 session。
+4. 不解析结构路径、不判断待复核项、不改写结构产物。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-structure-confirm python3 -m py_compile app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('app/main.py').read_text(encoding='utf-8'))
+print('backend_structure_confirmation_static_ok')
+PY
+```
+
+结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。

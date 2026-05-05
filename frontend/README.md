@@ -535,3 +535,31 @@ PY
 ```
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+## 结构确认决策视图
+
+结构页现在支持逐项确认解析结果：
+
+1. 页面优先使用后端随 `GET /structure` 返回的 `structure_confirmation.result.review_items`。
+2. 每个待复核项支持“接受”“退修”“标记”三个动作。
+3. “接受/退修”会写入本地 `StructureDecision`，点击“确认结构”后提交到 `POST /structure-confirmations`。
+4. “全部接受”用于快速覆盖所有待复核项；确认门仍由 `paper-formater` 判断是否 ready。
+5. 页面展示确认门状态、已接受数量、需退修数量、未覆盖数量和 blockers 摘要。
+
+补充静态验证：
+
+```bash
+node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); JSON.parse(require('fs').readFileSync('tsconfig.json','utf8')); console.log('frontend_json_ok')"
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text(encoding='utf-8')
+style = Path('src/styles.css').read_text(encoding='utf-8')
+for needle in ['StructureDecision', 'StructureConfirmationPayload', 'structureDecisions', 'buildStructureDecision', '全部接受', '确认门']:
+    assert needle in source, needle
+for needle in ['selectedAction', 'background: #1d4f7a']:
+    assert needle in style, needle
+print('frontend_structure_confirmation_static_ok')
+PY
+```
+
+结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
