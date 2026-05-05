@@ -43,6 +43,12 @@ const checks = [
       assertIncludes(files.app, 'className="actionOrder"');
       assertIncludes(files.app, "推荐操作顺序");
       assertIncludes(files.app, "currentStage.actionOrder.map");
+      assertIncludes(files.app, "WorkflowEntryReadiness");
+      assertIncludes(files.app, 'className={`workflowEntryReadiness ${readiness.tone}`}');
+      assertIncludes(files.app, "主流程进入条件");
+      assertIncludes(files.app, "进入条件");
+      assertIncludes(files.app, "当前页面");
+      assertOrder(files.app, 'className="actionOrder"', "WorkflowEntryReadiness");
       assertIncludes(files.app, "WorkflowHandoff");
       assertIncludes(files.app, 'className="workflowHandoff"');
       assertIncludes(files.app, "主流程交接");
@@ -57,6 +63,7 @@ const checks = [
       assertIncludes(files.app, 'tone: "ready"');
       assertIncludes(files.app, 'tone: "waiting"');
       assertIncludes(files.app, 'tone: "attention"');
+      assertIncludes(files.readme, "主流程入口条件前置");
     }
   },
   {

@@ -140,6 +140,10 @@ export default function App() {
         </ol>
       </section>
 
+      {currentStage.group === "main" && (
+        <WorkflowEntryReadiness currentStage={currentStage} readiness={handoffReadiness} />
+      )}
+
       {workflow.error && <div className="error">{workflow.error}</div>}
 
       <section className="workspace">
@@ -289,6 +293,31 @@ export default function App() {
         />
       )}
     </main>
+  );
+}
+
+function WorkflowEntryReadiness({
+  currentStage,
+  readiness
+}: {
+  currentStage: StageDefinition;
+  readiness: HandoffReadiness;
+}) {
+  return (
+    <section className={`workflowEntryReadiness ${readiness.tone}`} aria-label="主流程进入条件">
+      <div>
+        <span>进入条件</span>
+        <strong>{readiness.label}</strong>
+        <p>{readiness.detail}</p>
+      </div>
+      <div>
+        <span>当前页面</span>
+        <strong>
+          {currentStage.order}. {currentStage.label}
+        </strong>
+        <p>{currentStage.nextAction}</p>
+      </div>
+    </section>
   );
 }
 

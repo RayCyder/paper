@@ -118,6 +118,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 42. 前端新增“当前步骤边界”栏，逐页说明本页只处理什么、不处理什么、完成后交接到哪里。
 43. 生成下载页“未解决与新增问题”表格补充定位信息和问题对象，尽量展示章节、小节、块号、题注和文本片段。
 44. 前端新增“AI 修复”辅助页，AI 证据审计和 AI 建议预览不再出现在修复处理主页面。
+45. 主流程页新增前置“进入条件”提示，用户进入页面即可看到当前步骤是否等待、需处理或可继续。
 
 尚未落地：
 
@@ -2800,3 +2801,38 @@ git diff --check
 1. 规则页现在更符合“检查报告 -> 生成待修复任务 -> 修复处理”的主线，AI 配置排障不会默认打断报告阅读。
 2. AI 运行错误提示仍保留在主区域，因为它解释当前论文报告中的 AI 阻断原因；AI readiness 明细作为诊断信息折叠。
 3. 剩余风险是未运行真实浏览器截图 smoke；需要检查折叠区展开后 AI readiness 长文本在桌面和移动宽度下的换行。
+
+## 2026-05-06 主流程入口条件前置计划
+
+本轮继续处理关键阻塞点：主流程页面虽然已经拆开，但前置条件主要在底部交接条展示，用户进入页面后仍可能先看到空状态或禁用按钮，再反推缺少哪一步。
+
+执行计划：
+
+1. 保持 `paper-formater`、FastAPI API、任务状态、修复 DSL、AI preview 和生成下载链路不变。
+2. 在前端 App shell 中新增主流程“进入条件”提示，放在页面内容之前。
+3. 进入条件复用底部 `buildHandoffReadiness` 派生逻辑，避免顶部和底部判断分叉。
+4. 只对上传、结构解析、规则检查、修复处理、生成下载展示；辅助工作区继续隔离。
+5. 更新前端 README 与 workflow smoke，并完成 build 与 diff 检查。
+
+## 2026-05-06 主流程入口条件前置结果
+
+已完成：
+
+1. `frontend/src/app/App.tsx` 新增 `WorkflowEntryReadiness`，展示进入条件、状态说明和当前页面下一步。
+2. `frontend/src/styles.css` 增加入口条件双列/单列布局和 ready/waiting/attention 状态样式。
+3. `frontend/test/workflow-ui-smoke.mjs` 增加入口条件契约检查。
+4. 本轮没有修改 FastAPI 后端、`paper-formater` 引擎、规则报告、修复队列、AI 建议或生成接口。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 12 项通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：仍需真实浏览器截图 smoke，重点检查入口条件在桌面和移动宽度下的换行、状态色和与顶部边界提示的视觉层级。
