@@ -57,6 +57,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 17. 结构视图纯函数已拆入 `frontend/src/lib/structure.ts`，用于构建结构树、提取复核项、渲染目录/列表/表格/签名等只读展示模型。
 18. 规则报告页已拆入 `frontend/src/pages/RulesPage.tsx`，规则页派生函数已拆入 `frontend/src/lib/rules.ts`。
 19. 修复审批页已拆入 `frontend/src/pages/FixesPage.tsx`，App shell 继续只保留修复相关 API action、选择状态和生成复跑编排。
+20. 修复方案执行能力审计已接入，Web 可展示每条正式修复方案对应的确定性执行器、AI 建议队列、人工/资产阻断或不可执行状态。
 
 尚未落地：
 
@@ -242,6 +243,46 @@ cd ../frontend
 npm run build
 rg "fix-definition/execution-audit|FixExecutionAudit|执行能力|execution_lane_counts|unsupported_count" ../backend/app src -n
 ```
+
+## 2026-05-05 修复方案执行能力审计结果
+
+已完成：
+
+1. `web/backend/app/api/system.py` 新增 `GET /api/fix-definition/execution-audit`。
+2. 后端 endpoint 只调用 `formatter_service.audit_fix_execution()`，不解析 Markdown、不读取 `fix-rule-definition.json`、不复制执行器支持矩阵。
+3. `web/frontend/src/types/workflow.ts` 新增 `FixExecutionAuditPayload` 与 item 类型。
+4. `web/frontend/src/app/useWorkflowController.ts` 启动时加载 execution audit，并在“刷新修复库”时同时刷新 catalog 与 audit。
+5. `web/frontend/src/pages/FixesPage.tsx` 展示执行车道分布、执行支持、不可执行、规则执行器、AI 队列、人工/资产阻断和前若干规则的执行能力。
+
+当前正式修复库执行审计显示：`4` 条修复方案全部被引擎支持，其中 `2` 条进入确定性 preview 执行器，`2` 条进入 AI 建议队列，`0` 条不可执行。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-execution-audit-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "fix-definition/execution-audit|FixExecutionAudit|执行能力|execution_lane_counts|unsupported_count|audit_fix_execution" backend/app frontend/src -n
+```
+
+结果：Web 后端编译通过，AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认 endpoint、类型、controller 和修复页展示存在。当前基础 Python 环境缺 `fastapi`，未运行 live FastAPI/TestClient smoke。
+
+二次分析：
+
+1. “如何解析论文结构”：Web 只展示执行能力，不改变结构解析和结构确认流程。
+2. “如何制定格式规则并分析是否符合规则”：修复能力现在能和规则 catalog、规则报告一起观察，用户可区分“规则失败但已有确定性修复”“规则失败需 AI/人工”和“规则失败尚无执行后端”。
+3. “如何根据解析结构生成模板并填充内容”：执行审计不触发 preview 或生成；只有用户选择 preview 项并应用复跑后，模板生成才消费修复后的结构层产物。
+4. “AI 能力完善”：AI 修复方案在 Web 中明确标记为 AI 队列和需确认，前端没有自动应用入口。
+5. “Web 框架分离”：FastAPI/React 只消费 `paper-formater` service 返回的只读对象，执行车道策略仍由引擎统一维护。
 
 ## 2026-05-05 AI Readiness 任务化计划
 

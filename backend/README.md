@@ -186,6 +186,7 @@ GET  /api/tasks/{task_id}
 GET  /api/health
 GET  /api/fix-definition/validation
 GET  /api/fix-definition/catalog
+GET  /api/fix-definition/execution-audit
 GET  /api/rules/catalog
 GET  /api/rules/ai-readiness
 POST /api/documents
@@ -217,6 +218,32 @@ POST /api/sessions/{session_id}/validate
 GET  /api/sessions/{session_id}/download
 GET  /api/tasks/{task_id}
 ```
+
+## 修复执行能力审计
+
+`GET /api/fix-definition/execution-audit` 返回 `paper-formater` 对正式修复 DSL 的只读执行能力审计。该接口用于展示每条修复方案是否进入确定性 preview 执行器、AI 建议队列、人工/资产阻断或不可执行状态。
+
+边界：
+
+1. Endpoint 只调用 `formatter_service.audit_fix_execution()`。
+2. 后端不解析 `fix-rule-definition.md` 或 JSON DSL。
+3. 后端不复制 operation/strategy 支持矩阵。
+4. Endpoint 不写 task、不写 session、不生成 preview、不应用修复。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-execution-audit-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+```
+
+结果：编译与 AST 解析通过。当前基础 Python 环境缺 `fastapi`，未运行 live FastAPI/TestClient smoke。
 
 格式规则 catalog：
 

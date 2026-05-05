@@ -179,6 +179,20 @@ frontend/
 3. 规则页只消费 `FormatRuleCatalogPayload`，不解析格式规则 JSON，不复制 AI readiness 逻辑，也不计算修复覆盖。
 4. “刷新规则库”按钮只重新读取后端 catalog，不修改规则库、修复库、DOCX 或 session artifact。
 
+修复执行能力展示：
+
+1. `src/app/useWorkflowController.ts` 启动时加载 `/api/fix-definition/execution-audit`，并向修复页提供 `fixExecutionAudit`。
+2. 修复页在修复库 catalog 旁展示执行车道分布、执行支持数、不可执行数、规则执行器数、AI 队列数和人工/资产阻断数。
+3. 修复页只消费 `FixExecutionAuditPayload`，不解析修复 DSL，不判断 operation/strategy 是否支持，也不绕过 preview/approval。
+4. “刷新修复库”按钮同时刷新 catalog 与 execution audit，但不修改规则库、修复库、DOCX 或 session artifact。
+
+验证使用：
+
+```bash
+npm run build
+rg "fix-definition/execution-audit|FixExecutionAudit|执行能力|execution_lane_counts|unsupported_count" src -n
+```
+
 workflow controller 拆分计划：
 
 1. 新增 `src/app/useWorkflowController.ts`，承载当前 App shell 中的 workflow state、derived state、API action、错误处理和忙碌状态。
