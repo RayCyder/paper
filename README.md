@@ -2418,3 +2418,31 @@ git diff --check
 3. 生成任务 result 返回 `review_task_id`，前端收到生成任务完成后切换追踪复核任务。
 4. 任务状态面板把 `review_generated_document` 归入生成下载步骤，并展示“正在验收生成稿/正在对比生成前后规则报告/生成后规则对比完成”等状态。
 5. 生成页继续只消费最终 comparison，不把复核任务拆成新的主流程页面。
+
+## 2026-05-06 生成复核异步任务结果
+
+已完成：
+
+1. `backend/app/api/sessions.py` 新增 `review_generated_document` 任务动作和 `/api/sessions/{session_id}/generated-review` 重试入口。
+2. `/generate` 的异步任务现在只负责生成 DOCX；生成成功后自动提交 `review_generated_document`，并在生成任务 result 中返回 `review_task_id`。
+3. `review_generated_document` 独立执行 `validate_document()` 与 `compare_generated_rules()`，继续写入 session 的 `validation` 和 `generated_rule_comparison`。
+4. `frontend/src/app/useWorkflowController.ts` 在生成任务完成后切换追踪 `review_task_id`；复核任务完成后回填 comparison 并刷新预览。
+5. `TaskStatusPanel` 把复核任务归入“生成下载”步骤，并补充复核状态文案。
+6. Workflow smoke 增加复核任务契约检查。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-review-task-pycache python3 -m py_compile $(find app scripts -name '*.py' -print)
+
+cd ../frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：后端 Python 编译通过；9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：未用真实 DOCX 样本跑 HTTP 端到端，仍需确认生成 task 完成、复核 task 排队、复核完成后生成页三类问题列表刷新的实际时序。

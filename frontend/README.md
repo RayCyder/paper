@@ -278,6 +278,30 @@ git diff --check
 4. `TaskStatusPanel` 把复核任务纳入“生成下载”步骤。
 5. Workflow smoke 增加复核任务异步契约检查。
 
+### 2026-05-06 生成复核异步任务结果
+
+已完成：
+
+1. 生成任务 result 支持 `review_task_id` 和 `review_task`。
+2. `useWorkflowController` 在 `generate_document` 完成后自动改为追踪 `review_generated_document`。
+3. 如果任务历史里出现新的 active 任务，轮询会把它提升为当前任务，避免生成完成后复核轮询中断。
+4. `review_generated_document` 完成后，生成页消费其 `validation` 和 `comparison` payload。
+5. 任务面板在生成下载步骤展示“复核生成稿”和复核状态。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：未运行真实浏览器任务轮询 smoke；真实场景需要确认 `review_task_id` 接力时任务面板不会短暂停在已完成的生成任务。
+
 ### 3. 运行格式规则
 
 业务目的：用正式规则库检查当前论文是否符合格式要求，并把失败结果转成可定位、可解释的问题列表。
