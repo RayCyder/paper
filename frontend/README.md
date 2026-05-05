@@ -240,6 +240,21 @@ AI 审计页结果：
 4. 如果当前 task backend 是 `inline` 且解析已经完成，上传流程仍会立即加载结构，保持调试体验。
 5. 结构页和任务面板只展示后端 session/task 状态，不解释 `content-map`、`chapter-map`、格式规则或修复 DSL。
 
+修复复跑任务链结果：
+
+1. 修复页点击应用复跑后，前端不再假设 `apply-preview-and-rerun` 同步返回完整生成、验收和规则对比结果。
+2. `useWorkflowController` 会记录 `apply_preview_fixes_and_rerun` 的 `task_id`，并通过 `/api/tasks/{task_id}` 等待任务完成。
+3. 任务完成后，controller 从 task result 设置 `repairRerun` 和生成摘要，再调用 `loadPreview()` 刷新在线预览与下载状态。
+4. 任务状态面板新增修复复跑的标题、进度、完成和失败文案。
+5. 页面组件仍只展示 task/result，不解释修复 DSL、格式规则、OOXML 或 AI preview 输出。
+
+验证使用：
+
+```bash
+npm run build
+rg "apply_preview_fixes_and_rerun|loadPreview|修复复跑" src -n
+```
+
 验证使用：
 
 ```bash

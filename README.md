@@ -79,6 +79,18 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 前端收到 `task_id` 后展示任务状态，完成后读取 task result，刷新预览和下载状态。
 4. AI preview 仍必须由用户选择批准后才能进入任务链。
 
+## 2026-05-05 修复复跑任务链结果
+
+已完成：
+
+1. 后端 `POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun` 已改为后台任务接受态。
+2. 任务内部继续只调用 `paper-formater` service：应用修复、生成 DOCX、验收生成稿、规则对比。
+3. session 状态新增修复复跑阶段：`fix_rerun_queued`、`applying_preview_fixes`、`generating_after_fix`、`validating_after_fix`、`comparing_generated_rules` 和 `fix_rerun_failed`。
+4. 前端在任务完成后才设置修复复跑结果并刷新在线预览；下载就绪仍以后端 preview 结果为准。
+5. 任务状态面板已展示修复复跑任务的进度、完成和失败文案。
+
+验证：后端 Python 编译和 AST 解析通过，前端 `npm run build` 通过，静态检查确认任务链和前端刷新联动存在。未运行 live FastAPI/browser smoke。
+
 ## 2026-05-05 修复库目录化计划
 
 当前 Web 修复页已经能生成修复队列、预览 DSL 修复、审计 AI evidence、预览 AI 建议、逐项选择并应用复跑；缺口是用户在进入某个会话前看不到正式修复库本身的覆盖边界。本轮新增只读修复库 catalog，把 `paper-formater` 的修复 DSL 摘要展示到 Web，但不让 Web 解释 Markdown 或规则细节。

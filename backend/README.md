@@ -203,6 +203,7 @@ POST /api/sessions/{session_id}/fixes/preview
 POST /api/sessions/{session_id}/fixes/ai-preview
 POST /api/sessions/{session_id}/fixes/{fix_id}/approval
 POST /api/sessions/{session_id}/fixes/apply-approved
+POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun
 POST /api/sessions/{session_id}/user-marks
 GET  /api/sessions/{session_id}/user-marks
 POST /api/sessions/{session_id}/user-marks/{candidate_type}/{candidate_id}/review
@@ -253,6 +254,29 @@ PY
 4. 该接口不写任务记录、不读取上传论文、不修改规则库或修复库。
 
 规则 drilldown 到用户标记的联动不新增后端接口。前端只把规则详情映射为 `POST /api/sessions/{session_id}/user-marks` 的结构化 `target` 与 `evidence`，候选生成仍由 `PaperFormatterService.create_user_mark` 执行。
+
+修复复跑任务链：
+
+1. `POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun` 返回任务接受态，不再同步返回完整复跑结果。
+2. 后台任务内部按顺序调用 `apply_fix_plan`、`generate_document`、`validate_document` 和 `compare_generated_rules`。
+3. session 状态会依次进入 `fix_rerun_queued`、`applying_preview_fixes`、`generating_after_fix`、`validating_after_fix`、`comparing_generated_rules`；失败时进入 `fix_rerun_failed`。
+4. 完整复跑结果由 `/api/tasks/{task_id}` 的 task result 承载。
+5. Endpoint 不解释 preview 项含义、修复 DSL、规则报告或 OOXML，只编排 `PaperFormatterService`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-rerun-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+```
+
+结果：编译与 AST 解析通过。未运行 live FastAPI/TestClient smoke。
 
 第二阶段：
 
