@@ -18,11 +18,24 @@
 推荐本地初始化：
 
 ```bash
-conda activate base
 cd web/backend
-python3 -m pip install -e .
-cd ../../paper-formater
-python3 -m pip install -e . --no-build-isolation --no-use-pep517
+scripts/setup_backend.sh
+```
+
+脚本默认使用 conda 的 `base` 环境，并执行：
+
+```bash
+python3 -m pip install -e web/backend
+python3 -m pip install -e paper-formater --no-build-isolation --no-use-pep517
+```
+
+如需先升级 pip，可执行 `scripts/setup_backend.sh --upgrade-pip`。
+
+如果只想检查当前环境是否已就绪：
+
+```bash
+cd web/backend
+scripts/setup_backend.sh --check
 ```
 
 启动开发服务：
@@ -103,8 +116,8 @@ backend/
 后端通过本地安装复用引擎：
 
 ```bash
-cd ../../paper-formater
-python3 -m pip install -e . --no-build-isolation --no-use-pep517
+cd web/backend
+scripts/setup_backend.sh
 ```
 
 后端允许调用：
@@ -256,9 +269,8 @@ POST /api/sessions/{session_id}/ai/evidence-audit
 当前受限环境未安装 FastAPI 依赖，语法验证使用 AST parse；安装依赖后可启动：
 
 ```bash
-conda activate base
 cd web/backend
-python3 -m pip install -e .
+scripts/setup_backend.sh
 python3 -m uvicorn app.main:app --reload
 ```
 
@@ -634,3 +646,39 @@ PY
 ```
 
 结果：后端语法验证通过；当前环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 结构确认派生接口
+
+结构确认 ready 后，后端提供应用接口：
+
+```text
+POST /api/sessions/{session_id}/structure-confirmations/apply
+```
+
+路由职责：
+
+1. 读取 session 中的 `structure_confirmation.confirmation_path`。
+2. 调用 `PaperFormatterService.apply_structure_confirmation`。
+3. 将 `structure_application` 保存到 session。
+4. 不解析结构路径、不修改 `content-map.json` 或 `chapter-map.json`。
+
+下游消费：
+
+1. `POST /rules/run` 传入确认层 `content_map_overrides` 与 `chapter_map_overrides`。
+2. `POST /fixes/preview` 传入确认层 `content_map_overrides`。
+3. `POST /generate` 会合并结构确认 override 与后续修复 override，修复 override 优先。
+4. `POST /fixes/apply-preview-and-rerun` 在应用修复并生成时也带入结构确认 override。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-confirmed3 python3 -m py_compile app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('app/main.py').read_text(encoding='utf-8'))
+print('backend_ast_ok')
+PY
+```
+
+结果：后端语法验证通过；当前 `python3` 环境仍缺 `fastapi`，未运行 HTTP smoke test。

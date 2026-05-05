@@ -302,3 +302,21 @@ POST /api/sessions/{session_id}/structure-confirmations
 5. 后续规则检查和模板生成若要消费确认结果，应通过新的派生结构产物，而不是读取 Web session 字段。
 
 当前验证：`paper-formater` 合成 service 流确认无 decision 时 blocked、覆盖 review_id 后 ready；Web 后端 `py_compile` 与 AST parse 通过，前端静态检查通过。当前环境仍缺 FastAPI 和前端依赖，未运行 HTTP smoke test 或 `npm run build`。
+
+## 结构确认派生层
+
+结构确认现在可以进一步应用为引擎派生产物：
+
+```text
+POST /api/sessions/{session_id}/structure-confirmations/apply
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.apply_structure_confirmation`。
+2. `paper-formater` 在学生目录写入 `content-map.confirmed.json` 与 `chapter-map.confirmed.json`。
+3. Web session 只保存 `structure_application` 的 gate、summary、blockers 和 override 路径。
+4. 后续 `rules/run`、`fixes/preview` 和 `generate` 会优先传入确认派生层 override。
+5. React 结构页新增“应用确认层”，显示派生摘要与产物路径；前端不解释结构路径或修改解析 JSON。
+
+当前验证：`paper-formater` 合成 service 流通过，Web 后端 `py_compile` 与 AST parse 通过，前端 `npm run build` 通过。当前 `python3` 环境仍缺 FastAPI，未运行 HTTP smoke test。
