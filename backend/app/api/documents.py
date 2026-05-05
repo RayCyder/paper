@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+from app.services.formatter import formatter_service
+from app.services.tasks import save_task
+from app.storage.filesystem import (
+    document_record_path,
+    hash_file,
+    now_iso,
+    read_json,
+    session_record_path,
+    write_json,
+)
+
+router = APIRouter(prefix="/api/documents", tags=["documents"])
+
+
+@router.post("")
+def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
+    filename = file.filename or "uploaded.docx"
+    if not filename.lower().endswith(".docx"):
+        raise HTTPException(status_code=400, detail="only .docx uploads are supported")
+
+    temp_id = str(uuid4())
+    temp_dir = DOCUMENTS_DIR / temp_id
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    uploaded_path = temp_dir / filename
+    with uploaded_path.open("wb") as handle:
+        shutil.copyfileobj(file.file, handle)
+
+    digest = hash_file(uploaded_path)
+    document_id = digest[:16]
+    document_dir = DOCUMENTS_DIR / document_id
+    document_dir.mkdir(parents=True, exist_ok=True)
+    final_path = document_dir / filename
+    if not final_path.exists():
+        uploaded_path.replace(final_path)
+    else:
+        uploaded_path.unlink(missing_ok=True)
+    temp_dir.rmdir()
+
+    record = {
+        "document_id": document_id,
+        "filename": filename,
+        "sha256": digest,
+        "path": str(final_path),
+        "created_at": now_iso(),
+    }
+    write_json(document_record_path(document_id), record)
+    return record
+
+
+@router.get("/{document_id}")
+def get_document(document_id: str) -> dict[str, Any]:
+    return read_json(document_record_path(document_id))
+
+
+@router.post("/{document_id}/parse")
+def parse_document(document_id: str) -> dict[str, Any]:
+    document = read_json(document_record_path(document_id))
+    session_id = str(uuid4())
+    session_dir = SESSIONS_DIR / session_id
+    result = formatter_service.parse_document(
+        docx_path=Path(document["path"]),
+        results_dir=session_dir / "artifacts",
+        student=Path(document["filename"]).stem,
+    )
+    session = {
+        "session_id": session_id,
+        "document_id": document_id,
+        "status": result["status"],
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+        "artifacts_dir": result["results_dir"],
+        "student": result["student"],
+        "parse": result,
+    }
+    write_json(session_record_path(session_id), session)
+    task = save_task("parse_document", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}

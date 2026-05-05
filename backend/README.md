@@ -71,6 +71,21 @@ backend/
   app/
     __init__.py
     main.py
+    api/
+      documents.py
+      fixes.py
+      session_utils.py
+      sessions.py
+      system.py
+      tasks.py
+      user_marks.py
+    core/
+      config.py
+    services/
+      formatter.py
+      tasks.py
+    storage/
+      filesystem.py
 ```
 
 目标结构：
@@ -237,6 +252,44 @@ backend/.data/          # 运行时创建，禁止提交
 7. 修复方案 DSL 预览摘要和对应 `fix-plan-preview.json/md`。
 8. 已审核候选导出的规则库/修复库草案摘要。
 9. AI evidence packet 审计摘要和对应 `ai-evidence-packet-audit.json/md`。
+
+## 2026-05-05 后端框架拆分结果
+
+本轮已把原先 780 行的 `app/main.py` 拆成框架层和业务边界清晰的模块：
+
+1. `app/main.py` 只创建 FastAPI app 并注册 router。
+2. `app/core/config.py` 统一维护数据目录、模板路径和 sibling `paper-formater/src` 导入路径。
+3. `app/storage/filesystem.py` 负责 JSON artifact、document/session/task 路径、文件 hash 和生成稿定位。
+4. `app/services/formatter.py` 是唯一创建 `PaperFormatterService` 的 Web 适配入口。
+5. `app/services/tasks.py` 负责当前同步任务记录；后续替换异步队列时保留 API 返回形状。
+6. `app/api/documents.py`、`sessions.py`、`fixes.py`、`user_marks.py`、`system.py`、`tasks.py` 按产品域承载现有 endpoint。
+
+保留边界：
+
+1. API 路径保持兼容，前端不需要因为拆分修改 endpoint。
+2. 路由仍只做 HTTP 输入输出、session 记录和 service 编排。
+3. 论文结构解析、格式规则、修复 DSL、候选合并验收和 DOCX 生成仍由 `paper-formater` 公开 service API 执行。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-backend-split-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+    print(path)
+PY
+wc -l app/main.py app/api/*.py app/core/*.py app/services/*.py app/storage/*.py
+```
+
+结果：
+
+1. 后端所有 Python 文件编译通过。
+2. 后端所有 Python 文件 AST 解析通过。
+3. `app/main.py` 当前为 `19` 行，只负责 app 创建和 router 注册。
+4. 当前 Python 环境缺少 `fastapi`，未运行 `TestClient` 或 `uvicorn` HTTP smoke test。
 
 ## AI 配置
 
