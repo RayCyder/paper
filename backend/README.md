@@ -1362,6 +1362,24 @@ rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_
 
 结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
 
+## 规则问题视图 API
+
+规则报告接口现在返回引擎层问题视图：
+
+1. `GET /api/sessions/{session_id}/rule-report` 仍返回 `batch` 和原始 `reports`，保持旧前端兼容。
+2. 同一响应新增 `issue_view`，由 `formatter_service.build_rule_issue_view(reports)` 生成。
+3. `issue_view` 的 schema 和问题字段由 `paper-formater` 维护；FastAPI 不维护 failure pattern、不解释规则 JSON、不判断修复类型。
+4. 旧 session 只要已有 `format-check-report.json`，就能在读取接口时即时派生 `issue_view`，不需要重新解析 DOCX。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-issue-view-all-pycache python3 -m py_compile $(find app -name '*.py' -print)
+rg "issue_view|build_rule_issue_view" app -n
+```
+
+结果：后端 Python 编译通过，静态检查确认 rule-report endpoint 已接入引擎问题视图。未运行 `TestClient` 或 uvicorn smoke。
+
 ## 生成与验收异步任务计划
 
 模板生成和验收是 Web 工作流的最终长任务：生成会调用 `paper-formater` 填充标准模板并写出 DOCX，验收会读取生成稿、产出校验结果，并支撑在线预览与下载。它们不应长期绑定在单个 HTTP 请求生命周期内。

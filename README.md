@@ -1702,3 +1702,32 @@ rg "submit_tracked_task|generate_document|validate_document|loadPreview|validate
 3. 模板生成与内容填充：生成和验收现在都具备可轮询任务状态，在线预览/下载只在任务完成后刷新。
 4. Web 框架分离：FastAPI 只负责 task/session 编排，React 只负责轮询和用户界面，模板填充仍在引擎层。
 5. 剩余风险：后台任务仍是本进程线程池；`fixes/apply-preview-and-rerun` 仍把应用、生成、验收、对比合并在一个同步任务中，后续可继续拆成可观测子任务。
+
+## 2026-05-05 规则问题视图接入结果
+
+Web 已接入 `paper-formater` 引擎生成的 `issue_view`：
+
+1. `GET /api/sessions/{session_id}/rule-report` 返回 `{batch, reports, issue_view}`。
+2. 后端通过 `formatter_service.build_rule_issue_view(reports)` 对当前规则报告即时派生可读问题视图，兼容历史 session。
+3. 前端 `extractRuleIssues()` 优先使用 `report.issue_view.issues`，仅在旧 payload 缺失时走原本的本地 fallback。
+4. Web 页面继续只展示问题、定位、期望/当前、证据、修复路径和“转为标记”入口，不在 React 内新增规则失败解释。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-issue-view-all-pycache python3 -m py_compile $(find app -name '*.py' -print)
+cd ../frontend
+npm run build
+cd ../..
+rg "issue_view|build_rule_issue_view|normalizeBackendIssue" web/backend/app web/frontend/src paper-formater/src -n
+```
+
+结果：Web 后端 Python 编译通过；前端 React/Vite 生产构建通过；静态检查确认后端 issue view 接入、前端优先消费和 fallback 均存在。未运行 live browser 上传规则报告 smoke。
+
+二次分析：
+
+1. 论文结构解析：规则问题定位由 `paper-formater` 输出，Web 只按 `block_indexes` 高亮论文内容。
+2. 格式规则分析：FastAPI 不解释规则是否通过，只转发引擎的规则报告和问题视图。
+3. 模板生成与内容填充：修复页后续可直接引用稳定 `issue_id` 与修复路径，减少前端模型漂移。
+4. AI 能力完善：AI/人工确认路径由引擎视图标记，Web 负责确认和候选入库流程。

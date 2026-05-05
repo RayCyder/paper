@@ -1030,6 +1030,25 @@ npm run build
 
 结果：TypeScript 与 Vite build 均通过。
 
+## 规则问题视图消费边界
+
+规则页现在优先消费后端返回的 `issue_view`：
+
+1. `RuleReportPayload` 增加可选 `issue_view` 字段。
+2. `extractRuleIssues()` 先读取 `report.issue_view.issues`，将引擎字段规范化成现有 `RuleIssue` 视图模型。
+3. 旧报告或旧后端没有 `issue_view` 时，前端保留原本从 `rule_results` 派生问题的 fallback。
+4. 页面组件 `RuleReportDrilldown` 不需要知道问题来自引擎还是 fallback，继续展示位置、期望、当前、证据、修复建议和“转为标记”入口。
+5. 后续新增规则失败翻译应优先在 `paper-formater` 的 `rule_issue_view` 中实现，前端只保留兼容层。
+
+验证：
+
+```bash
+npm run build
+rg "issue_view|normalizeBackendIssue|compareRuleIssues" src -n
+```
+
+结果：TypeScript 与 Vite build 通过；静态检查确认前端优先消费后端问题视图，同时保留 fallback 排序和规范化逻辑。
+
 ## 生成与验收异步任务计划
 
 解析和规则检查已经通过任务面板展示后台进度，但生成页仍假设 `/generate` 与 `/validate` 会在请求内连续完成。模板填充、DOCX 写入和验收复跑都可能耗时，前端应把它们视为可轮询任务，而不是同步按钮动作。
