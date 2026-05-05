@@ -62,14 +62,52 @@ export const stages: Array<{ id: Stage; label: string }> = [
   { id: "generate", label: "生成" }
 ];
 
+const WORKFLOW_CACHE_KEY = "paper-web-workflow-v1";
+
+type WorkflowCache = {
+  stage?: Stage;
+  documentRecord?: DocumentRecord | null;
+  session?: SessionState | null;
+  lastTaskId?: string;
+};
+
+function isStage(value: unknown): value is Stage {
+  return stages.some((item) => item.id === value);
+}
+
+function readWorkflowCache(): WorkflowCache {
+  try {
+    const raw = window.localStorage.getItem(WORKFLOW_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as WorkflowCache;
+    return {
+      stage: isStage(parsed.stage) ? parsed.stage : "upload",
+      documentRecord: parsed.documentRecord ?? null,
+      session: parsed.session ?? null,
+      lastTaskId: typeof parsed.lastTaskId === "string" ? parsed.lastTaskId : ""
+    };
+  } catch {
+    return {};
+  }
+}
+
+function writeWorkflowCache(cache: WorkflowCache) {
+  window.localStorage.setItem(WORKFLOW_CACHE_KEY, JSON.stringify(cache));
+}
+
+function clearWorkflowCache() {
+  window.localStorage.removeItem(WORKFLOW_CACHE_KEY);
+}
+
 function isTaskActive(task: TaskRecord | null): boolean {
   return task?.status === "queued" || task?.status === "running";
 }
 
 export function useWorkflowController() {
-  const [stage, setStage] = useState<Stage>("upload");
-  const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(null);
-  const [session, setSession] = useState<SessionState | null>(null);
+  const cachedWorkflow = useMemo(() => readWorkflowCache(), []);
+  const [stage, setStage] = useState<Stage>(cachedWorkflow.stage ?? "upload");
+  const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(cachedWorkflow.documentRecord ?? null);
+  const [session, setSession] = useState<SessionState | null>(cachedWorkflow.session ?? null);
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
   const [structureConfirmation, setStructureConfirmation] = useState<StructureConfirmationPayload | null>(null);
@@ -95,7 +133,7 @@ export function useWorkflowController() {
   const [userMarkDraft, setUserMarkDraft] = useState<UserMarkDraft | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
-  const [lastTaskId, setLastTaskId] = useState("");
+  const [lastTaskId, setLastTaskId] = useState(cachedWorkflow.lastTaskId ?? "");
   const [lastTask, setLastTask] = useState<TaskRecord | null>(null);
   const [taskHistory, setTaskHistory] = useState<TaskRecord[]>([]);
   const [busy, setBusy] = useState(false);
@@ -177,9 +215,48 @@ export function useWorkflowController() {
   const isTaskPolling = isTaskActive(lastTask);
 
   useEffect(() => {
+    if (!documentRecord && !session && !lastTaskId && stage === "upload") {
+      clearWorkflowCache();
+      return;
+    }
+    writeWorkflowCache({ stage, documentRecord, session, lastTaskId });
+  }, [stage, documentRecord, session, lastTaskId]);
+
+  useEffect(() => {
     void loadFormatRuleCatalog({ silent: true });
     void loadFixDefinitionCatalog({ silent: true });
   }, []);
+
+  useEffect(() => {
+    void restoreCachedWorkflow();
+  }, []);
+
+  async function restoreCachedWorkflow() {
+    const cached = readWorkflowCache();
+    try {
+      if (cached.documentRecord?.document_id) {
+        const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${cached.documentRecord.document_id}`);
+        setDocumentRecord(restoredDocument);
+      }
+      if (cached.lastTaskId) {
+        await loadTask(cached.lastTaskId, { silent: true });
+      }
+      if (cached.session?.session_id) {
+        await loadStructure(cached.session.session_id, { silent: true });
+        await loadTaskHistory(cached.session.session_id, { silent: true });
+        await loadRuleReport(cached.session.session_id, { silent: true });
+        await loadFixQueue(cached.session.session_id, { silent: true });
+        await loadUserMarks(cached.session.session_id, { silent: true });
+        await loadPreview(cached.session.session_id, { silent: true });
+      }
+    } catch (err) {
+      clearWorkflowCache();
+      setDocumentRecord(null);
+      setSession(null);
+      setStage("upload");
+      setError(err instanceof Error ? `缓存会话恢复失败：${err.message}` : "缓存会话恢复失败");
+    }
+  }
 
   async function loadFormatRuleCatalog(options: { silent?: boolean } = {}) {
     if (options.silent) {
@@ -227,15 +304,17 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadStructure(sessionId = session?.session_id) {
+  async function loadStructure(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
     if (!sessionId) return;
-    const loaded = await run(() => apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`));
+    const loaded = options.silent
+      ? await apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`)
+      : await run(() => apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`));
     if (loaded) {
       setStructure(loaded);
       setSession(loaded.session);
       setStructureConfirmation(loaded.structure_confirmation?.result ?? null);
       setStructureApplication(loaded.session.structure_application ?? null);
-      await loadTaskHistory(sessionId);
+      await loadTaskHistory(sessionId, options);
     }
   }
 
@@ -327,11 +406,23 @@ export function useWorkflowController() {
     );
     if (result) {
       await rememberTask(result.task_id);
-      const report = await run(() =>
-        apiGet<RuleReportPayload>(`/api/sessions/${session.session_id}/rule-report`)
-      );
-      if (report) setRuleReport(report);
+      await loadRuleReport(session.session_id);
     }
+  }
+
+  async function loadRuleReport(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+    if (!sessionId) return;
+    if (options.silent) {
+      try {
+        const report = await apiGet<RuleReportPayload>(`/api/sessions/${sessionId}/rule-report`);
+        setRuleReport(report);
+      } catch {
+        // Rule reports are optional while restoring an early-stage session.
+      }
+      return;
+    }
+    const report = await run(() => apiGet<RuleReportPayload>(`/api/sessions/${sessionId}/rule-report`));
+    if (report) setRuleReport(report);
   }
 
   async function auditAiRuleReadiness() {
@@ -350,12 +441,27 @@ export function useWorkflowController() {
     );
     if (proposed) {
       await rememberTask(proposed.task_id);
-      const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${session.session_id}/fixes`));
-      if (queue) {
-        setFixQueue(queue);
+      const loadedQueue = await loadFixQueue(session.session_id);
+      if (loadedQueue) {
         setStage("fixes");
       }
     }
+  }
+
+  async function loadFixQueue(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+    if (!sessionId) return null;
+    if (options.silent) {
+      try {
+        const queue = await apiGet<FixQueuePayload>(`/api/sessions/${sessionId}/fixes`);
+        setFixQueue(queue);
+        return queue;
+      } catch {
+        return null;
+      }
+    }
+    const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${sessionId}/fixes`));
+    if (queue) setFixQueue(queue);
+    return queue;
   }
 
   async function previewFixes() {
@@ -441,11 +547,11 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadPreview() {
-    if (!session) return;
-    const loaded = await run(() =>
-      apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${session.session_id}/preview`)
-    );
+  async function loadPreview(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+    if (!sessionId) return;
+    const loaded = options.silent
+      ? await apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`)
+      : await run(() => apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`));
     if (loaded) setPreview(loaded.result);
   }
 
@@ -464,11 +570,11 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadUserMarks() {
-    if (!session) return;
-    const loaded = await run(() =>
-      apiGet<UserMarkCandidatesPayload>(`/api/sessions/${session.session_id}/user-marks`)
-    );
+  async function loadUserMarks(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+    if (!sessionId) return;
+    const loaded = options.silent
+      ? await apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`)
+      : await run(() => apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`));
     if (loaded) setUserMarks(loaded);
   }
 
