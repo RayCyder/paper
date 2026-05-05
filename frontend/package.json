@@ -8,7 +8,8 @@
     "setup:check": "node scripts/setup-frontend.mjs --check",
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "smoke:workflow": "node test/workflow-ui-smoke.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.2.1",
