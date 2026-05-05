@@ -2624,3 +2624,15 @@ rg "workflowSupport|readWorkflowCache|sha256File|workflowShareUrl|stages" src/ap
 
 1. `useWorkflowController.ts` 仍是最大文件，下一步优先拆 task polling/status selector 或按 workflow action 分组。
 2. 真实浏览器工作台 smoke 仍未覆盖，应继续验证上传、选择历史流程、运行规则、选择 preview、应用修复并复查、预览和下载。
+
+## 2026-05-06 AI 辅助修复拆流计划
+
+当前使用指引要求五步主流程保持清晰：上传、结构解析、规则检查、修复处理、生成下载。AI 审计、规则库和主动标记属于辅助工作区。本轮继续压缩修复处理页职责，把 AI 证据审计和 AI 建议预览移出修复处理主页面。
+
+执行计划：
+
+1. 新增辅助页“AI 修复”，说明它只服务内容理解型修复建议，不直接应用修改。
+2. “AI 修复”页提供 AI 证据审计和预览 AI 建议；建议生成后提示回到修复处理页逐项确认。
+3. 修复处理页删除 AI 辅助折叠区，只保留待处理、可预览、已确认、复跑状态、规则修复预览和应用复跑。
+4. 主流程交接条仍只出现在五个主流程页面；AI 修复不展示交接条。
+5. Workflow smoke 增加 AI 修复辅助页、修复处理页隔离和 README 指引检查。
