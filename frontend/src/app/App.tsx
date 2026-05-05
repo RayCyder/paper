@@ -19,12 +19,13 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "../api/client";
+import { JsonPreview, Metric, SummaryCard } from "../components/common";
 import { buildStructureDecision } from "../lib/structure";
+import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
 import type {
   AiEvidenceAuditPayload,
-  AiRuleReadinessItem,
   AiRuleReadinessPayload,
   CandidateDraftExportPayload,
   CandidateDraftReplayPayload,
@@ -475,15 +476,15 @@ export default function App() {
           />
         )}
         {stage === "rules" && (
-            <RulesPanel
-              report={ruleReport}
-              aiRuleReadiness={aiRuleReadiness}
-              aiEvidenceAudit={aiEvidenceAudit}
-              onRun={runRules}
-              onAuditAiRuleReadiness={auditAiRuleReadiness}
-              onFixes={proposeFixes}
-              onDraftMark={draftRuleUserMark}
-              canRun={canUseSession}
+          <RulesPage
+            report={ruleReport}
+            aiRuleReadiness={aiRuleReadiness}
+            aiEvidenceAudit={aiEvidenceAudit}
+            onRun={runRules}
+            onAuditAiRuleReadiness={auditAiRuleReadiness}
+            onFixes={proposeFixes}
+            onDraftMark={draftRuleUserMark}
+            canRun={canUseSession}
           />
         )}
         {stage === "fixes" && (
@@ -842,154 +843,6 @@ function MergeAcceptanceSummary({ acceptance }: { acceptance: CandidateMergeAcce
   );
 }
 
-function RulesPanel({
-  report,
-  aiRuleReadiness,
-  aiEvidenceAudit,
-  onRun,
-  onAuditAiRuleReadiness,
-  onFixes,
-  onDraftMark,
-  canRun
-}: {
-  report: RuleReportPayload | null;
-  aiRuleReadiness: AiRuleReadinessPayload | null;
-  aiEvidenceAudit: AiEvidenceAuditPayload | null;
-  onRun: () => void;
-  onAuditAiRuleReadiness: () => void;
-  onFixes: () => void;
-  onDraftMark: (draft: UserMarkDraft) => void;
-  canRun: boolean;
-}) {
-  const [selectedRuleId, setSelectedRuleId] = useState("");
-  const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
-  const readinessSummary = aiRuleReadiness?.summary ?? {};
-  const ruleRows = useMemo(() => extractRuleRows(report), [report]);
-  const readinessByRuleId = useMemo(() => {
-    return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));
-  }, [aiRuleReadiness]);
-  const selectedRule = selectedRuleId
-    ? readinessByRuleId.get(selectedRuleId) ?? null
-    : null;
-  const selectedRuleRow = selectedRuleId
-    ? ruleRows.find((item) => String(item.rule_id ?? "") === selectedRuleId) ?? null
-    : null;
-  const evidenceSummary = aiEvidenceAudit?.summary ?? {};
-  return (
-    <div className="panel">
-      <div className="panelHeader">
-        <h2>规则报告</h2>
-        <div className="actions">
-          <button type="button" onClick={onAuditAiRuleReadiness}>AI 规则审计</button>
-          <button type="button" onClick={onRun} disabled={!canRun}>运行规则</button>
-          <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
-        </div>
-      </div>
-      <div className="metrics">
-        <Metric label="通过" value={counts.passed} />
-        <Metric label="失败" value={counts.failed} />
-        <Metric label="阻断" value={blockedCount(counts)} />
-        <Metric label="不适用" value={counts.not_applicable_no_target} />
-      </div>
-      {aiRuleReadiness && (
-        <div className="subpanel">
-          <h3>AI 规则判定就绪</h3>
-          <div className="metrics compactMetrics">
-            <Metric label="状态" value={readinessSummary.overall_status} />
-            <Metric label="规则数" value={readinessSummary.rule_count} />
-            <Metric label="AI 引擎" value={JSON.stringify(readinessSummary.engine_counts ?? {})} />
-            <Metric label="就绪分布" value={JSON.stringify(readinessSummary.readiness_counts ?? {})} />
-          </div>
-          <JsonPreview
-            value={{
-              issue_counts: readinessSummary.issue_counts,
-              warning_counts: readinessSummary.warning_counts,
-              ai_usage_counts: readinessSummary.ai_usage_counts,
-              audit_path: aiRuleReadiness.audit_path
-            }}
-          />
-        </div>
-      )}
-      {ruleRows.length > 0 && (
-        <div className="split ruleDrilldown">
-          <section className="summaryCard">
-            <h3>失败与阻断规则</h3>
-            <div className="table compactTable">
-              {ruleRows.slice(0, 30).map((item) => {
-                const ruleId = String(item.rule_id ?? "");
-                const readiness = readinessByRuleId.get(ruleId);
-                return (
-                  <button
-                    className={selectedRuleId === ruleId ? "ruleButton active" : "ruleButton"}
-                    key={`${String(item.student ?? "")}-${ruleId}-${String(item.status ?? "")}`}
-                    type="button"
-                    onClick={() => setSelectedRuleId(ruleId)}
-                  >
-                    <span>{String(item.status ?? "")}</span>
-                    <strong>{ruleId}</strong>
-                    <span>{String(readiness?.readiness ?? "未审计")}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-          <section className="summaryCard">
-            <div className="sectionHeader">
-              <h3>规则详情</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!selectedRuleId) return;
-                  onDraftMark(buildRuleMarkDraft(selectedRuleRow, selectedRule, evidenceSummary));
-                }}
-                disabled={!selectedRuleId}
-              >
-                转为标记
-              </button>
-            </div>
-            <JsonPreview
-              value={
-                selectedRule
-                  ? {
-                      rule_id: selectedRule.rule_id,
-                      node_id: selectedRule.node_id,
-                      category: selectedRule.category,
-                      level: selectedRule.level,
-                      check_method_type: selectedRule.check_method_type,
-                      execution_policy: {
-                        engine: selectedRule.engine,
-                        ai_usage: selectedRule.ai_usage,
-                        fallback: selectedRule.fallback,
-                        requires_human_approval: selectedRule.requires_human_approval,
-                        auto_apply_fix: selectedRule.auto_apply_fix
-                      },
-                      ai_readiness: {
-                        readiness: selectedRule.readiness,
-                        issues: selectedRule.issues,
-                        warnings: selectedRule.warnings,
-                        ai_contract: selectedRule.ai_contract
-                      },
-                      fix_policy: selectedRule.fix_policy,
-                      evidence_packet_audit: aiEvidenceAudit
-                        ? {
-                            overall_status: evidenceSummary.overall_status,
-                            readiness_counts: evidenceSummary.readiness_counts,
-                            issue_counts: evidenceSummary.issue_counts,
-                            target_locator_counts: evidenceSummary.target_locator_counts
-                          }
-                        : "未运行 AI 证据审计"
-                    }
-                  : { hint: "选择左侧失败或阻断规则查看详情" }
-              }
-            />
-          </section>
-        </div>
-      )}
-      <JsonPreview value={report?.batch ?? {}} />
-    </div>
-  );
-}
-
 function FixesPanel({
   queue,
   preview,
@@ -1097,15 +950,6 @@ function FixesPanel({
   );
 }
 
-function SummaryCard({ title, value }: { title: string; value: unknown }) {
-  return (
-    <section className="summaryCard">
-      <h3>{title}</h3>
-      <JsonPreview value={(value as Record<string, unknown>)?.summary ?? value ?? {}} />
-    </section>
-  );
-}
-
 function GeneratePanel({
   generated,
   downloadUrl,
@@ -1128,25 +972,6 @@ function GeneratePanel({
   );
 }
 
-function Metric({ label, value }: { label: string; value: unknown }) {
-  return (
-    <div className="metric">
-      <span>{label}</span>
-      <strong>{value === undefined || value === null ? "-" : String(value)}</strong>
-    </div>
-  );
-}
-
-function JsonPreview({ value }: { value: unknown }) {
-  return <pre className="json">{JSON.stringify(value, null, 2)}</pre>;
-}
-
-function blockedCount(counts: Record<string, unknown>) {
-  return Object.entries(counts)
-    .filter(([key]) => key.startsWith("blocked_"))
-    .reduce((total, [, value]) => total + Number(value || 0), 0);
-}
-
 function parseStructuredInput(value: string): Record<string, unknown> {
   const trimmed = value.trim();
   if (!trimmed) return {};
@@ -1159,69 +984,4 @@ function parseStructuredInput(value: string): Record<string, unknown> {
     return { selector: trimmed };
   }
   return { selector: trimmed };
-}
-
-function buildRuleMarkDraft(
-  row: Record<string, unknown> | null,
-  readiness: AiRuleReadinessItem | null,
-  evidenceSummary: Record<string, unknown>
-): UserMarkDraft {
-  const ruleId = String(row?.rule_id ?? readiness?.rule_id ?? "");
-  const status = String(row?.status ?? "");
-  return {
-    surface: "rule_report",
-    target: {
-      rule_id: ruleId,
-      node_id: readiness?.node_id ?? row?.node_id,
-      category: readiness?.category ?? row?.category,
-      level: readiness?.level ?? row?.level,
-      status,
-      student: row?.student,
-      check_method_type: readiness?.check_method_type
-    },
-    issueType: `规则失败：${ruleId || "未命名规则"}`,
-    description: `规则报告中 ${ruleId || "所选规则"} 状态为 ${status || "待复核"}，需要确认是否应转为规则候选或修复候选。`,
-    expected: "规则失败对象有明确结构定位、证据和可复跑的修复后置检查。",
-    actual: "来自规则 drilldown 的失败/阻断项，需要用户补充问题描述和期望结果。",
-    evidence: {
-      source: "rule_drilldown",
-      rule_status: status,
-      ai_readiness: readiness
-        ? {
-            readiness: readiness.readiness,
-            engine: readiness.engine,
-            ai_usage: readiness.ai_usage,
-            issues: readiness.issues,
-            warnings: readiness.warnings
-          }
-        : null,
-      evidence_packet_audit: evidenceSummary
-        ? {
-            overall_status: evidenceSummary.overall_status,
-            readiness_counts: evidenceSummary.readiness_counts,
-            issue_counts: evidenceSummary.issue_counts,
-            target_locator_counts: evidenceSummary.target_locator_counts
-          }
-        : null
-    }
-  };
-}
-
-function extractRuleRows(report: RuleReportPayload | null) {
-  const rows: Array<Record<string, unknown>> = [];
-  for (const studentReport of report?.reports ?? []) {
-    const student = studentReport.student;
-    for (const result of (studentReport.rule_results as Array<Record<string, unknown>> | undefined) ?? []) {
-      const status = String(result.status ?? "");
-      if (status === "passed" || status.startsWith("not_applicable")) continue;
-      rows.push({
-        student,
-        rule_id: result.rule_id,
-        status: result.status,
-        category: result.category,
-        level: result.level
-      });
-    }
-  }
-  return rows;
 }

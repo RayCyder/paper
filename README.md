@@ -55,6 +55,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 15. React 入口已拆为挂载层与 App shell：`frontend/src/main.tsx` 只挂载应用，工作台主体位于 `frontend/src/app/App.tsx`。
 16. 上传页与结构确认页已拆入 `frontend/src/pages/`；结构树、论文阅读区和结构复核列表已拆入 `frontend/src/components/structure/`。
 17. 结构视图纯函数已拆入 `frontend/src/lib/structure.ts`，用于构建结构树、提取复核项、渲染目录/列表/表格/签名等只读展示模型。
+18. 规则报告页已拆入 `frontend/src/pages/RulesPage.tsx`，规则页派生函数已拆入 `frontend/src/lib/rules.ts`。
 
 尚未落地：
 
@@ -63,7 +64,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 数据库、对象存储和用户账号。
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
-6. 规则、修复、标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+6. 修复、标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
 ## 2026-05-05 规则页拆分计划
 
@@ -74,6 +75,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. `frontend/src/app/App.tsx` 只保留规则相关 API action 与状态传递，不再内联规则页展示逻辑。
 4. Web 仍不解释格式规则；规则结论、AI readiness 和 fix policy 均来自 `paper-formater` service 产物。
 5. 验证以 `npm run build` 和静态边界检查为主，不改 FastAPI 后端接口。
+
+## 2026-05-05 规则页拆分结果
+
+已完成：
+
+1. `frontend/src/pages/RulesPage.tsx` 承载规则报告、AI readiness drilldown、AI evidence 摘要和“转为标记”入口。
+2. `frontend/src/lib/rules.ts` 承载 `blockedCount`、失败/阻断规则提取和规则转 `UserMarkDraft` 的纯函数。
+3. `frontend/src/app/App.tsx` 从 `1227` 行降到 `987` 行，仍只负责规则 API action 与状态传递。
+4. 基础展示部件统一从 `frontend/src/components/common.tsx` 复用。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+```
+
+结果：React/Vite 生产构建通过；本轮未修改后端接口，未运行 HTTP smoke。
 
 ## 修复方案 DSL 预览
 
