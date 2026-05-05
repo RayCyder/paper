@@ -99,6 +99,14 @@ function clearWorkflowCache() {
   window.localStorage.removeItem(WORKFLOW_CACHE_KEY);
 }
 
+function normalizeStructureConfirmation(
+  value: StructurePayload["structure_confirmation"]
+): StructureConfirmationPayload | null {
+  if (!value) return null;
+  if ("result" in value) return value.result ?? null;
+  return value as StructureConfirmationPayload;
+}
+
 function isTaskActive(task: TaskRecord | null): boolean {
   return task?.status === "queued" || task?.status === "running";
 }
@@ -312,7 +320,7 @@ export function useWorkflowController() {
     if (loaded) {
       setStructure(loaded);
       setSession(loaded.session);
-      setStructureConfirmation(loaded.structure_confirmation?.result ?? null);
+      setStructureConfirmation(normalizeStructureConfirmation(loaded.structure_confirmation));
       setStructureApplication(loaded.session.structure_application ?? null);
       await loadTaskHistory(sessionId, options);
     }

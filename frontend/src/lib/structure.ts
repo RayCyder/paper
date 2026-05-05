@@ -1,6 +1,7 @@
 import type {
   PaperContentItem,
   PaperStructureNode,
+  StructureConfirmationPayload,
   StructureDecision,
   StructurePayload,
   StructureReviewItem,
@@ -212,12 +213,26 @@ export function structureNodeToReviewItem(node: PaperStructureNode): StructureRe
 
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
-  const serviceItems = structure.structure_confirmation?.result?.review_items;
+  const direct = directStructureConfirmation(structure.structure_confirmation);
+  const nested = nestedStructureConfirmation(structure.structure_confirmation);
+  const directItems = Array.isArray(direct?.review_items) ? direct.review_items : undefined;
+  const nestedItems = Array.isArray(nested?.review_items) ? nested.review_items : undefined;
+  const serviceItems = directItems ?? nestedItems;
   if (serviceItems?.length) return serviceItems.map(normalizeServiceReviewItem);
   const items: StructureReviewItem[] = [];
   collectReviewItems(structure.content_map, "content_map", "content_map", items);
   collectReviewItems(structure.chapter_map, "chapter_map", "chapter_map", items);
   return dedupeReviewItems(items);
+}
+
+function directStructureConfirmation(value: StructurePayload["structure_confirmation"]): StructureConfirmationPayload | undefined {
+  if (value && "gate_status" in value) return value;
+  return undefined;
+}
+
+function nestedStructureConfirmation(value: StructurePayload["structure_confirmation"]): StructureConfirmationPayload | undefined {
+  if (value && "result" in value) return value.result;
+  return undefined;
 }
 
 export function allStructureConfirmableItems(structure: StructurePayload | null): StructureReviewItem[] {
@@ -253,7 +268,7 @@ function collectReviewItems(
   items: StructureReviewItem[]
 ) {
   if (Array.isArray(value)) {
-    value.forEach((entry, index) => collectReviewItems(entry, source, `${path}.${index}`, items));
+    value.forEach((entry, index) => collectReviewItems(entry, source, path ? `${path}[${index}]` : `[${index}]`, items));
     return;
   }
   if (!isRecord(value)) return;
