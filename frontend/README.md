@@ -186,6 +186,14 @@ wc -l src/app/App.tsx src/app/useWorkflowController.ts
 rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController" src/app -n
 ```
 
+workflow controller 拆分结果：
+
+1. `src/app/useWorkflowController.ts` 已落地，集中承载工作台 state、derived state、API action、错误处理、忙碌状态和 preview 选择。
+2. `src/app/App.tsx` 已收敛为 `127` 行，只做 shell 与页面 props 组装，不再直接导入 `api/client.ts` 或 `buildStructureDecision`。
+3. `structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge` 等关键 endpoint 已迁入 controller hook。
+4. 页面组件继续保持展示和用户动作边界，未改变后端 API、规则报告、修复 DSL、AI 候选或模板生成语义。
+5. `npm run build` 通过；未运行浏览器端真实后端联调。
+
 生成页拆分计划：
 
 1. 新增 `src/pages/GeneratePage.tsx`，承载生成结果、下载入口和生成/验收 JSON 摘要。
@@ -858,6 +866,26 @@ npm run build
 ```
 
 结果：TypeScript 与 Vite build 均通过。
+
+## Workflow Controller 边界
+
+前端工作台已把跨页状态和 API 编排从 App shell 中拆出：
+
+1. `src/app/useWorkflowController.ts` 承载 workflow state、derived state、错误处理、忙碌状态和全部后端 API action。
+2. `src/app/App.tsx` 只负责 topbar、阶段 tabs、错误提示和页面 props 组装，当前为 `127` 行。
+3. `src/pages/*` 继续只表达页面交互；结构、规则、修复、标记和生成页面都不直接解释 DOCX、规则 DSL 或 OOXML。
+4. `src/api/client.ts` 仍只表达 HTTP 请求契约；`src/types/workflow.ts` 仍只表达后端响应和视图模型。
+5. 关键执行路径 `structure-confirmations`、`fixes/apply-preview-and-rerun` 和 `user-marks/gate-merge` 均保留在 controller hook 中。
+
+补充验证：
+
+```bash
+npm run build
+wc -l src/app/App.tsx src/app/useWorkflowController.ts
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController|export const stages" src/app -n
+```
+
+结果：TypeScript 与 Vite build 通过；`src/app/App.tsx` 为 `127` 行，`src/app/useWorkflowController.ts` 为 `493` 行。
 
 ## 工作流类型边界
 

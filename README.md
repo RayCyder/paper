@@ -98,6 +98,34 @@ rg "GeneratePage|GeneratePanel|/generate|/validate|/download|生成结果|下载
 
 结果：React/Vite 生产构建通过；静态检查确认生成、验收、下载接口仍在 App workflow action 中，生成页展示入口已迁出；本轮未运行后端 HTTP smoke。
 
+## 2026-05-05 Workflow Controller 拆分结果
+
+本轮完成前端工作流 controller 拆分，继续落实“功能与 Web 框架分离”：
+
+1. 新增 `frontend/src/app/useWorkflowController.ts`，集中承载上传、解析、结构确认、规则运行、修复预览、AI 审计、主动标记、生成、验收和下载 URL 等 workflow state/action。
+2. `frontend/src/app/App.tsx` 收敛为 `127` 行，只负责 topbar、tabs、错误提示和页面组件装配。
+3. 关键编排接口仍在 controller 中：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`。
+4. 页面组件继续只通过 props 展示 `paper-formater` service 产物并提交用户动作，不解释论文结构、规则 DSL、修复 DSL 或 AI evidence packet。
+5. 本轮未修改 FastAPI 后端接口，也未修改 `paper-formater` 解析、规则、修复、AI 候选或模板生成逻辑。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/App.tsx src/app/useWorkflowController.ts
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|useWorkflowController|export const stages|export default function App" src/app src/pages -n
+```
+
+结果：React/Vite 生产构建通过；`App.tsx` 为 `127` 行，`useWorkflowController.ts` 为 `493` 行；关键 API 编排已集中在 controller。
+
+二次分析：
+
+1. 论文结构解析：前端 controller 只触发上传解析、结构确认和确认层应用；结构对象仍由 `paper-formater` 生成并通过确认派生产物进入后续规则/生成流程。
+2. 格式规则与合规分析：规则运行、AI 规则 readiness、失败规则转标记都集中在 controller；规则判定仍来自引擎产物，React 不参与判定。
+3. 模板生成与内容填充：生成与验收仍是受控 workflow action，页面只展示生成结果和下载入口；模板填充规则不进入 React。
+4. AI 能力：AI 规则审计和 AI evidence audit 仍分散在规则/修复页展示，下一步应新增独立 AI 审计视图，把 deterministic、ai_assisted、ai_primary、human_required 与证据完整性放到同一个决策面板。
+
 ## 2026-05-05 workflow controller 拆分计划
 
 本轮继续前端框架分离，聚焦 `frontend/src/app/App.tsx` 中仍保留的 workflow state 与 API action：
@@ -118,6 +146,26 @@ rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|
 ```
 
 预期结果：React/Vite 构建通过，`App.tsx` 行数明显下降，关键 workflow endpoint 全部迁入 controller hook。
+
+## 2026-05-05 workflow controller 拆分结果
+
+已完成：
+
+1. 新增 `frontend/src/app/useWorkflowController.ts`，承载阶段状态、会话状态、结构确认、规则运行、修复 preview、主动标记治理、生成、下载 URL、忙碌状态和错误处理。
+2. `frontend/src/app/App.tsx` 从 `543` 行降到 `127` 行，只保留工作台 shell、阶段 tab、页面切换和 props 组装。
+3. 关键 workflow endpoint 已集中到 controller hook：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`、`generate` 和 `validate`。
+4. 页面组件仍只消费 props，不直接调用 `api/client.ts`；FastAPI 后端接口与 `paper-formater` 引擎能力未改变。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/App.tsx src/app/useWorkflowController.ts
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController|export default function App" src/app -n
+```
+
+结果：React/Vite 生产构建通过；`App.tsx` 为 `127` 行，`useWorkflowController.ts` 为 `493` 行；静态检查确认关键 endpoint 已迁入 controller hook。本轮未启动 dev server，也未运行 FastAPI HTTP smoke。
 
 ## 2026-05-05 规则页拆分计划
 
@@ -503,3 +551,15 @@ POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks
 5. React 结构页新增“退修转标记”按钮和摘要展示，后续审核、回放、patch 预览、合并包和验收门仍在“标记”页完成。
 
 当前验证：`paper-formater` 合成 service 流覆盖 created/skipped；Web 后端 `py_compile`、AST parse 和 conda base TestClient 基础 smoke 通过；前端 `npm run build` 通过。
+
+## 前端 Workflow Controller
+
+前端页面拆分后的跨页编排已从 App shell 下沉到 controller hook：
+
+1. `frontend/src/app/useWorkflowController.ts` 负责上传、解析加载、结构确认、规则运行、修复预览、AI evidence audit、主动标记候选流、生成和下载 URL 等 workflow 状态与 action。
+2. `frontend/src/app/App.tsx` 只负责应用外壳、阶段 tabs 和页面 props 组装，当前为 `127` 行。
+3. 页面与组件仍保持展示/用户输入边界，不解释 `paper-formater` 的结构解析、格式规则、修复 DSL、AI 候选或模板填充细节。
+4. 关键后端调用仍集中在 controller：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`。
+5. 本轮未修改 FastAPI 路由或 `paper-formater` 引擎接口。
+
+当前验证：`frontend npm run build` 通过；静态检查确认 controller hook 和关键 API 路径存在。
