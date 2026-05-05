@@ -1586,3 +1586,42 @@ npm run build
 cd ..
 rg "submit_tracked_task|generate_document|validate_document|loadPreview|validatedGenerationTaskId" backend/app frontend/src -n
 ```
+
+## 2026-05-05 生成与验收异步任务结果
+
+已完成：
+
+1. `POST /api/sessions/{session_id}/generate` 已迁入 `submit_tracked_task`，返回 `generate_document` 的任务接受态。
+2. `POST /api/sessions/{session_id}/validate` 已迁入 `submit_tracked_task`，返回 `validate_document` 的任务接受态。
+3. 后端生成任务会写入 `generate_queued -> generating -> generated/failed`，失败时标记 `generate_failed`。
+4. 后端验收任务会写入 `validate_queued -> validating -> validated/failed`，失败时标记 `validate_failed`。
+5. 前端生成按钮现在只提交生成任务；`generate_document` 完成后自动提交验收，`validate_document` 完成后刷新在线预览。
+6. 生成页下载按钮现在优先以 preview 的 `download_ready` 为准，刷新恢复后不再只依赖内存中的 `generated` 状态。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-generate-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "submit_tracked_task|generate_document|validate_document|loadPreview|validatedGenerationTaskId|download_ready" backend/app frontend/src -n
+```
+
+结果：Web 后端编译和 AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认生成/验收任务提交、前端自动验收、预览刷新和下载就绪判断均存在。未运行真实 DOCX 的 live FastAPI/browser 生成 smoke。
+
+二次分析：
+
+1. 论文结构解析：生成仍依赖已确认结构和修复派生产物，本轮不改解析事实。
+2. 格式规则分析：验收继续由 `paper-formater` 输出，Web 只追踪任务状态，不自行判断合规。
+3. 模板生成与内容填充：生成和验收现在都具备可轮询任务状态，在线预览/下载只在任务完成后刷新。
+4. Web 框架分离：FastAPI 只负责 task/session 编排，React 只负责轮询和用户界面，模板填充仍在引擎层。
+5. 剩余风险：后台任务仍是本进程线程池；`fixes/apply-preview-and-rerun` 仍把应用、生成、验收、对比合并在一个同步任务中，后续可继续拆成可观测子任务。

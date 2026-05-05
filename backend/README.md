@@ -1364,6 +1364,33 @@ PY
 rg "submit_tracked_task|generating|generate_failed|validating|validate_failed" app -n
 ```
 
+## 生成与验收异步任务结果
+
+已完成：
+
+1. `app/api/sessions.py` 的 `generate_document` endpoint 已改用 `submit_tracked_task`。
+2. `app/api/sessions.py` 的 `validate_document` endpoint 已改用 `submit_tracked_task`。
+3. 生成任务提交前写入 `generate_queued`，线程启动后写入 `generating`，成功后保存 `generation`，失败后写入 `generate_failed`。
+4. 验收任务提交前写入 `validate_queued`，线程启动后写入 `validating`，成功后保存 `validation`，失败后写入 `validate_failed`。
+5. 返回 payload 保持 `{session_id, task_id, result}` 形状；`result` 是任务接受态，不再要求请求内产出完整生成/验收结果。
+6. 生成与验收仍只调用 `formatter_service.generate_document()` 和 `formatter_service.validate_document()`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-generate-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "submit_tracked_task|generating|generate_failed|validating|validate_failed|generate_document|validate_document" app -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过，静态检查确认生成/验收 endpoint 已接入任务后端。未运行 `TestClient`、uvicorn 或真实 DOCX 生成 smoke。
+
 ## 解析任务异步任务框架
 
 上传后的论文解析已接入与规则检查相同的任务执行后端。

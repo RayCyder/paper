@@ -1013,6 +1013,25 @@ npm run build
 rg "validatedGenerationTaskId|generate_document|validate_document|loadPreview|自动刷新中" src -n
 ```
 
+## 生成与验收异步任务结果
+
+已完成：
+
+1. `useWorkflowController.generate()` 现在只提交 `/generate`，清空旧生成/预览状态，记录 `generate_document` 任务并切到生成页。
+2. Controller 监听最近任务：当 `generate_document` 变为 `completed` 时，自动提交 `/validate`。
+3. Controller 使用 `validatedGenerationTaskId` 记录已触发验收的生成任务，避免轮询和缓存恢复导致重复验收。
+4. 当 `validate_document` 变为 `completed` 时，controller 自动刷新在线预览并停留在生成页。
+5. `App.tsx` 的下载按钮就绪条件改为 `preview.summary.download_ready || generated`，与在线预览恢复策略一致。
+
+验证：
+
+```bash
+npm run build
+rg "validatedGenerationTaskId|generate_document|validate_document|loadPreview|download_ready|canDownload" src -n
+```
+
+结果：TypeScript 与 Vite 生产构建通过；静态检查确认生成完成触发验收、验收完成刷新预览、重复验收防护和下载就绪判断均存在。未运行浏览器端真实后端联调。
+
 ## 规则页论文内容对齐
 
 规则页与结构页现在复用同一个论文内容渲染组件：
