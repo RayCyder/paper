@@ -50,12 +50,16 @@ export function FixesPage({
   const previews = preview?.result?.previews ?? [];
   const selectedCount = selectedPreviewIds.length;
   const queueItems = queue?.queue.items ?? [];
+  const statusCounts = summary.status_counts as Record<string, unknown> | undefined;
+  const previewReadyCount = readNumber(statusCounts?.preview_ready);
+  const skippedCount = readNumber(statusCounts?.skipped);
   const fixRows = useMemo(
     () => buildFixRows(queueItems, previews, catalog?.items ?? []),
     [queueItems, previews, catalog?.items]
   );
   const repairableRows = fixRows.filter((item) => item.repairable);
   const blockedRows = fixRows.filter((item) => !item.repairable);
+  const queueCount = fixRows.length || Number(queue?.queue.queue_count ?? 0);
 
   return (
     <div className="panel">
@@ -64,23 +68,43 @@ export function FixesPage({
           <h2>修复处理</h2>
           <p className="panelLead">这是独立的主流程步骤：对定位到的违规问题逐项预览修复，用户确认采用后再应用并复跑。</p>
         </div>
-        <div className="actions">
+        <div className="actions repairPrimaryActions" aria-label="修复处理主动作">
           <button type="button" onClick={onPreview} disabled={!queue}>生成一键修复预览</button>
-          <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
-          <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
           <button type="button" onClick={onApplyPreview} disabled={selectedCount === 0}>
             应用已确认修复并复跑
           </button>
           <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
         </div>
       </div>
-      <div className="metrics">
-        <Metric label="违规问题" value={fixRows.length || queue?.queue.queue_count} />
-        <Metric label="可一键修复" value={repairableRows.length || summary.status_counts?.preview_ready} />
-        <Metric label="不可修复" value={blockedRows.length || summary.status_counts?.skipped} />
-        <Metric label="已确认采用" value={selectedCount} />
+
+      <section className="repairProgress" aria-label="修复处理进度">
+        <div>
+          <span>待处理</span>
+          <strong>{queueCount || "-"}</strong>
+          <p>来自规则检查页生成的待修复任务。</p>
+        </div>
+        <div>
+          <span>可预览修复</span>
+          <strong>{repairableRows.length || previewReadyCount || "-"}</strong>
+          <p>已具备 before/after，可逐项确认。</p>
+        </div>
+        <div>
+          <span>已确认采用</span>
+          <strong>{selectedCount || "-"}</strong>
+          <p>点击应用后才会写入派生产物并复跑。</p>
+        </div>
+        <div>
+          <span>复跑状态</span>
+          <strong>{repairRerun?.comparison?.status ?? "-"}</strong>
+          <p>完成后交接生成下载页查看生成稿。</p>
+        </div>
+      </section>
+
+      <div className="metrics compactMetrics">
+        <Metric label="违规问题" value={queueCount} />
+        <Metric label="可一键修复" value={repairableRows.length || previewReadyCount} />
+        <Metric label="不可修复" value={blockedRows.length || skippedCount} />
         <Metric label="AI 审计" value={auditSummary.overall_status} />
-        <Metric label="复跑状态" value={repairRerun?.comparison?.status} />
       </div>
 
       {!queue && (
@@ -89,6 +113,17 @@ export function FixesPage({
       {queue && previews.length === 0 && (
         <div className="notice">待修复任务已生成。点击“生成一键修复预览”后，可修复项会显示 before/after，无法修复项会置灰。</div>
       )}
+
+      <details className="repairAssistant">
+        <summary>AI 辅助修复</summary>
+        <p>
+          仅当问题需要内容理解、摘要改写、关键词补充或确定性修复无法覆盖时使用。AI 建议仍需用户确认，不能直接写入生成稿。
+        </p>
+        <div className="actions">
+          <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
+          <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
+        </div>
+      </details>
 
       <section className="subpanel">
         <div className="panelHeader">
@@ -286,4 +321,13 @@ function readString(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return JSON.stringify(value);
+}
+
+function readNumber(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
 }

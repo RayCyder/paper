@@ -672,6 +672,62 @@ button:disabled,
   justify-content: flex-start;
 }
 
+.repairPrimaryActions {
+  max-width: 560px;
+}
+
+.repairProgress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.repairProgress div,
+.repairAssistant {
+  min-width: 0;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.repairProgress div {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+}
+
+.repairProgress span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.repairProgress strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.repairProgress p,
+.repairAssistant p {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.repairAssistant {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.repairAssistant summary {
+  cursor: pointer;
+  color: #18324a;
+  font-weight: 700;
+}
+
 button.selectedAction {
   background: #1d4f7a;
   border-color: #1d4f7a;
@@ -1927,6 +1983,7 @@ button.selectedAction {
   .workflowNav,
   .stageGuide,
   .stepBoundary,
+  .repairProgress,
   .workflowProgress,
   .stageGuide dl {
     grid-template-columns: 1fr;

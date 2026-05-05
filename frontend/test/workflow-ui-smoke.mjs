@@ -13,6 +13,7 @@ const files = {
   structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
+  fixesPage: read("src/pages/FixesPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
   generationLib: read("src/lib/generation.ts"),
   generationStatusCards: read("src/components/generation/GenerationStatusCards.tsx"),
@@ -111,6 +112,29 @@ const checks = [
       assertIncludes(files.controller, 'setStage("fixes")');
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.taskStatusPanel, "复核生成稿");
+    }
+  },
+  {
+    name: "fixes page separates primary repair actions from AI assistance",
+    run: () => {
+      assertIncludes(files.fixesPage, "repairPrimaryActions");
+      assertIncludes(files.fixesPage, "修复处理主动作");
+      assertIncludes(files.fixesPage, "repairProgress");
+      assertIncludes(files.fixesPage, "修复处理进度");
+      assertIncludes(files.fixesPage, "待处理");
+      assertIncludes(files.fixesPage, "可预览修复");
+      assertIncludes(files.fixesPage, "已确认采用");
+      assertIncludes(files.fixesPage, "AI 辅助修复");
+      assertIncludes(files.fixesPage, "AI 建议仍需用户确认");
+      assertIncludes(files.fixesPage, "生成一键修复预览");
+      assertIncludes(files.fixesPage, "应用已确认修复并复跑");
+      assertIncludes(files.fixesPage, "生成论文");
+      const headerStart = files.fixesPage.indexOf("repairPrimaryActions");
+      const assistantStart = files.fixesPage.indexOf("repairAssistant");
+      const primaryActions = files.fixesPage.slice(headerStart, assistantStart);
+      if (primaryActions.includes("AI 证据审计") || primaryActions.includes("预览 AI 建议")) {
+        throw new Error("AI assistance returned to the primary repair action group");
+      }
     }
   },
   {
