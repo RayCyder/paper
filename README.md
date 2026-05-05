@@ -102,6 +102,51 @@ PY
 rg "save_task|run_tracked_task|audit_ai_rule_readiness" app/api app/services -n
 ```
 
+## 2026-05-05 AI Readiness 任务化结果
+
+已完成：
+
+1. `backend/app/api/system.py` 的 `/api/rules/ai-readiness` 已迁入 `run_tracked_task`。
+2. 返回结构仍为 `{task_id, result}`，前端 `auditAiRuleReadiness` 无需改 endpoint 或响应解析。
+3. 任务 `kind` 仍为 `audit_ai_rule_readiness`，`context` 写入 `scope=global` 与 `artifact=format-rule-definition`，不会污染会话任务时间线。
+4. `/api/health` 与 `/api/fix-definition/validation` 保持轻量只读接口，不写任务记录。
+5. `backend/app/services/tasks.py` 删除了已无调用者的 `save_task` 兼容 helper，当前 routed task writer 统一使用 `run_tracked_task`。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-readiness-task-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+system = Path('app/api/system.py').read_text()
+tasks = Path('app/services/tasks.py').read_text()
+assert 'save_task' not in system
+assert 'def save_task' not in tasks
+assert 'run_tracked_task' in system
+assert 'audit_ai_rule_readiness' in system
+print('ai readiness task route static ok')
+PY
+rg "save_task|def run_tracked_task|audit_ai_rule_readiness|context=.*global" app/api app/services -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过，静态检查确认 AI readiness 使用统一 task runner，且 `save_task` 已无路由调用和定义。本轮未运行 HTTP `TestClient` smoke，原因仍是当前基础 Python 环境缺少 FastAPI 运行时依赖。
+
+二次分析：
+
+1. 论文结构解析：本轮不改变结构解析，但 AI readiness 任务化后，结构解析、规则运行、AI 审计和修复任务都能被同一任务状态模型表达。
+2. 格式规则分析：AI readiness 审计失败现在会落盘为 failed task，前端可把“AI 规则能力门禁失败”和“论文格式规则不合格”分开展示。
+3. 模板生成与内容填充：模板生成前的 AI 规则策略检查可通过最近任务面板追踪；模板填充仍只消费确认后的结构与批准后的修复结果。
+4. Web 框架分离：FastAPI 仍只做任务编排，规则执行策略和 AI readiness 判定仍来自 `paper-formater`。
+5. 剩余风险：任务执行仍是同步请求；下一步应引入后台执行器，并让前端按最近任务和会话任务时间线做自动轮询或 SSE。
+
 ## 2026-05-05 前端任务状态面板计划
 
 后端已经为解析、结构确认、规则检查、修复预览、AI 审计、主动标记、模板生成和验收写入统一 task JSON，但前端目前只显示全局 `处理中`，没有展示最近任务的 `kind/status/phase/context/error`。本轮先补一个只读任务状态面板，保持同步 API 不变，为后续异步队列和轮询进度流预留前端状态模型。
