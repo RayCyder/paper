@@ -262,6 +262,13 @@ AI 审计页结果：
 4. 任务状态面板新增修复复跑的标题、进度、完成和失败文案。
 5. 页面组件仍只展示 task/result，不解释修复 DSL、格式规则、OOXML 或 AI preview 输出。
 
+任务轮询复查结果：
+
+1. 当前 `useWorkflowController` 的修复复跑完成监听不存在重复嵌套的 `lastTask.result` 判断。
+2. `apply_preview_fixes_and_rerun` 完成后仍按单一分支设置 `repairRerun`、更新生成摘要、刷新预览并切回修复页。
+3. `npm run build` 通过，说明当前任务轮询链路满足 TypeScript/Vite 构建要求。
+4. 后端 Python 编译和 AST 解析同步通过；本轮未运行浏览器端真实 DOCX 修复复跑联调。
+
 验证使用：
 
 ```bash

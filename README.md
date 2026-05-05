@@ -99,6 +99,29 @@ wc -l frontend/src/pages/RulesPage.tsx frontend/src/components/rules/*.tsx front
 4. Web 框架分离：规则页组件不调用 API、不解析规则 JSON、不计算修复覆盖，页面只负责组装。
 5. AI 能力：AI readiness 摘要被独立展示，便于后续区分 deterministic、ai_assisted、ai_primary 和 human_required。
 
+## 2026-05-05 任务轮询复查结果
+
+复查结果：当前 `frontend/src/app/useWorkflowController.ts` 中 `apply_preview_fixes_and_rerun` 完成监听已经是单一分支，不存在重复嵌套的 `lastTask.result` 判断，本轮没有进行代码改动。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+rg "apply_preview_fixes_and_rerun|loadPreview|setRepairRerun" src/app src/components -n
+cd ../backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-polling-check-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+```
+
+结果：前端生产构建通过；后端 Python 编译和 AST 解析通过；静态检查确认修复复跑完成后仍会写入 `repairRerun`、刷新预览并更新任务面板。未运行 live FastAPI/browser DOCX 复跑联调。
+
 ## 2026-05-05 修复复跑任务链计划
 
 当前解析、规则检查、生成和验收已经进入可切换 task backend；下一步把修复页的 `apply-preview-and-rerun` 从同步复合请求改为后台任务链。该任务链仍只调用 `paper-formater` service API，不在 Web 层解释修复 DSL、格式规则、OOXML 或 AI 输出。
