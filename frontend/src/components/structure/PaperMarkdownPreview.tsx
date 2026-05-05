@@ -291,10 +291,11 @@ function codeTextFromContentItem(item: PaperContentItem) {
     .map((cell) => {
       if (!cell || typeof cell !== "object") return "";
       const record = cell as Record<string, unknown>;
-      if (Array.isArray(record.paragraph_texts)) {
-        return record.paragraph_texts.filter((value) => typeof value === "string" && value.trim()).join("\n");
+      const preservedParagraphs = record.whitespace_preserved_paragraph_texts ?? record.paragraph_texts;
+      if (Array.isArray(preservedParagraphs)) {
+        return preservedParagraphs.filter((value) => typeof value === "string" && value.trim()).join("\n");
       }
-      const value = record.raw_text ?? record.text ?? record.normalized_text;
+      const value = record.whitespace_preserved_text ?? record.raw_text ?? record.text ?? record.normalized_text;
       return typeof value === "string" ? value : "";
     })
     .filter(Boolean);
