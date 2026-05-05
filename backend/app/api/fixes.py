@@ -22,14 +22,22 @@ from app.schemas.requests import (
 from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.tasks import run_tracked_task, submit_tracked_task
-from app.storage.filesystem import get_session, now_iso, read_json, save_session, write_json
+from app.storage.filesystem import (
+    get_authorized_session,
+    get_session,
+    now_iso,
+    read_json,
+    save_session,
+    task_context_for_session,
+    write_json,
+)
 
 router = APIRouter(prefix="/api/sessions", tags=["fixes"])
 
 
 @router.post("/{session_id}/fixes/propose")
-def propose_fixes(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def propose_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         tasks = formatter_service.propose_fixes(results_dir=Path(session["artifacts_dir"]))
@@ -47,23 +55,27 @@ def propose_fixes(session_id: str) -> dict[str, Any]:
     task, result = run_tracked_task(
         "propose_fixes",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="propose_fixes",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.get("/{session_id}/fixes")
-def get_fixes(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     queue = session.get("fix_queue") or {}
     queue_path = Path(queue.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
     return {"session": session, "queue": read_json(queue_path)}
 
 
 @router.post("/{session_id}/ai/evidence-audit")
-def audit_ai_evidence_packets(session_id: str, payload: AiEvidenceAuditRequest | None = None) -> dict[str, Any]:
-    session = get_session(session_id)
+def audit_ai_evidence_packets(
+    session_id: str,
+    payload: AiEvidenceAuditRequest | None = None,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     payload = payload or AiEvidenceAuditRequest()
     tasks_meta = session.get("fix_tasks") or {}
 
@@ -86,15 +98,15 @@ def audit_ai_evidence_packets(session_id: str, payload: AiEvidenceAuditRequest |
     task, result = run_tracked_task(
         "audit_ai_evidence_packets",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="audit_ai_evidence_packets",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/ai/lane-audit")
-def audit_ai_lanes(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def audit_ai_lanes(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         result = formatter_service.audit_ai_lanes(results_dir=Path(session["artifacts_dir"]))
@@ -110,15 +122,15 @@ def audit_ai_lanes(session_id: str) -> dict[str, Any]:
     task, result = run_tracked_task(
         "audit_ai_lanes",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="audit_ai_lanes",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/fixes/preview")
-def preview_fixes(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def preview_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         result = formatter_service.preview_fix_plan(
@@ -133,15 +145,19 @@ def preview_fixes(session_id: str) -> dict[str, Any]:
     task, result = run_tracked_task(
         "preview_fixes",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="preview_fixes",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/fixes/ai-preview")
-def preview_ai_suggestion_fixes(session_id: str, payload: AiPreviewRequest | None = None) -> dict[str, Any]:
-    session = get_session(session_id)
+def preview_ai_suggestion_fixes(
+    session_id: str,
+    payload: AiPreviewRequest | None = None,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     payload = payload or AiPreviewRequest()
     tasks_meta = session.get("fix_tasks") or {}
     tasks_path = (
@@ -170,15 +186,19 @@ def preview_ai_suggestion_fixes(session_id: str, payload: AiPreviewRequest | Non
     task, result = run_tracked_task(
         "preview_ai_suggestion_fixes",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="preview_ai_suggestion_fixes",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/fixes/apply-preview")
-def apply_preview_fixes(session_id: str, payload: ApplyPreviewFixesRequest) -> dict[str, Any]:
-    session = get_session(session_id)
+def apply_preview_fixes(
+    session_id: str,
+    payload: ApplyPreviewFixesRequest,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     preview_meta = session.get("fix_preview") or {}
 
     def action() -> dict[str, Any]:
@@ -196,15 +216,19 @@ def apply_preview_fixes(session_id: str, payload: ApplyPreviewFixesRequest) -> d
     task, result = run_tracked_task(
         "apply_preview_fixes",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="apply_preview_fixes",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/fixes/apply-preview-and-rerun")
-def apply_preview_fixes_and_rerun(session_id: str, payload: ApplyPreviewAndRerunRequest) -> dict[str, Any]:
-    session = get_session(session_id)
+def apply_preview_fixes_and_rerun(
+    session_id: str,
+    payload: ApplyPreviewAndRerunRequest,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     preview_meta = session.get("fix_preview") or {}
     session["status"] = "fix_rerun_queued"
     save_session(session)
@@ -270,15 +294,20 @@ def apply_preview_fixes_and_rerun(session_id: str, payload: ApplyPreviewAndRerun
     submitted = submit_tracked_task(
         "apply_preview_fixes_and_rerun",
         guarded_action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="apply_preview_fixes_and_rerun",
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/fixes/{fix_id}/approval")
-def approve_fix(session_id: str, fix_id: str, payload: FixApprovalRequest) -> dict[str, Any]:
-    session = get_session(session_id)
+def approve_fix(
+    session_id: str,
+    fix_id: str,
+    payload: FixApprovalRequest,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     queue_meta = session.get("fix_queue") or {}
     queue_path = Path(queue_meta.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
 
@@ -310,15 +339,15 @@ def approve_fix(session_id: str, fix_id: str, payload: FixApprovalRequest) -> di
     task, result = run_tracked_task(
         "approve_fix",
         action,
-        context={"session_id": session_id, "fix_id": fix_id},
+        context=task_context_for_session(session, fix_id=fix_id),
         phase="approve_fix",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/fixes/apply-approved")
-def apply_approved_fixes(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def apply_approved_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     queue_meta = session.get("fix_queue") or {}
     queue_path = Path(queue_meta.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
 
@@ -335,7 +364,7 @@ def apply_approved_fixes(session_id: str) -> dict[str, Any]:
     task, result = run_tracked_task(
         "apply_approved_fixes",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="apply_approved_fixes",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}

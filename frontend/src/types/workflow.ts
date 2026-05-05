@@ -4,6 +4,7 @@ export type DocumentRecord = {
   document_id: string;
   filename: string;
   sha256: string;
+  share_token?: string;
 };
 
 export type SessionState = {
@@ -15,6 +16,7 @@ export type SessionState = {
 
 export type SessionHistoryItem = {
   session_id: string;
+  parse_run_id?: string;
   document_id?: string;
   status?: string;
   student?: string;

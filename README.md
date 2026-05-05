@@ -40,11 +40,12 @@ upload -> document history -> parse task -> structure review -> structure confir
 论文和解析流程的用户侧入口固定为：
 
 1. `document_id` 是论文入口，由上传文件内容哈希派生；同一文件重复上传进入同一个论文历史列表页。
-2. `session_id` 是某一次解析流程入口；同一个 `document_id` 下可以有多次解析、规则检查、修复和生成历史。
-3. 论文链接使用 `?document_id=...` 恢复论文和解析历史；解析流程链接使用 `?document_id=...&session_id=...` 恢复某一次流程。
+2. `session_id` 是某一次解析流程入口，响应和历史摘要同时暴露 `parse_run_id=session_id`；同一个 `document_id` 下可以有多次解析、规则检查、修复和生成历史。
+3. 论文链接使用 `?document_id=...&token=...` 恢复论文和解析历史；解析流程链接使用 `?document_id=...&session_id=...&token=...` 恢复某一次流程。
 4. `task_id` 仍只表示后台任务，不作为用户侧论文入口。
 5. 前端上传前会先用浏览器 WebCrypto 计算 SHA-256，预查同名 `document_id`；如果完整 hash 一致，则跳过 multipart 上传并直接进入历史列表。
 6. 后端上传接口仍会重新计算 SHA-256，作为最终去重和可信记录边界。
+7. 新上传的论文记录生成 `share_token`；新记录的论文、解析流程、任务和下载接口要求携带 token。旧本地记录没有 token 时暂时兼容放行。
 
 用户主动标记问题走候选治理流：
 
@@ -98,6 +99,8 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 23. 论文级解析历史已接入：上传后停留在论文页，列出该 `document_id` 下全部解析流程，用户可选择历史流程或发起新的解析。
 24. 前端已支持论文链接和解析流程链接恢复；跨机器访问同一后端时，可通过 `document_id/session_id` URL 参数进入对应历史或流程。
 25. 前端上传预检已接入：重复文件在发送上传请求前即可发现，并直接进入已有论文历史列表。
+26. 分享 token 边界已接入：新上传记录返回 `share_token`，前端分享链接携带 token，后端读取论文、session、task 和下载时校验 token。
+27. 后续任务 context 已补齐 `document_id` 和 `paper_id`，便于从任务聚合到论文。
 
 尚未落地：
 
@@ -164,6 +167,42 @@ git diff --check
 ```
 
 结果：前端 TypeScript/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器大文件上传预检 smoke。
+
+## 2026-05-05 分享权限与任务归属结果
+
+已完成：
+
+1. 新上传论文记录生成 `share_token`，重复上传同一文件沿用已有 token。
+2. `GET /api/documents/{document_id}`、`GET /api/documents/{document_id}/sessions`、`GET /api/sessions/{session_id}`、session 产物接口、task 查询和下载接口均校验 token。
+3. 前端 API 客户端会把 URL 中的 `token` 自动追加到 `/api/` 请求；下载 URL 也会携带 token。
+4. 论文链接和解析流程链接均包含 token。
+5. 所有会话级任务 context 通过 `task_context_for_session()` 写入 `session_id`、`document_id` 和 `paper_id`；解析任务也写入 `paper_id`。
+6. session 摘要返回 `parse_run_id=session_id`，兼容产品语义。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-share-token-pycache python3 -m py_compile $(find app -name '*.py' -print)
+conda run -n base python - <<'PY'
+# FastAPI TestClient smoke:
+# token 缺失访问 document/session/task 返回 403；
+# 携带正确 token 返回 200。
+PY
+
+cd ../frontend
+npm run build
+cd ..
+git diff --check
+```
+
+结果：后端编译通过；token smoke 通过；前端构建通过；diff 空白检查通过。未运行真实浏览器跨机器分享链接 smoke。
+
+边界说明：
+
+1. 当前 token 是本地文件系统记录里的随机 bearer token，不是用户账号体系。
+2. 旧数据没有 `share_token` 时暂时兼容放行，避免破坏已有本地调试数据。
+3. 任何拿到 token 的人仍可访问对应论文，生产化还需要账号、过期时间或可撤销分享记录。
 
 ## 2026-05-05 AI 审计恢复结果
 

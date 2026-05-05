@@ -14,14 +14,22 @@ from app.schemas.requests import GenerationRequest, StructureConfirmationRequest
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
 from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task
-from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session, summarize_session
+from app.storage.filesystem import (
+    get_authorized_session,
+    get_session,
+    latest_generated_docx,
+    read_json,
+    save_session,
+    summarize_session,
+    task_context_for_session,
+)
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
 
 @router.get("/{session_id}")
-def get_session_summary(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_session_summary(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     return {
         "session": session,
         "summary": summarize_session(session),
@@ -33,8 +41,9 @@ def get_session_tasks(
     session_id: str,
     limit: int = 50,
     include_result: bool = False,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    get_session(session_id)
+    get_authorized_session(session_id, token=token)
     bounded_limit = max(1, min(limit, 200))
     return {
         "session_id": session_id,
@@ -66,8 +75,8 @@ def _read_optional_audit(meta: dict[str, Any], *, include_lanes: bool = False) -
 
 
 @router.get("/{session_id}/ai-audits")
-def get_session_ai_audits(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_session_ai_audits(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     return {
         "session": session,
         "ai_evidence_audit": _read_optional_audit(session.get("ai_evidence_audit") or {}),
@@ -76,8 +85,8 @@ def get_session_ai_audits(session_id: str) -> dict[str, Any]:
 
 
 @router.get("/{session_id}/structure")
-def get_structure(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     parse = session.get("parse") or {}
     if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
         raise HTTPException(status_code=409, detail="parse task has not completed")
@@ -91,8 +100,8 @@ def get_structure(session_id: str) -> dict[str, Any]:
 
 
 @router.post("/{session_id}/structure-confirmations")
-def confirm_structure(session_id: str, payload: StructureConfirmationRequest) -> dict[str, Any]:
-    session = get_session(session_id)
+def confirm_structure(session_id: str, payload: StructureConfirmationRequest, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         confirmation = formatter_service.confirm_structure(
@@ -115,22 +124,22 @@ def confirm_structure(session_id: str, payload: StructureConfirmationRequest) ->
     task, confirmation = run_tracked_task(
         "confirm_structure",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="confirm_structure",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": confirmation}
 
 
 @router.get("/{session_id}/structure-confirmations")
-def get_structure_confirmation(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_structure_confirmation(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     result = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
     return {"session": session, "result": result}
 
 
 @router.post("/{session_id}/structure-confirmations/apply")
-def apply_structure_confirmation(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def apply_structure_confirmation(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     confirmation_meta = session.get("structure_confirmation") or {}
 
     def action() -> dict[str, Any]:
@@ -148,7 +157,7 @@ def apply_structure_confirmation(session_id: str) -> dict[str, Any]:
     task, result = run_tracked_task(
         "apply_structure_confirmation",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="apply_structure_confirmation",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -158,8 +167,9 @@ def apply_structure_confirmation(session_id: str) -> dict[str, Any]:
 def export_structure_revision_marks(
     session_id: str,
     payload: StructureRevisionMarksRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or StructureRevisionMarksRequest()
     confirmation_meta = session.get("structure_confirmation") or {}
 
@@ -184,15 +194,15 @@ def export_structure_revision_marks(
     task, result = run_tracked_task(
         "export_structure_revision_marks",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="export_structure_revision_marks",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/generate")
-def generate_document(session_id: str, payload: GenerationRequest | None = None) -> dict[str, Any]:
-    session = get_session(session_id)
+def generate_document(session_id: str, payload: GenerationRequest | None = None, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     payload = payload or GenerationRequest()
     session["status"] = "generate_queued"
     save_session(session)
@@ -228,15 +238,15 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None)
     submitted = submit_tracked_task(
         "generate_document",
         guarded_action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="generate_document",
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/validate")
-def validate_document(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def validate_document(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     session["status"] = "validate_queued"
     save_session(session)
 
@@ -262,21 +272,21 @@ def validate_document(session_id: str) -> dict[str, Any]:
     submitted = submit_tracked_task(
         "validate_document",
         guarded_action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="validate_document",
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.get("/{session_id}/preview")
-def preview_document(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def preview_document(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     return {"session_id": session_id, "result": build_session_preview(session)}
 
 
 @router.get("/{session_id}/download")
-def download_generated_document(session_id: str) -> FileResponse:
-    session = get_session(session_id)
+def download_generated_document(session_id: str, token: str | None = None) -> FileResponse:
+    session = get_authorized_session(session_id, token=token)
     docx = latest_generated_docx(session)
     return FileResponse(
         path=docx,

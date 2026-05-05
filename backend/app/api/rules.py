@@ -10,7 +10,7 @@ from app.core.config import DATA_ROOT
 from app.services.ai_options import default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import run_tracked_task, submit_tracked_task
-from app.storage.filesystem import get_session, read_json, save_session
+from app.storage.filesystem import get_authorized_session, get_session, read_json, save_session, task_context_for_session
 
 router = APIRouter(prefix="/api", tags=["rules"])
 
@@ -32,8 +32,8 @@ def get_ai_rule_readiness() -> dict[str, Any]:
 
 
 @router.post("/sessions/{session_id}/rules/run")
-def run_rules(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         current_session = get_session(session_id)
@@ -58,15 +58,15 @@ def run_rules(session_id: str) -> dict[str, Any]:
     submitted = submit_tracked_task(
         "run_rules",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="run_rules",
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.get("/sessions/{session_id}/rule-report")
-def get_rule_report(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_rule_report(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     rules = session.get("rules") or {}
     batch_path = Path(rules.get("format_check_batch_path") or Path(session["artifacts_dir"]) / "format-check-batch.json")
     batch = read_json(batch_path)

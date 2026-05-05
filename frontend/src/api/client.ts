@@ -94,17 +94,28 @@ export type UserMarkMergeGateRequest = UserMarkDraftReplayRequest & {
 };
 
 export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await fetch(withShareToken(path));
   return readResponse<T>(response);
 }
 
 export async function apiPost<T, TBody = unknown>(path: string, body?: TBody | FormData): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetch(withShareToken(path), {
     method: "POST",
     headers: body instanceof FormData ? undefined : { "Content-Type": "application/json" },
     body: body instanceof FormData ? body : JSON.stringify(body ?? {})
   });
   return readResponse<T>(response);
+}
+
+export function withShareToken(path: string): string {
+  if (!path.startsWith("/api/")) return path;
+  const token = new URLSearchParams(window.location.search).get("token");
+  if (!token) return path;
+  const url = new URL(path, window.location.origin);
+  if (!url.searchParams.has("token")) {
+    url.searchParams.set("token", token);
+  }
+  return `${url.pathname}${url.search}`;
 }
 
 async function readResponse<T>(response: Response): Promise<T> {

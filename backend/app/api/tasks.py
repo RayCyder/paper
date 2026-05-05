@@ -4,11 +4,17 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from app.storage.filesystem import read_json, task_record_path
+from app.storage.filesystem import get_document, get_session, read_json, task_record_path, verify_session_share_token
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 
 @router.get("/{task_id}")
-def get_task(task_id: str) -> dict[str, Any]:
-    return read_json(task_record_path(task_id))
+def get_task(task_id: str, token: str | None = None) -> dict[str, Any]:
+    task = read_json(task_record_path(task_id))
+    context = task.get("context") or {}
+    if context.get("session_id"):
+        verify_session_share_token(get_session(str(context["session_id"])), token)
+    elif context.get("document_id") or context.get("paper_id"):
+        get_document(str(context.get("document_id") or context["paper_id"]), token=token)
+    return task

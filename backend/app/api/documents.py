@@ -13,6 +13,8 @@ from app.services.formatter import formatter_service
 from app.services.tasks import submit_tracked_task
 from app.storage.filesystem import (
     document_record_path,
+    ensure_document_share_token,
+    get_document as read_document_record,
     hash_file,
     list_document_sessions,
     now_iso,
@@ -42,6 +44,7 @@ def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
     document_dir = DOCUMENTS_DIR / document_id
     document_dir.mkdir(parents=True, exist_ok=True)
     final_path = document_dir / filename
+    existing_record = read_json(document_record_path(document_id)) if document_record_path(document_id).exists() else None
     if not final_path.exists():
         uploaded_path.replace(final_path)
     else:
@@ -54,19 +57,21 @@ def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
         "sha256": digest,
         "path": str(final_path),
         "created_at": now_iso(),
+        "share_token": (existing_record or {}).get("share_token"),
     }
+    ensure_document_share_token(record)
     write_json(document_record_path(document_id), record)
     return record
 
 
 @router.get("/{document_id}")
-def get_document(document_id: str) -> dict[str, Any]:
-    return read_json(document_record_path(document_id))
+def get_document(document_id: str, token: str | None = None) -> dict[str, Any]:
+    return read_document_record(document_id, token=token)
 
 
 @router.get("/{document_id}/sessions")
-def get_document_sessions(document_id: str) -> dict[str, Any]:
-    document = read_json(document_record_path(document_id))
+def get_document_sessions(document_id: str, token: str | None = None) -> dict[str, Any]:
+    document = read_document_record(document_id, token=token)
     return {
         "document": document,
         "sessions": list_document_sessions(document_id),
@@ -74,8 +79,8 @@ def get_document_sessions(document_id: str) -> dict[str, Any]:
 
 
 @router.post("/{document_id}/parse")
-def parse_document(document_id: str) -> dict[str, Any]:
-    document = read_json(document_record_path(document_id))
+def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]:
+    document = read_document_record(document_id, token=token)
     session_id = str(uuid4())
     session_dir = SESSIONS_DIR / session_id
     artifacts_dir = session_dir / "artifacts"
@@ -123,7 +128,12 @@ def parse_document(document_id: str) -> dict[str, Any]:
     submitted = submit_tracked_task(
         "parse_document",
         action,
-        context={"document_id": document_id, "session_id": session_id},
+        context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
         phase="parse_document",
     )
-    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
+    return {
+        "session_id": session_id,
+        "parse_run_id": session_id,
+        "task_id": submitted.task["task_id"],
+        "result": submitted.accepted,
+    }

@@ -18,14 +18,18 @@ from app.schemas.requests import (
 )
 from app.services.formatter import formatter_service
 from app.services.tasks import run_tracked_task
-from app.storage.filesystem import get_session, save_session
+from app.storage.filesystem import get_authorized_session, save_session, task_context_for_session
 
 router = APIRouter(prefix="/api/sessions", tags=["user-marks"])
 
 
 @router.post("/{session_id}/user-marks")
-def create_user_mark(session_id: str, payload: UserMarkCreateRequest) -> dict[str, Any]:
-    session = get_session(session_id)
+def create_user_mark(
+    session_id: str,
+    payload: UserMarkCreateRequest,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         result = formatter_service.create_user_mark(
@@ -51,15 +55,15 @@ def create_user_mark(session_id: str, payload: UserMarkCreateRequest) -> dict[st
     task, result = run_tracked_task(
         "create_user_mark",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="create_user_mark",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.get("/{session_id}/user-marks")
-def get_user_mark_candidates(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
+def get_user_mark_candidates(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
     result = formatter_service.list_user_mark_candidates(results_dir=Path(session["artifacts_dir"]))
     return {"session": session, "candidates": result}
 
@@ -70,8 +74,9 @@ def review_user_mark_candidate(
     candidate_type: str,
     candidate_id: str,
     payload: UserMarkReviewRequest,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
         try:
@@ -98,7 +103,7 @@ def review_user_mark_candidate(
     task, result = run_tracked_task(
         "review_user_mark_candidate",
         action,
-        context={"session_id": session_id, "candidate_type": candidate_type, "candidate_id": candidate_id},
+        context=task_context_for_session(session, candidate_type=candidate_type, candidate_id=candidate_id),
         phase="review_user_mark_candidate",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -108,8 +113,9 @@ def review_user_mark_candidate(
 def export_user_mark_candidate_drafts(
     session_id: str,
     payload: UserMarkDraftExportRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkDraftExportRequest()
 
     def action() -> dict[str, Any]:
@@ -124,7 +130,7 @@ def export_user_mark_candidate_drafts(
     task, result = run_tracked_task(
         "export_user_mark_candidate_drafts",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="export_user_mark_candidate_drafts",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -134,8 +140,9 @@ def export_user_mark_candidate_drafts(
 def replay_user_mark_candidate_drafts(
     session_id: str,
     payload: UserMarkDraftReplayRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkDraftReplayRequest()
 
     def action() -> dict[str, Any]:
@@ -150,7 +157,7 @@ def replay_user_mark_candidate_drafts(
     task, result = run_tracked_task(
         "replay_user_mark_candidate_drafts",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="replay_user_mark_candidate_drafts",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -160,8 +167,9 @@ def replay_user_mark_candidate_drafts(
 def preview_user_mark_candidate_patches(
     session_id: str,
     payload: UserMarkPatchPreviewRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkPatchPreviewRequest()
     replay_meta = session.get("user_mark_draft_replay") or {}
 
@@ -180,7 +188,7 @@ def preview_user_mark_candidate_patches(
     task, result = run_tracked_task(
         "preview_user_mark_candidate_patches",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="preview_user_mark_candidate_patches",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -190,8 +198,9 @@ def preview_user_mark_candidate_patches(
 def export_user_mark_patch_review_package(
     session_id: str,
     payload: UserMarkReviewPackageRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkReviewPackageRequest()
     replay_meta = session.get("user_mark_draft_replay") or {}
     preview_meta = session.get("user_mark_patch_preview") or {}
@@ -214,7 +223,7 @@ def export_user_mark_patch_review_package(
     task, result = run_tracked_task(
         "export_user_mark_patch_review_package",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="export_user_mark_patch_review_package",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -224,8 +233,9 @@ def export_user_mark_patch_review_package(
 def plan_user_mark_patch_promotion(
     session_id: str,
     payload: UserMarkPromotionPlanRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkPromotionPlanRequest()
     replay_meta = session.get("user_mark_draft_replay") or {}
     preview_meta = session.get("user_mark_patch_preview") or {}
@@ -252,7 +262,7 @@ def plan_user_mark_patch_promotion(
     task, result = run_tracked_task(
         "plan_user_mark_patch_promotion",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="plan_user_mark_patch_promotion",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -262,8 +272,9 @@ def plan_user_mark_patch_promotion(
 def build_user_mark_patch_merge_package(
     session_id: str,
     payload: UserMarkMergePackageRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkMergePackageRequest()
     replay_meta = session.get("user_mark_draft_replay") or {}
     preview_meta = session.get("user_mark_patch_preview") or {}
@@ -294,7 +305,7 @@ def build_user_mark_patch_merge_package(
     task, result = run_tracked_task(
         "build_user_mark_patch_merge_package",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="build_user_mark_patch_merge_package",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
@@ -304,8 +315,9 @@ def build_user_mark_patch_merge_package(
 def gate_user_mark_merge_acceptance(
     session_id: str,
     payload: UserMarkMergeGateRequest | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    session = get_session(session_id)
+    session = get_authorized_session(session_id, token=token)
     payload = payload or UserMarkMergeGateRequest()
     promotion_meta = session.get("user_mark_promotion_plan") or {}
     merge_meta = session.get("user_mark_merge_package") or {}
@@ -328,7 +340,7 @@ def gate_user_mark_merge_acceptance(
     task, result = run_tracked_task(
         "gate_user_mark_merge_acceptance",
         action,
-        context={"session_id": session_id},
+        context=task_context_for_session(session),
         phase="gate_user_mark_merge_acceptance",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}

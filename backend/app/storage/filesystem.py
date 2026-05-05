@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
 
@@ -42,10 +43,65 @@ def get_session(session_id: str) -> dict[str, Any]:
     return read_json(session_record_path(session_id))
 
 
+def task_context_for_session(session: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    document_id = session.get("document_id")
+    context = {
+        "session_id": session.get("session_id"),
+        "document_id": document_id,
+        "paper_id": document_id,
+    }
+    context.update(extra)
+    return {key: value for key, value in context.items() if value is not None}
+
+
+def generate_share_token() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def ensure_document_share_token(document: dict[str, Any]) -> dict[str, Any]:
+    if document.get("share_token"):
+        return document
+    document["share_token"] = generate_share_token()
+    write_json(document_record_path(str(document["document_id"])), document)
+    return document
+
+
+def verify_document_share_token(document: dict[str, Any], token: str | None) -> None:
+    expected = document.get("share_token")
+    if not expected:
+        return
+    if token != expected:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="invalid or missing document share token",
+        )
+
+
+def get_document(document_id: str, *, token: str | None = None) -> dict[str, Any]:
+    document = read_json(document_record_path(document_id))
+    verify_document_share_token(document, token)
+    return document
+
+
+def verify_session_share_token(session: dict[str, Any], token: str | None) -> None:
+    document_id = session.get("document_id")
+    if not document_id:
+        return
+    document = read_json(document_record_path(str(document_id)))
+    verify_document_share_token(document, token)
+
+
+def get_authorized_session(session_id: str, *, token: str | None = None) -> dict[str, Any]:
+    session = get_session(session_id)
+    verify_session_share_token(session, token)
+    return session
+
+
 def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
     parse = session.get("parse") or {}
     summary = {
         "session_id": session.get("session_id"),
+        "parse_run_id": session.get("session_id"),
         "document_id": session.get("document_id"),
         "status": session.get("status"),
         "student": session.get("student"),

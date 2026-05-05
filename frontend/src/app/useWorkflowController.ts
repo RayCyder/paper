@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   apiGet,
   apiPost,
+  withShareToken,
   type AiEvidenceAuditRequest,
   type AiPreviewRequest,
   type ApiResult,
@@ -80,6 +81,7 @@ type WorkflowCache = {
 type SharedWorkflowLocation = {
   documentId: string;
   sessionId: string;
+  token: string;
 };
 
 function isStage(value: unknown): value is Stage {
@@ -114,11 +116,12 @@ function readSharedWorkflowLocation(): SharedWorkflowLocation {
   const params = new URLSearchParams(window.location.search);
   return {
     documentId: params.get("document_id") || "",
-    sessionId: params.get("session_id") || ""
+    sessionId: params.get("session_id") || "",
+    token: params.get("token") || ""
   };
 }
 
-function writeSharedWorkflowLocation(documentId?: string, sessionId?: string) {
+function writeSharedWorkflowLocation(documentId?: string, sessionId?: string, token?: string) {
   const params = new URLSearchParams(window.location.search);
   if (documentId) {
     params.set("document_id", documentId);
@@ -130,12 +133,17 @@ function writeSharedWorkflowLocation(documentId?: string, sessionId?: string) {
   } else {
     params.delete("session_id");
   }
+  if (token) {
+    params.set("token", token);
+  } else if (!documentId && !sessionId) {
+    params.delete("token");
+  }
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
   window.history.replaceState(null, "", nextUrl);
 }
 
-function workflowShareUrl(documentId?: string, sessionId?: string): string {
+function workflowShareUrl(documentId?: string, sessionId?: string, token?: string): string {
   const url = new URL(window.location.href);
   if (documentId) {
     url.searchParams.set("document_id", documentId);
@@ -146,6 +154,9 @@ function workflowShareUrl(documentId?: string, sessionId?: string): string {
     url.searchParams.set("session_id", sessionId);
   } else {
     url.searchParams.delete("session_id");
+  }
+  if (token) {
+    url.searchParams.set("token", token);
   }
   return url.toString();
 }
@@ -223,16 +234,20 @@ export function useWorkflowController() {
 
   const canUseSession = Boolean(session?.session_id);
   const downloadUrl = useMemo(
-    () => (session ? `/api/sessions/${session.session_id}/download` : ""),
+    () => (session ? withShareToken(`/api/sessions/${session.session_id}/download`) : ""),
     [session]
   );
   const documentShareUrl = useMemo(
-    () => workflowShareUrl(documentRecord?.document_id),
-    [documentRecord?.document_id]
+    () => workflowShareUrl(documentRecord?.document_id, undefined, documentRecord?.share_token),
+    [documentRecord?.document_id, documentRecord?.share_token]
   );
   const sessionShareUrl = useMemo(
-    () => workflowShareUrl(documentRecord?.document_id || session?.document_id, session?.session_id),
-    [documentRecord?.document_id, session?.document_id, session?.session_id]
+    () => workflowShareUrl(
+      documentRecord?.document_id || session?.document_id,
+      session?.session_id,
+      documentRecord?.share_token
+    ),
+    [documentRecord?.document_id, documentRecord?.share_token, session?.document_id, session?.session_id]
   );
 
   async function run<T>(action: () => Promise<T>): Promise<T | null> {
@@ -357,7 +372,11 @@ export function useWorkflowController() {
       return;
     }
     writeWorkflowCache({ stage, documentRecord, session, lastTaskId });
-    writeSharedWorkflowLocation(documentRecord?.document_id || session?.document_id, session?.session_id);
+    writeSharedWorkflowLocation(
+      documentRecord?.document_id || session?.document_id,
+      session?.session_id,
+      documentRecord?.share_token
+    );
   }, [stage, documentRecord, session, lastTaskId]);
 
   useEffect(() => {
@@ -560,6 +579,7 @@ export function useWorkflowController() {
     if (uploadResult) {
       const uploaded = uploadResult.document;
       setDocumentRecord(uploaded);
+      writeSharedWorkflowLocation(uploaded.document_id, undefined, uploaded.share_token);
       clearSessionArtifacts();
       await loadDocumentSessions(uploaded.document_id);
       setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已直接进入该论文的解析历史。" : "");
