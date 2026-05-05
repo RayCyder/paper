@@ -51,6 +51,7 @@ import type {
   FixPreviewPayload,
   FixQueuePayload,
   FormatRuleCatalogPayload,
+  GeneratedWorkflowPayload,
   PreviewPayload,
   RepairRerunPayload,
   RuleReportPayload,
@@ -119,7 +120,7 @@ export function useWorkflowController() {
   const [candidateMergePackage, setCandidateMergePackage] = useState<CandidateMergePackagePayload | null>(null);
   const [candidateMergeAcceptance, setCandidateMergeAcceptance] = useState<CandidateMergeAcceptancePayload | null>(null);
   const [userMarkDraft, setUserMarkDraft] = useState<UserMarkDraft | null>(null);
-  const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
+  const [generated, setGenerated] = useState<GeneratedWorkflowPayload | null>(null);
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
   const [lastTaskId, setLastTaskId] = useState(cachedWorkflow.lastTaskId ?? "");
   const [lastTask, setLastTask] = useState<TaskRecord | null>(null);
@@ -128,7 +129,6 @@ export function useWorkflowController() {
   const [error, setError] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
-  const validatedGenerationTaskId = useRef("");
   const restoringWorkflow = useRef(true);
 
   const canUseSession = Boolean(session?.session_id);
@@ -236,12 +236,11 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "generate_document" || lastTask.status !== "completed") return;
-    if (!lastTask.task_id || validatedGenerationTaskId.current === lastTask.task_id) return;
-    validatedGenerationTaskId.current = lastTask.task_id;
     if (lastTask.result && typeof lastTask.result === "object") {
-      setGenerated(lastTask.result as Record<string, unknown>);
+      setGenerated(lastTask.result as GeneratedWorkflowPayload);
     }
-    void validateGeneratedDocument();
+    void loadPreview(undefined, { silent: true });
+    setStage("generate");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
@@ -255,7 +254,7 @@ export function useWorkflowController() {
     if (lastTask.result && typeof lastTask.result === "object") {
       const result = lastTask.result as RepairRerunPayload;
       setRepairRerun(result);
-      setGenerated(result as Record<string, unknown>);
+      setGenerated(result);
     }
     void loadPreview(undefined, { silent: true });
     setStage("fixes");
@@ -366,7 +365,6 @@ export function useWorkflowController() {
     setLastTaskId("");
     setLastTask(null);
     setTaskHistory([]);
-    validatedGenerationTaskId.current = "";
   }
 
   async function restoreSession(sessionId: string, options: { stage?: Stage } = {}) {
@@ -775,7 +773,7 @@ export function useWorkflowController() {
         if (task?.status === "completed" && task.result && typeof task.result === "object") {
           const rerun = task.result as RepairRerunPayload;
           setRepairRerun(rerun);
-          setGenerated(rerun as Record<string, unknown>);
+          setGenerated(rerun);
           await loadPreview();
         }
         setStage("rules");

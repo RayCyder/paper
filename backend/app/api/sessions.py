@@ -11,6 +11,7 @@ from app.api.session_utils import (
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
+from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
 from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task
@@ -224,7 +225,25 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
         current_session["status"] = result["status"]
         current_session["generation"] = result
         save_session(current_session)
-        return result
+        current_session["status"] = "validating_after_generation"
+        save_session(current_session)
+        validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+        current_session["validation"] = validation
+        current_session["status"] = "comparing_generated_rules"
+        save_session(current_session)
+        comparison = formatter_service.compare_generated_rules(
+            results_dir=Path(current_session["artifacts_dir"]),
+            ai_options=default_ai_options(),
+        )
+        current_session["generated_rule_comparison"] = comparison
+        current_session["status"] = comparison["status"]
+        save_session(current_session)
+        return {
+            "status": comparison["status"],
+            "generation": result,
+            "validation": validation,
+            "comparison": comparison,
+        }
 
     def guarded_action() -> dict[str, Any]:
         try:

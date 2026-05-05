@@ -1,41 +1,43 @@
 import { JsonPreview, Metric } from "../components/common";
-import { extractRuleIssues } from "../lib/rules";
-import type { FixPreviewPayload, PreviewPayload, RuleReportPayload } from "../types/workflow";
+import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload, PreviewPayload } from "../types/workflow";
 
 export function GeneratePage({
   generated,
   preview,
-  ruleReport,
-  fixPreview,
   downloadUrl,
   canDownload,
   canPreview,
   onGenerate,
   onPreview
 }: {
-  generated: Record<string, unknown> | null;
+  generated: GeneratedWorkflowPayload | null;
   preview: PreviewPayload | null;
-  ruleReport: RuleReportPayload | null;
-  fixPreview: FixPreviewPayload | null;
   downloadUrl: string;
   canDownload: boolean;
   canPreview: boolean;
   onGenerate: () => void;
   onPreview: () => void;
 }) {
-  const downloadRisks = buildDownloadRiskIssues(ruleReport, fixPreview);
-  const blockingRiskCount = downloadRisks.filter((issue) => issue.severityRank <= 1).length;
+  const comparison = generated?.comparison ?? null;
+  const verificationRows = buildGeneratedVerificationRows(comparison);
+  const unresolvedRows = verificationRows.filter((item) => item.status === "仍未解决");
+  const newRows = verificationRows.filter((item) => item.status === "新增问题");
+  const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
+  const blockingRiskCount = unresolvedRows.length + newRows.length;
   const generatedReady = Boolean(generated);
   const previewReady = Boolean(preview?.html);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
   const previewItemCount = preview?.summary?.preview_item_count ?? "-";
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
+  const comparisonStatus = String(comparison?.status ?? "未验证");
   const readinessText =
-    downloadRisks.length === 0
-      ? "当前规则报告没有待处理问题，可以生成后预览并下载。"
+    !comparison
+      ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
+      : blockingRiskCount === 0
+        ? "生成后规则对比没有发现未解决或新增问题，可以结合预览和验收结果下载。"
       : blockingRiskCount > 0
-        ? "仍有阻断级风险，下载前应回到规则检查页处理。"
-        : "仍有未修复或不可修复问题，下载前需要确认风险可接受。";
+        ? "生成后仍有未解决或新增问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
+        : "生成后对比已完成。";
 
   return (
     <div className="panel">
@@ -58,12 +60,14 @@ export function GeneratePage({
       </div>
       <section className="generateStatusGrid" aria-label="生成前检查与产物状态">
         <div className={blockingRiskCount > 0 ? "generateReadiness blocked" : "generateReadiness"}>
-          <span className="eyebrow">生成前检查</span>
-          <strong>{downloadRisks.length === 0 ? "未发现下载前风险" : `${downloadRisks.length} 个下载前风险`}</strong>
+          <span className="eyebrow">生成后验证</span>
+          <strong>{comparison ? `${resolvedRows.length} 个已自动解决` : "等待生成后验证"}</strong>
           <p>{readinessText}</p>
           <div className="metrics compactMetrics">
-            <Metric label="阻断风险" value={blockingRiskCount || "-"} />
-            <Metric label="待确认问题" value={downloadRisks.length || "-"} />
+            <Metric label="已自动解决" value={resolvedRows.length || "-"} />
+            <Metric label="仍未解决" value={unresolvedRows.length || "-"} />
+            <Metric label="新增问题" value={newRows.length || "-"} />
+            <Metric label="对比状态" value={comparisonStatus} />
           </div>
         </div>
         <div className="generateReadiness">
@@ -92,24 +96,24 @@ export function GeneratePage({
           <div className="emptyPreview">暂时复用论文内容预览；后续接入在线 DOCX 展示方案。</div>
         )}
       </div>
-      {downloadRisks.length > 0 && (
+      {verificationRows.length > 0 && (
         <section className="subpanel">
-          <h3>下载前风险列表</h3>
+          <h3>生成后问题验证</h3>
           <div className="table">
             <div className="row generateRiskRow tableHeader">
-              <span>严重级别</span>
-              <span>修复状态</span>
+              <span>状态</span>
+              <span>来源</span>
               <span>规则</span>
-              <span>位置</span>
-              <span>问题</span>
+              <span>失败对象</span>
+              <span>说明</span>
             </div>
-            {downloadRisks.slice(0, 30).map((issue) => (
-              <div className="row generateRiskRow" key={issue.id}>
-                <span>{issue.severity}</span>
-                <span>{issue.repairStatus}</span>
-                <span>{issue.ruleId}</span>
-                <span>{issue.location}</span>
-                <span>{issue.title}</span>
+            {verificationRows.slice(0, 40).map((item) => (
+              <div className="row generateRiskRow" key={item.id}>
+                <span>{item.status}</span>
+                <span>{item.source}</span>
+                <span>{item.ruleId}</span>
+                <span>{item.failureCount}</span>
+                <span>{item.description}</span>
               </div>
             ))}
           </div>
@@ -123,40 +127,45 @@ export function GeneratePage({
   );
 }
 
-function buildDownloadRiskIssues(ruleReport: RuleReportPayload | null, fixPreview: FixPreviewPayload | null) {
-  const previewStatusByTarget = buildPreviewStatusMap(fixPreview);
-  return extractRuleIssues(ruleReport)
-    .map((issue) => ({
-      id: issue.issue_id,
-      severity: issue.severity,
-      severityRank: issue.severity_rank,
-      ruleId: String(issue.rule_id ?? ""),
-      location: issue.location,
-      title: issue.title,
-      repairStatus: describeRepairStatus(issue.rule_id, issue.block_indexes, previewStatusByTarget, issue.fixability)
-    }));
-}
-
-function buildPreviewStatusMap(fixPreview: FixPreviewPayload | null) {
-  const previewStatusByTarget = new Map<string, string>();
-  for (const item of fixPreview?.result?.previews ?? []) {
-    const ruleId = String(item.format_rule_id ?? item.rule_id ?? "");
-    const target = String(item.block_index ?? item.field ?? "");
-    previewStatusByTarget.set(`${ruleId}:${target}`, String(item.status ?? ""));
+function buildGeneratedVerificationRows(comparison: GeneratedRuleComparisonPayload | null) {
+  const rows: Array<{
+    id: string;
+    status: "已自动解决" | "仍未解决" | "新增问题";
+    source: string;
+    ruleId: string;
+    failureCount: string;
+    description: string;
+  }> = [];
+  for (const result of comparison?.summary?.results ?? []) {
+    const student = String(result.student ?? "论文");
+    const itemComparison = result.comparison ?? {};
+    for (const item of itemComparison.resolved_rules ?? []) {
+      rows.push(toVerificationRow("已自动解决", student, item));
+    }
+    for (const item of itemComparison.unresolved_rules ?? []) {
+      rows.push(toVerificationRow("仍未解决", student, firstRecord(item.generated, item.source, item)));
+    }
+    for (const item of itemComparison.new_failed_rules ?? []) {
+      rows.push(toVerificationRow("新增问题", student, item));
+    }
   }
-  return previewStatusByTarget;
+  return rows;
 }
 
-function describeRepairStatus(
-  ruleIdValue: unknown,
-  blockIndexes: number[],
-  previewStatusByTarget: Map<string, string>,
-  fallback: string
-) {
-  const ruleId = String(ruleIdValue ?? "");
-  const keys = blockIndexes.length > 0 ? blockIndexes.map((blockIndex) => `${ruleId}:${String(blockIndex)}`) : [`${ruleId}:`];
-  const statuses = keys.map((key) => previewStatusByTarget.get(key)).filter(Boolean);
-  if (statuses.includes("preview_ready")) return "已有修复预览，需在规则页采用并复跑";
-  if (statuses.length > 0) return statuses.join(" / ");
-  return fallback || "未生成修复";
+function firstRecord(...values: unknown[]): Record<string, unknown> {
+  return values.find((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value)) ?? {};
+}
+
+function toVerificationRow(status: "已自动解决" | "仍未解决" | "新增问题", student: string, item: Record<string, unknown>) {
+  const ruleId = String(item.rule_id ?? "");
+  const description = String(item.rule_description ?? item.node_id ?? "规则检查问题");
+  const failureCount = String(item.failure_count ?? (Array.isArray(item.failures) ? item.failures.length : "-"));
+  return {
+    id: `${status}:${student}:${ruleId}:${description}:${failureCount}`,
+    status,
+    source: student,
+    ruleId,
+    failureCount,
+    description
+  };
 }

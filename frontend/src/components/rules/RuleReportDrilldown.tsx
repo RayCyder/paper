@@ -125,7 +125,7 @@ export function RuleReportDrilldown({
                             if (reportReady) onPreviewFixes();
                           }}
                         >
-                          {fixPreviews.length > 0 ? "不可自动修复" : "生成修复预览"}
+                          {fixPreviews.length > 0 ? "生成后验证" : "模板生成预计修复"}
                         </button>
                       </>
                     )}
@@ -199,7 +199,10 @@ function matchIssueRepair(issue: RuleIssue, previews: Array<Record<string, unkno
       previewId: "",
       repairable: false,
       after: "",
-      reason: "尚未生成该问题的修复预览"
+      reason:
+        issue.fixability === "规则修复"
+          ? "模板生成预计修复，生成后复跑确认"
+          : "生成后验证；必要时转为标记或人工处理"
     };
   }
   const status = readString(preview.status);
@@ -207,7 +210,7 @@ function matchIssueRepair(issue: RuleIssue, previews: Array<Record<string, unkno
     previewId: readString(preview.preview_id),
     repairable: status === "preview_ready" && Boolean(readString(preview.preview_id)),
     after: readString(preview.after),
-    reason: status === "preview_ready" ? "缺少可采用的 preview id" : readString(preview.reason) || status || "不可自动修复"
+    reason: status === "preview_ready" ? "缺少可采用的 preview id" : readString(preview.reason) || status || "生成后验证"
   };
 }
 

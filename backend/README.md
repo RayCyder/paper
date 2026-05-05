@@ -1762,3 +1762,25 @@ download_ready=true, docx bytes=1931096
 1. FastAPI 仍只编排任务和 artifact，不解释封面样式规则。
 2. 修复复跑 endpoint 已能承载“批准正式 DSL preview -> 应用派生 content-map -> 生成 -> 验收 -> generated-format 对比”闭环。
 3. 剩余缺口是浏览器端交互 smoke，不是后端 API 逻辑。
+
+## 2026-05-06 普通生成后验证契约
+
+普通 `POST /api/sessions/{session_id}/generate` 现在与修复复跑保持同一生成后验证语义：生成 DOCX 后立即执行生成稿验收和源/生成规则对比。
+
+接口行为：
+
+1. 任务开始后 session 状态依次进入 `generating`、`validating_after_generation`、`comparing_generated_rules`。
+2. session 落盘 `generation`、`validation` 和 `generated_rule_comparison`。
+3. 任务 result 返回 `{status, generation, validation, comparison}`，其中 `status` 取生成后规则对比状态。
+4. 生成后规则对比继续通过 `app.services.ai_options.default_ai_options()` 传入统一 AI 配置。
+5. 路由层仍只编排 `PaperFormatterService`，不解释规则报告、不执行 OOXML 修改。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-generate-contract-pycache python3 -m py_compile $(find app scripts -name '*.py' -print)
+```
+
+结果：后端 Python 编译通过。
+
+剩余风险：未用真实 DOCX 重新跑普通 generate HTTP smoke；前端生成页仍需浏览器截图检查生成后验证表格。

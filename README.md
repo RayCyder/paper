@@ -111,8 +111,9 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 35. 规则检查页顶部按钮已收敛为运行规则、生成待修复任务/修复预览、进入生成；规则库、AI 配置和 AI 建议移入诊断折叠区。
 36. 结构页已重命名为结构解析，并把顶部确认区收敛为当前状态、解析概览和确认/派生细节三组。
 37. 顶部任务状态已从默认历史时间线改为主流程工作流状态条，突出当前执行任务和每个主流程节点状态。
-38. 生成下载页已收敛为生成前检查、产物状态、在线预览、下载前风险和折叠诊断，避免把生成成功误读为格式通过。
+38. 生成下载页已收敛为生成后验证、产物状态、在线预览、生成后问题验证和折叠诊断，避免把生成成功误读为格式通过。
 39. 顶部导航已改为主流程常驻、辅助工作区折叠，避免 AI 审计、规则库、修复诊断和主动标记干扰标准论文处理流。
+40. 普通生成任务已改为生成、验收、生成后规则对比的复合契约，前端按已解决、仍未解决和新增问题展示生成后验证。
 
 尚未落地：
 
@@ -2351,3 +2352,32 @@ git diff --check
 3. 前端 `GeneratePage` 消费生成任务 result 中的 comparison summary，替代当前源问题下载风险列表。
 4. 规则页无 preview 的格式问题文案改为“生成后验证/模板生成预计修复”。
 5. 保持修复 DSL、AI 建议和主动标记候选治理边界不变。
+
+## 2026-05-06 普通生成后验证契约结果
+
+本轮继续处理主流程清晰度：生成下载页不再把源论文格式问题直接展示为下载前风险，而是等待普通生成任务完成后的生成稿验收和源/生成规则对比。
+
+已完成：
+
+1. `backend/app/api/sessions.py` 的普通生成接口生成 DOCX 后自动执行 `validate_document()` 和 `compare_generated_rules()`。
+2. 生成任务 result 统一返回 `generation`、`validation` 和 `comparison`，session 同步落盘 `generated_rule_comparison`。
+3. `frontend/src/pages/GeneratePage.tsx` 改为展示“生成后验证”，按“已自动解决、仍未解决、新增问题”呈现对比结果。
+4. `frontend/src/components/rules/RuleReportDrilldown.tsx` 中无 preview 的问题改为“模板生成预计修复/生成后验证”文案。
+5. `frontend/test/workflow-ui-smoke.mjs` 和 `frontend/README.md` 已更新到新主流程契约。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-generate-contract-pycache python3 -m py_compile $(find app scripts -name '*.py' -print)
+
+cd ../frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：后端 Python 编译通过；9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：未运行真实浏览器生成页截图 smoke；生成后规则对比需要真实 DOCX 样本端到端回放确认。

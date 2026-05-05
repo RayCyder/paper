@@ -242,7 +242,38 @@ export type RepairRerunPayload = {
   application?: Record<string, unknown>;
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
-  comparison?: Record<string, unknown>;
+  comparison?: GeneratedRuleComparisonPayload;
+};
+
+export type GeneratedRuleComparisonPayload = {
+  status?: string;
+  summary?: {
+    resolved_rule_count?: number;
+    unresolved_rule_count?: number;
+    new_failed_rule_count?: number;
+    all_source_failures_resolved?: boolean;
+    repair_report?: {
+      resolved_rule_count?: number;
+      resolved_failure_count?: number;
+      items?: Array<Record<string, unknown>>;
+    };
+    remaining_action_queue?: Array<Record<string, unknown>>;
+    results?: Array<{
+      student?: string;
+      comparison?: {
+        resolved_rules?: Array<Record<string, unknown>>;
+        unresolved_rules?: Array<Record<string, unknown>>;
+        new_failed_rules?: Array<Record<string, unknown>>;
+      };
+    }>;
+  };
+};
+
+export type GeneratedWorkflowPayload = {
+  status?: string;
+  generation?: Record<string, unknown>;
+  validation?: Record<string, unknown>;
+  comparison?: GeneratedRuleComparisonPayload;
 };
 
 export type PreviewPayload = {

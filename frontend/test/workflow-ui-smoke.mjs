@@ -82,8 +82,8 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "matchIssueRepair");
       assertIncludes(files.ruleDrilldown, "采用此修复");
       assertIncludes(files.ruleDrilldown, "已采用");
-      assertIncludes(files.ruleDrilldown, "不可自动修复");
-      assertIncludes(files.ruleDrilldown, "尚未生成该问题的修复预览");
+      assertIncludes(files.ruleDrilldown, "生成后验证");
+      assertIncludes(files.ruleDrilldown, "模板生成预计修复");
     }
   },
   {
@@ -91,22 +91,26 @@ const checks = [
     run: () => {
       assertIncludes(files.app, "onSkipFixes");
       assertIncludes(files.app, "onGenerate={workflow.generate}");
-      assertIncludes(files.app, "ruleReport={workflow.ruleReport}");
-      assertIncludes(files.app, "fixPreview={workflow.fixPreview}");
+      assertIncludes(files.app, "generated={workflow.generated}");
+      assertIncludes(files.app, "preview={workflow.preview}");
     }
   },
   {
-    name: "generation page focuses on generate, preview, unresolved issues, and download",
+    name: "generation page focuses on generated verification, preview, and download",
     run: () => {
       assertIncludes(files.generatePage, "生成论文");
       assertIncludes(files.generatePage, "刷新预览");
       assertIncludes(files.generatePage, "下载 DOCX");
-      assertIncludes(files.generatePage, "生成前检查");
+      assertIncludes(files.generatePage, "生成后验证");
       assertIncludes(files.generatePage, "产物状态");
-      assertIncludes(files.generatePage, "下载前风险列表");
+      assertIncludes(files.generatePage, "生成后问题验证");
+      assertIncludes(files.generatePage, "已自动解决");
+      assertIncludes(files.generatePage, "仍未解决");
+      assertIncludes(files.generatePage, "新增问题");
       assertIncludes(files.generatePage, "暂时复用论文内容预览");
       assertIncludes(files.generatePage, "生成诊断 JSON");
-      assertIncludes(files.generatePage, "buildDownloadRiskIssues");
+      assertIncludes(files.generatePage, "buildGeneratedVerificationRows");
+      assertIncludes(files.generatePage, "GeneratedWorkflowPayload");
     }
   },
   {
@@ -114,10 +118,10 @@ const checks = [
     run: () => {
       assertIncludes(files.readme, "辅助入口折叠");
       assertIncludes(files.readme, "辅助工作区改为折叠入口");
-      assertIncludes(files.readme, "规则检查合并修复结果");
+      assertIncludes(files.readme, "普通生成后验证契约");
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成修复预览");
       assertIncludes(files.readme, "逐项采用修复");
-      assertIncludes(files.readme, "跳过修复，进入生成");
+      assertIncludes(files.readme, "生成后问题验证");
     }
   }
 ];
