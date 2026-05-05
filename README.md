@@ -2005,3 +2005,25 @@ preview/download: download_ready=true, docx bytes=1931096
 1. Web 现在能通过正式修复 DSL 展示陈亮新样本的两个续表题注 `preview_ready` 项。
 2. FastAPI/React 边界保持不变；Web 仍不解释续表规则，也不在路由或组件中硬编码修复。
 3. 本次 smoke 仍未自动批准并复跑修复后生成稿；下一步应补浏览器或 HTTP 层的“选择 preview -> 应用修复 -> 生成 -> 验收”回归。
+
+## 2026-05-05 修复复跑 Smoke 扩展计划
+
+`paper-formater` 已把续表题注和图题编号纳入正式修复 DSL，Web 侧需要补一个 HTTP 层回归，证明修复 preview 不只是可展示，还能通过既有任务 API 完成批准、应用、生成、验收和生成后规则对比。
+
+执行目标：
+
+1. `backend/scripts/smoke_full_workflow.py` 新增 `--apply-preview-ready`。
+2. 默认 smoke 继续只覆盖 preview、生成、验收、预览和下载；启用参数后额外调用 `/fixes/apply-preview-and-rerun`。
+3. 修复复跑只批准正式 DSL 返回的 `preview_ready` 项，不调用 AI provider，不在脚本中解释规则。
+4. 脚本输出新增 `fix_rerun` 摘要，包括应用数、生成数、验收数和 generated-format 对比状态。
+5. 启用参数时如果没有应用任何修复，脚本应失败，避免空跑。
+
+验证命令：
+
+```bash
+cd web/backend
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240 \
+  --apply-preview-ready
+```
