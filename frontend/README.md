@@ -688,8 +688,8 @@ npm run build
 结构页已从摘要/JSON 展示升级为完整论文结构树：
 
 1. 页面用 `chapter_map` 构建前置部分、章、节、小节和后置部分的树形结构。
-2. 每个结构节点默认只展示分隔点标题、块范围和内容数量，用户点击展开后才显示该节点下的直接内容块，避免一次性展开整篇论文细节。
-3. 内容块来自 `content_map.items`，按 `block_index` 顺序归入对应章节范围；子节点范围内的内容不在父节点重复展示。
+2. 结构树默认展开全部分隔点层级，只展示标题、块范围和内容数量。
+3. 结构树不再展示正文内容块；正文、表格和图示统一在右侧论文渲染区阅读。
 4. 每个分隔点标题右侧提供“确认”“退修”“标记”动作，确认结果仍复用 `StructureDecision` 和 `POST /structure-confirmations`。
 5. 分隔点确认 payload 已保留 `title_block`、`start_block`、`end_block`、`kind`、`title` 等字段的扩展位，后续可接入在线边界编辑。
 6. 原始结构 JSON 改为折叠展示，作为调试和审计入口保留。
@@ -703,7 +703,7 @@ source = Path('src/main.tsx').read_text(encoding='utf-8')
 style = Path('src/styles.css').read_text(encoding='utf-8')
 for needle in ['PaperStructureNode', 'buildPaperStructureTree', 'PaperStructureNodeView', 'structureNodeToReviewItem', '论文结构树', 'edit_extension']:
     assert needle in source, needle
-for needle in ['.paperTree', '.treeNodeHeader', '.treeNodeActions', '.contentBlock', '.rawStructure']:
+for needle in ['.paperTree', '.treeNodeHeader', '.treeNodeActions', '.rawStructure']:
     assert needle in style, needle
 print('structure_tree_static_ok')
 PY
@@ -742,6 +742,7 @@ npm run build
 6. 论文内容只读，浏览器原生支持选中文本。
 7. 在论文渲染区点击或选中文本，会高亮并滚动左侧结构树到对应分隔点。
 8. 点击结构树分隔点标题，会滚动右侧论文渲染区到对应分隔点。
+9. 结构树默认展示全部层级，不再需要手动展开节点。
 
 边界：
 

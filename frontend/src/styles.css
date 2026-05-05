@@ -293,7 +293,7 @@ button.selectedAction {
 
 .treeNodeHeader {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   padding: 10px 12px;
@@ -372,40 +372,6 @@ button.selectedAction {
 .treeChildren {
   display: grid;
   gap: 8px;
-}
-
-.contentBlocks {
-  display: grid;
-  gap: 6px;
-}
-
-.contentBlock {
-  display: grid;
-  grid-template-columns: 56px minmax(90px, 140px) minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  border: 1px solid #e7edf2;
-  border-radius: 6px;
-  padding: 8px 10px;
-  background: #ffffff;
-}
-
-.contentBlock span {
-  color: #607286;
-  font-size: 12px;
-}
-
-.contentBlock strong {
-  color: #18324a;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.contentBlock p {
-  margin: 0;
-  color: #26394d;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 .paperMarkdownPane {

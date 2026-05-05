@@ -1144,7 +1144,6 @@ function StructurePanel({
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
   const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
-  const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
   const [activeNodeId, setActiveNodeId] = useState("");
   const treeNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -1154,16 +1153,12 @@ function StructurePanel({
   const confirmedSeparatorCount = Object.values(decisions).filter(
     (item) => item.review_status === "accepted" && item.target?.source === "chapter_map"
   ).length;
-  function toggleNode(nodeId: string) {
-    setExpandedNodes((current) => ({ ...current, [nodeId]: !current[nodeId] }));
-  }
   function focusTreeNode(nodeId: string) {
     setActiveNodeId(nodeId);
     treeNodeRefs.current[nodeId]?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
   function focusPaperNode(nodeId: string) {
     setActiveNodeId(nodeId);
-    setExpandedNodes((current) => ({ ...current, [nodeId]: true }));
     paperNodeRefs.current[nodeId]?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
   return (
@@ -1216,11 +1211,9 @@ function StructurePanel({
                 <PaperStructureNodeView
                   key={node.node_id}
                   node={node}
-                  expandedNodes={expandedNodes}
                   decisions={decisions}
                   activeNodeId={activeNodeId}
                   nodeRefs={treeNodeRefs}
-                  onToggle={toggleNode}
                   onFocusPaperNode={focusPaperNode}
                   onDecisionChange={onDecisionChange}
                   onDraftMark={onDraftMark}
@@ -1320,26 +1313,21 @@ function StructurePanel({
 
 function PaperStructureNodeView({
   node,
-  expandedNodes,
   decisions,
   activeNodeId,
   nodeRefs,
-  onToggle,
   onFocusPaperNode,
   onDecisionChange,
   onDraftMark
 }: {
   node: PaperStructureNode;
-  expandedNodes: Record<string, boolean>;
   decisions: Record<string, StructureDecision>;
   activeNodeId: string;
   nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
-  onToggle: (nodeId: string) => void;
   onFocusPaperNode: (nodeId: string) => void;
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
   onDraftMark: (draft: UserMarkDraft) => void;
 }) {
-  const expanded = Boolean(expandedNodes[node.node_id]);
   const reviewItem = structureNodeToReviewItem(node);
   const decision = decisions[reviewItem.review_id];
   return (
@@ -1350,9 +1338,6 @@ function PaperStructureNodeView({
       }}
     >
       <header className="treeNodeHeader">
-        <button type="button" className="iconButton" onClick={() => onToggle(node.node_id)} aria-label="展开结构节点">
-          {expanded ? "−" : "+"}
-        </button>
         <button type="button" className="treeNodeTitle treeNodeJump" onClick={() => onFocusPaperNode(node.node_id)}>
           <strong>{node.label}</strong>
           <span>{node.title || "未命名分隔点"}</span>
@@ -1380,37 +1365,22 @@ function PaperStructureNodeView({
           </button>
         </div>
       </header>
-      {expanded && (
+      {node.children.length > 0 && (
         <div className="treeNodeBody">
-          {node.items.length > 0 && (
-            <div className="contentBlocks">
-              {node.items.map((item) => (
-                <div className="contentBlock" key={`${node.node_id}:${item.path}`}>
-                  <span>#{item.block_index ?? "-"}</span>
-                  <strong>{item.role ?? item.kind ?? "content"}</strong>
-                  <p>{item.text || summarizeStructureText(item.raw) || "非文本内容"}</p>
-                </div>
-              ))}
-            </div>
-          )}
-          {node.children.length > 0 && (
-            <div className="treeChildren">
-              {node.children.map((child) => (
-                <PaperStructureNodeView
-                  key={child.node_id}
-                  node={child}
-                  expandedNodes={expandedNodes}
-                  decisions={decisions}
-                  activeNodeId={activeNodeId}
-                  nodeRefs={nodeRefs}
-                  onToggle={onToggle}
-                  onFocusPaperNode={onFocusPaperNode}
-                  onDecisionChange={onDecisionChange}
-                  onDraftMark={onDraftMark}
-                />
-              ))}
-            </div>
-          )}
+          <div className="treeChildren">
+            {node.children.map((child) => (
+              <PaperStructureNodeView
+                key={child.node_id}
+                node={child}
+                decisions={decisions}
+                activeNodeId={activeNodeId}
+                nodeRefs={nodeRefs}
+                onFocusPaperNode={onFocusPaperNode}
+                onDecisionChange={onDecisionChange}
+                onDraftMark={onDraftMark}
+              />
+            ))}
+          </div>
         </div>
       )}
     </article>
