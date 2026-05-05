@@ -14,6 +14,9 @@ const files = {
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
+  generationLib: read("src/lib/generation.ts"),
+  generationStatusCards: read("src/components/generation/GenerationStatusCards.tsx"),
+  generatedIssueTable: read("src/components/generation/GeneratedIssueTable.tsx"),
   readme: read("README.md")
 };
 
@@ -115,28 +118,32 @@ const checks = [
     run: () => {
       assertIncludes(files.generatePage, "生成论文");
       assertIncludes(files.generatePage, "下载 DOCX");
-      assertIncludes(files.generatePage, "生成后验证");
-      assertIncludes(files.generatePage, "产物状态");
-      assertIncludes(files.generatePage, "生成后问题与产物状态");
-      assertIncludes(files.generatePage, "已自动解决");
+      assertIncludes(files.generatePage, "GenerationStatusCards");
+      assertIncludes(files.generatePage, "GeneratedIssueTable");
       assertIncludes(files.generatePage, "仍未解决");
       assertIncludes(files.generatePage, "新增问题");
-      assertIncludes(files.generatePage, "在线预览暂时隐藏");
-      assertIncludes(files.generatePage, "暂不展示");
       assertIncludes(files.generatePage, "未解决与新增问题");
-      assertIncludes(files.generatePage, "定位信息");
-      assertIncludes(files.generatePage, "问题对象");
-      assertIncludes(files.generatePage, "buildIssueLocation");
-      assertIncludes(files.generatePage, "buildIssueTarget");
-      assertIncludes(files.generatePage, "readFailureDetails");
-      assertIncludes(files.generatePage, "humanRole");
-      assertIncludes(files.generatePage, "需要回到结构解析确认定位");
-      assertIncludes(files.generatePage, "caption_text");
-      assertIncludes(files.generatePage, "chapter_title");
       assertIncludes(files.generatePage, "生成诊断 JSON");
-      assertIncludes(files.generatePage, "buildGeneratedVerificationRows");
       assertIncludes(files.generatePage, "GeneratedWorkflowPayload");
+      assertIncludes(files.generationStatusCards, "生成后验证");
+      assertIncludes(files.generationStatusCards, "产物状态");
+      assertIncludes(files.generationStatusCards, "生成后问题与产物状态");
+      assertIncludes(files.generationStatusCards, "在线预览暂时隐藏");
+      assertIncludes(files.generationStatusCards, "暂不展示");
+      assertIncludes(files.generatePage, "已自动解决");
+      assertIncludes(files.generatedIssueTable, "定位信息");
+      assertIncludes(files.generatedIssueTable, "问题对象");
+      assertIncludes(files.generationLib, "buildIssueLocation");
+      assertIncludes(files.generationLib, "buildIssueTarget");
+      assertIncludes(files.generationLib, "readFailureDetails");
+      assertIncludes(files.generationLib, "humanRole");
+      assertIncludes(files.generationLib, "需要回到结构解析确认定位");
+      assertIncludes(files.generationLib, "caption_text");
+      assertIncludes(files.generationLib, "chapter_title");
+      assertIncludes(files.generationLib, "buildGeneratedVerificationRows");
       assertIncludes(files.readme, "review_generated_document");
+      assertIncludes(files.readme, "src/lib/generation.ts");
+      assertIncludes(files.readme, "src/components/generation/");
     }
   },
   {
