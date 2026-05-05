@@ -145,6 +145,23 @@ PY
 
 验证：后端 Python 编译和 AST 解析通过，前端 `npm run build` 通过，静态检查确认任务链和前端刷新联动存在。未运行 live FastAPI/browser smoke。
 
+## 2026-05-05 上传规则 Smoke 结果
+
+本轮新增 `backend/scripts/smoke_upload_rules.py`，把 Web 第一阶段核心链路固化为可重复脚本：上传真实 `.docx`、提交解析任务、读取结构、提交规则任务、读取规则报告，并校验后端返回 `issue_view`。
+
+执行结果：
+
+1. 当前本地 Python 环境缺 `fastapi`、`starlette` 和 `python-multipart`，smoke 按设计以退出码 `2` 报出环境依赖缺失。
+2. 后端 app/scripts Python 编译通过，AST 解析通过。
+3. 前端 `npm run build` 通过。
+4. 真实 HTTP 上传、解析和规则报告链路尚未在依赖完整环境中跑通。
+
+二次分析：
+
+1. Web 仓库边界保持不变：smoke 只调用 HTTP API，不直接调用 `paper-formater` 引擎 service。
+2. 规则报告展示所需 `issue_view` 已进入 smoke 验收条件，后续问题列表可读性不再只依赖静态历史报告。
+3. 下一个最小可验证目标是在依赖完整环境中重跑 smoke；通过后再扩展到修复 preview、生成、验收、在线预览和下载。
+
 ## 2026-05-05 修复库目录化计划
 
 当前 Web 修复页已经能生成修复队列、预览 DSL 修复、审计 AI evidence、预览 AI 建议、逐项选择并应用复跑；缺口是用户在进入某个会话前看不到正式修复库本身的覆盖边界。本轮新增只读修复库 catalog，把 `paper-formater` 的修复 DSL 摘要展示到 Web，但不让 Web 解释 Markdown 或规则细节。

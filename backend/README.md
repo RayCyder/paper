@@ -239,6 +239,14 @@ PAPER_WEB_TASK_BACKEND=inline python3 scripts/smoke_upload_rules.py \
 3. 成功时输出 document、session、parse/rules task 状态、结构 map key 和 `issue_view` 统计。
 4. 依赖缺失时以退出码 `2` 报出缺少的 Python 包，便于区分环境问题和功能回归。
 
+2026-05-05 执行结果：
+
+```bash
+python3 scripts/smoke_upload_rules.py --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx'
+```
+
+当前环境缺 `fastapi`、`starlette` 和 `python-multipart`，脚本按设计退出 `2` 并列出缺失项。后端 app/scripts Python 编译通过，AST 解析通过；完整 HTTP smoke 需要先补齐运行依赖。
+
 ## 修复执行能力审计
 
 `GET /api/fix-definition/execution-audit` 返回 `paper-formater` 对正式修复 DSL 的只读执行能力审计。该接口用于展示每条修复方案是否进入确定性 preview 执行器、AI 建议队列、人工/资产阻断或不可执行状态。

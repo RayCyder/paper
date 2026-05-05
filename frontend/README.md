@@ -239,6 +239,12 @@ AI 审计页计划：
 3. 页面只展示后端和 `paper-formater` 的审计产物，不调用 provider、不解释规则、不生成修复内容。
 4. 保持 `/api/rules/ai-readiness` 与 `/api/sessions/{session_id}/ai/evidence-audit` 路径不变。
 
+上传规则 smoke 对前端的影响：
+
+1. 本轮没有修改 React 代码；新增的 `backend/scripts/smoke_upload_rules.py` 先验证后端上传、解析和规则报告 API shape。
+2. `npm run build` 已通过，确认后端 smoke 工具和 README 更新没有引入前端构建回归。
+3. 待依赖完整环境中 smoke 通过后，前端下一步应补浏览器工作台联调，覆盖上传页、结构页、规则页 `issue_view` 展示和任务面板状态。
+
 AI 审计页结果：
 
 1. `src/pages/AiAuditPage.tsx` 已落地。
