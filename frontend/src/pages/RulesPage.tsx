@@ -118,6 +118,7 @@ export function RulesPage({
             {aiRuleReadinessRunning ? "AI 配置检查中" : "检查 AI 规则配置"}
           </button>
         </div>
+        <AiRuleReadinessSummary readiness={aiRuleReadiness} />
       </details>
       {aiRuntimeWarning && (
         <div className="notice warningNotice">
@@ -126,7 +127,6 @@ export function RulesPage({
           {aiRuntimeWarning.providerErrors.length > 0 && `错误：${aiRuntimeWarning.providerErrors.join("；")}`}
         </div>
       )}
-      <AiRuleReadinessSummary readiness={aiRuleReadiness} />
       {ruleIssues.length > 0 && (
         <RuleReportDrilldown
           issueGroups={issueGroups}

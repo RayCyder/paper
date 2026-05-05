@@ -2677,3 +2677,29 @@ git diff --check
 3. 不改变 `AiRuleReadinessSummary` 组件、后端 API、规则报告数据或 AI readiness payload。
 4. Workflow smoke 增加规则页隔离检查，确保 AI 配置摘要不会回到主报告区。
 5. 完成后运行 `npm run smoke:workflow`、`npm run build` 和 `git diff --check`。
+
+## 2026-05-06 规则页 AI 诊断收敛结果
+
+已完成：
+
+1. 规则检查页把 AI readiness 摘要移入“诊断与高级操作”折叠区。
+2. 主报告区保留论文检查指标、AI 运行错误提示、问题 drilldown 和修复/生成交接按钮。
+3. AI readiness 组件本身未改动；后端 API、规则报告、AI readiness payload 和任务状态均未改动。
+4. Workflow smoke 增加 `诊断与高级操作` 到 `AiRuleReadinessSummary` 的顺序检查，防止该摘要回到主报告区。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：12 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+二次分析：
+
+1. 规则页主线更清楚：默认先读论文报告，再决定生成待修复任务或进入下一步。
+2. AI readiness 仍可从同一页诊断区展开，不需要新增辅助入口或改变导航。
+3. 仍需真实浏览器检查诊断区展开后的长表格、移动端换行和按钮可发现性。

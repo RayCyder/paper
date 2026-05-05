@@ -102,6 +102,8 @@ const checks = [
       assertIncludes(files.rulesPage, "进入修复处理");
       assertIncludes(files.rulesPage, "进入生成");
       assertIncludes(files.rulesPage, "诊断与高级操作");
+      assertIncludes(files.rulesPage, "AiRuleReadinessSummary");
+      assertOrder(files.rulesPage, "诊断与高级操作", "<AiRuleReadinessSummary readiness={aiRuleReadiness} />");
     }
   },
   {
@@ -258,6 +260,14 @@ function read(path) {
 function assertIncludes(content, expected) {
   if (!content.includes(expected)) {
     throw new Error(`missing expected text: ${expected}`);
+  }
+}
+
+function assertOrder(content, first, second) {
+  const firstIndex = content.indexOf(first);
+  const secondIndex = content.indexOf(second);
+  if (firstIndex === -1 || secondIndex === -1 || firstIndex > secondIndex) {
+    throw new Error(`expected "${first}" before "${second}"`);
   }
 }
 

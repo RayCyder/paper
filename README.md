@@ -2734,3 +2734,30 @@ git diff --check
 3. 规则页主区域继续保留当前论文检查指标、AI 运行错误提示、问题 drilldown、生成待修复任务和进入修复处理。
 4. 更新前端使用指引，明确 AI 配置检查属于诊断路径，不是规则检查主线。
 5. 更新 workflow smoke，防止 AI readiness 摘要重新出现在规则页主报告区。
+
+## 2026-05-06 规则页 AI 诊断收敛结果
+
+已完成：
+
+1. `frontend/src/pages/RulesPage.tsx` 将 `AiRuleReadinessSummary` 移入“诊断与高级操作”折叠区。
+2. 规则检查页主区域继续保留当前论文检查指标、AI 运行错误提示、问题 drilldown、生成待修复任务、进入修复处理和进入生成。
+3. `frontend/test/workflow-ui-smoke.mjs` 增加规则页隔离检查，要求 AI readiness 摘要位于诊断区之后。
+4. 本轮没有修改 FastAPI 后端、`paper-formater` 引擎、规则报告 payload、AI readiness payload、修复队列或生成链路。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 12 项通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+二次分析：
+
+1. 规则页现在更符合“检查报告 -> 生成待修复任务 -> 修复处理”的主线，AI 配置排障不会默认打断报告阅读。
+2. AI 运行错误提示仍保留在主区域，因为它解释当前论文报告中的 AI 阻断原因；AI readiness 明细作为诊断信息折叠。
+3. 剩余风险是未运行真实浏览器截图 smoke；需要检查折叠区展开后 AI readiness 长文本在桌面和移动宽度下的换行。
