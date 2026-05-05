@@ -59,11 +59,22 @@ def _json_response(response: Any, *, label: str) -> dict[str, Any]:
     return payload
 
 
-def _wait_task(client: Any, task_id: str, *, timeout_seconds: float, poll_seconds: float) -> dict[str, Any]:
+def _token_params(token: str | None) -> dict[str, str]:
+    return {"token": token} if token else {}
+
+
+def _wait_task(
+    client: Any,
+    task_id: str,
+    *,
+    token: str | None,
+    timeout_seconds: float,
+    poll_seconds: float,
+) -> dict[str, Any]:
     deadline = time.monotonic() + timeout_seconds
     last_task: dict[str, Any] | None = None
     while time.monotonic() < deadline:
-        task = _json_response(client.get(f"/api/tasks/{task_id}"), label=f"task {task_id}")
+        task = _json_response(client.get(f"/api/tasks/{task_id}", params=_token_params(token)), label=f"task {task_id}")
         last_task = task
         status = task.get("status")
         if status == "completed":
@@ -123,7 +134,39 @@ def _validation_summary(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -> dict[str, Any]:
+def _application_summary(result: dict[str, Any]) -> dict[str, Any]:
+    report = result.get("summary") or result.get("report") or result
+    return {
+        "status": result.get("status"),
+        "application_count": report.get("application_count"),
+        "approved_preview_count": report.get("approved_preview_count"),
+        "status_counts": report.get("status_counts") or {},
+        "content_map_override_count": len(result.get("content_map_overrides") or {}),
+    }
+
+
+def _comparison_summary(result: dict[str, Any]) -> dict[str, Any]:
+    summary = result.get("summary") or {}
+    return {
+        "status": result.get("status"),
+        "student_count": summary.get("student_count"),
+        "skipped_count": summary.get("skipped_count"),
+        "source_failed_rule_count": summary.get("source_failed_rule_count"),
+        "generated_failed_rule_count": summary.get("generated_failed_rule_count"),
+        "resolved_rule_count": summary.get("resolved_rule_count"),
+        "unresolved_rule_count": summary.get("unresolved_rule_count"),
+        "new_failed_rule_count": summary.get("new_failed_rule_count"),
+        "all_source_failures_resolved": summary.get("all_source_failures_resolved"),
+    }
+
+
+def run_smoke(
+    docx_path: Path,
+    *,
+    timeout_seconds: float,
+    poll_seconds: float,
+    apply_preview_ready: bool = False,
+) -> dict[str, Any]:
     _check_dependencies()
 
     backend_root = _backend_root()
@@ -157,33 +200,50 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
         document_id = upload.get("document_id")
         if not document_id:
             raise RuntimeError(f"upload response missing document_id: {upload}")
+        share_token = upload.get("share_token")
+        if not share_token:
+            raise RuntimeError(f"upload response missing share_token: {upload}")
 
-        parse_accepted = _json_response(client.post(f"/api/documents/{document_id}/parse"), label="parse document")
+        parse_accepted = _json_response(
+            client.post(f"/api/documents/{document_id}/parse", params=_token_params(str(share_token))),
+            label="parse document",
+        )
         session_id = parse_accepted.get("session_id")
         if not session_id:
             raise RuntimeError(f"parse response missing session_id: {parse_accepted}")
         parse_task = _wait_task(
             client,
             _require_task_id(parse_accepted, label="parse document"),
+            token=str(share_token),
             timeout_seconds=timeout_seconds,
             poll_seconds=poll_seconds,
         )
 
-        structure = _json_response(client.get(f"/api/sessions/{session_id}/structure"), label="get structure")
+        structure = _json_response(
+            client.get(f"/api/sessions/{session_id}/structure", params=_token_params(str(share_token))),
+            label="get structure",
+        )
         content_map = structure.get("content_map") or {}
         chapter_map = structure.get("chapter_map") or {}
         if not isinstance(content_map, dict) or not isinstance(chapter_map, dict):
             raise RuntimeError("structure response missing content_map or chapter_map objects")
 
-        rules_accepted = _json_response(client.post(f"/api/sessions/{session_id}/rules/run"), label="run rules")
+        rules_accepted = _json_response(
+            client.post(f"/api/sessions/{session_id}/rules/run", params=_token_params(str(share_token))),
+            label="run rules",
+        )
         rules_task = _wait_task(
             client,
             _require_task_id(rules_accepted, label="run rules"),
+            token=str(share_token),
             timeout_seconds=timeout_seconds,
             poll_seconds=poll_seconds,
         )
 
-        report = _json_response(client.get(f"/api/sessions/{session_id}/rule-report"), label="get rule report")
+        report = _json_response(
+            client.get(f"/api/sessions/{session_id}/rule-report", params=_token_params(str(share_token))),
+            label="get rule report",
+        )
         reports = report.get("reports")
         issue_view = report.get("issue_view")
         if not isinstance(reports, list):
@@ -191,30 +251,75 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
         if not isinstance(issue_view, dict):
             raise RuntimeError("rule report response missing issue_view object")
 
-        preview_accepted = _json_response(client.post(f"/api/sessions/{session_id}/fixes/preview"), label="preview fixes")
+        preview_accepted = _json_response(
+            client.post(f"/api/sessions/{session_id}/fixes/preview", params=_token_params(str(share_token))),
+            label="preview fixes",
+        )
         preview_result = preview_accepted.get("result")
         if not isinstance(preview_result, dict):
             raise RuntimeError(f"fix preview response missing result object: {preview_accepted}")
 
-        generation_accepted = _json_response(client.post(f"/api/sessions/{session_id}/generate", json={}), label="generate document")
-        generation_task = _wait_task(
-            client,
-            _require_task_id(generation_accepted, label="generate document"),
-            timeout_seconds=timeout_seconds,
-            poll_seconds=poll_seconds,
-        )
-        generation_result = _task_result(generation_task, label="generate document")
+        fix_rerun_task: dict[str, Any] | None = None
+        fix_rerun_result: dict[str, Any] | None = None
+        if apply_preview_ready:
+            preview_summary = preview_result.get("summary") or {}
+            preview_ready_count = int((preview_summary.get("status_counts") or {}).get("preview_ready") or 0)
+            if preview_ready_count <= 0:
+                raise RuntimeError(f"--apply-preview-ready requires at least one preview_ready fix: {preview_summary}")
+            rerun_accepted = _json_response(
+                client.post(
+                    f"/api/sessions/{session_id}/fixes/apply-preview-and-rerun",
+                    params=_token_params(str(share_token)),
+                    json={"approve_all_preview_ready": True},
+                ),
+                label="apply preview fixes and rerun",
+            )
+            fix_rerun_task = _wait_task(
+                client,
+                _require_task_id(rerun_accepted, label="apply preview fixes and rerun"),
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+            )
+            fix_rerun_result = _task_result(fix_rerun_task, label="apply preview fixes and rerun")
+            application_summary = _application_summary(fix_rerun_result.get("application") or {})
+            if int(application_summary.get("application_count") or 0) <= 0:
+                raise RuntimeError(f"repair rerun did not apply any fixes: {application_summary}")
+            generation_task = {"status": "completed"}
+            validation_task = {"status": "completed"}
+            generation_result = fix_rerun_result.get("generation") or {}
+            validation_result = fix_rerun_result.get("validation") or {}
+        else:
+            generation_accepted = _json_response(
+                client.post(f"/api/sessions/{session_id}/generate", params=_token_params(str(share_token)), json={}),
+                label="generate document",
+            )
+            generation_task = _wait_task(
+                client,
+                _require_task_id(generation_accepted, label="generate document"),
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+            )
+            generation_result = _task_result(generation_task, label="generate document")
 
-        validation_accepted = _json_response(client.post(f"/api/sessions/{session_id}/validate"), label="validate document")
-        validation_task = _wait_task(
-            client,
-            _require_task_id(validation_accepted, label="validate document"),
-            timeout_seconds=timeout_seconds,
-            poll_seconds=poll_seconds,
-        )
-        validation_result = _task_result(validation_task, label="validate document")
+            validation_accepted = _json_response(
+                client.post(f"/api/sessions/{session_id}/validate", params=_token_params(str(share_token))),
+                label="validate document",
+            )
+            validation_task = _wait_task(
+                client,
+                _require_task_id(validation_accepted, label="validate document"),
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+            )
+            validation_result = _task_result(validation_task, label="validate document")
 
-        preview = _json_response(client.get(f"/api/sessions/{session_id}/preview"), label="get preview")
+        preview = _json_response(
+            client.get(f"/api/sessions/{session_id}/preview", params=_token_params(str(share_token))),
+            label="get preview",
+        )
         preview_payload = preview.get("result")
         if not isinstance(preview_payload, dict) or not preview_payload.get("html"):
             raise RuntimeError(f"preview response missing html payload: {preview}")
@@ -222,7 +327,7 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
         if not preview_summary.get("download_ready"):
             raise RuntimeError(f"preview summary does not mark download ready: {preview_summary}")
 
-        download = client.get(f"/api/sessions/{session_id}/download")
+        download = client.get(f"/api/sessions/{session_id}/download", params=_token_params(str(share_token)))
         if download.status_code >= 400:
             raise RuntimeError(f"download failed: HTTP {download.status_code}: {download.text}")
         content_type = download.headers.get("content-type", "")
@@ -231,7 +336,7 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
         if not download.content:
             raise RuntimeError("download returned empty body")
 
-        return {
+        summary = {
             "sample": str(docx_path),
             "document_id": document_id,
             "session_id": session_id,
@@ -260,6 +365,15 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
                 "byte_count": len(download.content),
             },
         }
+        if fix_rerun_result is not None:
+            summary["fix_rerun_task_status"] = (fix_rerun_task or {}).get("status")
+            summary["fix_rerun"] = {
+                "application": _application_summary(fix_rerun_result.get("application") or {}),
+                "generation": _generation_summary(fix_rerun_result.get("generation") or {}),
+                "validation": _validation_summary(fix_rerun_result.get("validation") or {}),
+                "comparison": _comparison_summary(fix_rerun_result.get("comparison") or {}),
+            }
+        return summary
 
 
 def main() -> int:
@@ -269,9 +383,19 @@ def main() -> int:
     parser.add_argument("--docx", type=Path, default=None, help="Sample .docx path. Defaults to first thesis under out/*/*.docx.")
     parser.add_argument("--timeout", type=float, default=240.0, help="Per-task timeout in seconds.")
     parser.add_argument("--poll", type=float, default=0.5, help="Task polling interval in seconds.")
+    parser.add_argument(
+        "--apply-preview-ready",
+        action="store_true",
+        help="Approve all DSL preview_ready fixes, then run apply -> generate -> validate -> generated-format compare.",
+    )
     args = parser.parse_args()
 
-    summary = run_smoke(args.docx or _default_docx(), timeout_seconds=args.timeout, poll_seconds=args.poll)
+    summary = run_smoke(
+        args.docx or _default_docx(),
+        timeout_seconds=args.timeout,
+        poll_seconds=args.poll,
+        apply_preview_ready=args.apply_preview_ready,
+    )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
