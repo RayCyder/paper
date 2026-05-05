@@ -221,6 +221,33 @@ type StructureReviewItem = {
   evidence: Record<string, unknown>;
 };
 
+type PaperContentItem = {
+  block_index?: number;
+  kind?: string;
+  role?: string;
+  owner?: string;
+  text?: string;
+  needs_review?: boolean;
+  confidence?: number;
+  path: string;
+  raw: Record<string, unknown>;
+};
+
+type PaperStructureNode = {
+  node_id: string;
+  source: "chapter_map";
+  path: string;
+  level: number;
+  label: string;
+  title: string;
+  start_block?: number;
+  end_block?: number;
+  title_block?: number;
+  kind: "front_matter" | "chapter" | "section" | "subsection" | "back_matter";
+  children: PaperStructureNode[];
+  items: PaperContentItem[];
+};
+
 type StructureDecision = {
   decision_id?: string;
   target: Record<string, unknown>;
@@ -1081,9 +1108,17 @@ function StructurePanel({
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
   const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
+  const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
+  const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
   const confirmationSummary = confirmation?.summary ?? {};
   const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
   const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
+  const confirmedSeparatorCount = Object.values(decisions).filter(
+    (item) => item.review_status === "accepted" && item.target?.source === "chapter_map"
+  ).length;
+  function toggleNode(nodeId: string) {
+    setExpandedNodes((current) => ({ ...current, [nodeId]: !current[nodeId] }));
+  }
   return (
     <div className="panel">
       <div className="panelHeader">
@@ -1109,11 +1144,35 @@ function StructurePanel({
         <Metric label="章节数" value={chapterSummary.chapter_count} />
         <Metric label="章节复核" value={chapterSummary.needs_review_count} />
         <Metric label="已接受" value={acceptedCount} />
+        <Metric label="标题确认" value={confirmedSeparatorCount} />
         <Metric label="需退修" value={needsRevisionCount} />
         <Metric label="确认门" value={confirmation?.gate_status} />
         <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count} />
         <Metric label="派生层" value={application?.gate_status} />
       </div>
+      <section className="paperTree">
+        <div className="sectionHeader">
+          <h3>论文结构树</h3>
+          <span>{structureTree.length} 个顶层分区</span>
+        </div>
+        {structureTree.length > 0 ? (
+          <div className="treeList">
+            {structureTree.map((node) => (
+              <PaperStructureNodeView
+                key={node.node_id}
+                node={node}
+                expandedNodes={expandedNodes}
+                decisions={decisions}
+                onToggle={toggleNode}
+                onDecisionChange={onDecisionChange}
+                onDraftMark={onDraftMark}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="emptyState">上传并解析后显示论文切分结构。</div>
+        )}
+      </section>
       {reviewItems.length > 0 && (
         <section className="candidateList">
           <h3>待复核结构项</h3>
@@ -1172,8 +1231,96 @@ function StructurePanel({
           />
         </div>
       )}
-      <JsonPreview value={structure?.chapter_map ?? {}} />
+      <details className="rawStructure">
+        <summary>原始结构 JSON</summary>
+        <JsonPreview value={structure?.chapter_map ?? {}} />
+      </details>
     </div>
+  );
+}
+
+function PaperStructureNodeView({
+  node,
+  expandedNodes,
+  decisions,
+  onToggle,
+  onDecisionChange,
+  onDraftMark
+}: {
+  node: PaperStructureNode;
+  expandedNodes: Record<string, boolean>;
+  decisions: Record<string, StructureDecision>;
+  onToggle: (nodeId: string) => void;
+  onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
+  onDraftMark: (draft: UserMarkDraft) => void;
+}) {
+  const expanded = Boolean(expandedNodes[node.node_id]);
+  const reviewItem = structureNodeToReviewItem(node);
+  const decision = decisions[reviewItem.review_id];
+  return (
+    <article className={`treeNode level${Math.min(node.level, 3)}`}>
+      <header className="treeNodeHeader">
+        <button type="button" className="iconButton" onClick={() => onToggle(node.node_id)} aria-label="展开结构节点">
+          {expanded ? "−" : "+"}
+        </button>
+        <div className="treeNodeTitle">
+          <strong>{node.label}</strong>
+          <span>{node.title || "未命名分隔点"}</span>
+          <small>
+            块 {node.start_block ?? "-"}-{node.end_block ?? "-"} · 内容 {countNodeItems(node)}
+          </small>
+        </div>
+        <div className="treeNodeActions">
+          <button
+            className={decision?.review_status === "accepted" ? "selectedAction" : ""}
+            type="button"
+            onClick={() => onDecisionChange(reviewItem, "accepted")}
+          >
+            确认
+          </button>
+          <button
+            className={decision?.review_status === "needs_revision" ? "selectedAction" : ""}
+            type="button"
+            onClick={() => onDecisionChange(reviewItem, "needs_revision")}
+          >
+            退修
+          </button>
+          <button type="button" onClick={() => onDraftMark(buildStructureMarkDraft(reviewItem))}>
+            标记
+          </button>
+        </div>
+      </header>
+      {expanded && (
+        <div className="treeNodeBody">
+          {node.items.length > 0 && (
+            <div className="contentBlocks">
+              {node.items.map((item) => (
+                <div className="contentBlock" key={`${node.node_id}:${item.path}`}>
+                  <span>#{item.block_index ?? "-"}</span>
+                  <strong>{item.role ?? item.kind ?? "content"}</strong>
+                  <p>{item.text || summarizeStructureText(item.raw) || "非文本内容"}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {node.children.length > 0 && (
+            <div className="treeChildren">
+              {node.children.map((child) => (
+                <PaperStructureNodeView
+                  key={child.node_id}
+                  node={child}
+                  expandedNodes={expandedNodes}
+                  decisions={decisions}
+                  onToggle={onToggle}
+                  onDecisionChange={onDecisionChange}
+                  onDraftMark={onDraftMark}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -1591,6 +1738,153 @@ function buildStructureDecision(
   };
 }
 
+function buildPaperStructureTree(structure: StructurePayload | null): PaperStructureNode[] {
+  if (!structure) return [];
+  const contentItems = extractContentItems(structure.content_map);
+  const chapterMap = structure.chapter_map;
+  const roots: PaperStructureNode[] = [];
+
+  for (const [index, value] of arrayValue(chapterMap.front_matter).entries()) {
+    if (!isRecord(value)) continue;
+    roots.push(buildStructureNode(value, `front_matter[${index}]`, "front_matter", 0, "前置"));
+  }
+
+  for (const [chapterIndex, chapterValue] of arrayValue(chapterMap.chapters).entries()) {
+    if (!isRecord(chapterValue)) continue;
+    const chapter = buildStructureNode(chapterValue, `chapters[${chapterIndex}]`, "chapter", 0, "章");
+    chapter.children = arrayValue(chapterValue.sections).flatMap((sectionValue, sectionIndex) => {
+      if (!isRecord(sectionValue)) return [];
+      const section = buildStructureNode(
+        sectionValue,
+        `chapters[${chapterIndex}].sections[${sectionIndex}]`,
+        "section",
+        1,
+        "节"
+      );
+      section.children = arrayValue(sectionValue.subsections).flatMap((subsectionValue, subsectionIndex) => {
+        if (!isRecord(subsectionValue)) return [];
+        return [
+          buildStructureNode(
+            subsectionValue,
+            `chapters[${chapterIndex}].sections[${sectionIndex}].subsections[${subsectionIndex}]`,
+            "subsection",
+            2,
+            "小节"
+          )
+        ];
+      });
+      return [section];
+    });
+    roots.push(chapter);
+  }
+
+  for (const [index, value] of arrayValue(chapterMap.back_matter).entries()) {
+    if (!isRecord(value)) continue;
+    roots.push(buildStructureNode(value, `back_matter[${index}]`, "back_matter", 0, "后置"));
+  }
+
+  for (const node of roots) {
+    attachContentItems(node, contentItems);
+  }
+  return roots;
+}
+
+function buildStructureNode(
+  value: Record<string, unknown>,
+  path: string,
+  kind: PaperStructureNode["kind"],
+  level: number,
+  labelPrefix: string
+): PaperStructureNode {
+  const number = firstText(value.number);
+  const role = firstText(value.role);
+  const title = firstText(value.title, value.text, value.name, role);
+  const label = number ? `${labelPrefix} ${number}` : role || labelPrefix;
+  return {
+    node_id: `chapter_map:${path}`,
+    source: "chapter_map",
+    path,
+    level,
+    label,
+    title,
+    start_block: numericValue(value.start_block),
+    end_block: numericValue(value.end_block),
+    title_block: numericValue(value.title_block),
+    kind,
+    children: [],
+    items: []
+  };
+}
+
+function attachContentItems(node: PaperStructureNode, contentItems: PaperContentItem[]) {
+  const childRanges = node.children.map((child) => ({
+    start: child.start_block,
+    end: child.end_block
+  }));
+  node.items = contentItems.filter((item) => {
+    if (!isBlockInRange(item.block_index, node.start_block, node.end_block)) return false;
+    return !childRanges.some((range) => isBlockInRange(item.block_index, range.start, range.end));
+  });
+  for (const child of node.children) {
+    attachContentItems(child, contentItems);
+  }
+}
+
+function extractContentItems(contentMap: Record<string, unknown>): PaperContentItem[] {
+  return arrayValue(contentMap.items)
+    .flatMap((value, index) => {
+      if (!isRecord(value)) return [];
+      return [
+        {
+          block_index: numericValue(value.block_index),
+          kind: firstText(value.kind),
+          role: firstText(value.role),
+          owner: firstText(value.owner),
+          text: summarizeStructureText(value),
+          needs_review: value.needs_review === true,
+          confidence: numericValue(value.confidence),
+          path: `items[${index}]`,
+          raw: value
+        }
+      ];
+    })
+    .sort((left, right) => (left.block_index ?? 0) - (right.block_index ?? 0));
+}
+
+function isBlockInRange(blockIndex: number | undefined, start: number | undefined, end: number | undefined) {
+  if (blockIndex === undefined || start === undefined || end === undefined) return false;
+  return blockIndex >= start && blockIndex <= end;
+}
+
+function countNodeItems(node: PaperStructureNode): number {
+  return node.items.length + node.children.reduce((sum, child) => sum + countNodeItems(child), 0);
+}
+
+function structureNodeToReviewItem(node: PaperStructureNode): StructureReviewItem {
+  return {
+    review_id: node.node_id,
+    source: "chapter_map",
+    path: node.path,
+    index: node.title_block ?? node.start_block,
+    object_type: node.kind,
+    confidence: undefined,
+    needs_review: false,
+    reason: "用户确认论文分隔点标题与内容范围。",
+    text: `${node.label} ${node.title}`.trim(),
+    evidence: {
+      source: "paper_structure_tree",
+      title_block: node.title_block,
+      start_block: node.start_block,
+      end_block: node.end_block,
+      item_count: countNodeItems(node),
+      edit_extension: {
+        can_edit_boundary_later: true,
+        fields: ["title_block", "start_block", "end_block", "kind", "title"]
+      }
+    }
+  };
+}
+
 function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
   const serviceItems = structure.structure_confirmation?.result?.review_items;
@@ -1712,6 +2006,10 @@ function numericValue(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
   return undefined;
+}
+
+function arrayValue(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

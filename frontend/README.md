@@ -682,3 +682,32 @@ npm run build
 ```
 
 结果：静态检查与 `npm run build` 均通过。
+
+## 论文结构树展示
+
+结构页已从摘要/JSON 展示升级为完整论文结构树：
+
+1. 页面用 `chapter_map` 构建前置部分、章、节、小节和后置部分的树形结构。
+2. 每个结构节点默认只展示分隔点标题、块范围和内容数量，用户点击展开后才显示该节点下的直接内容块，避免一次性展开整篇论文细节。
+3. 内容块来自 `content_map.items`，按 `block_index` 顺序归入对应章节范围；子节点范围内的内容不在父节点重复展示。
+4. 每个分隔点标题右侧提供“确认”“退修”“标记”动作，确认结果仍复用 `StructureDecision` 和 `POST /structure-confirmations`。
+5. 分隔点确认 payload 已保留 `title_block`、`start_block`、`end_block`、`kind`、`title` 等字段的扩展位，后续可接入在线边界编辑。
+6. 原始结构 JSON 改为折叠展示，作为调试和审计入口保留。
+
+补充验证：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text(encoding='utf-8')
+style = Path('src/styles.css').read_text(encoding='utf-8')
+for needle in ['PaperStructureNode', 'buildPaperStructureTree', 'PaperStructureNodeView', 'structureNodeToReviewItem', '论文结构树', 'edit_extension']:
+    assert needle in source, needle
+for needle in ['.paperTree', '.treeNodeHeader', '.treeNodeActions', '.contentBlock', '.rawStructure']:
+    assert needle in style, needle
+print('structure_tree_static_ok')
+PY
+npm run build
+```
+
+结果：静态检查与 `npm run build` 均通过。

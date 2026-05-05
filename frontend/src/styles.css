@@ -160,6 +160,12 @@ button:disabled,
   color: #ffffff;
 }
 
+button.selectedAction {
+  background: #1d4f7a;
+  border-color: #1d4f7a;
+  color: #ffffff;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(130px, 1fr));
@@ -242,6 +248,149 @@ button:disabled,
   border: 1px solid #d8e0e8;
   border-radius: 6px;
   overflow: hidden;
+}
+
+.paperTree {
+  display: grid;
+  gap: 10px;
+}
+
+.treeList {
+  display: grid;
+  gap: 8px;
+}
+
+.treeNode {
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.treeNode.level1 {
+  margin-left: 18px;
+}
+
+.treeNode.level2,
+.treeNode.level3 {
+  margin-left: 28px;
+}
+
+.treeNodeHeader {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  background: #fbfcfd;
+  border-bottom: 1px solid #e7edf2;
+}
+
+.iconButton {
+  min-width: 32px;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.treeNodeTitle {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.treeNodeTitle strong,
+.treeNodeTitle span,
+.treeNodeTitle small {
+  overflow-wrap: anywhere;
+}
+
+.treeNodeTitle strong {
+  color: #18324a;
+  font-size: 14px;
+}
+
+.treeNodeTitle span {
+  color: #172b3d;
+  font-size: 15px;
+}
+
+.treeNodeTitle small {
+  color: #607286;
+  font-size: 12px;
+}
+
+.treeNodeActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.treeNodeActions button {
+  min-height: 30px;
+  padding: 5px 8px;
+}
+
+.treeNodeBody {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.treeChildren {
+  display: grid;
+  gap: 8px;
+}
+
+.contentBlocks {
+  display: grid;
+  gap: 6px;
+}
+
+.contentBlock {
+  display: grid;
+  grid-template-columns: 56px minmax(90px, 140px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  border: 1px solid #e7edf2;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #ffffff;
+}
+
+.contentBlock span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.contentBlock strong {
+  color: #18324a;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.contentBlock p {
+  margin: 0;
+  color: #26394d;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.emptyState {
+  border: 1px dashed #b7c3cf;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #607286;
+  padding: 16px;
+}
+
+.rawStructure summary {
+  cursor: pointer;
+  color: #18324a;
+  font-weight: 700;
+  margin-bottom: 8px;
 }
 
 .compactTable {

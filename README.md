@@ -320,3 +320,15 @@ POST /api/sessions/{session_id}/structure-confirmations/apply
 5. React 结构页新增“应用确认层”，显示派生摘要与产物路径；前端不解释结构路径或修改解析 JSON。
 
 当前验证：`paper-formater` 合成 service 流通过，Web 后端 `py_compile` 与 AST parse 通过，前端 `npm run build` 通过。当前 `python3` 环境仍缺 FastAPI，未运行 HTTP smoke test。
+
+## 论文结构树
+
+结构页现在以树形方式展示完整论文切分结果：
+
+1. 顶层展示前置部分、各章和后置部分。
+2. 章节内按节、小节递归展开，默认只显示分隔点标题和块范围。
+3. 用户按需展开节点后，页面显示该节点直属的 `content_map.items` 内容块。
+4. 每个分隔点标题右侧提供确认、退修和标记动作。
+5. 分隔点确认保留边界编辑扩展字段，后续可接入在线修改标题块、起止块和结构类型。
+
+当前验证：前端结构树静态检查通过，`npm run build` 通过。
