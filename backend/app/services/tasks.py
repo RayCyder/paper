@@ -66,11 +66,6 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
     return task
 
 
-def save_task(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
-    task = create_task(kind, phase=kind)
-    return complete_task(task["task_id"], payload)
-
-
 def list_session_tasks(session_id: str, *, limit: int = 50) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     for path in sorted(TASKS_DIR.glob("*.json")):
