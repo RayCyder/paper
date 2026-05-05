@@ -58,7 +58,7 @@ export function GeneratePage({
           </a>
         </div>
       </div>
-      <section className="generateStatusGrid" aria-label="生成前检查与产物状态">
+      <section className="generateStatusGrid" aria-label="生成后验证与产物状态">
         <div className={blockingRiskCount > 0 ? "generateReadiness blocked" : "generateReadiness"}>
           <span className="eyebrow">生成后验证</span>
           <strong>{comparison ? `${resolvedRows.length} 个已自动解决` : "等待生成后验证"}</strong>

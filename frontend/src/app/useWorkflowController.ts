@@ -373,6 +373,14 @@ export function useWorkflowController() {
     const documentId = restoredSession.document_id;
     clearSessionArtifacts();
     setSession(restoredSession);
+    if (restoredSession.generation || restoredSession.validation || restoredSession.generated_rule_comparison) {
+      setGenerated({
+        status: restoredSession.generated_rule_comparison?.status ?? restoredSession.status,
+        generation: restoredSession.generation,
+        validation: restoredSession.validation,
+        comparison: restoredSession.generated_rule_comparison
+      });
+    }
     if (documentId) {
       await restoreDocument(documentId);
     }

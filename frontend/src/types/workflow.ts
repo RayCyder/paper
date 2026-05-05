@@ -12,6 +12,9 @@ export type SessionState = {
   status?: string;
   document_id?: string;
   structure_application?: StructureApplicationPayload;
+  generation?: Record<string, unknown>;
+  validation?: Record<string, unknown>;
+  generated_rule_comparison?: GeneratedRuleComparisonPayload;
 };
 
 export type SessionHistoryItem = {
