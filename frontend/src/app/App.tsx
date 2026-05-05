@@ -119,6 +119,15 @@ export default function App() {
         </div>
       </section>
 
+      <section className="actionOrder" aria-label="推荐操作顺序">
+        <span>推荐操作顺序</span>
+        <ol>
+          {currentStage.actionOrder.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ol>
+      </section>
+
       {workflow.error && <div className="error">{workflow.error}</div>}
 
       <section className="workspace">

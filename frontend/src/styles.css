@@ -527,6 +527,61 @@ button:disabled,
   line-height: 1.45;
 }
 
+.actionOrder {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 28px;
+  background: #f7fafc;
+  border-bottom: 1px solid #d8e0e8;
+}
+
+.actionOrder > span {
+  flex: 0 0 auto;
+  color: #617386;
+  font-size: 12px;
+}
+
+.actionOrder ol {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: action-order;
+}
+
+.actionOrder li {
+  counter-increment: action-order;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.actionOrder li::before {
+  content: counter(action-order);
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #edf3f8;
+  color: #314a63;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .workspace {
   padding: 24px 28px;
 }
@@ -1916,9 +1971,19 @@ button.selectedAction {
 
   .workflowNav,
   .stageGuide,
+  .actionOrder,
   .stepBoundary {
     padding-left: 18px;
     padding-right: 18px;
+  }
+
+  .actionOrder {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .actionOrder ol {
+    flex-direction: column;
   }
 
   .row {

@@ -12,6 +12,7 @@ export type StageDefinition = {
   scope: string;
   outOfScope: string;
   handoff: string;
+  actionOrder: string[];
 };
 
 export const stages: Array<StageDefinition> = [
@@ -25,7 +26,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "选择历史解析流程，或发起新的解析。",
     scope: "创建论文记录、恢复历史流程、发起解析任务。",
     outOfScope: "不在这里确认结构、检查规则或处理修复。",
-    handoff: "解析完成后进入结构解析页审阅结果。"
+    handoff: "解析完成后进入结构解析页审阅结果。",
+    actionOrder: ["上传或恢复论文记录", "选择历史流程或发起新解析", "等待解析任务完成后进入结构解析"]
   },
   {
     id: "structure",
@@ -37,7 +39,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "提交结构确认后运行格式规则。",
     scope: "审阅解析结果、处理低置信度项、提交结构确认。",
     outOfScope: "不在这里判断格式是否合格，也不直接修改 DOCX。",
-    handoff: "结构确认通过后进入规则检查页运行格式规则。"
+    handoff: "结构确认通过后进入规则检查页运行格式规则。",
+    actionOrder: ["先看解析概览和待复核项", "接受正确项并退修异常项", "提交结构确认并应用确认结果"]
   },
   {
     id: "rules",
@@ -49,7 +52,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "根据报告生成待修复任务，再进入修复处理。",
     scope: "运行规则、阅读论文检查报告、生成待修复任务。",
     outOfScope: "不在这里逐项采用修复，也不维护正式规则库。",
-    handoff: "生成待修复任务后进入修复处理页确认修复。"
+    handoff: "生成待修复任务后进入修复处理页确认修复。",
+    actionOrder: ["运行规则并等待报告完成", "先处理阻断和 AI 配置警告", "生成待修复任务后进入修复处理"]
   },
   {
     id: "fixes",
@@ -61,7 +65,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "生成修复预览，确认采用项后应用并复跑。",
     scope: "预览 before/after、逐项采用修复、应用并复跑。",
     outOfScope: "不在这里新增正式规则，也不把未确认 AI 建议写入论文。",
-    handoff: "修复复跑完成后进入生成下载页查看生成稿。"
+    handoff: "修复复跑完成后进入生成下载页查看生成稿。",
+    actionOrder: ["生成规则修复预览并查看 before/after", "必要时补 AI 证据审计和 AI 建议", "采用确认项后应用并复跑"]
   },
   {
     id: "generate",
@@ -73,7 +78,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "刷新预览，确认无阻断后下载。",
     scope: "生成论文、查看生成后验证、在线预览和下载 DOCX。",
     outOfScope: "不在这里重新审批修复或排查规则库定义。",
-    handoff: "若仍有问题，回到规则检查或修复处理页定位处理。"
+    handoff: "若仍有问题，回到规则检查或修复处理页定位处理。",
+    actionOrder: ["生成论文并等待生成后验证", "优先查看未解决与新增问题", "确认无阻断风险后下载 DOCX"]
   },
   {
     id: "ai",
@@ -85,7 +91,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "处理缺失证据、provider 配置或 schema 问题后返回主流程。",
     scope: "审计 AI 规则 readiness、证据包和应用车道。",
     outOfScope: "不直接应用 AI 输出，也不修改正式规则库。",
-    handoff: "审计问题处理完后回到规则检查或修复处理。"
+    handoff: "审计问题处理完后回到规则检查或修复处理。",
+    actionOrder: ["检查 AI 规则配置", "审计证据包和修复车道", "回到主流程处理对应问题"]
   },
   {
     id: "ruleCatalog",
@@ -97,7 +104,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "查看完规则定义后返回规则检查页处理论文问题。",
     scope: "只读查看规则定义、分类、执行策略和 AI 策略。",
     outOfScope: "不在 Web 前端编辑规则 JSON 或修复 DSL。",
-    handoff: "排查完成后返回规则检查页处理当前论文。"
+    handoff: "排查完成后返回规则检查页处理当前论文。",
+    actionOrder: ["查看规则数量和分类", "排查执行策略或 AI 策略", "返回规则检查页处理当前论文"]
   },
   {
     id: "marks",
@@ -109,7 +117,8 @@ export const stages: Array<StageDefinition> = [
     nextAction: "生成候选并通过回放、patch 预览和验收门治理。",
     scope: "提交用户问题、生成候选规则和候选修复、治理草案。",
     outOfScope: "不直接把候选写入正式规则库或生成稿。",
-    handoff: "候选通过验收门后再进入规则/修复库维护流程。"
+    handoff: "候选通过验收门后再进入规则/修复库维护流程。",
+    actionOrder: ["先提交人工发现的问题", "审核候选规则和候选修复", "治理草案并通过验收门"]
   }
 ];
 
