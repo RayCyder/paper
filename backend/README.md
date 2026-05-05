@@ -125,6 +125,7 @@ scripts/setup_backend.sh
 1. `paper_formater.PaperFormatterService` 公开 Python API。
 2. `paper-formater` CLI，作为异步任务或兼容路径。
 3. 版本化规则定义和修复方案 DSL。
+4. `paper-formater` 的修复方案 Markdown 编译/校验能力，用于把人工编辑的文档定义转换为 JSON DSL。
 
 后端禁止：
 
@@ -132,6 +133,7 @@ scripts/setup_backend.sh
 2. 直接修改 DOCX OOXML。
 3. 把 AI 返回内容未经用户确认写入生成稿。
 4. 让前端传入任意文件路径访问服务器文件。
+5. 在 FastAPI 路由里自行解析 `fix-rule-definition.md` 表格。
 
 ## 核心 API
 

@@ -18,6 +18,8 @@ web/
 
 Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater` 的规则/修复 DSL。
 
+修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
+
 ## 第一阶段目标
 
 1. 后端通过 editable install 依赖 `../paper-formater`。
@@ -40,12 +42,13 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 2. 上传、解析、结构读取、结构确认、规则运行、规则报告读取。
 3. 修复任务生成、修复队列读取、单项批准/拒绝、已批准修复应用。
 4. 修复方案 DSL 定义校验和只读预览。
-5. DOCX 生成、验收和受控下载。
-6. 用户主动标记问题，生成规则候选和修复候选草案。
-7. React + Vite 前端工作台骨架，覆盖上传、结构、规则、修复、标记和生成六个视图。
-8. AI 修复建议可转换为同形 preview 项，进入逐项勾选、应用、生成、验收和复跑闭环。
-9. AI evidence packet 审计可在 Web 修复页触发，作为真实 provider 启用前的证据质量门禁。
-10. AI 规则判定就绪审计可在 Web 规则页触发，用于区分确定性规则、AI 辅助规则和 AI 主判定规则的定义完整性。
+5. 修复方案 Markdown 文档由 `paper-formater` 编译为 JSON DSL，Web 只消费编译、校验和预览结果。
+6. DOCX 生成、验收和受控下载。
+7. 用户主动标记问题，生成规则候选和修复候选草案。
+8. React + Vite 前端工作台骨架，覆盖上传、结构、规则、修复、标记和生成六个视图。
+9. AI 修复建议可转换为同形 preview 项，进入逐项勾选、应用、生成、验收和复跑闭环。
+10. AI evidence packet 审计可在 Web 修复页触发，作为真实 provider 启用前的证据质量门禁。
+11. AI 规则判定就绪审计可在 Web 规则页触发，用于区分确定性规则、AI 辅助规则和 AI 主判定规则的定义完整性。
 
 尚未落地：
 
