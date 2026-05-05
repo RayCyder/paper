@@ -386,7 +386,7 @@ function insertTocSectionBreaks(text: string) {
     const previous = text[index - 1] ?? "";
     const current = text[index];
     const rest = text.slice(index);
-    const isSectionStart = /^[1-9](?:\.\d+){1,3}\s+/.test(rest);
+    const isSectionStart = /^[1-9](?:\.\d+){1,3}(?=\s|[\u4e00-\u9fa5A-Za-z])/.test(rest);
     if (isSectionStart && previous !== "." && output && !output.endsWith("\n")) {
       output += "\n";
     }
