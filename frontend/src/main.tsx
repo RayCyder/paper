@@ -15,6 +15,7 @@ type SessionState = {
   session_id: string;
   status?: string;
   document_id?: string;
+  structure_application?: StructureApplicationPayload;
 };
 
 type StructurePayload = {
@@ -244,6 +245,20 @@ type StructureConfirmationPayload = {
   decisions?: Array<StructureDecision>;
 };
 
+type StructureApplicationPayload = {
+  status?: string;
+  gate_status?: string;
+  summary?: {
+    decision_count?: number;
+    application_count?: number;
+    blocked_decision_count?: number;
+    skipped_decision_count?: number;
+  };
+  blockers?: Array<string>;
+  content_map_overrides?: Record<string, string>;
+  chapter_map_overrides?: Record<string, string>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -260,6 +275,7 @@ function App() {
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
   const [structureConfirmation, setStructureConfirmation] = useState<StructureConfirmationPayload | null>(null);
+  const [structureApplication, setStructureApplication] = useState<StructureApplicationPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
@@ -323,6 +339,7 @@ function App() {
       setStructure(loaded);
       setSession(loaded.session);
       setStructureConfirmation(loaded.structure_confirmation?.result ?? null);
+      setStructureApplication(loaded.session.structure_application ?? null);
     }
   }
 
@@ -341,6 +358,24 @@ function App() {
       setStructureConfirmation(confirmed.result as StructureConfirmationPayload);
       setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
       if ((confirmed.result as Record<string, unknown>).gate_status === "ready") {
+        setStage("rules");
+      }
+    }
+  }
+
+  async function applyStructureConfirmation() {
+    if (!session) return;
+    const applied = await run(() =>
+      apiPost<ApiResult<StructureApplicationPayload>>(
+        `/api/sessions/${session.session_id}/structure-confirmations/apply`
+      )
+    );
+    if (applied) {
+      setStructureApplication(applied.result);
+      setSession((current) =>
+        current ? { ...current, status: String(applied.result.status ?? current.status) } : current
+      );
+      if (applied.result.gate_status === "ready") {
         setStage("rules");
       }
     }
@@ -608,9 +643,11 @@ function App() {
             canConfirm={canUseSession}
             onReload={() => loadStructure()}
             onConfirm={confirmStructure}
+            onApplyConfirmation={applyStructureConfirmation}
             onDraftMark={draftRuleUserMark}
             decisions={structureDecisions}
             confirmation={structureConfirmation}
+            application={structureApplication}
             onDecisionChange={updateStructureDecision}
             onAcceptAll={acceptAllStructureReviewItems}
           />
@@ -1021,9 +1058,11 @@ function StructurePanel({
   canConfirm,
   onReload,
   onConfirm,
+  onApplyConfirmation,
   onDraftMark,
   decisions,
   confirmation,
+  application,
   onDecisionChange,
   onAcceptAll
 }: {
@@ -1031,9 +1070,11 @@ function StructurePanel({
   canConfirm: boolean;
   onReload: () => void;
   onConfirm: () => void;
+  onApplyConfirmation: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   decisions: Record<string, StructureDecision>;
   confirmation: StructureConfirmationPayload | null;
+  application: StructureApplicationPayload | null;
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
   onAcceptAll: (items: StructureReviewItem[]) => void;
 }) {
@@ -1053,6 +1094,13 @@ function StructurePanel({
             全部接受
           </button>
           <button type="button" onClick={onConfirm} disabled={!canConfirm}>确认结构</button>
+          <button
+            type="button"
+            onClick={onApplyConfirmation}
+            disabled={!canConfirm || confirmation?.gate_status !== "ready"}
+          >
+            应用确认层
+          </button>
         </div>
       </div>
       <div className="metrics">
@@ -1064,6 +1112,7 @@ function StructurePanel({
         <Metric label="需退修" value={needsRevisionCount} />
         <Metric label="确认门" value={confirmation?.gate_status} />
         <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count} />
+        <Metric label="派生层" value={application?.gate_status} />
       </div>
       {reviewItems.length > 0 && (
         <section className="candidateList">
@@ -1106,6 +1155,20 @@ function StructurePanel({
           <SummaryCard
             title="确认阻断"
             value={{ blockers: confirmation.blockers, uncovered_review_items: confirmation.uncovered_review_items?.slice(0, 10) }}
+          />
+        </div>
+      )}
+      {application && (
+        <div className="split">
+          <SummaryCard title="派生摘要" value={application.summary} />
+          <SummaryCard
+            title="派生产物"
+            value={{
+              gate_status: application.gate_status,
+              blockers: application.blockers,
+              content_map_overrides: application.content_map_overrides,
+              chapter_map_overrides: application.chapter_map_overrides
+            }}
           />
         </div>
       )}

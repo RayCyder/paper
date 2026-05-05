@@ -118,6 +118,25 @@ def _hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _structure_content_map_overrides(session: dict[str, Any]) -> dict[str, str]:
+    return (session.get("structure_application") or {}).get("content_map_overrides") or {}
+
+
+def _structure_chapter_map_overrides(session: dict[str, Any]) -> dict[str, str]:
+    return (session.get("structure_application") or {}).get("chapter_map_overrides") or {}
+
+
+def _current_content_map_overrides(session: dict[str, Any]) -> dict[str, str] | None:
+    structure_overrides = _structure_content_map_overrides(session)
+    fix_overrides = (
+        (session.get("fix_dsl_application") or {}).get("content_map_overrides")
+        or (session.get("fix_application") or {}).get("content_map_overrides")
+        or {}
+    )
+    combined = {**structure_overrides, **fix_overrides}
+    return combined or None
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {
@@ -246,10 +265,31 @@ def get_structure_confirmation(session_id: str) -> dict[str, Any]:
     return {"session": session, "result": result}
 
 
+@app.post("/api/sessions/{session_id}/structure-confirmations/apply")
+def apply_structure_confirmation(session_id: str) -> dict[str, Any]:
+    session = _get_session(session_id)
+    confirmation_meta = session.get("structure_confirmation") or {}
+    result = service.apply_structure_confirmation(
+        results_dir=Path(session["artifacts_dir"]),
+        confirmation_path=Path(confirmation_meta["confirmation_path"])
+        if confirmation_meta.get("confirmation_path")
+        else None,
+    )
+    session["status"] = result["status"]
+    session["structure_application"] = result
+    _save_session(session)
+    task = _save_task("apply_structure_confirmation", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/rules/run")
 def run_rules(session_id: str) -> dict[str, Any]:
     session = _get_session(session_id)
-    result = service.run_rules(results_dir=Path(session["artifacts_dir"]))
+    result = service.run_rules(
+        results_dir=Path(session["artifacts_dir"]),
+        content_map_overrides=_structure_content_map_overrides(session),
+        chapter_map_overrides=_structure_chapter_map_overrides(session),
+    )
     session["status"] = result["status"]
     session["rules"] = result
     _save_session(session)
@@ -315,7 +355,10 @@ def audit_ai_evidence_packets(session_id: str, payload: dict[str, Any] | None = 
 @app.post("/api/sessions/{session_id}/fixes/preview")
 def preview_fixes(session_id: str) -> dict[str, Any]:
     session = _get_session(session_id)
-    result = service.preview_fix_plan(results_dir=Path(session["artifacts_dir"]))
+    result = service.preview_fix_plan(
+        results_dir=Path(session["artifacts_dir"]),
+        content_map_overrides=_structure_content_map_overrides(session),
+    )
     session["status"] = result["status"]
     session["fix_preview"] = result
     _save_session(session)
@@ -380,7 +423,11 @@ def apply_preview_fixes_and_rerun(session_id: str, payload: dict[str, Any]) -> d
             strict_level=payload.get("strict_level"),
             table_fill_mode=payload.get("table_fill_mode") or "structured-cells",
         ),
-        content_map_overrides=application.get("content_map_overrides") or None,
+        content_map_overrides={
+            **_structure_content_map_overrides(session),
+            **(application.get("content_map_overrides") or {}),
+        }
+        or None,
     )
     validation = service.validate_document(results_dir=Path(session["artifacts_dir"]))
     comparison = service.compare_generated_rules(results_dir=Path(session["artifacts_dir"]))
@@ -665,11 +712,6 @@ def apply_approved_fixes(session_id: str) -> dict[str, Any]:
 def generate_document(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     session = _get_session(session_id)
     payload = payload or {}
-    content_map_overrides = (
-        (session.get("fix_dsl_application") or {}).get("content_map_overrides")
-        or (session.get("fix_application") or {}).get("content_map_overrides")
-        or None
-    )
     result = service.generate_document(
         results_dir=Path(session["artifacts_dir"]),
         template_docx=Path(payload.get("template_docx") or DEFAULT_TEMPLATE_DOCX),
@@ -678,7 +720,7 @@ def generate_document(session_id: str, payload: dict[str, Any] | None = None) ->
             strict_level=payload.get("strict_level"),
             table_fill_mode=payload.get("table_fill_mode") or "structured-cells",
         ),
-        content_map_overrides=content_map_overrides,
+        content_map_overrides=_current_content_map_overrides(session),
     )
     session["status"] = result["status"]
     session["generation"] = result
