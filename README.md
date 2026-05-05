@@ -739,3 +739,37 @@ rg "/preview|preview\\?|在线预览|srcDoc|build_session_preview" backend/app f
 3. 模板生成与填充：预览跟随生成 action 刷新，下载仍以真实 DOCX 为准；第一版预览是审阅视图，不是 Word 版式渲染器。
 4. 修复方案设计：预览不执行修复，只展示已批准修复应用后的派生产物；修复仍必须走 preview diff、用户确认、应用和复跑。
 5. Web 框架分离：后端 preview service 是 Web presentation 层，前端只消费 HTML 字符串；`paper-formater` 没有新增 Web 专属渲染逻辑。
+
+## 修复与用户标记任务追踪计划
+
+上一轮后端已经让解析、结构确认、规则运行、生成和验收进入统一 `running -> completed/failed` 任务模型，但修复队列、AI evidence audit、DSL/AI preview、用户主动标记和候选治理仍通过兼容 `save_task` 直接写 completed 记录。它们同样会影响修复报告、规则库候选和最终生成稿，失败时也需要被前端区分为“任务失败”而不是“规则不合格”。
+
+执行目标：
+
+1. 将 `web/backend/app/api/fixes.py` 的修复建议生成、AI 证据审计、DSL/AI preview、preview 应用、preview 应用并复跑、人工审批和已批准修复应用迁入 `run_tracked_task`。
+2. 将 `web/backend/app/api/user_marks.py` 的主动标记、候选审核、草案导出、样本回放、patch preview、审阅包、晋级计划、合并包和验收门迁入 `run_tracked_task`。
+3. 每个任务 `context` 至少记录 `session_id`，候选审核和修复审批额外记录 `candidate_type/candidate_id` 或 `fix_id`。
+4. Endpoint 路径、请求 schema 和响应结构保持兼容；前端仍可用已有 `task_id` 读取任务状态。
+5. 不引入队列、数据库或新依赖；这一步只补齐任务记录质量，为后续真正异步化和进度轮询做准备。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-mark-tasks-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "save_task|run_tracked_task|context=|phase=" app/api app/services -n
+```
+
+二次分析关注点：
+
+1. 论文结构解析：结构确认仍是修复和生成前置门；本轮不改变结构解析产物，只让后续修复/标记动作可追踪。
+2. 格式规则分析：修复 preview 和 AI evidence audit 失败会落盘为 failed task，避免与规则报告中的失败项混淆。
+3. 模板生成与内容填充：preview 应用并复跑会在同一任务中串联应用、生成、验收和生成后规则对比，便于前端展示修复闭环状态。
+4. 用户主动标记与 AI 能力：用户标记候选流的每一步都进入任务状态，为“AI 生成候选、人工审核、验收门”提供可恢复的审计轨迹。
