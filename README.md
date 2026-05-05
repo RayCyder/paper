@@ -125,6 +125,16 @@ rg "FixesPage|修复审批|fixes/apply-preview-and-rerun|AI 证据审计|预览 
 
 结果：React/Vite 生产构建通过；`FixesPage` 与修复复跑入口静态检查通过；本轮未运行后端 HTTP smoke。
 
+## 2026-05-05 标记页拆分计划
+
+本轮继续前端框架拆分，聚焦用户主动标记与候选晋级流：
+
+1. 将主动标记表单、规则/修复候选列表、草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门展示迁入 `frontend/src/pages/MarksPage.tsx`。
+2. 将候选流只读摘要部件迁入 `frontend/src/components/marks/`，避免 `App.tsx` 继续承载标记候选的展示细节。
+3. `frontend/src/app/App.tsx` 继续保留用户标记相关 API action、候选流状态和阶段切换，页面只通过 props 触发既有 action。
+4. Web 仍不解释候选规则、修复 DSL 或合并包语义；所有候选生成、回放、patch、晋级、合并和验收门均由 `paper-formater` service 产物驱动。
+5. 验证以 `npm run build`、行数检查和关键入口静态检查为主，不改 FastAPI 后端接口。
+
 ## 修复方案 DSL 预览
 
 后端新增只读预览边界：

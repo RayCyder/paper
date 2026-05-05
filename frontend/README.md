@@ -184,6 +184,14 @@ frontend/
 3. 修复页不解释修复 DSL 或 OOXML；它只展示后端/引擎产物并提交用户选择的 `preview_id`。
 4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
+标记页拆分计划：
+
+1. 新增 `src/pages/MarksPage.tsx`，承载主动标记表单、候选摘要、候选列表和候选晋级工具栏。
+2. 新增 `src/components/marks/`，拆出候选列表、skipped issue 列表、合并包摘要和验收门摘要等只读展示部件。
+3. `src/app/App.tsx` 继续保留 `createUserMark`、`loadUserMarks`、`reviewUserMarkCandidate`、`exportUserMarkDrafts`、`replayUserMarkDrafts`、`previewUserMarkPatches`、`exportUserMarkReviewPackage`、`planUserMarkPromotion`、`buildUserMarkMergePackage` 和 `gateUserMarkMergeAcceptance`。
+4. 标记页只消费 `UserMarkCandidatesPayload` 与候选流摘要类型，不解释正式规则库、修复库或 next JSON。
+5. 验证使用 `npm run build`，并检查 `App.tsx` 不再内联 `UserMarksPanel`、候选列表和合并验收摘要组件。
+
 ## 页面流
 
 第一阶段：
