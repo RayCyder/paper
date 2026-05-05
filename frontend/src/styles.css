@@ -843,8 +843,7 @@ button:disabled,
   gap: 10px;
 }
 
-.repairProgress div,
-.repairAssistant {
+.repairProgress div {
   min-width: 0;
   border: 1px solid #d8e0e8;
   border-radius: 6px;
@@ -869,24 +868,11 @@ button:disabled,
   overflow-wrap: anywhere;
 }
 
-.repairProgress p,
-.repairAssistant p {
+.repairProgress p {
   margin: 0;
   color: #607286;
   font-size: 13px;
   line-height: 1.45;
-}
-
-.repairAssistant {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-}
-
-.repairAssistant summary {
-  cursor: pointer;
-  color: #18324a;
-  font-weight: 700;
 }
 
 button.selectedAction {

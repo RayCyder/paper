@@ -1,4 +1,13 @@
-export type Stage = "upload" | "structure" | "rules" | "ruleCatalog" | "ai" | "fixes" | "marks" | "generate";
+export type Stage =
+  | "upload"
+  | "structure"
+  | "rules"
+  | "ruleCatalog"
+  | "ai"
+  | "aiRepair"
+  | "fixes"
+  | "marks"
+  | "generate";
 
 export type DocumentRecord = {
   document_id: string;

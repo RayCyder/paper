@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { Metric, SummaryCard } from "../components/common";
 import type {
-  AiEvidenceAuditPayload,
   FixDefinitionCatalogItem,
   FixDefinitionCatalogPayload,
   FixExecutionAuditPayload,
@@ -15,13 +14,10 @@ export function FixesPage({
   executionAudit,
   queue,
   preview,
-  aiEvidenceAudit,
   selectedPreviewIds,
   repairRerun,
   onPreview,
   onReloadCatalog,
-  onAiPreview,
-  onAuditAiEvidence,
   onApplyPreview,
   onTogglePreview,
   onGenerate,
@@ -31,13 +27,10 @@ export function FixesPage({
   executionAudit: FixExecutionAuditPayload | null;
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
-  aiEvidenceAudit: AiEvidenceAuditPayload | null;
   selectedPreviewIds: string[];
   repairRerun: RepairRerunPayload | null;
   onPreview: () => void;
   onReloadCatalog: () => void;
-  onAiPreview: () => void;
-  onAuditAiEvidence: () => void;
   onApplyPreview: () => void;
   onTogglePreview: (previewId: string) => void;
   onGenerate: () => void;
@@ -46,7 +39,6 @@ export function FixesPage({
   const catalogSummary = catalog?.summary ?? {};
   const executionSummary = executionAudit?.summary ?? {};
   const summary = preview?.result?.summary ?? {};
-  const auditSummary = aiEvidenceAudit?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
   const selectedCount = selectedPreviewIds.length;
   const queueItems = queue?.queue.items ?? [];
@@ -104,7 +96,7 @@ export function FixesPage({
         <Metric label="违规问题" value={queueCount} />
         <Metric label="可一键修复" value={repairableRows.length || previewReadyCount} />
         <Metric label="不可修复" value={blockedRows.length || skippedCount} />
-        <Metric label="AI 审计" value={auditSummary.overall_status} />
+        <Metric label="已确认采用" value={selectedCount} />
       </div>
 
       {!queue && (
@@ -113,17 +105,6 @@ export function FixesPage({
       {queue && previews.length === 0 && (
         <div className="notice">待修复任务已生成。点击“生成一键修复预览”后，可修复项会显示 before/after，无法修复项会置灰。</div>
       )}
-
-      <details className="repairAssistant">
-        <summary>AI 辅助修复</summary>
-        <p>
-          仅当问题需要内容理解、摘要改写、关键词补充或确定性修复无法覆盖时使用。AI 建议仍需用户确认，不能直接写入生成稿。
-        </p>
-        <div className="actions">
-          <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
-          <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
-        </div>
-      </details>
 
       <section className="subpanel">
         <div className="panelHeader">
@@ -173,14 +154,6 @@ export function FixesPage({
             <SummaryCard title="操作类型" value={catalogSummary.operation_type_counts} />
             <SummaryCard title="策略分布" value={catalogSummary.strategy_counts} />
             <SummaryCard title="执行车道" value={executionSummary.execution_lane_counts} />
-          </div>
-        )}
-        {aiEvidenceAudit && (
-          <div className="split">
-            <SummaryCard title="证据 readiness" value={auditSummary.readiness_counts} />
-            <SummaryCard title="证据问题" value={auditSummary.issue_counts} />
-            <SummaryCard title="目标定位" value={auditSummary.target_locator_counts} />
-            <SummaryCard title="应用车道" value={auditSummary.application_lane_counts} />
           </div>
         )}
       </details>

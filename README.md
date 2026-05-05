@@ -117,6 +117,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 41. 辅助工作区进入后会自动展开并保留当前辅助页高亮，避免辅助页被折叠导航隐藏。
 42. 前端新增“当前步骤边界”栏，逐页说明本页只处理什么、不处理什么、完成后交接到哪里。
 43. 生成下载页“未解决与新增问题”表格补充定位信息和问题对象，尽量展示章节、小节、块号、题注和文本片段。
+44. 前端新增“AI 修复”辅助页，AI 证据审计和 AI 建议预览不再出现在修复处理主页面。
 
 尚未落地：
 
@@ -2693,3 +2694,31 @@ git diff --check
 3. 修复处理页只保留规则修复预览、逐项采用、应用复跑和生成论文；AI 建议生成后仍回到修复处理页逐项确认采用。
 4. 更新前端使用指引，明确 AI 修复是内容理解型问题的支撑流程，不是五步主流程的必经步骤。
 5. 更新 workflow smoke，防止 AI 证据审计和 AI 建议按钮重新回到修复处理主页面。
+
+## 2026-05-06 AI 辅助修复拆流结果
+
+已完成：
+
+1. `frontend/src/app/workflowSupport.ts` 新增辅助阶段“AI 修复”，位于辅助工作区，不参与五步主流程交接条。
+2. `frontend/src/pages/AiRepairPage.tsx` 新增 AI 修复页，承载 AI 证据审计、AI 建议预览、支撑状态和回到修复处理的交接。
+3. `frontend/src/pages/FixesPage.tsx` 移除 AI 辅助折叠区，主页面只保留规则修复预览、逐项采用、应用复跑、生成论文和修复库诊断。
+4. `frontend/test/workflow-ui-smoke.mjs` 增加 AI 修复辅助页契约，并检查修复处理页不再包含 AI 审计/AI 建议按钮。
+5. 本轮没有修改 FastAPI 后端、`paper-formater` 引擎、修复 DSL、AI evidence audit 或 AI preview API。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 12 项通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+二次分析：
+
+1. 主流程现在更清晰：修复处理页负责“确认并应用”，AI 修复页负责“生成可审阅建议”，两者通过“回到修复处理”交接。
+2. AI 建议仍写入同形 preview，最终采用和复跑不绕过用户确认，符合规则+AI辅助+用户确认的修复边界。
+3. 剩余风险是未运行真实浏览器截图 smoke；需要检查辅助工作区新增入口在桌面和移动宽度下的折叠、展开和当前页高亮表现。

@@ -14,6 +14,7 @@ const files = {
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
+  aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
   generationLib: read("src/lib/generation.ts"),
@@ -60,6 +61,9 @@ const checks = [
       assertIncludes(files.app, "supportStageButtons");
       assertIncludes(files.app, 'currentStage.group === "main"');
       assertIncludes(files.taskStatusPanel, "workflowSteps");
+      assertIncludes(files.workflow, 'id: "aiRepair"');
+      assertIncludes(files.workflow, 'label: "AI 修复"');
+      assertIncludes(files.app, "AiRepairPage");
     }
   },
   {
@@ -122,7 +126,7 @@ const checks = [
     }
   },
   {
-    name: "fixes page separates primary repair actions from AI assistance",
+    name: "fixes page keeps AI repair outside the main repair page",
     run: () => {
       assertIncludes(files.fixesPage, "repairPrimaryActions");
       assertIncludes(files.fixesPage, "修复处理主动作");
@@ -131,17 +135,29 @@ const checks = [
       assertIncludes(files.fixesPage, "待处理");
       assertIncludes(files.fixesPage, "可预览修复");
       assertIncludes(files.fixesPage, "已确认采用");
-      assertIncludes(files.fixesPage, "AI 辅助修复");
-      assertIncludes(files.fixesPage, "AI 建议仍需用户确认");
       assertIncludes(files.fixesPage, "生成一键修复预览");
       assertIncludes(files.fixesPage, "应用已确认修复并复跑");
       assertIncludes(files.fixesPage, "生成论文");
-      const headerStart = files.fixesPage.indexOf("repairPrimaryActions");
-      const assistantStart = files.fixesPage.indexOf("repairAssistant");
-      const primaryActions = files.fixesPage.slice(headerStart, assistantStart);
-      if (primaryActions.includes("AI 证据审计") || primaryActions.includes("预览 AI 建议")) {
-        throw new Error("AI assistance returned to the primary repair action group");
+      if (files.fixesPage.includes("AI 证据审计") || files.fixesPage.includes("预览 AI 建议")) {
+        throw new Error("AI repair controls returned to the main repair page");
       }
+    }
+  },
+  {
+    name: "AI repair support page owns AI suggestions",
+    run: () => {
+      assertIncludes(files.aiRepairPage, "<h2>AI 修复</h2>");
+      assertIncludes(files.aiRepairPage, "辅助工作区");
+      assertIncludes(files.aiRepairPage, "AI 证据审计");
+      assertIncludes(files.aiRepairPage, "预览 AI 建议");
+      assertIncludes(files.aiRepairPage, "回到修复处理");
+      assertIncludes(files.aiRepairPage, "AI 修复支撑状态");
+      assertIncludes(files.aiRepairPage, "待 AI 建议");
+      assertIncludes(files.aiRepairPage, "不能直接应用");
+      assertIncludes(files.aiRepairPage, "逐项确认");
+      assertIncludes(files.workflow, "AI 建议生成后回到修复处理页确认采用并复跑");
+      assertIncludes(files.readme, "AI 辅助修复拆流");
+      assertIncludes(files.readme, "AI 修复");
     }
   },
   {

@@ -95,10 +95,23 @@ export const stages: Array<StageDefinition> = [
     actionOrder: ["检查 AI 规则配置", "审计证据包和修复车道", "回到主流程处理对应问题"]
   },
   {
+    id: "aiRepair",
+    label: "AI 修复",
+    group: "support",
+    order: 2,
+    description: "为内容理解型问题生成 AI 修复建议，并交回修复处理页确认。",
+    goal: "让 AI 只生成可审阅建议，不进入主流程的直接应用路径。",
+    nextAction: "先审计修复证据，再预览 AI 建议，最后回到修复处理页逐项采用。",
+    scope: "AI 证据审计、AI 修复建议预览和回到修复处理的交接。",
+    outOfScope: "不在这里应用修复、生成论文或编辑正式修复库。",
+    handoff: "AI 建议生成后回到修复处理页确认采用并复跑。",
+    actionOrder: ["确认规则页已生成待修复任务", "审计 AI 修复证据并预览建议", "返回修复处理页逐项确认采用"]
+  },
+  {
     id: "ruleCatalog",
     label: "规则库",
     group: "support",
-    order: 2,
+    order: 3,
     description: "只读查看格式规则库摘要、分类和执行策略。",
     goal: "辅助排查规则定义，不打断论文检查主流程。",
     nextAction: "查看完规则定义后返回规则检查页处理论文问题。",

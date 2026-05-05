@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AiAuditPage } from "../pages/AiAuditPage";
+import { AiRepairPage } from "../pages/AiRepairPage";
 import { TaskStatusPanel } from "../components/tasks/TaskStatusPanel";
 import { FixesPage } from "../pages/FixesPage";
 import { GeneratePage } from "../pages/GeneratePage";
@@ -205,13 +206,22 @@ export default function App() {
             canAuditLanes={workflow.canUseSession}
           />
         )}
+        {workflow.stage === "aiRepair" && (
+          <AiRepairPage
+            queue={workflow.fixQueue}
+            preview={workflow.fixPreview}
+            aiEvidenceAudit={workflow.aiEvidenceAudit}
+            onAiPreview={workflow.previewAiFixes}
+            onAuditAiEvidence={workflow.auditAiEvidence}
+            onOpenFixes={() => workflow.setStage("fixes")}
+          />
+        )}
         {workflow.stage === "fixes" && (
           <FixesPage
             catalog={workflow.fixDefinitionCatalog}
             executionAudit={workflow.fixExecutionAudit}
             queue={workflow.fixQueue}
             preview={workflow.fixPreview}
-            aiEvidenceAudit={workflow.aiEvidenceAudit}
             selectedPreviewIds={workflow.selectedPreviewIds}
             repairRerun={workflow.repairRerun}
             onPreview={workflow.previewFixes}
@@ -219,8 +229,6 @@ export default function App() {
               void workflow.loadFixDefinitionCatalog();
               void workflow.loadFixExecutionAudit();
             }}
-            onAiPreview={workflow.previewAiFixes}
-            onAuditAiEvidence={workflow.auditAiEvidence}
             onApplyPreview={workflow.applyPreviewFixes}
             onTogglePreview={workflow.togglePreview}
             onGenerate={workflow.generate}
