@@ -2183,3 +2183,31 @@ rg "workflowSupport|readWorkflowCache|sha256File|workflowShareUrl|stages" src/ap
 cd ..
 git diff --check
 ```
+
+## 2026-05-05 前端控制器支撑层结果
+
+已完成：
+
+1. 新增 `frontend/src/app/workflowSupport.ts`，承载阶段定义、workflow cache、分享 URL 参数、分享链接生成、文件 SHA-256 和重复论文预检。
+2. `frontend/src/app/useWorkflowController.ts` 改为导入支撑 helper，继续负责 workflow 状态、任务轮询、API action 和阶段切换。
+3. `useWorkflowController.ts` 从 `1171` 行降到 `1066` 行；新增支撑模块为 `124` 行。
+4. `App.tsx`、页面组件、API client、后端 endpoint 和 `paper-formater` 引擎均未做行为变更。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/useWorkflowController.ts src/app/workflowSupport.ts src/app/App.tsx
+rg "workflowSupport|readWorkflowCache|sha256File|workflowShareUrl|stages" src/app src -n
+cd ..
+git diff --check
+```
+
+结果：React/Vite 生产构建通过；静态检查确认 controller 已消费支撑模块；diff 空白检查通过。
+
+分析：
+
+1. 这一步继续推进 Web 框架分离，只拆浏览器缓存、URL 和上传预检工具。
+2. 论文解析、规则判定、修复 DSL、AI evidence、模板生成和验收仍全部由 `paper-formater` 与 FastAPI service API 提供。
+3. 下一步可继续拆 `useWorkflowController.ts` 内的 task polling/status selector，或按结构、规则、修复、标记和生成 action 分组。
