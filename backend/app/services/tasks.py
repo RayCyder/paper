@@ -13,6 +13,7 @@ def create_task(
     *,
     context: dict[str, Any] | None = None,
     phase: str | None = None,
+    execution_mode: str = "inline",
 ) -> dict[str, Any]:
     now = now_iso()
     task = {
@@ -23,6 +24,7 @@ def create_task(
         "updated_at": now,
         "completed_at": None,
         "context": context or {},
+        "execution": {"mode": execution_mode},
         "progress": {"phase": phase or kind},
         "result": None,
         "error": None,
@@ -83,8 +85,9 @@ def run_tracked_task(
     *,
     context: dict[str, Any] | None = None,
     phase: str | None = None,
+    execution_mode: str = "inline",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    task = create_task(kind, context=context, phase=phase)
+    task = create_task(kind, context=context, phase=phase, execution_mode=execution_mode)
     try:
         result = action()
     except Exception as error:
