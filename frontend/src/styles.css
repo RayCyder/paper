@@ -962,30 +962,6 @@ button.selectedAction {
   grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
 }
 
-.rulePaperView {
-  background: #ffffff;
-  border: 1px solid #d8e0e8;
-  border-radius: 6px;
-  max-height: 680px;
-  overflow: auto;
-  padding: 18px 22px;
-}
-
-.rulePaperBlock {
-  border-left: 3px solid transparent;
-  margin: 0 0 12px;
-  padding: 8px 10px;
-}
-
-.rulePaperBlock p {
-  color: #1f2933;
-  font-size: 14px;
-  line-height: 1.75;
-  margin: 4px 0 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
 .activeIssueBlock {
   background: #fff7d6;
   border-color: #c57f1b;
@@ -1101,40 +1077,6 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
-.ruleButton {
-  display: grid;
-  grid-template-columns: minmax(90px, 120px) minmax(0, 1fr) minmax(130px, 180px);
-  gap: 10px;
-  width: 100%;
-  min-height: auto;
-  padding: 10px 12px;
-  border: 0;
-  border-bottom: 1px solid #e7edf2;
-  border-radius: 0;
-  color: #1f2933;
-  text-align: left;
-}
-
-.ruleButton:last-child {
-  border-bottom: 0;
-}
-
-.ruleButton:hover,
-.ruleButton.active {
-  background: #edf5fb;
-}
-
-.ruleButton strong,
-.ruleButton span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-
-.ruleButton strong {
-  font-weight: 650;
-}
-
 @media (max-width: 760px) {
   .topbar,
   .panelHeader {
@@ -1175,10 +1117,6 @@ button.selectedAction {
   }
 
   .structureReviewRow {
-    grid-template-columns: 1fr;
-  }
-
-  .ruleButton {
     grid-template-columns: 1fr;
   }
 }

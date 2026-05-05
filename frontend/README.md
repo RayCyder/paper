@@ -979,6 +979,25 @@ npm run build
 
 结果：TypeScript 与 Vite build 均通过。
 
+## 规则页论文内容对齐
+
+规则页与结构页现在复用同一个论文内容渲染组件：
+
+1. `PaperMarkdownPreview` 的标题统一为“论文内容”，结构页不再显示“论文渲染”。
+2. 规则页不再用压平后的段落列表渲染论文，改为消费 `buildPaperStructureTree(structure)` 后交给 `PaperMarkdownPreview`。
+3. 规则页仍支持点击格式问题后按 `block_index` 高亮并滚动到对应论文块。
+4. 格式规则库区域只展示规则数、节点数、修复覆盖和未覆盖，不再展示 JSON 摘要或具体规则列表。
+5. 页面组件仍只消费后端返回的结构和规则报告，不解释规则库定义或修改结构 artifact。
+
+验证：
+
+```bash
+npm run build
+rg "论文渲染|catalog\\.items|ruleButton|rulePaperView|flattenStructureBlocks|rulePaperBlock" src -n || true
+```
+
+结果：React/Vite 生产构建通过；静态检查确认旧规则页论文渲染和格式规则库列表入口已移除。
+
 ## AI 分层审计视图
 
 AI 审计页新增会话级“审计 AI 分层”能力：

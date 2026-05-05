@@ -16,18 +16,24 @@ import {
 export function PaperMarkdownPreview({
   nodes,
   activeNodeId,
+  activeBlockIndexes,
   nodeRefs,
+  blockRefs,
+  title = "论文内容",
   onSelectNode
 }: {
   nodes: PaperStructureNode[];
   activeNodeId: string;
+  activeBlockIndexes?: Set<number>;
   nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  title?: string;
   onSelectNode: (nodeId: string) => void;
 }) {
   return (
     <section className="paperMarkdownPane">
       <div className="sectionHeader">
-        <h3>论文渲染</h3>
+        <h3>{title}</h3>
         <span>只读 · 可选择文本</span>
       </div>
       <article className="paperMarkdown">
@@ -37,7 +43,9 @@ export function PaperMarkdownPreview({
               key={node.node_id}
               node={node}
               activeNodeId={activeNodeId}
+              activeBlockIndexes={activeBlockIndexes}
               nodeRefs={nodeRefs}
+              blockRefs={blockRefs}
               onSelectNode={onSelectNode}
             />
           ))
@@ -52,12 +60,16 @@ export function PaperMarkdownPreview({
 function PaperMarkdownNode({
   node,
   activeNodeId,
+  activeBlockIndexes,
   nodeRefs,
+  blockRefs,
   onSelectNode
 }: {
   node: PaperStructureNode;
   activeNodeId: string;
+  activeBlockIndexes?: Set<number>;
   nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
   onSelectNode: (nodeId: string) => void;
 }) {
   const headingLevel = Math.min(node.level + 1, 3);
@@ -81,14 +93,21 @@ function PaperMarkdownNode({
     >
       {renderSyntheticHeading ? <HeadingTag>{title}</HeadingTag> : null}
       {node.items.map((item) => (
-        <PaperMarkdownBlock key={`${node.node_id}:${item.path}`} item={item} />
+        <PaperMarkdownBlock
+          key={`${node.node_id}:${item.path}`}
+          item={item}
+          active={item.block_index !== undefined && activeBlockIndexes?.has(item.block_index)}
+          blockRefs={blockRefs}
+        />
       ))}
       {node.children.map((child) => (
         <PaperMarkdownNode
           key={child.node_id}
           node={child}
           activeNodeId={activeNodeId}
+          activeBlockIndexes={activeBlockIndexes}
           nodeRefs={nodeRefs}
+          blockRefs={blockRefs}
           onSelectNode={onSelectNode}
         />
       ))}
@@ -126,11 +145,23 @@ function normalizeHeadingForPreview(text: string) {
   return text.replace(/\s+/g, "").replace(/[．]/g, ".").trim();
 }
 
-function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
+function PaperMarkdownBlock({
+  item,
+  active,
+  blockRefs
+}: {
+  item: PaperContentItem;
+  active?: boolean;
+  blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
+}) {
+  const blockClass = `paperBlock ${active ? "activeIssueBlock" : ""}`.trim();
+  const blockRef = (element: HTMLElement | null) => {
+    if (blockRefs && item.block_index !== undefined) blockRefs.current[String(item.block_index)] = element;
+  };
   const tableRows = tableRowsFromContentItem(item);
   if (tableRows.length > 0) {
     return (
-      <div className="paperBlock paperTableBlock" data-block-index={item.block_index}>
+      <div className={`${blockClass} paperTableBlock`} data-block-index={item.block_index} ref={blockRef}>
         <div className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "table"}</div>
         <div className="paperTableScroll">
           <table>
@@ -151,7 +182,7 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
   const tocLines = tocLinesFromContentItem(item);
   if (tocLines.length > 0) {
     return (
-      <div className="paperBlock paperTocBlock" data-block-index={item.block_index}>
+      <div className={`${blockClass} paperTocBlock`} data-block-index={item.block_index} ref={blockRef}>
         <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "toc"}</span>
         <div className="paperTocLines">
           {tocLines.map((line, index) => (
@@ -166,7 +197,7 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
   const referenceLines = referenceLinesFromContentItem(item);
   if (referenceLines.length > 0) {
     return (
-      <div className="paperBlock paperReferenceBlock" data-block-index={item.block_index}>
+      <div className={`${blockClass} paperReferenceBlock`} data-block-index={item.block_index} ref={blockRef}>
         <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "references"}</span>
         <div className="paperReferenceLines">
           {referenceLines.map((line, index) => (
@@ -182,7 +213,7 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
   if (listBlock) {
     const ListTag = listBlock.ordered ? "ol" : "ul";
     return (
-      <div className="paperBlock paperListBlock" data-block-index={item.block_index}>
+      <div className={`${blockClass} paperListBlock`} data-block-index={item.block_index} ref={blockRef}>
         <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "list"}</span>
         <ListTag className="paperList">
           {listBlock.items.map((line, index) => (
@@ -194,7 +225,7 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
   }
   if (isFigureLikeContent(item)) {
     return (
-      <figure className="paperBlock paperFigureBlock" data-block-index={item.block_index}>
+      <figure className={`${blockClass} paperFigureBlock`} data-block-index={item.block_index} ref={blockRef}>
         <div className="figurePlaceholder">图</div>
         <figcaption>{item.text || summarizeStructureText(item.raw) || "图片或图注"}</figcaption>
       </figure>
@@ -202,7 +233,7 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
   }
   if (isSignatureLikeContent(item)) {
     return (
-      <div className="paperBlock paperSignatureBlock" data-block-index={item.block_index}>
+      <div className={`${blockClass} paperSignatureBlock`} data-block-index={item.block_index} ref={blockRef}>
         <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "signature"}</span>
         <div className="signatureLine">
           {signatureSlots(item).map((slot, index) => (
@@ -218,7 +249,7 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
   const text = item.text || fullStructureText(item.raw);
   if (!text) return null;
   return (
-    <p className="paperBlock paperParagraph" data-block-index={item.block_index}>
+    <p className={`${blockClass} paperParagraph`} data-block-index={item.block_index} ref={blockRef}>
       <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "text"}</span>
       {text}
     </p>

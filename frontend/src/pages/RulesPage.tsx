@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { JsonPreview, Metric } from "../components/common";
+import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
 import {
   blockedCount,
   buildRuleMarkDraft,
@@ -7,13 +8,11 @@ import {
   groupRuleIssuesBySeverity,
   type RuleIssue
 } from "../lib/rules";
-import { buildPaperStructureTree, fullStructureText } from "../lib/structure";
+import { buildPaperStructureTree } from "../lib/structure";
 import type {
   AiEvidenceAuditPayload,
   AiRuleReadinessPayload,
   FormatRuleCatalogPayload,
-  PaperContentItem,
-  PaperStructureNode,
   RuleReportPayload,
   StructurePayload,
   UserMarkDraft
@@ -53,7 +52,7 @@ export function RulesPage({
   const catalogSummary = catalog?.summary ?? {};
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
   const issueGroups = useMemo(() => groupRuleIssuesBySeverity(ruleIssues), [ruleIssues]);
-  const structureBlocks = useMemo(() => flattenStructureBlocks(buildPaperStructureTree(structure)), [structure]);
+  const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const readinessByRuleId = useMemo(() => {
     return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));
   }, [aiRuleReadiness]);
@@ -64,6 +63,7 @@ export function RulesPage({
   const selectedRule = selectedRuleId ? readinessByRuleId.get(selectedRuleId) ?? null : null;
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
+  const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
 
   function selectIssue(issue: RuleIssue) {
     setSelectedIssueId(issue.issue_id);
@@ -97,27 +97,6 @@ export function RulesPage({
             <Metric label="修复覆盖" value={catalogSummary.repair_covered_rule_count} />
             <Metric label="未覆盖" value={catalogSummary.repair_uncovered_rule_count} />
           </div>
-          <JsonPreview
-            value={{
-              check_method_counts: catalogSummary.check_method_counts,
-              engine_counts: catalogSummary.engine_counts,
-              ai_usage_counts: catalogSummary.ai_usage_counts,
-              readiness_counts: catalogSummary.readiness_counts,
-              category_counts: catalogSummary.category_counts
-            }}
-          />
-          <div className="table compactTable">
-            {(catalog.items ?? []).slice(0, 12).map((item) => (
-              <div className="ruleButton" key={String(item.rule_id ?? "")}>
-                <span>{String(item.category ?? "")}</span>
-                <strong>{String(item.rule_id ?? "")}</strong>
-                <span>{String(item.check_method_type ?? "missing")}</span>
-                <span>{String(item.execution_policy?.engine ?? "deterministic")}</span>
-                <span>{String(item.ai_readiness?.readiness ?? "")}</span>
-                <span>{item.repair_coverage?.covered ? "有修复" : "未覆盖"}</span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
       <div className="metrics">
@@ -147,32 +126,27 @@ export function RulesPage({
       )}
       {ruleIssues.length > 0 && (
         <div className="ruleReportLayout">
-          <section className="paperMarkdownPane">
-            <div className="sectionHeader">
-              <h3>论文内容</h3>
-              <span>{highlightedBlocks.size > 0 ? `高亮 ${highlightedBlocks.size} 处` : "选择右侧问题定位"}</span>
-            </div>
-            <article className="rulePaperView">
-              {structureBlocks.length > 0 ? (
-                structureBlocks.map((block) => (
-                  <div
-                    className={highlightedBlocks.has(Number(block.block_index)) ? "rulePaperBlock activeIssueBlock" : "rulePaperBlock"}
-                    key={`${block.path}:${String(block.block_index ?? "")}`}
-                    ref={(element) => {
-                      if (block.block_index !== undefined) blockRefs.current[String(block.block_index)] = element;
-                    }}
-                  >
-                    <span className="paperBlockMeta">
-                      #{block.block_index ?? "-"} · {block.role || block.kind || "text"}
-                    </span>
-                    <p>{block.text}</p>
-                  </div>
-                ))
-              ) : (
+          {structureTree.length > 0 ? (
+            <PaperMarkdownPreview
+              nodes={structureTree}
+              activeNodeId=""
+              activeBlockIndexes={highlightedBlocks}
+              nodeRefs={paperNodeRefs}
+              blockRefs={blockRefs}
+              title="论文内容"
+              onSelectNode={() => undefined}
+            />
+          ) : (
+            <section className="paperMarkdownPane">
+              <div className="sectionHeader">
+                <h3>论文内容</h3>
+                <span>规则报告片段</span>
+              </div>
+              <article className="paperMarkdown">
                 <RuleExcerptFallback issue={selectedIssue} />
-              )}
-            </article>
-          </section>
+              </article>
+            </section>
+          )}
           <section className="ruleIssuePane">
             <div className="sectionHeader">
               <h3>格式检查报告</h3>
@@ -241,28 +215,9 @@ export function RulesPage({
 
 function RuleExcerptFallback({ issue }: { issue: RuleIssue | null }) {
   return (
-    <div className="rulePaperBlock activeIssueBlock">
+    <div className="paperBlock activeIssueBlock">
       <span className="paperBlockMeta">规则报告片段</span>
       <p>{issue?.original_excerpt ?? "暂无可定位的论文片段。先运行结构解析和规则检查。"}</p>
     </div>
   );
-}
-
-function flattenStructureBlocks(nodes: PaperStructureNode[]) {
-  const blocks: Array<PaperContentItem & { text: string }> = [];
-  const walk = (node: PaperStructureNode) => {
-    for (const item of node.items) {
-      const text = item.text || item.paragraphTexts.join("\n") || fullStructureText(item.raw);
-      if (text.trim()) blocks.push({ ...item, text: text.trim() });
-    }
-    node.children.forEach(walk);
-  };
-  nodes.forEach(walk);
-  const seen = new Set<string>();
-  return blocks.filter((block) => {
-    const key = String(block.block_index ?? block.path);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
