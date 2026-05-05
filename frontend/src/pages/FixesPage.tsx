@@ -1,6 +1,8 @@
+import { useMemo } from "react";
 import { Metric, SummaryCard } from "../components/common";
 import type {
   AiEvidenceAuditPayload,
+  FixDefinitionCatalogItem,
   FixDefinitionCatalogPayload,
   FixExecutionAuditPayload,
   FixPreviewPayload,
@@ -47,122 +49,107 @@ export function FixesPage({
   const auditSummary = aiEvidenceAudit?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
   const selectedCount = selectedPreviewIds.length;
+  const queueItems = queue?.queue.items ?? [];
+  const fixRows = useMemo(
+    () => buildFixRows(queueItems, previews, catalog?.items ?? []),
+    [queueItems, previews, catalog?.items]
+  );
+  const repairableRows = fixRows.filter((item) => item.repairable);
+  const blockedRows = fixRows.filter((item) => !item.repairable);
 
   return (
     <div className="panel">
       <div className="panelHeader">
-        <h2>修复审批</h2>
+        <div>
+          <h2>修复审批</h2>
+          <p className="panelLead">对定位到的违规问题逐项预览修复，用户确认采用后再应用并复跑。</p>
+        </div>
         <div className="actions">
-          <button type="button" onClick={onReloadCatalog}>刷新修复库</button>
-          <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
+          <button type="button" onClick={onPreview} disabled={!queue}>生成一键修复预览</button>
           <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
           <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
           <button type="button" onClick={onApplyPreview} disabled={selectedCount === 0}>
-            应用并复跑
+            应用已确认修复并复跑
           </button>
           <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
         </div>
       </div>
       <div className="metrics">
-        <Metric label="修复规则" value={catalogSummary.rule_count} />
-        <Metric label="覆盖规则" value={catalogSummary.format_rule_count} />
-        <Metric label="定义有效" value={catalogSummary.definition_valid} />
-        <Metric label="自动应用" value={catalogSummary.auto_apply_count} />
-        <Metric label="AI 候选" value={catalogSummary.ai_fix_candidate_count} />
-        <Metric label="需确认" value={catalogSummary.human_approval_required_count} />
-      </div>
-      {(catalog || executionAudit) && (
-        <div className="split">
-          <SummaryCard title="修复库风险" value={catalogSummary.risk_counts} />
-          <SummaryCard title="操作类型" value={catalogSummary.operation_type_counts} />
-          <SummaryCard title="策略分布" value={catalogSummary.strategy_counts} />
-          <SummaryCard title="执行车道" value={executionSummary.execution_lane_counts} />
-        </div>
-      )}
-      {executionAudit && (
-        <>
-          <div className="metrics">
-            <Metric label="执行支持" value={executionSummary.supported_count} />
-            <Metric label="不可执行" value={executionSummary.unsupported_count} />
-            <Metric label="规则执行器" value={executionSummary.auto_apply_executable_count} />
-            <Metric label="AI 队列" value={executionSummary.ai_suggestion_count} />
-            <Metric label="人工/资产阻断" value={executionSummary.human_or_asset_block_count} />
-          </div>
-          <div className="table">
-            {(executionAudit.items ?? []).slice(0, 12).map((item) => (
-              <div className="row" key={String(item.id)}>
-                <span>{String(item.id ?? "")}</span>
-                <span>{String(item.execution_lane ?? "")}</span>
-                <span>{item.supported_by_engine ? "支持" : "不支持"}</span>
-                <span>{item.can_auto_apply_after_preview ? "可自动" : "需确认"}</span>
-                <span>{(item.reasons ?? []).join("；")}</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-      <div className="metrics">
-        <Metric label="队列" value={queue?.queue.queue_count} />
-        <Metric label="待 AI" value={queue?.queue.pending_ai_suggestion_count} />
-        <Metric label="待确认" value={queue?.queue.pending_human_approval_count} />
-        <Metric label="已批准" value={queue?.queue.approved_count} />
+        <Metric label="违规问题" value={fixRows.length || queue?.queue.queue_count} />
+        <Metric label="可一键修复" value={repairableRows.length || summary.status_counts?.preview_ready} />
+        <Metric label="不可修复" value={blockedRows.length || summary.status_counts?.skipped} />
+        <Metric label="已确认采用" value={selectedCount} />
         <Metric label="AI 审计" value={auditSummary.overall_status} />
-        <Metric label="AI 任务" value={auditSummary.task_count} />
-        <Metric label="DSL 预览" value={summary.preview_count} />
-        <Metric label="定义有效" value={summary.definition_valid} />
-        <Metric label="已选择" value={selectedCount} />
         <Metric label="复跑状态" value={repairRerun?.comparison?.status} />
       </div>
-      <div className="table">
-        {(catalog?.items ?? []).slice(0, 12).map((item) => (
-          <div className="row" key={String(item.id)}>
-            <span>{String(item.id ?? "")}</span>
-            <span>{String(item.format_rule_id ?? "")}</span>
-            <span>{String(item.operation_type ?? "")}</span>
-            <span>{String(item.risk ?? "")}</span>
-            <span>{item.auto_apply ? "自动" : "审批"}</span>
-            <span>{item.uses_ai ? "AI" : "规则"}</span>
-          </div>
-        ))}
-      </div>
-      {aiEvidenceAudit && (
-        <div className="split">
-          <SummaryCard title="证据 readiness" value={auditSummary.readiness_counts} />
-          <SummaryCard title="证据问题" value={auditSummary.issue_counts} />
-          <SummaryCard title="目标定位" value={auditSummary.target_locator_counts} />
-          <SummaryCard title="应用车道" value={auditSummary.application_lane_counts} />
-        </div>
+
+      {!queue && (
+        <div className="notice warningNotice">请先从规则检查页生成待修复任务，再在这里逐项预览和确认修复。</div>
       )}
-      <div className="table">
-        {(queue?.queue.items ?? []).slice(0, 20).map((item) => (
-          <div className="row" key={String(item.task_id)}>
-            <span>{String(item.approval_status ?? "")}</span>
-            <span>{String(item.rule_id ?? "")}</span>
-            <span>{String(item.risk ?? "")}</span>
+      {queue && previews.length === 0 && (
+        <div className="notice">待修复任务已生成。点击“生成一键修复预览”后，可修复项会显示 before/after，无法修复项会置灰。</div>
+      )}
+
+      <section className="subpanel">
+        <div className="panelHeader">
+          <div>
+            <h3>可修复违规问题</h3>
+            <p className="panelLead">逐项查看定位、原文和修复后内容，确认后才会被应用。</p>
           </div>
-        ))}
-      </div>
-      <div className="table">
-        {previews.slice(0, 20).map((item) => (
-          <div className="row previewRow" key={String(item.preview_id)}>
-            <label className="checkCell">
-              <input
-                type="checkbox"
-                checked={selectedPreviewIds.includes(String(item.preview_id))}
-                disabled={item.status !== "preview_ready"}
-                onChange={() => onTogglePreview(String(item.preview_id))}
-              />
-              {String(item.status ?? "")}
-            </label>
-            <span>{String(item.preview_kind ?? "dsl")}</span>
-            <span>{String(item.risk ?? "")}</span>
-            <span>{String(item.fix_rule_id ?? "")}</span>
-            <span>{String(item.block_index ?? item.field ?? "")}</span>
-            <span className="diffText">{String(item.before ?? "")}</span>
-            <span className="diffText">{String(item.after ?? item.reason ?? "")}</span>
+        </div>
+        <div className="fixIssueList">
+          {repairableRows.length === 0 && <div className="emptyPreview">暂无可一键修复项</div>}
+          {repairableRows.slice(0, 30).map((item) => (
+            <FixIssueCard
+              key={item.id}
+              item={item}
+              selected={selectedPreviewIds.includes(item.previewId)}
+              onToggle={() => onTogglePreview(item.previewId)}
+            />
+          ))}
+        </div>
+      </section>
+
+      {blockedRows.length > 0 && (
+        <section className="subpanel">
+          <h3>不可一键修复</h3>
+          <div className="fixIssueList">
+            {blockedRows.slice(0, 30).map((item) => (
+              <FixIssueCard key={item.id} item={item} selected={false} onToggle={() => undefined} />
+            ))}
           </div>
-        ))}
-      </div>
+        </section>
+      )}
+
+      <details className="rawStructure">
+        <summary>修复能力诊断</summary>
+        <button type="button" onClick={onReloadCatalog}>刷新修复库诊断</button>
+        <div className="metrics">
+          <Metric label="修复规则" value={catalogSummary.rule_count} />
+          <Metric label="覆盖规则" value={catalogSummary.format_rule_count} />
+          <Metric label="定义有效" value={catalogSummary.definition_valid} />
+          <Metric label="自动应用" value={catalogSummary.auto_apply_count} />
+          <Metric label="AI 候选" value={catalogSummary.ai_fix_candidate_count} />
+          <Metric label="需确认" value={catalogSummary.human_approval_required_count} />
+        </div>
+        {(catalog || executionAudit) && (
+          <div className="split">
+            <SummaryCard title="修复库风险" value={catalogSummary.risk_counts} />
+            <SummaryCard title="操作类型" value={catalogSummary.operation_type_counts} />
+            <SummaryCard title="策略分布" value={catalogSummary.strategy_counts} />
+            <SummaryCard title="执行车道" value={executionSummary.execution_lane_counts} />
+          </div>
+        )}
+        {aiEvidenceAudit && (
+          <div className="split">
+            <SummaryCard title="证据 readiness" value={auditSummary.readiness_counts} />
+            <SummaryCard title="证据问题" value={auditSummary.issue_counts} />
+            <SummaryCard title="目标定位" value={auditSummary.target_locator_counts} />
+            <SummaryCard title="应用车道" value={auditSummary.application_lane_counts} />
+          </div>
+        )}
+      </details>
+
       {repairRerun && (
         <div className="split">
           <SummaryCard title="应用" value={repairRerun.application} />
@@ -173,4 +160,130 @@ export function FixesPage({
       )}
     </div>
   );
+}
+
+type FixIssueRow = {
+  id: string;
+  previewId: string;
+  ruleId: string;
+  fixRuleId: string;
+  status: string;
+  risk: string;
+  location: string;
+  before: string;
+  after: string;
+  reason: string;
+  description: string;
+  repairable: boolean;
+};
+
+function FixIssueCard({
+  item,
+  selected,
+  onToggle
+}: {
+  item: FixIssueRow;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <article className={`fixIssueCard ${item.repairable ? "" : "disabled"}`}>
+      <div className="fixIssueHeader">
+        <div>
+          <strong>{item.description || item.ruleId || "未命名违规问题"}</strong>
+          <span>{item.ruleId}</span>
+        </div>
+        <button
+          type="button"
+          className={selected ? "selectedAction" : ""}
+          disabled={!item.repairable}
+          onClick={onToggle}
+        >
+          {item.repairable ? (selected ? "已采用" : "采用此修复") : "不可修复"}
+        </button>
+      </div>
+      <dl className="fixIssueMeta">
+        <div>
+          <dt>位置</dt>
+          <dd>{item.location || "-"}</dd>
+        </div>
+        <div>
+          <dt>风险</dt>
+          <dd>{item.risk || "-"}</dd>
+        </div>
+        <div>
+          <dt>状态</dt>
+          <dd>{item.status || "-"}</dd>
+        </div>
+        <div>
+          <dt>修复方案</dt>
+          <dd>{item.fixRuleId || "-"}</dd>
+        </div>
+      </dl>
+      <div className="fixDiffGrid">
+        <div>
+          <span>当前内容</span>
+          <p>{item.before || "-"}</p>
+        </div>
+        <div>
+          <span>{item.repairable ? "修复后" : "不可修复原因"}</span>
+          <p>{item.repairable ? item.after || "-" : item.reason || item.after || "-"}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function buildFixRows(
+  queueItems: Array<Record<string, unknown>>,
+  previews: Array<Record<string, unknown>>,
+  catalogItems: Array<FixDefinitionCatalogItem>
+): Array<FixIssueRow> {
+  const descriptions = new Map(
+    catalogItems.map((item) => [String(item.format_rule_id ?? item.id ?? ""), String(item.notes?.[0] ?? item.strategy ?? "")])
+  );
+  const previewRows = previews.map((item, index) => {
+    const status = readString(item.status);
+    const ruleId = readString(item.format_rule_id ?? item.rule_id);
+    return {
+      id: readString(item.preview_id) || `preview-${index}`,
+      previewId: readString(item.preview_id),
+      ruleId,
+      fixRuleId: readString(item.fix_rule_id),
+      status,
+      risk: readString(item.risk),
+      location: readString(item.block_index ?? item.field ?? item.owner ?? item.role),
+      before: readString(item.before),
+      after: readString(item.after),
+      reason: readString(item.reason),
+      description: descriptions.get(ruleId) ?? readString(item.strategy),
+      repairable: status === "preview_ready" && Boolean(readString(item.preview_id))
+    };
+  });
+  if (previewRows.length > 0) return previewRows;
+
+  return queueItems.map((item, index) => {
+    const ruleId = readString(item.rule_id ?? item.format_rule_id);
+    return {
+      id: readString(item.task_id ?? item.fix_id ?? item.rule_id) || `queue-${index}`,
+      previewId: "",
+      ruleId,
+      fixRuleId: readString(item.fix_rule_id),
+      status: "待生成预览",
+      risk: readString(item.risk),
+      location: readString(item.block_index ?? item.field ?? item.target),
+      before: readString(item.current ?? item.before ?? item.actual),
+      after: "",
+      reason: "尚未生成可确认的修复预览",
+      description: descriptions.get(ruleId) ?? readString(item.issue_type ?? item.description),
+      repairable: false
+    };
+  });
+}
+
+function readString(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return JSON.stringify(value);
 }

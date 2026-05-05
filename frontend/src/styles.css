@@ -1071,6 +1071,103 @@ button.selectedAction {
   grid-template-columns: minmax(120px, 150px) minmax(180px, 1fr) minmax(70px, 100px) minmax(180px, 1fr) minmax(180px, 1fr);
 }
 
+.fixIssueList {
+  display: grid;
+  gap: 12px;
+}
+
+.fixIssueCard {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.fixIssueCard.disabled {
+  background: #f3f5f7;
+  color: #748293;
+}
+
+.fixIssueHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.fixIssueHeader div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fixIssueHeader strong,
+.fixIssueHeader span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fixIssueHeader span {
+  color: #607286;
+  font-size: 13px;
+}
+
+.fixIssueMeta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.fixIssueMeta div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fixIssueMeta dt {
+  color: #607286;
+  font-size: 12px;
+}
+
+.fixIssueMeta dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.fixDiffGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fixDiffGrid div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 10px;
+  background: #f9fbfc;
+}
+
+.fixDiffGrid span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.fixDiffGrid p {
+  margin: 0;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .issueRow {
   grid-template-columns: minmax(90px, 120px) minmax(70px, 100px) minmax(120px, 180px) minmax(120px, 180px) minmax(220px, 1fr);
 }
@@ -1389,6 +1486,16 @@ button.selectedAction {
 
   .previewRow {
     grid-template-columns: 1fr;
+  }
+
+  .fixIssueHeader,
+  .fixDiffGrid,
+  .fixIssueMeta {
+    grid-template-columns: 1fr;
+  }
+
+  .fixIssueHeader {
+    display: grid;
   }
 
   .structureReviewRow {
