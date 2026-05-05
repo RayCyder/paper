@@ -2027,3 +2027,56 @@ PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workfl
   --timeout 240 \
   --apply-preview-ready
 ```
+
+## 2026-05-05 修复复跑 Smoke 结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 新增 `--apply-preview-ready`。
+2. 脚本现在会携带上传返回的 `share_token` 访问后续 document、session、task、preview 和 download API。
+3. 启用 `--apply-preview-ready` 时，脚本会批准全部正式 DSL `preview_ready` 项，并等待 `apply_preview_fixes_and_rerun` 任务完成。
+4. 输出新增 `fix_rerun` 摘要，包含 application、generation、validation 和 generated-format comparison。
+5. 若启用修复复跑但没有实际应用任何修复，脚本会失败。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-full-smoke-rerun-pycache python3 -m py_compile $(find app scripts -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for base in [Path('app'), Path('scripts')]:
+    for path in sorted(base.rglob('*.py')):
+        ast.parse(path.read_text(encoding='utf-8'))
+print('ast ok')
+PY
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240 \
+  --apply-preview-ready
+cd ../frontend
+npm run build
+cd ..
+git diff --check
+```
+
+结果摘要：
+
+```text
+parse/rules/apply-rerun/generate/validate: completed
+structure: 287 content items, 6 chapters
+rule report: 16 issues, 1 structural blocker, 15 rule-fixable
+fix preview: preview_count=2, preview_ready=2
+fix rerun application: application_count=2, applied=2
+validation: valid_count=1, invalid_count=0
+comparison: source_failed=6, generated_failed=1, resolved=5, unresolved=1, new_failed=0
+preview/download: download_ready=true, docx bytes=1931096
+```
+
+分析：
+
+1. Web HTTP 层现在能验证“展示修复 preview”之后的批准、应用、生成、验收和规则复跑闭环。
+2. 修复复跑没有在 Web 层新增规则解释，仍通过 `paper-formater` DSL 与 service API 完成。
+3. smoke 修正了脚本遗漏 token 的问题，后续 Web 回归会覆盖当前分享权限模型。
+4. 仍剩 1 条 generated-format 未解决规则，下一步应从 comparison 的 remaining action queue 继续补 DSL 或 AI/人工确认。

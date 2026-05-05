@@ -1495,6 +1495,51 @@ rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_
 
 结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
 
+## 修复复跑完整 Smoke
+
+`scripts/smoke_full_workflow.py` 已支持可选修复复跑：
+
+```bash
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240 \
+  --apply-preview-ready
+```
+
+实现边界：
+
+1. 默认 smoke 仍只覆盖上传、解析、规则、修复 preview、生成、验收、预览和下载。
+2. `--apply-preview-ready` 会额外批准全部正式 DSL `preview_ready` 项，并调用 `apply_preview_fixes_and_rerun` 任务。
+3. 脚本携带 upload 返回的 `share_token` 调用 document、session、task、preview 和 download API。
+4. 修复复跑结果只读取任务返回的 application、generation、validation 和 comparison 摘要；脚本不解释格式规则。
+5. 启用修复复跑时若 application_count 为 0，脚本失败。
+
+验证结果：
+
+1. app/scripts `py_compile` 通过。
+2. app/scripts AST 解析通过。
+3. conda `base` 下真实 DOCX 修复复跑 smoke 通过。
+4. 前端 `npm run build` 通过。
+5. `git diff --check` 通过。
+
+真实样本结果：
+
+```text
+sample: out/陈亮新/陈亮新-毕业设计说明书(4).docx
+parse/rules/apply-rerun/generate/validate: completed
+fix preview: preview_count=2, preview_ready=2
+fix application: application_count=2, applied=2
+validation: valid_count=1, invalid_count=0
+generated-format comparison: resolved=5, unresolved=1, new_failed=0
+preview/download: download_ready=true, docx bytes=1931096
+```
+
+后端结论：
+
+1. 修复 preview、用户批准、派生 content-map、生成、验收和规则对比已经能通过同一 HTTP smoke 验证。
+2. token 权限现在是 smoke 的固定验证边界，避免脚本绕过前端真实访问模型。
+3. 剩余 `unresolved=1` 应回到 `paper-formater` 规则/修复库治理，不应在 FastAPI 层临时处理。
+
 ## 完整工作流 Smoke 计划
 
 `scripts/smoke_upload_rules.py` 已覆盖上传、解析、结构读取、规则任务和 `issue_view`。本轮新增 `scripts/smoke_full_workflow.py`，把后端 HTTP smoke 扩展到生成闭环：
