@@ -189,6 +189,117 @@ button:disabled,
   list-style: none;
 }
 
+.workflowProgress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workflowProgress li {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.workflowProgress li::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  width: 8px;
+  border-top: 2px solid #cbd6df;
+}
+
+.workflowProgress li:last-child::after {
+  display: none;
+}
+
+.workflowProgress li.completed {
+  border-color: #8fbd9c;
+  background: #f5fbf6;
+}
+
+.workflowProgress li.running,
+.workflowProgress li.currentStageStep {
+  border-color: #6690bd;
+  box-shadow: 0 0 0 2px rgba(29, 79, 122, 0.1);
+}
+
+.workflowProgress li.failed,
+.workflowProgress li.blocked {
+  border-color: #d39a44;
+  background: #fffaf2;
+}
+
+.workflowStepIndex {
+  grid-row: span 2;
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #e7edf2;
+  color: #314a63;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.workflowProgress li.completed .workflowStepIndex {
+  background: #dff1e3;
+  color: #21643a;
+}
+
+.workflowProgress li.running .workflowStepIndex,
+.workflowProgress li.currentStageStep .workflowStepIndex {
+  background: #dceaf7;
+  color: #1d4f7a;
+}
+
+.workflowProgress strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.workflowProgress span:not(.workflowStepIndex),
+.workflowProgress em {
+  min-width: 0;
+  color: #607286;
+  font-size: 12px;
+  font-style: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflowProgress em {
+  grid-column: 2;
+  font-weight: 700;
+}
+
+.taskHistoryDetails {
+  display: grid;
+  gap: 8px;
+}
+
+.taskHistoryDetails summary {
+  width: fit-content;
+  color: #18324a;
+  cursor: pointer;
+  font-size: 13px;
+}
+
 .taskTimeline li {
   min-width: 0;
   display: grid;
@@ -1609,6 +1720,7 @@ button.selectedAction {
 
   .workflowNav,
   .stageGuide,
+  .workflowProgress,
   .stageGuide dl {
     grid-template-columns: 1fr;
   }

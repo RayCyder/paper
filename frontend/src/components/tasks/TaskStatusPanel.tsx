@@ -1,26 +1,71 @@
-import type { TaskRecord } from "../../types/workflow";
+import type { Stage, TaskRecord } from "../../types/workflow";
 
 type Props = {
   task: TaskRecord | null;
   taskId: string;
   history: TaskRecord[];
+  currentStage: Stage;
   busy: boolean;
   autoRefresh: boolean;
   onRefresh: () => void;
   onRefreshHistory: () => void;
 };
 
-export function TaskStatusPanel({ task, taskId, history, busy, autoRefresh, onRefresh, onRefreshHistory }: Props) {
+type WorkflowStep = {
+  id: "upload" | "structure" | "rules" | "fixes" | "generate";
+  label: string;
+  kinds: string[];
+  nextHint: string;
+};
+
+const workflowSteps: WorkflowStep[] = [
+  {
+    id: "upload",
+    label: "上传解析",
+    kinds: ["parse_document"],
+    nextHint: "上传 Word 并等待解析完成"
+  },
+  {
+    id: "structure",
+    label: "结构解析",
+    kinds: ["confirm_structure", "apply_structure_confirmation", "export_structure_revision_marks"],
+    nextHint: "审阅解析结果并提交结构确认"
+  },
+  {
+    id: "rules",
+    label: "规则检查",
+    kinds: ["run_rules", "audit_ai_rule_readiness"],
+    nextHint: "运行论文格式检查"
+  },
+  {
+    id: "fixes",
+    label: "修复处理",
+    kinds: ["propose_fixes", "preview_fixes", "preview_ai_suggestion_fixes", "apply_preview_fixes", "apply_preview_fixes_and_rerun"],
+    nextHint: "生成修复预览并确认采用"
+  },
+  {
+    id: "generate",
+    label: "生成下载",
+    kinds: ["generate_document", "validate_document"],
+    nextHint: "生成、预览并下载 DOCX"
+  }
+];
+
+export function TaskStatusPanel({ task, taskId, history, currentStage, busy, autoRefresh, onRefresh, onRefreshHistory }: Props) {
   if (!taskId && history.length === 0) return null;
-  const current = describeTask(task, taskId);
+  const taskFeed = mergeTasks(task, history);
+  const activeTask = taskFeed.find(isTaskActive);
+  const currentTask = activeTask ?? task ?? taskFeed[0] ?? null;
+  const current = describeTask(currentTask, taskId);
+  const workflowItems = workflowSteps.map((step) => describeWorkflowStep(step, taskFeed, currentStage));
 
   return (
-    <section className="taskStatus" aria-label="最近任务状态">
+    <section className="taskStatus" aria-label="工作流任务状态">
       <div className="taskStatusCurrent">
         <div className="taskStatusMain">
           <span className={`taskBadge ${current.statusClass}`}>{current.statusText}</span>
           <div>
-            <strong>{current.title}</strong>
+            <strong>{activeTask ? `当前执行：${current.title}` : `最近任务：${current.title}`}</strong>
             <span>{current.summary}</span>
           </div>
         </div>
@@ -36,24 +81,71 @@ export function TaskStatusPanel({ task, taskId, history, busy, autoRefresh, onRe
           </button>
         </div>
       </div>
+      <ol className="workflowProgress" aria-label="主流程执行状态">
+        {workflowItems.map((item, index) => (
+          <li className={`${item.statusClass} ${item.isCurrentStage ? "currentStageStep" : ""}`} key={item.id}>
+            <span className="workflowStepIndex">{index + 1}</span>
+            <div>
+              <strong>{item.label}</strong>
+              <span>{item.summary}</span>
+            </div>
+            <em>{item.statusText}</em>
+          </li>
+        ))}
+      </ol>
       {history.length > 0 && (
-        <ol className="taskTimeline" aria-label="会话任务时间线">
-          {history.slice(0, 8).map((item) => {
-            const display = describeTask(item, item.task_id);
-            return (
-              <li key={item.task_id}>
-                <span className={`taskDot ${display.statusClass}`} />
-                <strong>{display.title}</strong>
-                <span>{display.statusText} · {display.summary}</span>
-                <time>{display.updatedAt}</time>
-                {item.error?.message && <em>{item.error.message}</em>}
-              </li>
-            );
-          })}
-        </ol>
+        <details className="taskHistoryDetails">
+          <summary>历史任务记录（{history.length}）</summary>
+          <ol className="taskTimeline" aria-label="会话任务时间线">
+            {history.slice(0, 8).map((item) => {
+              const display = describeTask(item, item.task_id);
+              return (
+                <li key={item.task_id}>
+                  <span className={`taskDot ${display.statusClass}`} />
+                  <strong>{display.title}</strong>
+                  <span>{display.statusText} · {display.summary}</span>
+                  <time>{display.updatedAt}</time>
+                  {item.error?.message && <em>{item.error.message}</em>}
+                </li>
+              );
+            })}
+          </ol>
+        </details>
       )}
     </section>
   );
+}
+
+function mergeTasks(task: TaskRecord | null, history: TaskRecord[]) {
+  const byId = new Map<string, TaskRecord>();
+  for (const item of [task, ...history]) {
+    if (!item) continue;
+    byId.set(item.task_id || `${item.kind}-${item.created_at}`, item);
+  }
+  return Array.from(byId.values()).sort((a, b) => taskTime(b) - taskTime(a));
+}
+
+function describeWorkflowStep(step: WorkflowStep, taskFeed: TaskRecord[], currentStage: Stage) {
+  const latest = taskFeed.find((item) => step.kinds.includes(String(item.kind ?? ""))) ?? null;
+  if (!latest) {
+    return {
+      id: step.id,
+      label: step.label,
+      statusText: currentStage === step.id ? "当前页面" : "未开始",
+      statusClass: currentStage === step.id ? "running" : "unknown",
+      summary: step.nextHint,
+      isCurrentStage: currentStage === step.id
+    };
+  }
+  const display = describeTask(latest, latest.task_id);
+  return {
+    id: step.id,
+    label: step.label,
+    statusText: display.statusText,
+    statusClass: display.statusClass,
+    summary: display.summary,
+    isCurrentStage: currentStage === step.id
+  };
 }
 
 function describeTask(task: TaskRecord | null, fallbackId = "") {
@@ -192,6 +284,16 @@ function progressLabel(value?: string) {
     validate_document: "正在验收结果"
   };
   return labels[value] ?? value;
+}
+
+function isTaskActive(task: TaskRecord | null) {
+  return task?.status === "queued" || task?.status === "running";
+}
+
+function taskTime(task: TaskRecord) {
+  const value = task.updated_at ?? task.completed_at ?? task.created_at ?? "";
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
 }
 
 function formatTaskTime(value: string) {

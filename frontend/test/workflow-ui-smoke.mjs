@@ -7,6 +7,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const files = {
   app: read("src/app/App.tsx"),
   workflow: read("src/app/workflowSupport.ts"),
+  taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
   structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
@@ -23,6 +24,17 @@ const checks = [
       assertIncludes(fixesStage, 'group: "support"');
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.workflow, 'label: "生成下载"');
+    }
+  },
+  {
+    name: "task status emphasizes current workflow state",
+    run: () => {
+      assertIncludes(files.taskStatusPanel, "workflowSteps");
+      assertIncludes(files.taskStatusPanel, "当前执行：");
+      assertIncludes(files.taskStatusPanel, "workflowProgress");
+      assertIncludes(files.taskStatusPanel, "历史任务记录");
+      assertIncludes(files.taskStatusPanel, "describeWorkflowStep");
+      assertIncludes(files.app, "currentStage={workflow.stage}");
     }
   },
   {
