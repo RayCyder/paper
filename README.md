@@ -58,6 +58,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 18. 规则报告页已拆入 `frontend/src/pages/RulesPage.tsx`，规则页派生函数已拆入 `frontend/src/lib/rules.ts`。
 19. 修复审批页已拆入 `frontend/src/pages/FixesPage.tsx`，App shell 继续只保留修复相关 API action、选择状态和生成复跑编排。
 20. 修复方案执行能力审计已接入，Web 可展示每条正式修复方案对应的确定性执行器、AI 建议队列、人工/资产阻断或不可执行状态。
+21. 规则页内部展示已拆入 `frontend/src/components/rules/`，规则库摘要、AI readiness 摘要和规则报告 drilldown 只消费 props，不调用 API 或解释规则定义。
 
 尚未落地：
 
@@ -67,6 +68,36 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+
+## 2026-05-05 规则报告组件化结果
+
+已完成：
+
+1. 新增 `frontend/src/components/rules/RuleCatalogSummary.tsx`，展示正式格式规则库摘要和只读分布 JSON。
+2. 新增 `frontend/src/components/rules/AiRuleReadinessSummary.tsx`，展示 AI 规则判定 readiness 摘要。
+3. 新增 `frontend/src/components/rules/RuleReportDrilldown.tsx`，承载论文块高亮、失败项分组、处理建议和“转为标记”入口。
+4. `frontend/src/pages/RulesPage.tsx` 收敛为页面 action、选中规则状态、派生数据和组件组装，当前为 `106` 行。
+5. `frontend/src/lib/rules.ts` 新增 `RuleIssueGroup` 类型，继续只做规则报告到前端视图模型的纯函数派生。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+cd ..
+rg "RuleCatalogSummary|AiRuleReadinessSummary|RuleReportDrilldown|RuleIssueGroup|components/rules" frontend/src -n
+wc -l frontend/src/pages/RulesPage.tsx frontend/src/components/rules/*.tsx frontend/src/lib/rules.ts
+```
+
+结果：React/Vite 生产构建通过；静态检查确认新规则组件、规则分组类型和页面接入存在。未运行 live FastAPI/browser 规则报告联调。
+
+二次分析：
+
+1. 论文结构解析：规则 drilldown 只用结构树定位和高亮论文块，不改 `content-map/chapter-map`。
+2. 格式规则分析：规则库摘要、AI readiness 和会话规则报告仍来自后端/`paper-formater`，前端不复制规则判定。
+3. 模板生成与内容填充：本轮不触发生成；修复队列和模板生成仍由既有页面 action 调用后端。
+4. Web 框架分离：规则页组件不调用 API、不解析规则 JSON、不计算修复覆盖，页面只负责组装。
+5. AI 能力：AI readiness 摘要被独立展示，便于后续区分 deterministic、ai_assisted、ai_primary 和 human_required。
 
 ## 2026-05-05 修复复跑任务链计划
 

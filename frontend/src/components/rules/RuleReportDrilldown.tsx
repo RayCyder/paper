@@ -1,0 +1,132 @@
+import { useRef } from "react";
+import { PaperMarkdownPreview } from "../structure/PaperMarkdownPreview";
+import { buildRuleMarkDraft, type RuleIssue, type RuleIssueGroup } from "../../lib/rules";
+import type { AiRuleReadinessItem, PaperStructureNode, UserMarkDraft } from "../../types/workflow";
+
+export function RuleReportDrilldown({
+  issueGroups,
+  selectedIssue,
+  selectedRule,
+  evidenceSummary,
+  structureTree,
+  highlightedBlocks,
+  onSelectIssue,
+  onFixes,
+  onDraftMark,
+  reportReady
+}: {
+  issueGroups: RuleIssueGroup[];
+  selectedIssue: RuleIssue | null;
+  selectedRule: AiRuleReadinessItem | null;
+  evidenceSummary: Record<string, unknown>;
+  structureTree: PaperStructureNode[];
+  highlightedBlocks: Set<number>;
+  onSelectIssue: (issue: RuleIssue) => void;
+  onFixes: () => void;
+  onDraftMark: (draft: UserMarkDraft) => void;
+  reportReady: boolean;
+}) {
+  const blockRefs = useRef<Record<string, HTMLElement | null>>({});
+  const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  function selectIssue(issue: RuleIssue) {
+    onSelectIssue(issue);
+    const firstBlock = issue.block_indexes[0];
+    if (firstBlock !== undefined) {
+      window.setTimeout(() => {
+        blockRefs.current[String(firstBlock)]?.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 0);
+    }
+  }
+
+  return (
+    <div className="ruleReportLayout">
+      {structureTree.length > 0 ? (
+        <PaperMarkdownPreview
+          nodes={structureTree}
+          activeNodeId=""
+          activeBlockIndexes={highlightedBlocks}
+          nodeRefs={paperNodeRefs}
+          blockRefs={blockRefs}
+          title="论文内容"
+          onSelectNode={() => undefined}
+        />
+      ) : (
+        <section className="paperMarkdownPane">
+          <div className="sectionHeader">
+            <h3>论文内容</h3>
+            <span>规则报告片段</span>
+          </div>
+          <article className="paperMarkdown">
+            <RuleExcerptFallback issue={selectedIssue} />
+          </article>
+        </section>
+      )}
+      <section className="ruleIssuePane">
+        <div className="sectionHeader">
+          <h3>格式检查报告</h3>
+          <button type="button" onClick={onFixes} disabled={!reportReady}>生成修复队列</button>
+        </div>
+        {issueGroups.map((group) => (
+          <div className="issueGroup" key={group.severity}>
+            <div className="issueGroupHeader">
+              <strong>{group.severity}</strong>
+              <span>{group.items.length} 项</span>
+            </div>
+            {group.items.slice(0, 40).map((issue) => (
+              <button
+                className={selectedIssue?.issue_id === issue.issue_id ? "ruleIssueCard active" : "ruleIssueCard"}
+                key={issue.issue_id}
+                type="button"
+                onClick={() => selectIssue(issue)}
+              >
+                <span className="issueMeta">{String(issue.status ?? "")} · {String(issue.level ?? "")}</span>
+                <strong>{String(issue.rule_id ?? "")}</strong>
+                <span>{issue.location}</span>
+                <span className="issueExcerpt">{issue.original_excerpt}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+        <div className="selectedIssueDetail">
+          <div className="sectionHeader">
+            <h3>处理建议</h3>
+            <button
+              type="button"
+              onClick={() => {
+                if (!selectedIssue) return;
+                onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
+              }}
+              disabled={!selectedIssue}
+            >
+              转为标记
+            </button>
+          </div>
+          {selectedIssue ? (
+            <div className="issueDetailGrid">
+              <span>位置</span>
+              <strong>{selectedIssue.location}</strong>
+              <span>原因</span>
+              <p>{selectedIssue.reason}</p>
+              <span>建议动作</span>
+              <p>{selectedIssue.suggested_action}</p>
+              <span>AI/修复</span>
+              <p>{selectedRule ? `${selectedRule.readiness ?? "未审计"} · ${selectedRule.ai_usage ?? "none"}` : "未运行 AI 规则审计"}</p>
+            </div>
+          ) : (
+            <div className="emptyState">运行规则后显示可读检查报告。</div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function RuleExcerptFallback({ issue }: { issue: RuleIssue | null }) {
+  return (
+    <div className="paperBlock activeIssueBlock">
+      <span className="paperBlockMeta">规则报告片段</span>
+      <p>{issue?.original_excerpt ?? "暂无可定位的论文片段。先运行结构解析和规则检查。"}</p>
+    </div>
+  );
+}

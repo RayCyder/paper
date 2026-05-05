@@ -21,6 +21,11 @@ export type RuleIssue = {
   raw: Record<string, unknown>;
 };
 
+export type RuleIssueGroup = {
+  severity: RuleIssue["severity"];
+  items: RuleIssue[];
+};
+
 export function blockedCount(counts: Record<string, unknown>) {
   return Object.entries(counts)
     .filter(([key]) => key.startsWith("blocked_"))
@@ -73,8 +78,8 @@ export function extractRuleRows(report: RuleReportPayload | null) {
   return extractRuleIssues(report);
 }
 
-export function groupRuleIssuesBySeverity(issues: RuleIssue[]) {
-  const groups: Array<{ severity: RuleIssue["severity"]; items: RuleIssue[] }> = [
+export function groupRuleIssuesBySeverity(issues: RuleIssue[]): RuleIssueGroup[] {
+  const groups: RuleIssueGroup[] = [
     { severity: "严重", items: [] },
     { severity: "较重", items: [] },
     { severity: "一般", items: [] },

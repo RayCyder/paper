@@ -122,6 +122,10 @@ frontend/
       marks/
         CandidateFlowSummaries.tsx
         CandidateList.tsx
+      rules/
+        AiRuleReadinessSummary.tsx
+        RuleCatalogSummary.tsx
+        RuleReportDrilldown.tsx
       structure/
         PaperMarkdownPreview.tsx
         StructureReviewList.tsx
@@ -165,12 +169,13 @@ frontend/
 6. `src/components/common.tsx` 暂放 `Metric`、`JsonPreview` 和 `SummaryCard`，后续拆规则/修复页时继续复用。
 7. `src/pages/RulesPage.tsx` 承载规则报告、AI readiness drilldown、AI evidence 摘要和规则转主动标记入口。
 8. `src/lib/rules.ts` 承载规则页纯函数：阻断计数、失败/阻断规则提取和规则转 `UserMarkDraft`。
-9. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
-10. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
-11. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
-12. `src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
-13. `src/pages/AiAuditPage.tsx` 承载 AI 规则判定 readiness、AI evidence packet、目标定位和应用车道摘要。
-14. 本轮拆分后 `src/app/App.tsx` 为 `137` 行；后续重点是把 controller 内部 action 继续按结构、规则、修复、标记和生成拆组。
+9. `src/components/rules/` 承载格式规则库摘要、AI readiness 摘要和规则报告 drilldown；组件只消费 props，不调用 API、不解释规则定义。
+10. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
+11. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
+12. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
+13. `src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
+14. `src/pages/AiAuditPage.tsx` 承载 AI 规则判定 readiness、AI evidence packet、目标定位和应用车道摘要。
+15. 本轮拆分后 `src/app/App.tsx` 为 `137` 行；后续重点是把 controller 内部 action 继续按结构、规则、修复、标记和生成拆组。
 
 格式规则库展示：
 
@@ -178,6 +183,15 @@ frontend/
 2. `src/pages/RulesPage.tsx` 在运行会话规则前展示正式规则库摘要，包括规则数、节点数、修复覆盖、执行器分布、AI 使用方式和 readiness 分布。
 3. 规则页只消费 `FormatRuleCatalogPayload`，不解析格式规则 JSON，不复制 AI readiness 逻辑，也不计算修复覆盖。
 4. “刷新规则库”按钮只重新读取后端 catalog，不修改规则库、修复库、DOCX 或 session artifact。
+5. 规则库摘要、AI readiness 摘要和规则报告 drilldown 已拆入 `src/components/rules/`；`RulesPage.tsx` 当前为 `106` 行，只负责页面状态和组件组装。
+
+验证使用：
+
+```bash
+npm run build
+rg "RuleCatalogSummary|AiRuleReadinessSummary|RuleReportDrilldown|RuleIssueGroup|components/rules" src -n
+wc -l src/pages/RulesPage.tsx src/components/rules/*.tsx src/lib/rules.ts
+```
 
 修复执行能力展示：
 
