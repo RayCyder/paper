@@ -197,6 +197,13 @@ frontend/
 
 前端只调用 `/api/*`，不读取本地文件路径。下载和预览通过后端生成的受控 URL。
 
+`src/api/client.ts` 现在同时承载 HTTP 基础封装和 Web 请求体类型：
+
+1. 请求类型与后端 `app/schemas/requests.py` 的 Pydantic 模型保持同名边界。
+2. 关键写接口调用点使用 `apiPost<Response, Request>(...)`，覆盖结构确认、结构修订标记、生成、AI evidence audit、AI preview、修复应用、用户标记、候选晋级、合并包和验收门。
+3. `target`、`evidence`、`suggested_fix` 等引擎透传字段暂时保持 `Record<string, unknown>` 或 `unknown`，前端不复制 `paper-formater` 内部 artifact 模型。
+4. 无请求体动作仍只声明响应类型，避免人为制造空 schema。
+
 ## 验证标准
 
 1. 小屏和桌面视口均能查看结构确认和规则报告。
@@ -208,6 +215,7 @@ frontend/
 当前验证记录：
 
 ```bash
+npm run build
 python3 - <<'PY'
 import json
 from pathlib import Path
@@ -221,7 +229,16 @@ print('frontend files present')
 PY
 ```
 
-结果：JSON 与入口文件静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+最近一次请求类型对齐验证：
+
+```bash
+npm run build
+rg "type (StructureConfirmationRequest|GenerationRequest|UserMarkCreateRequest)|apiPost<.*(StructureConfirmationRequest|GenerationRequest|UserMarkCreateRequest|UserMarkMergeGateRequest)" -n src/api/client.ts src/main.tsx
+```
+
+结果：生产构建通过，关键写接口调用点已使用命名 request type。未运行浏览器端手工联调；真实 HTTP 校验仍依赖后端环境安装 FastAPI 相关依赖。
+
+结果：JSON 与入口文件静态检查通过；最近一次请求类型对齐后已运行 `npm run build` 并通过。浏览器手工联调与真实后端 HTTP 校验仍未执行。
 
 ## AI evidence packet 审计视图
 
