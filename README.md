@@ -87,6 +87,34 @@ npm run build
 rg "TaskStatusPanel|lastTask|/api/tasks" src -n
 ```
 
+## 2026-05-05 前端任务状态面板结果
+
+已完成：
+
+1. `frontend/src/types/workflow.ts` 新增 `TaskRecord`，表达后端 task JSON 的稳定前端视图。
+2. `frontend/src/app/useWorkflowController.ts` 记录最近返回的 `task_id`，并通过 `GET /api/tasks/{task_id}` 读取任务详情。
+3. 解析、结构确认、规则运行、AI readiness、修复建议、修复预览、AI 证据审计、修复应用、用户标记、候选治理、生成和验收都会更新最近任务。
+4. 新增 `frontend/src/components/tasks/TaskStatusPanel.tsx`，在 App shell 顶部展示最近任务的状态、类型、阶段、更新时间和错误摘要。
+5. 本轮没有改后端 endpoint、任务模型、`paper-formater` 引擎、规则 DSL、修复 DSL 或模板生成逻辑。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+rg "TaskStatusPanel|lastTask|/api/tasks|taskStatus" src -n
+```
+
+结果：React/Vite 生产构建通过，静态检查确认任务面板、controller 状态、任务 endpoint 和样式入口存在。未运行浏览器端真实后端联调。
+
+二次分析：
+
+1. 论文结构解析：上传解析和结构确认任务现在会在前端留下最近任务记录，后续异步解析时可以复用同一个展示面板。
+2. 格式规则分析：规则运行、AI readiness 和修复预览失败可以通过任务状态与规则报告分开展示，避免把系统失败误认为格式不合格。
+3. 模板生成与内容填充：生成后紧接验收时，最近任务会更新到验收记录；用户能看到最终可下载前的最后一个系统动作。
+4. 修复方案设计：任务面板只展示执行元数据，不解释 DSL preview、AI evidence packet 或候选合并内容，继续保持 Web 框架与引擎能力分离。
+5. 剩余风险：当前仍是手动刷新和同步任务；下一步应在后端异步化后加入轮询或 SSE，并把任务历史列表从“最近一次”扩展为“会话任务时间线”。
+
 ## 2026-05-05 长任务状态模型计划
 
 在线解析、规则检查、修复预览、AI 审计、模板生成和验收都会逐步变成长任务。当前后端虽然返回 `task_id`，但任务记录只在同步调用完成后写入 `completed` 状态，不能表达运行中、失败原因、进度阶段或与 document/session 的关系。本轮先补最小可审计任务模型，不引入 Celery、数据库或新依赖。

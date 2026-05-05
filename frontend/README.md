@@ -219,6 +219,16 @@ AI 审计页结果：
 4. 本轮不改后端任务模型、不引入自动轮询、不改变页面业务流程。
 5. 验证使用 `npm run build` 和关键字符串静态检查。
 
+任务状态面板结果：
+
+1. `src/types/workflow.ts` 新增 `TaskRecord`。
+2. `src/app/useWorkflowController.ts` 新增 `lastTaskId`、`lastTask`、`loadTask` 和 task id 捕获逻辑。
+3. `src/components/tasks/TaskStatusPanel.tsx` 新增最近任务状态展示组件。
+4. `src/app/App.tsx` 已在 topbar 下方接入任务面板。
+5. `src/styles.css` 新增任务状态条、状态 badge 和错误摘要样式。
+6. `npm run build` 通过；静态检查确认 `TaskStatusPanel`、`lastTask`、`/api/tasks` 与 `taskStatus` 存在。
+7. 未运行浏览器端真实后端联调。
+
 生成页拆分计划：
 
 1. 新增 `src/pages/GeneratePage.tsx`，承载生成结果、下载入口和生成/验收 JSON 摘要。
