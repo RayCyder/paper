@@ -66,20 +66,28 @@ export function UploadPage({
       </div>
       {uploadNotice && <div className="notice">{uploadNotice}</div>}
       {documentRecord && (
-        <dl className="meta">
+        <dl className="meta uploadDocumentMeta">
           <dt>文件</dt>
-          <dd>{documentRecord.filename}</dd>
+          <dd className="breakableValue" title={documentRecord.filename}>
+            {documentRecord.filename}
+          </dd>
           <dt>编号</dt>
-          <dd>{documentRecord.document_id}</dd>
+          <dd className="breakableValue" title={documentRecord.document_id}>
+            {documentRecord.document_id}
+          </dd>
           <dt>论文链接</dt>
-          <dd>
-            <a href={documentShareUrl}>{documentShareUrl}</a>
+          <dd className="breakableValue">
+            <a className="breakableLink" href={documentShareUrl}>
+              {documentShareUrl}
+            </a>
           </dd>
           {activeSessionId && (
             <>
               <dt>流程链接</dt>
-              <dd>
-                <a href={sessionShareUrl}>{sessionShareUrl}</a>
+              <dd className="breakableValue">
+                <a className="breakableLink" href={sessionShareUrl}>
+                  {sessionShareUrl}
+                </a>
               </dd>
             </>
           )}
@@ -95,15 +103,20 @@ export function UploadPage({
             <div className="emptyPreview">暂无解析历史</div>
           ) : (
             <ul className="sessionHistory">
-              {sessions.map((item) => (
-                <li key={item.session_id} className={item.session_id === activeSessionId ? "active" : ""}>
-                  <button type="button" onClick={() => onSelectSession(item.session_id)} disabled={busy}>
-                    <strong>{describeSession(item)}</strong>
-                    <span>{item.status || "unknown"}</span>
-                    <time>{formatTime(item.updated_at || item.created_at)}</time>
-                  </button>
-                </li>
-              ))}
+              {sessions.map((item) => {
+                const sessionLabel = describeSession(item);
+                const sessionStatus = item.status || "unknown";
+                const sessionTime = formatTime(item.updated_at || item.created_at);
+                return (
+                  <li key={item.session_id} className={item.session_id === activeSessionId ? "active" : ""}>
+                    <button type="button" onClick={() => onSelectSession(item.session_id)} disabled={busy}>
+                      <strong title={sessionLabel}>{sessionLabel}</strong>
+                      <span title={sessionStatus}>{sessionStatus}</span>
+                      <time title={sessionTime}>{sessionTime}</time>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

@@ -1298,6 +1298,18 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.breakableValue,
+.breakableLink {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.breakableLink {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .uploadControls {
   display: flex;
   gap: 12px;
@@ -2513,6 +2525,7 @@ button.selectedAction {
   .fixIssueHeader,
   .fixDiffGrid,
   .fixIssueMeta,
+  .sessionHistory button,
   .workflowHandoff {
     grid-template-columns: 1fr;
   }

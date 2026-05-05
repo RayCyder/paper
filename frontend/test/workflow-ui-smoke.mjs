@@ -10,6 +10,7 @@ const files = {
   workflow: read("src/app/workflowSupport.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   uploadPage: read("src/pages/UploadPage.tsx"),
+  styles: read("src/styles.css"),
   structurePage: read("src/pages/StructurePage.tsx"),
   structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
@@ -39,6 +40,16 @@ const checks = [
       assertIncludes(files.uploadPage, "尚未发起解析");
       assertIncludes(files.uploadPage, "可交接结构解析");
       assertIncludes(files.uploadPage, "先建立论文记录，再选择历史解析流程或发起新的解析任务");
+      assertIncludes(files.uploadPage, "uploadDocumentMeta");
+      assertIncludes(files.uploadPage, "breakableValue");
+      assertIncludes(files.uploadPage, "breakableLink");
+      assertIncludes(files.uploadPage, "title={documentRecord.filename}");
+      assertIncludes(files.uploadPage, "title={sessionLabel}");
+      assertIncludes(files.styles, ".breakableValue");
+      assertIncludes(files.styles, ".breakableLink");
+      assertIncludes(files.styles, "word-break: break-word");
+      assertIncludes(files.styles, ".sessionHistory button");
+      assertIncludes(files.styles, "grid-template-columns: 1fr");
       assertIncludes(files.readme, "上传页解析入口处理台");
     }
   },
