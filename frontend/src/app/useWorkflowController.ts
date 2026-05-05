@@ -243,21 +243,27 @@ export function useWorkflowController() {
 
   async function restoreCachedWorkflow() {
     const cached = readWorkflowCache();
+    if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
+    if (cached.session) setSession(cached.session);
+    if (cached.stage) setStage(cached.stage);
+    if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
     try {
       if (cached.documentRecord?.document_id) {
-        const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${cached.documentRecord.document_id}`);
-        setDocumentRecord(restoredDocument);
+        await restoreOptional(async () => {
+          const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${cached.documentRecord!.document_id}`);
+          setDocumentRecord(restoredDocument);
+        });
       }
       if (cached.lastTaskId) {
-        await loadTask(cached.lastTaskId, { silent: true });
+        await restoreOptional(() => loadTask(cached.lastTaskId, { silent: true }));
       }
       if (cached.session?.session_id) {
-        await loadStructure(cached.session.session_id, { silent: true });
-        await loadTaskHistory(cached.session.session_id, { silent: true });
-        await loadRuleReport(cached.session.session_id, { silent: true });
-        await loadFixQueue(cached.session.session_id, { silent: true });
-        await loadUserMarks(cached.session.session_id, { silent: true });
-        await loadPreview(cached.session.session_id, { silent: true });
+        await restoreOptional(() => loadStructure(cached.session!.session_id, { silent: true }));
+        await restoreOptional(() => loadTaskHistory(cached.session!.session_id, { silent: true }));
+        await restoreOptional(() => loadRuleReport(cached.session!.session_id, { silent: true }));
+        await restoreOptional(() => loadFixQueue(cached.session!.session_id, { silent: true }));
+        await restoreOptional(() => loadUserMarks(cached.session!.session_id, { silent: true }));
+        await restoreOptional(() => loadPreview(cached.session!.session_id, { silent: true }));
       }
     } catch (err) {
       clearWorkflowCache();
@@ -265,6 +271,14 @@ export function useWorkflowController() {
       setSession(null);
       setStage("upload");
       setError(err instanceof Error ? `缓存会话恢复失败：${err.message}` : "缓存会话恢复失败");
+    }
+  }
+
+  async function restoreOptional(action: () => Promise<unknown>) {
+    try {
+      await action();
+    } catch {
+      // Cached sessions may point to optional artifacts that have not been generated yet.
     }
   }
 

@@ -389,6 +389,13 @@ rg "TaskHistoryPayload|taskHistory|/tasks|TaskStatusPanel|taskTimeline" frontend
 
 所有持久化状态以后端为准。
 
+刷新恢复策略：
+
+1. `useWorkflowController` 只把 `documentRecord`、`session`、`stage` 和 `lastTaskId` 写入 localStorage，不缓存上传的 `.docx` 或大型解析产物。
+2. 页面启动时先恢复本地缓存中的文档、会话和阶段，让用户留在刷新前的工作流位置。
+3. 结构、任务时间线、规则报告、修复队列、用户标记和预览随后逐项静默拉取。
+4. 规则报告、修复队列、用户标记和预览属于可选派生产物；尚未生成、被清理或后端临时返回错误时，只跳过该项，不清空整个缓存会话。
+
 ## 组件规划
 
 1. `DocumentUploader`
