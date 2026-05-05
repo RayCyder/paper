@@ -1507,7 +1507,7 @@ button.selectedAction {
 }
 
 .generateRiskRow {
-  grid-template-columns: minmax(90px, 120px) minmax(150px, 220px) minmax(120px, 170px) minmax(140px, 200px) minmax(220px, 1fr);
+  grid-template-columns: minmax(86px, 112px) minmax(220px, 1fr) minmax(130px, 180px) minmax(220px, 1fr) minmax(260px, 1.2fr);
 }
 
 .unresolvedIssueRow {

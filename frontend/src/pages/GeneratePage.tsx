@@ -92,17 +92,17 @@ export function GeneratePage({
           <div className="table">
             <div className="row generateRiskRow tableHeader">
               <span>状态</span>
-              <span>来源</span>
+              <span>定位信息</span>
               <span>规则</span>
-              <span>失败对象</span>
+              <span>问题对象</span>
               <span>说明</span>
             </div>
             {blockingRows.slice(0, 40).map((item) => (
               <div className={`row generateRiskRow ${item.status === "新增问题" ? "newIssueRow" : "unresolvedIssueRow"}`} key={item.id}>
                 <span>{item.status}</span>
-                <span>{item.source}</span>
+                <span>{item.location}</span>
                 <span>{item.ruleId}</span>
-                <span>{item.failureCount}</span>
+                <span>{item.target}</span>
                 <span>{item.description}</span>
               </div>
             ))}
@@ -118,17 +118,17 @@ export function GeneratePage({
             <div className="table">
               <div className="row generateRiskRow tableHeader">
                 <span>状态</span>
-                <span>来源</span>
+                <span>定位信息</span>
                 <span>规则</span>
-                <span>失败对象</span>
+                <span>问题对象</span>
                 <span>说明</span>
               </div>
               {resolvedRows.slice(0, 40).map((item) => (
                 <div className="row generateRiskRow resolvedIssueRow" key={item.id}>
                   <span>{item.status}</span>
-                  <span>{item.source}</span>
+                  <span>{item.location}</span>
                   <span>{item.ruleId}</span>
-                  <span>{item.failureCount}</span>
+                  <span>{item.target}</span>
                   <span>{item.description}</span>
                 </div>
               ))}
@@ -160,6 +160,8 @@ function buildGeneratedVerificationRows(comparison: GeneratedRuleComparisonPaylo
     source: string;
     ruleId: string;
     failureCount: string;
+    location: string;
+    target: string;
     description: string;
   }> = [];
   for (const result of comparison?.summary?.results ?? []) {
@@ -184,14 +186,125 @@ function firstRecord(...values: unknown[]): Record<string, unknown> {
 
 function toVerificationRow(status: "已自动解决" | "仍未解决" | "新增问题", student: string, item: Record<string, unknown>) {
   const ruleId = String(item.rule_id ?? "");
-  const description = String(item.rule_description ?? item.node_id ?? "规则检查问题");
-  const failureCount = String(item.failure_count ?? (Array.isArray(item.failures) ? item.failures.length : "-"));
+  const failures = readFailures(item);
+  const description = buildIssueDescription(item, failures);
+  const failureCount = String(item.failure_count ?? (failures.length ? failures.length : "-"));
+  const location = buildIssueLocation(student, item, failures);
+  const target = buildIssueTarget(item, failures, failureCount);
   return {
-    id: `${status}:${student}:${ruleId}:${description}:${failureCount}`,
+    id: `${status}:${student}:${ruleId}:${location}:${target}:${description}:${failureCount}`,
     status,
     source: student,
     ruleId,
     failureCount,
+    location,
+    target,
     description
   };
+}
+
+function readFailures(item: Record<string, unknown>) {
+  return Array.isArray(item.failures) ? item.failures.map((value) => String(value)).filter(Boolean) : [];
+}
+
+function buildIssueLocation(student: string, item: Record<string, unknown>, failures: string[]) {
+  const parts = [
+    student !== "论文" ? `论文：${student}` : "",
+    firstString(item, ["chapter_title", "chapterTitle", "chapter_name", "chapter", "parent_chapter_title"]),
+    firstString(item, ["section_title", "sectionTitle", "section_name", "section", "parent_section_title", "heading_title", "heading"]),
+    locationFromFailures(failures)
+  ].filter(Boolean);
+  return unique(parts).join(" / ") || "未提供章节定位";
+}
+
+function buildIssueTarget(item: Record<string, unknown>, failures: string[], failureCount: string) {
+  const caption = firstString(item, [
+    "caption_text",
+    "caption",
+    "table_caption",
+    "table_title",
+    "figure_caption",
+    "figure_title",
+    "object_title",
+    "title"
+  ]);
+  const nodeId = firstString(item, ["node_id", "target_node_id"]);
+  const role = firstString(item, ["role", "content_role", "caption_role"]);
+  const explicitBlock = firstString(item, ["block_index", "caption_block_index", "table_block_index", "figure_block_index", "target_block_index"]);
+  const failureBlock = firstMatch(failures, /(?:^|:)block:(\d+)/);
+  const text = textFromFailures(failures);
+  const objectParts = [
+    caption ? `题注：${caption}` : "",
+    text && text !== caption ? `片段：${text}` : "",
+    explicitBlock ? `块 ${explicitBlock}` : failureBlock ? `块 ${failureBlock}` : "",
+    role ? `角色：${role}` : "",
+    nodeId ? `节点：${nodeId}` : "",
+    `失败对象：${failureCount}`
+  ].filter(Boolean);
+  return unique(objectParts).join("；") || "未提供对象定位";
+}
+
+function buildIssueDescription(item: Record<string, unknown>, failures: string[]) {
+  const ruleDescription = firstString(item, ["rule_description", "description"]) || firstString(item, ["node_id"]) || "规则检查问题";
+  const evidence = failureEvidence(failures);
+  return evidence ? `${ruleDescription}。${evidence}` : ruleDescription;
+}
+
+function firstString(item: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = item[key];
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (text) return text;
+  }
+  return "";
+}
+
+function locationFromFailures(failures: string[]) {
+  const chapter = firstMatch(failures, /(?:^|:)chapter:([^:]+)/);
+  const section = firstMatch(failures, /(?:^|:)section:([^:]+)/);
+  const block = firstMatch(failures, /(?:^|:)block:(\d+)/);
+  const parts = [
+    chapter ? `章节 ${chapter}` : "",
+    section ? `小节 ${section}` : "",
+    block ? `块 ${block}` : ""
+  ].filter(Boolean);
+  return parts.join(" / ");
+}
+
+function textFromFailures(failures: string[]) {
+  return firstMatch(failures, /(?:^|:)text=([^:]+)/) || firstMatch(failures, /(?:^|:)actual=([^:]+)/) || "";
+}
+
+function failureEvidence(failures: string[]) {
+  const samples = failures.slice(0, 2).map((failure) => humanizeFailure(failure)).filter(Boolean);
+  return samples.length > 0 ? `示例：${samples.join("；")}` : "";
+}
+
+function humanizeFailure(failure: string) {
+  const text = firstMatch([failure], /(?:^|:)text=([^:]+)/);
+  const actual = firstMatch([failure], /(?:^|:)actual=([^:]+)/);
+  const expected = firstMatch([failure], /(?:^|:)expected=([^:]+)/);
+  const reason = failure
+    .split(":")
+    .find((part) => part && !part.startsWith("block") && !part.includes("=") && !/^\d+$/.test(part));
+  const parts = [
+    reason ? reason.replace(/_/g, " ") : "",
+    text ? `文本「${text}」` : "",
+    actual ? `实际「${actual}」` : "",
+    expected ? `期望「${expected}」` : ""
+  ].filter(Boolean);
+  return parts.join("，") || failure.slice(0, 120);
+}
+
+function firstMatch(values: string[], pattern: RegExp) {
+  for (const value of values) {
+    const match = value.match(pattern);
+    if (match?.[1]) return match[1].trim().slice(0, 120);
+  }
+  return "";
+}
+
+function unique(values: string[]) {
+  return Array.from(new Set(values));
 }

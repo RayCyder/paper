@@ -120,6 +120,12 @@ const checks = [
       assertIncludes(files.generatePage, "在线预览暂时隐藏");
       assertIncludes(files.generatePage, "暂不展示");
       assertIncludes(files.generatePage, "未解决与新增问题");
+      assertIncludes(files.generatePage, "定位信息");
+      assertIncludes(files.generatePage, "问题对象");
+      assertIncludes(files.generatePage, "buildIssueLocation");
+      assertIncludes(files.generatePage, "buildIssueTarget");
+      assertIncludes(files.generatePage, "caption_text");
+      assertIncludes(files.generatePage, "chapter_title");
       assertIncludes(files.generatePage, "生成诊断 JSON");
       assertIncludes(files.generatePage, "buildGeneratedVerificationRows");
       assertIncludes(files.generatePage, "GeneratedWorkflowPayload");
@@ -138,6 +144,7 @@ const checks = [
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成待修复任务 -> 修复处理");
       assertIncludes(files.readme, "逐项采用修复");
       assertIncludes(files.readme, "未解决与新增问题");
+      assertIncludes(files.readme, "章节、小节、块号、题注和文本片段");
     }
   }
 ];

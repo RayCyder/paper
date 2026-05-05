@@ -116,6 +116,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 40. 普通生成任务已改为生成、验收、生成后规则对比的复合契约，前端按已解决、仍未解决和新增问题展示生成后验证。
 41. 辅助工作区进入后会自动展开并保留当前辅助页高亮，避免辅助页被折叠导航隐藏。
 42. 前端新增“当前步骤边界”栏，逐页说明本页只处理什么、不处理什么、完成后交接到哪里。
+43. 生成下载页“未解决与新增问题”表格补充定位信息和问题对象，尽量展示章节、小节、块号、题注和文本片段。
 
 尚未落地：
 
@@ -2379,6 +2380,32 @@ git diff --check
 4. 页面新增“未解决与新增问题”主面板；已自动解决问题折叠显示，作为诊断信息。
 5. `frontend/src/styles.css` 修复 metric 卡片长状态值溢出，避免截图中的 `generated_rules...` 遮挡相邻卡片。
 6. `frontend/test/workflow-ui-smoke.mjs` 和 `frontend/README.md` 已更新到生成页问题优先契约。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器截图 smoke。
+
+## 2026-05-06 生成页问题定位补充结果
+
+本轮继续完善生成下载页的问题清单：用户需要知道未解决或新增问题具体落在哪个章节、表标题、图标题或文本片段，而不是只看到规则 ID 和失败数量。
+
+已完成：
+
+1. `frontend/src/pages/GeneratePage.tsx` 将生成后问题表格改为状态、定位信息、规则、问题对象、说明。
+2. 定位信息优先读取结构化字段，例如 `chapter_title`、`section_title`、`caption_text`、`table_title`、`figure_title` 和 `block_index`。
+3. 当前生成后对比 payload 只有 `failures` 字符串时，前端会解析 `chapter`、`section`、`block`、`text`、`actual` 和 `expected` 作为辅助定位。
+4. 问题对象列会汇总题注、文本片段、块号、角色、节点和失败对象数。
+5. 说明列追加失败示例，帮助判断是章节结构、表题、图题、题注绑定还是文本格式问题。
+6. `frontend/src/styles.css` 调整生成问题表格列宽，让定位和对象列获得更多空间。
+7. `frontend/test/workflow-ui-smoke.mjs` 和 `frontend/README.md` 已补定位信息契约。
 
 验证：
 
