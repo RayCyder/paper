@@ -1435,7 +1435,7 @@ function PaperMarkdownNode({
   onSelectNode: (nodeId: string) => void;
 }) {
   const headingLevel = Math.min(node.level + 1, 3);
-  const title = `${node.label} ${node.title}`.trim() || "未命名分隔点";
+  const title = formatStructureHeading(node);
   const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
   return (
     <section
@@ -1503,9 +1503,13 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
     return (
       <div className="paperBlock paperSignatureBlock" data-block-index={item.block_index}>
         <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "signature"}</span>
-        <div className="signaturePlaceholder">
-          <span>签名占位</span>
-          <strong>{item.text || signatureLabel(item)}</strong>
+        <div className="signatureLine">
+          {signatureSlots(item).map((slot, index) => (
+            <span className="signatureSlot" key={`${slot}-${index}`}>
+              <span>{slot}</span>
+              <strong aria-label={`${slot}占位`} />
+            </span>
+          ))}
         </div>
       </div>
     );
@@ -2191,6 +2195,19 @@ function summarizeStructureText(value: Record<string, unknown>) {
   return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 }
 
+function formatStructureHeading(node: PaperStructureNode) {
+  const label = node.label.trim();
+  const title = node.title.trim();
+  if (!label && !title) return "未命名分隔点";
+  if (!title || title === label) return label || title;
+  if (normalizeHeadingText(title) === normalizeHeadingText(label)) return label;
+  return `${label} ${title}`;
+}
+
+function normalizeHeadingText(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 function fullStructureText(value: Record<string, unknown>) {
   return firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
 }
@@ -2232,30 +2249,24 @@ function isFigureLikeContent(item: PaperContentItem) {
 }
 
 function isSignatureLikeContent(item: PaperContentItem) {
-  const text = String(item.text ?? "").toLowerCase();
+  const text = String(item.text ?? "");
   const kind = String(item.kind ?? "").toLowerCase();
   const role = String(item.role ?? "").toLowerCase();
-  const evidence = JSON.stringify(compactEvidence(item.raw)).toLowerCase();
+  const hasSignatureLabel = /签\s*名|签字|签署/.test(text);
   return (
-    role.includes("signature") ||
-    kind.includes("signature") ||
-    evidence.includes("signature") ||
-    text.includes("签名") ||
-    text.includes("签字") ||
-    text.includes("签  名") ||
-    text.includes("学生签") ||
-    text.includes("指导教师签")
+    hasSignatureLabel &&
+    (role.includes("signature") || kind.includes("signature") || text.includes("作者") || text.includes("指导教师"))
   );
 }
 
-function signatureLabel(item: PaperContentItem) {
-  const role = item.role || item.kind || "";
-  if (role.includes("advisor")) return "指导教师签名";
-  if (role.includes("author") || role.includes("student")) return "学生签名";
-  if (role.includes("copyright")) return "版权授权签名";
-  if (role.includes("originality")) return "独创性承诺签名";
-  if (role.includes("office")) return "学院盖章/签章";
-  return "待补充签名";
+function signatureSlots(item: PaperContentItem) {
+  const text = item.text || "";
+  const slots: string[] = [];
+  if (text.includes("作者")) slots.push("作者签名");
+  if (text.includes("学生")) slots.push("学生签名");
+  if (text.includes("指导教师")) slots.push("指导教师签名");
+  if (!slots.length) slots.push("签名");
+  return slots;
 }
 
 function firstText(...values: unknown[]) {

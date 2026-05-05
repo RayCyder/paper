@@ -517,27 +517,33 @@ button.selectedAction {
   margin: 14px 0;
 }
 
-.signaturePlaceholder {
-  align-items: center;
-  border: 1px dashed #b7c3cf;
-  border-radius: 6px;
+.signatureLine {
   display: flex;
-  gap: 14px;
-  justify-content: space-between;
-  min-height: 72px;
-  padding: 14px 18px;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 10px 0 4px;
 }
 
-.signaturePlaceholder span {
-  color: #607286;
-  font-size: 13px;
+.signatureSlot {
+  align-items: end;
+  color: #26394d;
+  display: grid;
+  flex: 1 1 220px;
+  gap: 8px;
+  grid-template-columns: auto minmax(120px, 1fr);
+  min-width: 0;
 }
 
-.signaturePlaceholder strong {
-  color: #172b3d;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: 0;
+.signatureSlot span {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.signatureSlot strong {
+  border-bottom: 1px solid #172b3d;
+  display: block;
+  height: 28px;
+  min-width: 120px;
 }
 
 .emptyState {
