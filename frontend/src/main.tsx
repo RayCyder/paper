@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { apiGet, apiPost, type ApiResult } from "./api/client";
 import "./styles.css";
@@ -1145,6 +1145,9 @@ function StructurePanel({
   const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
+  const [activeNodeId, setActiveNodeId] = useState("");
+  const treeNodeRefs = useRef<Record<string, HTMLElement | null>>({});
+  const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const confirmationSummary = confirmation?.summary ?? {};
   const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
   const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
@@ -1153,6 +1156,15 @@ function StructurePanel({
   ).length;
   function toggleNode(nodeId: string) {
     setExpandedNodes((current) => ({ ...current, [nodeId]: !current[nodeId] }));
+  }
+  function focusTreeNode(nodeId: string) {
+    setActiveNodeId(nodeId);
+    treeNodeRefs.current[nodeId]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function focusPaperNode(nodeId: string) {
+    setActiveNodeId(nodeId);
+    setExpandedNodes((current) => ({ ...current, [nodeId]: true }));
+    paperNodeRefs.current[nodeId]?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
   return (
     <div className="panel">
@@ -1192,29 +1204,40 @@ function StructurePanel({
         <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count} />
         <Metric label="派生层" value={application?.gate_status} />
       </div>
-      <section className="paperTree">
-        <div className="sectionHeader">
-          <h3>论文结构树</h3>
-          <span>{structureTree.length} 个顶层分区</span>
-        </div>
-        {structureTree.length > 0 ? (
-          <div className="treeList">
-            {structureTree.map((node) => (
-              <PaperStructureNodeView
-                key={node.node_id}
-                node={node}
-                expandedNodes={expandedNodes}
-                decisions={decisions}
-                onToggle={toggleNode}
-                onDecisionChange={onDecisionChange}
-                onDraftMark={onDraftMark}
-              />
-            ))}
+      <div className="structureReaderLayout">
+        <section className="paperTree">
+          <div className="sectionHeader">
+            <h3>论文结构树</h3>
+            <span>{structureTree.length} 个顶层分区</span>
           </div>
-        ) : (
-          <div className="emptyState">上传并解析后显示论文切分结构。</div>
-        )}
-      </section>
+          {structureTree.length > 0 ? (
+            <div className="treeList">
+              {structureTree.map((node) => (
+                <PaperStructureNodeView
+                  key={node.node_id}
+                  node={node}
+                  expandedNodes={expandedNodes}
+                  decisions={decisions}
+                  activeNodeId={activeNodeId}
+                  nodeRefs={treeNodeRefs}
+                  onToggle={toggleNode}
+                  onFocusPaperNode={focusPaperNode}
+                  onDecisionChange={onDecisionChange}
+                  onDraftMark={onDraftMark}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="emptyState">上传并解析后显示论文切分结构。</div>
+          )}
+        </section>
+        <PaperMarkdownPreview
+          nodes={structureTree}
+          activeNodeId={activeNodeId}
+          nodeRefs={paperNodeRefs}
+          onSelectNode={focusTreeNode}
+        />
+      </div>
       {reviewItems.length > 0 && (
         <section className="candidateList">
           <h3>待复核结构项</h3>
@@ -1299,14 +1322,20 @@ function PaperStructureNodeView({
   node,
   expandedNodes,
   decisions,
+  activeNodeId,
+  nodeRefs,
   onToggle,
+  onFocusPaperNode,
   onDecisionChange,
   onDraftMark
 }: {
   node: PaperStructureNode;
   expandedNodes: Record<string, boolean>;
   decisions: Record<string, StructureDecision>;
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
   onToggle: (nodeId: string) => void;
+  onFocusPaperNode: (nodeId: string) => void;
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
   onDraftMark: (draft: UserMarkDraft) => void;
 }) {
@@ -1314,18 +1343,23 @@ function PaperStructureNodeView({
   const reviewItem = structureNodeToReviewItem(node);
   const decision = decisions[reviewItem.review_id];
   return (
-    <article className={`treeNode level${Math.min(node.level, 3)}`}>
+    <article
+      className={`treeNode level${Math.min(node.level, 3)} ${activeNodeId === node.node_id ? "activeTreeNode" : ""}`}
+      ref={(element) => {
+        nodeRefs.current[node.node_id] = element;
+      }}
+    >
       <header className="treeNodeHeader">
         <button type="button" className="iconButton" onClick={() => onToggle(node.node_id)} aria-label="展开结构节点">
           {expanded ? "−" : "+"}
         </button>
-        <div className="treeNodeTitle">
+        <button type="button" className="treeNodeTitle treeNodeJump" onClick={() => onFocusPaperNode(node.node_id)}>
           <strong>{node.label}</strong>
           <span>{node.title || "未命名分隔点"}</span>
           <small>
             块 {node.start_block ?? "-"}-{node.end_block ?? "-"} · 内容 {countNodeItems(node)}
           </small>
-        </div>
+        </button>
         <div className="treeNodeActions">
           <button
             className={decision?.review_status === "accepted" ? "selectedAction" : ""}
@@ -1367,7 +1401,10 @@ function PaperStructureNodeView({
                   node={child}
                   expandedNodes={expandedNodes}
                   decisions={decisions}
+                  activeNodeId={activeNodeId}
+                  nodeRefs={nodeRefs}
                   onToggle={onToggle}
+                  onFocusPaperNode={onFocusPaperNode}
                   onDecisionChange={onDecisionChange}
                   onDraftMark={onDraftMark}
                 />
@@ -1377,6 +1414,128 @@ function PaperStructureNodeView({
         </div>
       )}
     </article>
+  );
+}
+
+function PaperMarkdownPreview({
+  nodes,
+  activeNodeId,
+  nodeRefs,
+  onSelectNode
+}: {
+  nodes: PaperStructureNode[];
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onSelectNode: (nodeId: string) => void;
+}) {
+  return (
+    <section className="paperMarkdownPane">
+      <div className="sectionHeader">
+        <h3>论文渲染</h3>
+        <span>只读 · 可选择文本</span>
+      </div>
+      <article className="paperMarkdown">
+        {nodes.length > 0 ? (
+          nodes.map((node) => (
+            <PaperMarkdownNode
+              key={node.node_id}
+              node={node}
+              activeNodeId={activeNodeId}
+              nodeRefs={nodeRefs}
+              onSelectNode={onSelectNode}
+            />
+          ))
+        ) : (
+          <div className="emptyState">上传并解析后显示整篇论文。</div>
+        )}
+      </article>
+    </section>
+  );
+}
+
+function PaperMarkdownNode({
+  node,
+  activeNodeId,
+  nodeRefs,
+  onSelectNode
+}: {
+  node: PaperStructureNode;
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onSelectNode: (nodeId: string) => void;
+}) {
+  const headingLevel = Math.min(node.level + 1, 3);
+  const title = `${node.label} ${node.title}`.trim() || "未命名分隔点";
+  const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
+  return (
+    <section
+      className={`paperMarkdownSection level${headingLevel} ${activeNodeId === node.node_id ? "activePaperSection" : ""}`}
+      ref={(element) => {
+        nodeRefs.current[node.node_id] = element;
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelectNode(node.node_id);
+      }}
+      onMouseUp={(event) => {
+        event.stopPropagation();
+        onSelectNode(node.node_id);
+      }}
+    >
+      <HeadingTag>{title}</HeadingTag>
+      {node.items.map((item) => (
+        <PaperMarkdownBlock key={`${node.node_id}:${item.path}`} item={item} />
+      ))}
+      {node.children.map((child) => (
+        <PaperMarkdownNode
+          key={child.node_id}
+          node={child}
+          activeNodeId={activeNodeId}
+          nodeRefs={nodeRefs}
+          onSelectNode={onSelectNode}
+        />
+      ))}
+    </section>
+  );
+}
+
+function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
+  const tableRows = tableRowsFromContentItem(item);
+  if (tableRows.length > 0) {
+    return (
+      <div className="paperBlock paperTableBlock" data-block-index={item.block_index}>
+        <div className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "table"}</div>
+        <div className="paperTableScroll">
+          <table>
+            <tbody>
+              {tableRows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {row.map((cell, cellIndex) => (
+                    rowIndex === 0 ? <th key={cellIndex}>{cell}</th> : <td key={cellIndex}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  if (isFigureLikeContent(item)) {
+    return (
+      <figure className="paperBlock paperFigureBlock" data-block-index={item.block_index}>
+        <div className="figurePlaceholder">图</div>
+        <figcaption>{item.text || summarizeStructureText(item.raw) || "图片或图注"}</figcaption>
+      </figure>
+    );
+  }
+  const text = item.text || summarizeStructureText(item.raw);
+  if (!text) return null;
+  return (
+    <p className="paperBlock paperParagraph" data-block-index={item.block_index}>
+      <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "text"}</span>
+      {text}
+    </p>
   );
 }
 
@@ -2049,6 +2208,42 @@ function summarizeStructureText(value: Record<string, unknown>) {
   const text = firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
   if (!text) return "";
   return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+function tableRowsFromContentItem(item: PaperContentItem): string[][] {
+  const cells = arrayValue(item.raw.source_cells).filter(isRecord);
+  if (!cells.length && item.kind !== "table" && item.role !== "cover_info_table") return [];
+  if (!cells.length) return textToTableRows(item.text || "");
+  const rowNumbers = cells.map((cell) => numericValue(cell.row) ?? 0);
+  const colNumbers = cells.map((cell) => numericValue(cell.col) ?? 0);
+  const minRow = Math.min(...rowNumbers);
+  const minCol = Math.min(...colNumbers);
+  const rowCount = Math.max(...rowNumbers) - minRow + 1;
+  const colCount = Math.max(...colNumbers) - minCol + 1;
+  const rows = Array.from({ length: rowCount }, () => Array.from({ length: colCount }, () => ""));
+  for (const cell of cells) {
+    const row = (numericValue(cell.row) ?? minRow) - minRow;
+    const col = (numericValue(cell.col) ?? minCol) - minCol;
+    rows[row][col] = firstText(cell.text, cell.normalized_text);
+  }
+  return rows.filter((row) => row.some((cell) => cell.trim()));
+}
+
+function textToTableRows(text: string): string[][] {
+  const parts = text.split("|").map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return [];
+  const width = parts.length % 5 === 0 ? 5 : parts.length % 4 === 0 ? 4 : Math.min(parts.length, 4);
+  const rows: string[][] = [];
+  for (let index = 0; index < parts.length; index += width) {
+    rows.push(parts.slice(index, index + width));
+  }
+  return rows;
+}
+
+function isFigureLikeContent(item: PaperContentItem) {
+  const kind = String(item.kind ?? "").toLowerCase();
+  const role = String(item.role ?? "").toLowerCase();
+  return kind.includes("image") || kind.includes("figure") || role.includes("figure") || role.includes("caption");
 }
 
 function firstText(...values: unknown[]) {

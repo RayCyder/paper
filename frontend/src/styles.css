@@ -253,6 +253,16 @@ button.selectedAction {
 .paperTree {
   display: grid;
   gap: 10px;
+  align-self: start;
+  max-height: 72vh;
+  overflow: auto;
+}
+
+.structureReaderLayout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
 }
 
 .treeList {
@@ -265,6 +275,11 @@ button.selectedAction {
   border: 1px solid #d8e0e8;
   border-radius: 6px;
   overflow: hidden;
+}
+
+.treeNode.activeTreeNode {
+  border-color: #1d4f7a;
+  box-shadow: 0 0 0 2px rgba(29, 79, 122, 0.12);
 }
 
 .treeNode.level1 {
@@ -298,6 +313,21 @@ button.selectedAction {
   min-width: 0;
   display: grid;
   gap: 3px;
+}
+
+.treeNodeJump {
+  min-height: auto;
+  justify-content: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.treeNodeJump:hover {
+  border-color: transparent;
+  background: transparent;
 }
 
 .treeNodeTitle strong,
@@ -376,6 +406,145 @@ button.selectedAction {
   color: #26394d;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.paperMarkdownPane {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.paperMarkdown {
+  max-height: 72vh;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 24px 28px;
+  user-select: text;
+  scroll-behavior: smooth;
+}
+
+.paperMarkdownSection {
+  border-left: 3px solid transparent;
+  margin: 0 0 18px;
+  padding: 0 0 0 14px;
+}
+
+.paperMarkdownSection.activePaperSection {
+  border-left-color: #1d4f7a;
+  background: linear-gradient(90deg, rgba(29, 79, 122, 0.06), transparent 65%);
+}
+
+.paperMarkdownSection h1,
+.paperMarkdownSection h2,
+.paperMarkdownSection h3 {
+  color: #172b3d;
+  letter-spacing: 0;
+  line-height: 1.35;
+  margin: 0 0 12px;
+}
+
+.paperMarkdownSection h1 {
+  border-bottom: 1px solid #d8e0e8;
+  font-size: 24px;
+  padding-bottom: 10px;
+}
+
+.paperMarkdownSection h2 {
+  font-size: 20px;
+  margin-top: 18px;
+}
+
+.paperMarkdownSection h3 {
+  color: #23445f;
+  font-size: 17px;
+  margin-top: 14px;
+}
+
+.paperBlock {
+  overflow-wrap: anywhere;
+}
+
+.paperParagraph {
+  color: #26394d;
+  font-size: 15px;
+  line-height: 1.75;
+  margin: 0 0 12px;
+}
+
+.paperBlockMeta {
+  color: #607286;
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.paperTableBlock {
+  margin: 14px 0;
+}
+
+.paperTableScroll {
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  overflow: auto;
+}
+
+.paperTableScroll table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+
+.paperTableScroll th,
+.paperTableScroll td {
+  border-bottom: 1px solid #e7edf2;
+  border-right: 1px solid #e7edf2;
+  font-size: 13px;
+  line-height: 1.45;
+  min-width: 90px;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.paperTableScroll th {
+  background: #f7fafc;
+  color: #18324a;
+  font-weight: 650;
+}
+
+.paperTableScroll tr:last-child td {
+  border-bottom: 0;
+}
+
+.paperFigureBlock {
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px;
+}
+
+.figurePlaceholder {
+  align-items: center;
+  aspect-ratio: 16 / 7;
+  background: #f3f7fa;
+  border: 1px dashed #b7c3cf;
+  color: #607286;
+  display: flex;
+  font-size: 18px;
+  font-weight: 700;
+  justify-content: center;
+}
+
+.paperFigureBlock figcaption {
+  color: #26394d;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  text-align: center;
 }
 
 .emptyState {
@@ -578,8 +747,14 @@ button.selectedAction {
   }
 
   .markForm,
-  .split {
+  .split,
+  .structureReaderLayout {
     grid-template-columns: 1fr;
+  }
+
+  .paperTree,
+  .paperMarkdown {
+    max-height: none;
   }
 
   .workspace {
