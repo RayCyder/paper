@@ -268,6 +268,71 @@ failed
 }
 ```
 
+## 长任务状态模型执行结果
+
+落地文件：
+
+1. `app/services/tasks.py`
+2. `app/api/documents.py`
+3. `app/api/sessions.py`
+
+当前 task record 结构：
+
+```json
+{
+  "task_id": "uuid",
+  "kind": "run_rules",
+  "status": "running|completed|failed",
+  "created_at": "iso-time",
+  "updated_at": "iso-time",
+  "completed_at": "iso-time-or-null",
+  "context": {"session_id": "session-id"},
+  "progress": {"phase": "run_rules"},
+  "result": {},
+  "error": null
+}
+```
+
+已接入统一 runner 的接口：
+
+```text
+POST /api/documents/{document_id}/parse
+POST /api/sessions/{session_id}/structure-confirmations
+POST /api/sessions/{session_id}/structure-confirmations/apply
+POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks
+POST /api/sessions/{session_id}/rules/run
+POST /api/sessions/{session_id}/generate
+POST /api/sessions/{session_id}/validate
+```
+
+兼容保留：
+
+1. `save_task(kind, payload)` 仍存在，但现在通过 `create_task -> complete_task` 写入同形 task record。
+2. fixes、system、user_marks 路由暂未迁入 `run_tracked_task`，避免一次性扩大改动面；它们的任务记录格式已经兼容新结构。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-model-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "run_tracked_task|status.*running|status.*failed|context|save_task" app/services app/api -n
+```
+
+结果：编译与 AST 检查通过；当前环境缺少 FastAPI 依赖，未运行 `TestClient` 或 uvicorn smoke。
+
+后续异步化顺序：
+
+1. 把 fixes 与 user_marks 的长动作迁入 `run_tracked_task`。
+2. 增加 task progress 更新函数，允许 service 适配层写 `phase/detail/percent`。
+3. 将 `run_tracked_task` 的执行位置替换为后台队列，但保持 `/api/tasks/{task_id}` schema 不变。
+4. 前端增加任务轮询组件，按 `status/progress/error/result` 展示解析、规则、修复和生成进度。
+
 ## 存储
 
 第一阶段使用文件系统：

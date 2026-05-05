@@ -94,6 +94,41 @@ PY
 rg "run_tracked_task|status.*running|status.*failed|context" app/services app/api -n
 ```
 
+## 2026-05-05 长任务状态模型结果
+
+已完成：
+
+1. `backend/app/services/tasks.py` 新增 `create_task`、`complete_task`、`fail_task` 和 `run_tracked_task`。
+2. 新任务记录会先写入 `running`，成功后更新为 `completed`，异常时更新为 `failed` 并保留 `type/message/status_code`。
+3. `POST /api/documents/{document_id}/parse` 已写入 `document_id` 和预生成 `session_id` context。
+4. `structure-confirmations`、`structure-confirmations/apply`、`structure-confirmations/export-revision-marks`、`rules/run`、`generate` 和 `validate` 已接入统一 runner。
+5. 旧 `save_task` 保留为兼容包装，当前 fixes、system 和 user-marks 路由仍可继续写 completed 任务；后续可逐步迁移到 `run_tracked_task`。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-model-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "run_tracked_task|status.*running|status.*failed|context|save_task" app/services app/api -n
+```
+
+结果：后端 Python 文件编译通过，AST 解析通过；静态检查确认主 workflow 已经使用 `run_tracked_task`，并确认 fixes/system/user-marks 仍保留兼容 `save_task` 路径。本轮未运行 FastAPI HTTP smoke，因为当前基础 Python 环境仍缺 `fastapi` 依赖。
+
+二次分析：
+
+1. 论文结构解析：解析动作现在即使仍是同步执行，也会在开始时写入带 `document_id/session_id` 的任务记录；后续改成后台执行时不需要重塑 API 返回形状。
+2. 格式规则分析：规则运行失败会落盘为 `failed` task，前端可以把“任务失败”与“规则检查报告中的不合格”分开展示。
+3. 模板生成与内容填充：生成和验收都进入同一任务 lifecycle，为预览、下载和复跑报告串联提供状态基础。
+4. Web 框架分离：任务状态仍由 `web/backend` 编排，论文解析、规则判定、修复 DSL 和 DOCX 生成仍留在 `paper-formater`。
+5. 剩余风险：这不是完整异步队列；长任务仍会占用请求。下一步应把 fixes/user-marks 路由迁入 runner，再引入后台执行器和前端轮询进度组件。
+
 ## 2026-05-05 生成页拆分计划
 
 本轮继续前端框架拆分，聚焦模板生成、验收结果和下载入口：
