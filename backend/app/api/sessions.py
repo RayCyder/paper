@@ -12,6 +12,7 @@ from app.api.session_utils import (
     structure_content_map_overrides,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
+from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.tasks import save_task
 from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session
@@ -33,13 +34,13 @@ def get_structure(session_id: str) -> dict[str, Any]:
 
 
 @router.post("/{session_id}/structure-confirmations")
-def confirm_structure(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def confirm_structure(session_id: str, payload: StructureConfirmationRequest) -> dict[str, Any]:
     session = get_session(session_id)
     confirmation = formatter_service.confirm_structure(
         results_dir=Path(session["artifacts_dir"]),
-        decisions=payload.get("decisions") or [],
-        notes=payload.get("notes") or "",
-        created_by=payload.get("confirmed_by") or "web-user",
+        decisions=payload.decisions,
+        notes=payload.notes,
+        created_by=payload.confirmed_by,
     )
     session["structure_confirmation"] = {
         "gate_status": confirmation["gate_status"],
@@ -79,16 +80,19 @@ def apply_structure_confirmation(session_id: str) -> dict[str, Any]:
 
 
 @router.post("/{session_id}/structure-confirmations/export-revision-marks")
-def export_structure_revision_marks(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def export_structure_revision_marks(
+    session_id: str,
+    payload: StructureRevisionMarksRequest | None = None,
+) -> dict[str, Any]:
     session = get_session(session_id)
-    payload = payload or {}
+    payload = payload or StructureRevisionMarksRequest()
     confirmation_meta = session.get("structure_confirmation") or {}
     result = formatter_service.export_structure_revision_marks(
         results_dir=Path(session["artifacts_dir"]),
-        confirmation_path=Path(payload.get("confirmation_path") or confirmation_meta["confirmation_path"])
-        if payload.get("confirmation_path") or confirmation_meta.get("confirmation_path")
+        confirmation_path=Path(payload.confirmation_path or confirmation_meta["confirmation_path"])
+        if payload.confirmation_path or confirmation_meta.get("confirmation_path")
         else None,
-        created_by=payload.get("created_by") or "web-user",
+        created_by=payload.created_by,
     )
     session["status"] = result["status"]
     session["structure_revision_marks"] = result
@@ -127,16 +131,16 @@ def get_rule_report(session_id: str) -> dict[str, Any]:
 
 
 @router.post("/{session_id}/generate")
-def generate_document(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def generate_document(session_id: str, payload: GenerationRequest | None = None) -> dict[str, Any]:
     session = get_session(session_id)
-    payload = payload or {}
+    payload = payload or GenerationRequest()
     result = formatter_service.generate_document(
         results_dir=Path(session["artifacts_dir"]),
-        template_docx=Path(payload.get("template_docx") or DEFAULT_TEMPLATE_DOCX),
+        template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
         generation_options=GenerationOptions(
-            strict=bool(payload.get("strict") or False),
-            strict_level=payload.get("strict_level"),
-            table_fill_mode=payload.get("table_fill_mode") or "structured-cells",
+            strict=payload.strict,
+            strict_level=payload.strict_level,
+            table_fill_mode=payload.table_fill_mode,
         ),
         content_map_overrides=current_content_map_overrides(session),
     )

@@ -12,6 +12,13 @@ from app.api.session_utils import (
     structure_chapter_map_overrides,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
+from app.schemas.requests import (
+    AiEvidenceAuditRequest,
+    AiPreviewRequest,
+    ApplyPreviewAndRerunRequest,
+    ApplyPreviewFixesRequest,
+    FixApprovalRequest,
+)
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.tasks import save_task
 from app.storage.filesystem import get_session, read_json, save_session, write_json
@@ -42,14 +49,14 @@ def get_fixes(session_id: str) -> dict[str, Any]:
 
 
 @router.post("/{session_id}/ai/evidence-audit")
-def audit_ai_evidence_packets(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def audit_ai_evidence_packets(session_id: str, payload: AiEvidenceAuditRequest | None = None) -> dict[str, Any]:
     session = get_session(session_id)
-    payload = payload or {}
+    payload = payload or AiEvidenceAuditRequest()
     tasks_meta = session.get("fix_tasks") or {}
     result = formatter_service.audit_ai_evidence_packets(
         results_dir=Path(session["artifacts_dir"]),
-        tasks_path=Path(payload.get("tasks_path") or tasks_meta["tasks_path"])
-        if payload.get("tasks_path") or tasks_meta.get("tasks_path")
+        tasks_path=Path(payload.tasks_path or tasks_meta["tasks_path"])
+        if payload.tasks_path or tasks_meta.get("tasks_path")
         else None,
     )
     session["status"] = result["status"]
@@ -78,13 +85,13 @@ def preview_fixes(session_id: str) -> dict[str, Any]:
 
 
 @router.post("/{session_id}/fixes/ai-preview")
-def preview_ai_suggestion_fixes(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def preview_ai_suggestion_fixes(session_id: str, payload: AiPreviewRequest | None = None) -> dict[str, Any]:
     session = get_session(session_id)
-    payload = payload or {}
+    payload = payload or AiPreviewRequest()
     tasks_meta = session.get("fix_tasks") or {}
     tasks_path = (
-        Path(payload.get("tasks_path") or tasks_meta["tasks_path"])
-        if payload.get("tasks_path") or tasks_meta.get("tasks_path")
+        Path(payload.tasks_path or tasks_meta["tasks_path"])
+        if payload.tasks_path or tasks_meta.get("tasks_path")
         else None
     )
     suggestions = formatter_service.build_repair_suggestions(results_dir=Path(session["artifacts_dir"]), tasks_path=tasks_path)
@@ -102,14 +109,14 @@ def preview_ai_suggestion_fixes(session_id: str, payload: dict[str, Any] | None 
 
 
 @router.post("/{session_id}/fixes/apply-preview")
-def apply_preview_fixes(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def apply_preview_fixes(session_id: str, payload: ApplyPreviewFixesRequest) -> dict[str, Any]:
     session = get_session(session_id)
     preview_meta = session.get("fix_preview") or {}
     result = formatter_service.apply_fix_plan(
         results_dir=Path(session["artifacts_dir"]),
         preview_path=Path(preview_meta["preview_path"]) if preview_meta.get("preview_path") else None,
-        approved_preview_ids=[str(item) for item in payload.get("approved_preview_ids") or []],
-        approve_all_preview_ready=bool(payload.get("approve_all_preview_ready") or False),
+        approved_preview_ids=[str(item) for item in payload.approved_preview_ids],
+        approve_all_preview_ready=payload.approve_all_preview_ready,
     )
     session["status"] = result["status"]
     session["fix_dsl_application"] = result
@@ -119,22 +126,22 @@ def apply_preview_fixes(session_id: str, payload: dict[str, Any]) -> dict[str, A
 
 
 @router.post("/{session_id}/fixes/apply-preview-and-rerun")
-def apply_preview_fixes_and_rerun(session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def apply_preview_fixes_and_rerun(session_id: str, payload: ApplyPreviewAndRerunRequest) -> dict[str, Any]:
     session = get_session(session_id)
     preview_meta = session.get("fix_preview") or {}
     application = formatter_service.apply_fix_plan(
         results_dir=Path(session["artifacts_dir"]),
         preview_path=Path(preview_meta["preview_path"]) if preview_meta.get("preview_path") else None,
-        approved_preview_ids=[str(item) for item in payload.get("approved_preview_ids") or []],
-        approve_all_preview_ready=bool(payload.get("approve_all_preview_ready") or False),
+        approved_preview_ids=[str(item) for item in payload.approved_preview_ids],
+        approve_all_preview_ready=payload.approve_all_preview_ready,
     )
     generation = formatter_service.generate_document(
         results_dir=Path(session["artifacts_dir"]),
-        template_docx=Path(payload.get("template_docx") or DEFAULT_TEMPLATE_DOCX),
+        template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
         generation_options=GenerationOptions(
-            strict=bool(payload.get("strict") or False),
-            strict_level=payload.get("strict_level"),
-            table_fill_mode=payload.get("table_fill_mode") or "structured-cells",
+            strict=payload.strict,
+            strict_level=payload.strict_level,
+            table_fill_mode=payload.table_fill_mode,
         ),
         content_map_overrides={
             **structure_content_map_overrides(session),
@@ -161,7 +168,7 @@ def apply_preview_fixes_and_rerun(session_id: str, payload: dict[str, Any]) -> d
 
 
 @router.post("/{session_id}/fixes/{fix_id}/approval")
-def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def approve_fix(session_id: str, fix_id: str, payload: FixApprovalRequest) -> dict[str, Any]:
     session = get_session(session_id)
     queue_meta = session.get("fix_queue") or {}
     queue_path = Path(queue_meta.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
@@ -170,20 +177,20 @@ def approve_fix(session_id: str, fix_id: str, payload: dict[str, Any]) -> dict[s
     if matched is None:
         raise HTTPException(status_code=404, detail="fix item not found")
 
-    action = str(payload.get("action") or "").lower()
+    action = payload.action.lower()
     if action not in {"approve", "reject"}:
         raise HTTPException(status_code=400, detail="approval action must be approve or reject")
 
     approved = action == "approve"
     matched["approved"] = approved
     matched["approval_status"] = "approved" if approved else "rejected"
-    matched["approved_by"] = payload.get("approved_by") or "web-user"
+    matched["approved_by"] = payload.approved_by
     from app.storage.filesystem import now_iso
 
     matched["approved_at"] = now_iso()
-    matched["human_notes"] = payload.get("human_notes") or matched.get("human_notes") or ""
-    if "suggested_fix" in payload:
-        matched["suggested_fix"] = payload["suggested_fix"]
+    matched["human_notes"] = payload.human_notes or matched.get("human_notes") or ""
+    if payload.suggested_fix is not None:
+        matched["suggested_fix"] = payload.suggested_fix
 
     queue = refresh_queue_counts(queue)
     write_json(queue_path, queue)
