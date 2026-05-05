@@ -8,8 +8,12 @@ import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
+const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
+const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
+
 export default function App() {
   const workflow = useWorkflowController();
+  const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
 
   return (
     <main className="shell">
@@ -34,18 +38,57 @@ export default function App() {
         onRefreshHistory={() => workflow.loadTaskHistory()}
       />
 
-      <nav className="tabs" aria-label="工作流阶段">
-        {stages.map((item) => (
-          <button
-            key={item.id}
-            className={workflow.stage === item.id ? "active" : ""}
-            onClick={() => workflow.setStage(item.id)}
-            type="button"
-          >
-            {item.label}
-          </button>
-        ))}
+      <nav className="workflowNav" aria-label="工作台流程">
+        <div className="stageGroup mainStageGroup">
+          <span>主流程</span>
+          <div className="stageButtons">
+            {mainStages.map((item) => (
+              <button
+                key={item.id}
+                className={workflow.stage === item.id ? "active" : ""}
+                onClick={() => workflow.setStage(item.id)}
+                type="button"
+              >
+                <strong>{item.order}</strong>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="stageGroup supportStageGroup">
+          <span>辅助工作区</span>
+          <div className="stageButtons">
+            {supportStages.map((item) => (
+              <button
+                key={item.id}
+                className={workflow.stage === item.id ? "active" : ""}
+                onClick={() => workflow.setStage(item.id)}
+                type="button"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </nav>
+
+      <section className="stageGuide" aria-label="当前阶段说明">
+        <div>
+          <span>{currentStage.group === "main" ? "主流程阶段" : "辅助工作区"}</span>
+          <h2>{currentStage.label}</h2>
+          <p>{currentStage.description}</p>
+        </div>
+        <dl>
+          <div>
+            <dt>当前目标</dt>
+            <dd>{currentStage.goal}</dd>
+          </div>
+          <div>
+            <dt>建议下一步</dt>
+            <dd>{currentStage.nextAction}</dd>
+          </div>
+        </dl>
+      </section>
 
       {workflow.error && <div className="error">{workflow.error}</div>}
 
