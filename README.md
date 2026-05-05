@@ -142,6 +142,35 @@ rg "fix-definition/catalog|FixDefinitionCatalog|修复库|risk_counts|operation_
 4. Web 框架分离：FastAPI/React 没有解析 Markdown 或执行修复 DSL，只展示引擎 service 返回的只读结果。
 5. AI 能力：AI 修复入口现在在修复库层可见，但仍被 approval gate 阻断，不能自动写入生成稿。
 
+## 2026-05-05 格式规则库目录化计划
+
+当前 Web 规则页已经能运行某个会话的规则检查，并展示 AI readiness 审计；修复页也能展示正式修复库 catalog。缺口是用户在运行规则前看不到正式格式规则库本身，不清楚规则覆盖哪些 `node_id`、采用哪些执行器、哪些需要 AI/人工确认、哪些已有正式修复方案。本轮补只读格式规则 catalog。
+
+执行目标：
+
+1. 后端新增 `GET /api/rules/catalog`，返回正式格式规则库摘要和规则条目。
+2. 后端只调用 `PaperFormatterService.get_format_rule_catalog()`，不得在 FastAPI 路由中解析 `format-rule-definition.json`、复制 AI readiness 规则或计算修复覆盖。
+3. 前端 controller 启动时加载 catalog，并传给规则页。
+4. 规则页展示规则总数、分类、层级、执行器、AI 使用方式、readiness、修复覆盖数量和前若干规则条目。
+5. 保持上传、解析、结构确认、规则运行、AI readiness、修复、标记、生成、预览和下载 endpoint 兼容。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-format-rule-catalog-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+rg "rules/catalog|FormatRuleCatalog|格式规则库|check_method_counts|readiness_counts" ../backend/app src -n
+```
+
 ## 2026-05-05 AI Readiness 任务化计划
 
 当前 Web 后端的解析、结构确认、规则运行、修复、主动标记、生成和验收都已经进入统一 task lifecycle；剩余缺口是全局 `GET /api/rules/ai-readiness` 仍通过兼容 `save_task` 直接写 completed 记录。AI readiness 是判断哪些格式规则可确定性执行、哪些需要 AI 辅助、哪些必须人工确认的入口，也应该写入 `running -> completed/failed` 任务状态。
