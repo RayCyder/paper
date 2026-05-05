@@ -285,6 +285,12 @@ button:disabled,
   letter-spacing: 0;
 }
 
+.panel h3 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
 .panelHeader {
   display: flex;
   justify-content: space-between;
@@ -422,6 +428,61 @@ button.selectedAction {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.uploadControls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.historySection {
+  display: grid;
+  gap: 12px;
+}
+
+.historySection .panelHeader span {
+  color: #607286;
+  font-size: 13px;
+}
+
+.sessionHistory {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessionHistory button {
+  width: 100%;
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  justify-content: stretch;
+  text-align: left;
+}
+
+.sessionHistory strong,
+.sessionHistory span,
+.sessionHistory time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessionHistory span,
+.sessionHistory time {
+  color: #607286;
+  font-size: 13px;
+}
+
+.sessionHistory li.active button {
+  border-color: #1d4f7a;
+  box-shadow: 0 0 0 2px rgba(29, 79, 122, 0.12);
 }
 
 .error {

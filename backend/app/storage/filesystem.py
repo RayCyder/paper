@@ -42,6 +42,35 @@ def get_session(session_id: str) -> dict[str, Any]:
     return read_json(session_record_path(session_id))
 
 
+def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
+    parse = session.get("parse") or {}
+    summary = {
+        "session_id": session.get("session_id"),
+        "document_id": session.get("document_id"),
+        "status": session.get("status"),
+        "student": session.get("student"),
+        "created_at": session.get("created_at"),
+        "updated_at": session.get("updated_at"),
+        "ai_runtime": session.get("ai_runtime"),
+        "has_structure": bool(parse.get("content_map_path") and parse.get("chapter_map_path")),
+        "has_rule_report": bool(session.get("rules")),
+        "has_fix_queue": bool(session.get("fix_queue")),
+        "has_generation": bool(session.get("generation")),
+        "has_preview": bool(session.get("generation") or session.get("validation")),
+    }
+    return summary
+
+
+def list_document_sessions(document_id: str) -> list[dict[str, Any]]:
+    sessions: list[dict[str, Any]] = []
+    for path in sorted(SESSIONS_DIR.glob("*/session.json")):
+        session = read_json(path)
+        if session.get("document_id") == document_id:
+            sessions.append(summarize_session(session))
+    sessions.sort(key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""), reverse=True)
+    return sessions
+
+
 def save_session(session: dict[str, Any]) -> None:
     session["updated_at"] = now_iso()
     write_json(session_record_path(str(session["session_id"])), session)

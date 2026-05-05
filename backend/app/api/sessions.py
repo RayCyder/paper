@@ -14,9 +14,18 @@ from app.schemas.requests import GenerationRequest, StructureConfirmationRequest
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
 from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task
-from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session
+from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session, summarize_session
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
+
+
+@router.get("/{session_id}")
+def get_session_summary(session_id: str) -> dict[str, Any]:
+    session = get_session(session_id)
+    return {
+        "session": session,
+        "summary": summarize_session(session),
+    }
 
 
 @router.get("/{session_id}/tasks")

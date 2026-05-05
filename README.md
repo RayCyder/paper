@@ -31,11 +31,18 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 核心工作流固定为：
 
 ```text
-upload -> parse task -> structure review -> structure confirmation
+upload -> document history -> parse task -> structure review -> structure confirmation
        -> rule task -> issue_view report -> fix preview
        -> user approval -> apply derived artifact -> generate task
        -> validate task -> generated-format compare -> preview/download
 ```
+
+论文和解析流程的用户侧入口固定为：
+
+1. `document_id` 是论文入口，由上传文件内容哈希派生；同一文件重复上传进入同一个论文历史列表页。
+2. `session_id` 是某一次解析流程入口；同一个 `document_id` 下可以有多次解析、规则检查、修复和生成历史。
+3. 论文链接使用 `?document_id=...` 恢复论文和解析历史；解析流程链接使用 `?document_id=...&session_id=...` 恢复某一次流程。
+4. `task_id` 仍只表示后台任务，不作为用户侧论文入口。
 
 用户主动标记问题走候选治理流：
 
@@ -86,6 +93,8 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 20. 修复方案执行能力审计已接入，Web 可展示每条正式修复方案对应的确定性执行器、AI 建议队列、人工/资产阻断或不可执行状态。
 21. 规则页内部展示已拆入 `frontend/src/components/rules/`，规则库摘要、AI readiness 摘要和规则报告 drilldown 只消费 props，不调用 API 或解释规则定义。
 22. 会话级 AI 审计恢复接口已落地，刷新页面后可从 session artifact 恢复 AI evidence audit 与 AI lane audit。
+23. 论文级解析历史已接入：上传后停留在论文页，列出该 `document_id` 下全部解析流程，用户可选择历史流程或发起新的解析。
+24. 前端已支持论文链接和解析流程链接恢复；跨机器访问同一后端时，可通过 `document_id/session_id` URL 参数进入对应历史或流程。
 
 尚未落地：
 
@@ -95,6 +104,42 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+7. 分享链接的访问控制；当前本地阶段只依赖不可猜测 ID 和同一后端存储。
+
+## 2026-05-05 论文历史入口结果
+
+已完成：
+
+1. 后端新增 `GET /api/documents/{document_id}/sessions`，按更新时间返回同一论文的全部解析流程摘要。
+2. 后端新增 `GET /api/sessions/{session_id}`，用于分享链接按解析流程恢复 session 摘要和完整 session 状态。
+3. 前端上传后不再自动解析；上传只进入论文页并加载历史列表。
+4. 前端新增“发起解析”和历史流程选择，选择后恢复结构、规则、修复、AI 审计、标记、预览和任务历史。
+5. 前端 URL 参数支持 `document_id` 和 `session_id`，用于论文历史页和解析流程页分享。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-document-history-pycache python3 -m py_compile $(find app -name '*.py' -print)
+conda run -n base python - <<'PY'
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+print(client.get("/api/health").status_code)
+PY
+
+cd ../frontend
+npm run build
+```
+
+结果：后端 Python 编译通过；FastAPI TestClient 可加载 app；前端 TypeScript/Vite 生产构建通过。未运行真实浏览器分享链接 smoke。
+
+二次分析：
+
+1. `document_id` 保持内容哈希语义，适合把重复上传导向同一论文历史。
+2. `session_id` 保持流程语义，适合承载结构确认、规则检查、修复、生成和下载状态。
+3. 后续如需外部分享，应增加登录或 share token，否则知道 ID 的访问者可以读取同一后端上的论文内容。
 
 ## 2026-05-05 AI 审计恢复结果
 

@@ -13,6 +13,30 @@ export type SessionState = {
   structure_application?: StructureApplicationPayload;
 };
 
+export type SessionHistoryItem = {
+  session_id: string;
+  document_id?: string;
+  status?: string;
+  student?: string;
+  created_at?: string;
+  updated_at?: string;
+  has_structure?: boolean;
+  has_rule_report?: boolean;
+  has_fix_queue?: boolean;
+  has_generation?: boolean;
+  has_preview?: boolean;
+};
+
+export type DocumentSessionsPayload = {
+  document: DocumentRecord;
+  sessions: Array<SessionHistoryItem>;
+};
+
+export type SessionRestorePayload = {
+  session: SessionState;
+  summary?: SessionHistoryItem;
+};
+
 export type TaskRecord = {
   task_id: string;
   kind?: string;

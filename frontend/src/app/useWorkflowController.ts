@@ -33,6 +33,7 @@ import type {
   CandidatePromotionPlanPayload,
   CandidateReviewPackagePayload,
   DocumentRecord,
+  DocumentSessionsPayload,
   FixDefinitionCatalogPayload,
   FixExecutionAuditPayload,
   FixPreviewPayload,
@@ -41,6 +42,8 @@ import type {
   PreviewPayload,
   RepairRerunPayload,
   RuleReportPayload,
+  SessionHistoryItem,
+  SessionRestorePayload,
   SessionState,
   Stage,
   StructureApplicationPayload,
@@ -74,6 +77,11 @@ type WorkflowCache = {
   lastTaskId?: string;
 };
 
+type SharedWorkflowLocation = {
+  documentId: string;
+  sessionId: string;
+};
+
 function isStage(value: unknown): value is Stage {
   return stages.some((item) => item.id === value);
 }
@@ -102,6 +110,46 @@ function clearWorkflowCache() {
   window.localStorage.removeItem(WORKFLOW_CACHE_KEY);
 }
 
+function readSharedWorkflowLocation(): SharedWorkflowLocation {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    documentId: params.get("document_id") || "",
+    sessionId: params.get("session_id") || ""
+  };
+}
+
+function writeSharedWorkflowLocation(documentId?: string, sessionId?: string) {
+  const params = new URLSearchParams(window.location.search);
+  if (documentId) {
+    params.set("document_id", documentId);
+  } else {
+    params.delete("document_id");
+  }
+  if (sessionId) {
+    params.set("session_id", sessionId);
+  } else {
+    params.delete("session_id");
+  }
+  const query = params.toString();
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+  window.history.replaceState(null, "", nextUrl);
+}
+
+function workflowShareUrl(documentId?: string, sessionId?: string): string {
+  const url = new URL(window.location.href);
+  if (documentId) {
+    url.searchParams.set("document_id", documentId);
+  } else {
+    url.searchParams.delete("document_id");
+  }
+  if (sessionId) {
+    url.searchParams.set("session_id", sessionId);
+  } else {
+    url.searchParams.delete("session_id");
+  }
+  return url.toString();
+}
+
 function normalizeStructureConfirmation(
   value: StructurePayload["structure_confirmation"]
 ): StructureConfirmationPayload | null {
@@ -118,6 +166,7 @@ export function useWorkflowController() {
   const cachedWorkflow = useMemo(() => readWorkflowCache(), []);
   const [stage, setStage] = useState<Stage>(cachedWorkflow.stage ?? "upload");
   const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(cachedWorkflow.documentRecord ?? null);
+  const [documentSessions, setDocumentSessions] = useState<SessionHistoryItem[]>([]);
   const [session, setSession] = useState<SessionState | null>(cachedWorkflow.session ?? null);
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
@@ -153,11 +202,20 @@ export function useWorkflowController() {
   const [error, setError] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
   const validatedGenerationTaskId = useRef("");
+  const restoringWorkflow = useRef(true);
 
   const canUseSession = Boolean(session?.session_id);
   const downloadUrl = useMemo(
     () => (session ? `/api/sessions/${session.session_id}/download` : ""),
     [session]
+  );
+  const documentShareUrl = useMemo(
+    () => workflowShareUrl(documentRecord?.document_id),
+    [documentRecord?.document_id]
+  );
+  const sessionShareUrl = useMemo(
+    () => workflowShareUrl(documentRecord?.document_id || session?.document_id, session?.session_id),
+    [documentRecord?.document_id, session?.document_id, session?.session_id]
   );
 
   async function run<T>(action: () => Promise<T>): Promise<T | null> {
@@ -191,18 +249,23 @@ export function useWorkflowController() {
   }
 
   async function loadTaskHistory(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
-    if (!sessionId) return;
+    if (!sessionId) return [];
     if (options.silent) {
       try {
         const history = await apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks?limit=12`);
         setTaskHistory(history.tasks ?? []);
+        return history.tasks ?? [];
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
+        return [];
       }
-      return;
     }
     const history = await run(() => apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks?limit=12`));
-    if (history) setTaskHistory(history.tasks ?? []);
+    if (history) {
+      setTaskHistory(history.tasks ?? []);
+      return history.tasks ?? [];
+    }
+    return [];
   }
 
   async function rememberTask(taskId?: string, sessionId = session?.session_id): Promise<TaskRecord | null> {
@@ -270,11 +333,14 @@ export function useWorkflowController() {
   const isTaskPolling = isTaskActive(lastTask);
 
   useEffect(() => {
+    if (restoringWorkflow.current) return;
     if (!documentRecord && !session && !lastTaskId && stage === "upload") {
       clearWorkflowCache();
+      writeSharedWorkflowLocation();
       return;
     }
     writeWorkflowCache({ stage, documentRecord, session, lastTaskId });
+    writeSharedWorkflowLocation(documentRecord?.document_id || session?.document_id, session?.session_id);
   }, [stage, documentRecord, session, lastTaskId]);
 
   useEffect(() => {
@@ -288,22 +354,35 @@ export function useWorkflowController() {
   }, []);
 
   async function restoreCachedWorkflow() {
+    const shared = readSharedWorkflowLocation();
     const cached = readWorkflowCache();
-    if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
-    if (cached.session) setSession(cached.session);
-    if (cached.stage) setStage(cached.stage);
-    if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
+    const cachedMatchesUrl =
+      (!shared.documentId || cached.documentRecord?.document_id === shared.documentId) &&
+      (!shared.sessionId || cached.session?.session_id === shared.sessionId);
+    if (!shared.documentId && !shared.sessionId) {
+      if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
+      if (cached.session) setSession(cached.session);
+      if (cached.stage) setStage(cached.stage);
+      if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
+    } else if (cachedMatchesUrl) {
+      if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
+      if (cached.session) setSession(cached.session);
+      if (cached.stage) setStage(cached.stage);
+      if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
+    }
     try {
-      if (cached.documentRecord?.document_id) {
-        await restoreOptional(async () => {
-          const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${cached.documentRecord!.document_id}`);
-          setDocumentRecord(restoredDocument);
-        });
+      if (shared.sessionId) {
+        await restoreSession(shared.sessionId, { stage: "structure" });
+        return;
       }
-      if (cached.lastTaskId) {
+      const documentId = shared.documentId || cached.documentRecord?.document_id || "";
+      if (documentId) {
+        await restoreDocument(documentId);
+      }
+      if (!shared.documentId && !shared.sessionId && cached.lastTaskId) {
         await restoreOptional(() => loadTask(cached.lastTaskId, { silent: true }));
       }
-      if (cached.session?.session_id) {
+      if (!shared.documentId && !shared.sessionId && cached.session?.session_id) {
         await restoreOptional(() => loadStructure(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadTaskHistory(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadRuleReport(cached.session!.session_id, { silent: true }));
@@ -318,7 +397,61 @@ export function useWorkflowController() {
       setSession(null);
       setStage("upload");
       setError(err instanceof Error ? `缓存会话恢复失败：${err.message}` : "缓存会话恢复失败");
+    } finally {
+      restoringWorkflow.current = false;
     }
+  }
+
+  async function restoreDocument(documentId: string) {
+    const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${documentId}`);
+    setDocumentRecord(restoredDocument);
+    await loadDocumentSessions(documentId, { silent: true });
+  }
+
+  function clearSessionArtifacts() {
+    setStructure(null);
+    setStructureDecisions({});
+    setStructureConfirmation(null);
+    setStructureApplication(null);
+    setStructureRevisionMarks(null);
+    setRuleReport(null);
+    setFixQueue(null);
+    setFixPreview(null);
+    setAiEvidenceAudit(null);
+    setAiLaneAudit(null);
+    setSelectedPreviewIds([]);
+    setRepairRerun(null);
+    setUserMarks(null);
+    setGenerated(null);
+    setPreview(null);
+    setLastTaskId("");
+    setLastTask(null);
+    setTaskHistory([]);
+    validatedGenerationTaskId.current = "";
+  }
+
+  async function restoreSession(sessionId: string, options: { stage?: Stage } = {}) {
+    const restored = await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`);
+    const restoredSession = restored.session;
+    const documentId = restoredSession.document_id;
+    clearSessionArtifacts();
+    setSession(restoredSession);
+    if (documentId) {
+      await restoreDocument(documentId);
+    }
+    const history = await loadTaskHistory(sessionId, { silent: true });
+    const latestTaskId = history?.[0]?.task_id || "";
+    if (latestTaskId) {
+      setLastTaskId(latestTaskId);
+      await loadTask(latestTaskId, { silent: true });
+    }
+    await restoreOptional(() => loadStructure(sessionId, { silent: true }));
+    await restoreOptional(() => loadRuleReport(sessionId, { silent: true }));
+    await restoreOptional(() => loadFixQueue(sessionId, { silent: true }));
+    await restoreOptional(() => loadAiAudits(sessionId, { silent: true }));
+    await restoreOptional(() => loadUserMarks(sessionId, { silent: true }));
+    await restoreOptional(() => loadPreview(sessionId, { silent: true }));
+    setStage(options.stage ?? stage);
   }
 
   async function restoreOptional(action: () => Promise<unknown>) {
@@ -371,24 +504,60 @@ export function useWorkflowController() {
     if (audit) setFixExecutionAudit(audit);
   }
 
+  async function loadDocumentSessions(documentId = documentRecord?.document_id, options: { silent?: boolean } = {}) {
+    if (!documentId) return [];
+    if (options.silent) {
+      try {
+        const payload = await apiGet<DocumentSessionsPayload>(`/api/documents/${documentId}/sessions`);
+        setDocumentRecord(payload.document);
+        setDocumentSessions(payload.sessions ?? []);
+        return payload.sessions ?? [];
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        return [];
+      }
+    }
+    const payload = await run(() => apiGet<DocumentSessionsPayload>(`/api/documents/${documentId}/sessions`));
+    if (payload) {
+      setDocumentRecord(payload.document);
+      setDocumentSessions(payload.sessions ?? []);
+      return payload.sessions ?? [];
+    }
+    return [];
+  }
+
   async function upload(file: File) {
     const body = new FormData();
     body.append("file", file);
     const uploaded = await run(() => apiPost<DocumentRecord>("/api/documents", body));
     if (uploaded) {
       setDocumentRecord(uploaded);
-      const parsed = await run(() =>
-        apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${uploaded.document_id}/parse`)
-      );
-      if (parsed?.session_id) {
-        setSession({ session_id: parsed.session_id, document_id: uploaded.document_id });
-        setStage("structure");
-        const task = await rememberTask(parsed.task_id, parsed.session_id);
-        if (!isTaskActive(task) && task?.status === "completed") {
-          await loadStructure(parsed.session_id);
-        }
+      clearSessionArtifacts();
+      await loadDocumentSessions(uploaded.document_id);
+      setStage("upload");
+    }
+  }
+
+  async function startParse() {
+    if (!documentRecord?.document_id) return;
+    clearSessionArtifacts();
+    const parsed = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${documentRecord.document_id}/parse`)
+    );
+    if (parsed?.session_id) {
+      setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
+      setStage("structure");
+      const task = await rememberTask(parsed.task_id, parsed.session_id);
+      await loadDocumentSessions(documentRecord.document_id, { silent: true });
+      if (!isTaskActive(task) && task?.status === "completed") {
+        await loadStructure(parsed.session_id);
       }
     }
+  }
+
+  async function selectSession(sessionId: string) {
+    if (!sessionId) return;
+    await run(() => restoreSession(sessionId, { stage: "structure" }));
   }
 
   async function loadStructure(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
@@ -879,6 +1048,8 @@ export function useWorkflowController() {
     confirmStructure,
     createUserMark,
     documentRecord,
+    documentSessions,
+    documentShareUrl,
     downloadUrl,
     draftRuleUserMark,
     error,
@@ -898,6 +1069,7 @@ export function useWorkflowController() {
     taskHistory,
     isTaskPolling,
     loadStructure,
+    loadDocumentSessions,
     loadFormatRuleCatalog,
     loadFixDefinitionCatalog,
     loadFixExecutionAudit,
@@ -917,7 +1089,9 @@ export function useWorkflowController() {
     ruleReport,
     runRules,
     selectedPreviewIds,
+    selectSession,
     session,
+    sessionShareUrl,
     setStage,
     stage,
     structure,
@@ -929,6 +1103,7 @@ export function useWorkflowController() {
     updateStructureDecision,
     acceptAllStructureReviewItems,
     upload,
+    startParse,
     userMarkDraft,
     userMarks
   };

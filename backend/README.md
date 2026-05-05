@@ -77,10 +77,12 @@ FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发
 
 后端 endpoint 的标准形状：
 
-1. 长任务 endpoint 返回 `{session_id, task_id, result}`，其中 `result` 是接受态或任务摘要。
-2. 只读 endpoint 返回 artifact 摘要和可展示 JSON，不返回服务器任意本地路径。
-3. 高风险写 endpoint 必须使用 Pydantic schema，不能接收裸 `dict` 后直接写 session。
-4. AI endpoint 只保存 evidence、provider、输出、风险和用户确认，不把 AI 输出直接应用到正式结果。
+1. `document_id` 是论文级入口；同一文件重复上传返回同一 `document_id`，并通过 `GET /api/documents/{document_id}/sessions` 列出历史解析流程。
+2. `session_id` 是解析流程级入口；通过 `GET /api/sessions/{session_id}` 可恢复某一次流程摘要和状态。
+3. 长任务 endpoint 返回 `{session_id, task_id, result}`，其中 `result` 是接受态或任务摘要。
+4. 只读 endpoint 返回 artifact 摘要和可展示 JSON，不返回服务器任意本地路径。
+5. 高风险写 endpoint 必须使用 Pydantic schema，不能接收裸 `dict` 后直接写 session。
+6. AI endpoint 只保存 evidence、provider、输出、风险和用户确认，不把 AI 输出直接应用到正式结果。
 
 后端下一步拆分目标：
 
@@ -201,7 +203,10 @@ scripts/setup_backend.sh
 
 ```text
 POST /api/documents
+GET  /api/documents/{document_id}
+GET  /api/documents/{document_id}/sessions
 POST /api/documents/{document_id}/parse
+GET  /api/sessions/{session_id}
 GET  /api/sessions/{session_id}/structure
 POST /api/sessions/{session_id}/structure-confirmations
 POST /api/sessions/{session_id}/rules/run

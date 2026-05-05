@@ -14,6 +14,7 @@ from app.services.tasks import submit_tracked_task
 from app.storage.filesystem import (
     document_record_path,
     hash_file,
+    list_document_sessions,
     now_iso,
     read_json,
     session_record_path,
@@ -61,6 +62,15 @@ def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
 @router.get("/{document_id}")
 def get_document(document_id: str) -> dict[str, Any]:
     return read_json(document_record_path(document_id))
+
+
+@router.get("/{document_id}/sessions")
+def get_document_sessions(document_id: str) -> dict[str, Any]:
+    document = read_json(document_record_path(document_id))
+    return {
+        "document": document,
+        "sessions": list_document_sessions(document_id),
+    }
 
 
 @router.post("/{document_id}/parse")

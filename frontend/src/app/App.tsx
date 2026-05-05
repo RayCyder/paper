@@ -53,8 +53,14 @@ export default function App() {
         {workflow.stage === "upload" && (
           <UploadPage
             onUpload={workflow.upload}
+            onStartParse={workflow.startParse}
+            onSelectSession={workflow.selectSession}
             busy={workflow.busy}
             documentRecord={workflow.documentRecord}
+            sessions={workflow.documentSessions}
+            documentShareUrl={workflow.documentShareUrl}
+            sessionShareUrl={workflow.sessionShareUrl}
+            activeSessionId={workflow.session?.session_id}
           />
         )}
         {workflow.stage === "structure" && (
