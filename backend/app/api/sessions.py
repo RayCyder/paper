@@ -14,6 +14,7 @@ from app.api.session_utils import (
 from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.formatter import GenerationOptions, formatter_service
+from app.services.preview import build_session_preview
 from app.services.tasks import save_task
 from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session
 
@@ -160,6 +161,12 @@ def validate_document(session_id: str) -> dict[str, Any]:
     save_session(session)
     task = save_task("validate_document", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
+@router.get("/{session_id}/preview")
+def preview_document(session_id: str) -> dict[str, Any]:
+    session = get_session(session_id)
+    return {"session_id": session_id, "result": build_session_preview(session)}
 
 
 @router.get("/{session_id}/download")

@@ -211,6 +211,43 @@ button.selectedAction {
   word-break: break-word;
 }
 
+.previewShell {
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.previewHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid #d8e0e8;
+  padding: 10px 12px;
+  color: #314a63;
+}
+
+.previewHeader span {
+  color: #607286;
+  font-size: 13px;
+}
+
+.previewFrame {
+  display: block;
+  width: 100%;
+  height: 68vh;
+  border: 0;
+  background: #ffffff;
+}
+
+.emptyPreview {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  color: #607286;
+}
+
 .meta {
   display: grid;
   grid-template-columns: 90px minmax(0, 1fr);

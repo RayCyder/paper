@@ -56,6 +56,21 @@ export type RepairRerunPayload = {
   comparison?: Record<string, unknown>;
 };
 
+export type PreviewPayload = {
+  status?: string;
+  summary?: {
+    student?: string;
+    item_count?: number;
+    preview_item_count?: number;
+    generated?: boolean;
+    generated_docx?: string;
+    generation_status?: string;
+    validation_status?: string;
+    download_ready?: boolean;
+  };
+  html?: string;
+};
+
 export type AiEvidenceAuditPayload = {
   summary?: {
     overall_status?: string;

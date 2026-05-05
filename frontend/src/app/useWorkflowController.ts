@@ -33,6 +33,7 @@ import type {
   DocumentRecord,
   FixPreviewPayload,
   FixQueuePayload,
+  PreviewPayload,
   RepairRerunPayload,
   RuleReportPayload,
   SessionState,
@@ -83,6 +84,7 @@ export function useWorkflowController() {
   const [candidateMergeAcceptance, setCandidateMergeAcceptance] = useState<CandidateMergeAcceptancePayload | null>(null);
   const [userMarkDraft, setUserMarkDraft] = useState<UserMarkDraft | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
+  const [preview, setPreview] = useState<PreviewPayload | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -291,6 +293,7 @@ export function useWorkflowController() {
     if (result) {
       setRepairRerun(result.result);
       setGenerated(result.result);
+      await loadPreview();
       setStage("fixes");
     }
   }
@@ -305,8 +308,17 @@ export function useWorkflowController() {
     if (result) {
       setGenerated(result.result);
       await run(() => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`));
+      await loadPreview();
       setStage("generate");
     }
+  }
+
+  async function loadPreview() {
+    if (!session) return;
+    const loaded = await run(() =>
+      apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${session.session_id}/preview`)
+    );
+    if (loaded) setPreview(loaded.result);
   }
 
   async function createUserMark(payload: UserMarkCreateRequest) {
@@ -466,8 +478,10 @@ export function useWorkflowController() {
     loadStructure,
     loadUserMarks,
     planUserMarkPromotion,
+    preview,
     previewAiFixes,
     previewFixes,
+    loadPreview,
     previewUserMarkPatches,
     proposeFixes,
     repairRerun,

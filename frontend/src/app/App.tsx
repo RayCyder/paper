@@ -127,8 +127,11 @@ export default function App() {
         {workflow.stage === "generate" && (
           <GeneratePage
             generated={workflow.generated}
+            preview={workflow.preview}
             downloadUrl={workflow.downloadUrl}
             canDownload={Boolean(workflow.generated)}
+            onPreview={workflow.loadPreview}
+            canPreview={workflow.canUseSession}
           />
         )}
       </section>
