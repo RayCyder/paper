@@ -214,6 +214,35 @@ rg "rules/catalog|FormatRuleCatalog|格式规则库|check_method_counts|readines
 4. Web 框架分离：FastAPI/React 只展示 `paper-formater` service 产物，没有复制规则分类、AI readiness 或修复覆盖算法。
 5. 用户标记与 AI 能力：未覆盖规则可作为用户标记转规则/修复候选的治理入口，但正式写库仍需要人工审核、样本回放、patch preview、合并包和验收门。
 
+## 2026-05-05 修复方案执行能力审计计划
+
+当前 Web 能展示正式修复库 catalog，也能在会话内生成 DSL/AI preview 并走人工审批。缺口是用户在进入具体论文修复前，无法判断正式修复库中每条方案是否有对应执行后端，哪些只是 AI 建议或人工阻断。本轮接入 `paper-formater` 的只读修复执行能力审计。
+
+执行目标：
+
+1. 后端新增 `GET /api/fix-definition/execution-audit`，返回正式修复 DSL 的执行车道、支持状态和阻断原因。
+2. 后端只调用 `PaperFormatterService.audit_fix_execution()`，不得在 FastAPI 中解析 Markdown、复制 DSL schema 或硬编码 strategy 支持矩阵。
+3. 前端 controller 启动时加载 execution audit，并提供手动刷新 action。
+4. 修复页在正式修复库摘要旁展示执行车道分布、不可执行数量和前若干规则的执行能力。
+5. 保持上传、解析、规则检查、修复 preview、AI preview、应用复跑、预览和下载 endpoint 兼容。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-execution-audit-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+rg "fix-definition/execution-audit|FixExecutionAudit|执行能力|execution_lane_counts|unsupported_count" ../backend/app src -n
+```
+
 ## 2026-05-05 AI Readiness 任务化计划
 
 当前 Web 后端的解析、结构确认、规则运行、修复、主动标记、生成和验收都已经进入统一 task lifecycle；剩余缺口是全局 `GET /api/rules/ai-readiness` 仍通过兼容 `save_task` 直接写 completed 记录。AI readiness 是判断哪些格式规则可确定性执行、哪些需要 AI 辅助、哪些必须人工确认的入口，也应该写入 `running -> completed/failed` 任务状态。
