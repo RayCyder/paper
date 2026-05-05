@@ -21,6 +21,7 @@ import {
 } from "../api/client";
 import { buildStructureDecision } from "../lib/structure";
 import type {
+  AiAuditRestorePayload,
   AiEvidenceAuditPayload,
   AiLaneAuditPayload,
   AiRuleReadinessPayload,
@@ -307,6 +308,7 @@ export function useWorkflowController() {
         await restoreOptional(() => loadTaskHistory(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadRuleReport(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadFixQueue(cached.session!.session_id, { silent: true }));
+        await restoreOptional(() => loadAiAudits(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadUserMarks(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadPreview(cached.session!.session_id, { silent: true }));
       }
@@ -595,6 +597,25 @@ export function useWorkflowController() {
       await rememberTask(audit.task_id);
       setAiEvidenceAudit(audit.result);
       setStage("ai");
+    }
+  }
+
+  async function loadAiAudits(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+    if (!sessionId) return;
+    if (options.silent) {
+      try {
+        const audits = await apiGet<AiAuditRestorePayload>(`/api/sessions/${sessionId}/ai-audits`);
+        setAiEvidenceAudit(audits.ai_evidence_audit ?? null);
+        setAiLaneAudit(audits.ai_lane_audit ?? null);
+      } catch {
+        // AI audits are optional until the user runs the audit actions.
+      }
+      return;
+    }
+    const audits = await run(() => apiGet<AiAuditRestorePayload>(`/api/sessions/${sessionId}/ai-audits`));
+    if (audits) {
+      setAiEvidenceAudit(audits.ai_evidence_audit ?? null);
+      setAiLaneAudit(audits.ai_lane_audit ?? null);
     }
   }
 

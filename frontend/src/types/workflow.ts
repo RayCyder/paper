@@ -310,6 +310,11 @@ export type AiLaneAuditPayload = {
   report?: Record<string, unknown>;
 };
 
+export type AiAuditRestorePayload = {
+  ai_evidence_audit?: AiEvidenceAuditPayload | null;
+  ai_lane_audit?: AiLaneAuditPayload | null;
+};
+
 export type UserMarkCandidatesPayload = {
   candidates: {
     summary?: Record<string, unknown>;

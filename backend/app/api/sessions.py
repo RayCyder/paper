@@ -39,6 +39,33 @@ def get_session_tasks(
     }
 
 
+def _read_optional_audit(meta: dict[str, Any], *, include_lanes: bool = False) -> dict[str, Any] | None:
+    audit_path = meta.get("audit_path")
+    if not audit_path:
+        return None
+    report = read_json(Path(audit_path))
+    payload: dict[str, Any] = {
+        "status": report.get("overall_status"),
+        "audit_path": audit_path,
+        "audit_markdown_path": meta.get("audit_markdown_path"),
+        "summary": meta.get("summary") or {},
+        "report": report,
+    }
+    if include_lanes:
+        payload["lanes"] = report.get("lanes") or []
+    return payload
+
+
+@router.get("/{session_id}/ai-audits")
+def get_session_ai_audits(session_id: str) -> dict[str, Any]:
+    session = get_session(session_id)
+    return {
+        "session": session,
+        "ai_evidence_audit": _read_optional_audit(session.get("ai_evidence_audit") or {}),
+        "ai_lane_audit": _read_optional_audit(session.get("ai_lane_audit") or {}, include_lanes=True),
+    }
+
+
 @router.get("/{session_id}/structure")
 def get_structure(session_id: str) -> dict[str, Any]:
     session = get_session(session_id)
