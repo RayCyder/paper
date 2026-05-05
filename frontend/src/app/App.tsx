@@ -78,6 +78,7 @@ export default function App() {
           <RulesPage
             catalog={workflow.formatRuleCatalog}
             report={workflow.ruleReport}
+            structure={workflow.structure}
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             onRun={workflow.runRules}

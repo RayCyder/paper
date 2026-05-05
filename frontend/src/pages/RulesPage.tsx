@@ -1,17 +1,28 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { JsonPreview, Metric } from "../components/common";
-import { blockedCount, buildRuleMarkDraft, extractRuleRows } from "../lib/rules";
+import {
+  blockedCount,
+  buildRuleMarkDraft,
+  extractRuleIssues,
+  groupRuleIssuesBySeverity,
+  type RuleIssue
+} from "../lib/rules";
+import { buildPaperStructureTree, fullStructureText } from "../lib/structure";
 import type {
   AiEvidenceAuditPayload,
   AiRuleReadinessPayload,
   FormatRuleCatalogPayload,
+  PaperContentItem,
+  PaperStructureNode,
   RuleReportPayload,
+  StructurePayload,
   UserMarkDraft
 } from "../types/workflow";
 
 export function RulesPage({
   catalog,
   report,
+  structure,
   aiRuleReadiness,
   aiEvidenceAudit,
   onRun,
@@ -23,6 +34,7 @@ export function RulesPage({
 }: {
   catalog: FormatRuleCatalogPayload | null;
   report: RuleReportPayload | null;
+  structure: StructurePayload | null;
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
   onRun: () => void;
@@ -32,19 +44,34 @@ export function RulesPage({
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
 }) {
-  const [selectedRuleId, setSelectedRuleId] = useState("");
+  const [selectedIssueId, setSelectedIssueId] = useState("");
+  const blockRefs = useRef<Record<string, HTMLElement | null>>({});
   const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
   const readinessSummary = aiRuleReadiness?.summary ?? {};
   const catalogSummary = catalog?.summary ?? {};
-  const ruleRows = useMemo(() => extractRuleRows(report), [report]);
+  const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
+  const issueGroups = useMemo(() => groupRuleIssuesBySeverity(ruleIssues), [ruleIssues]);
+  const structureBlocks = useMemo(() => flattenStructureBlocks(buildPaperStructureTree(structure)), [structure]);
   const readinessByRuleId = useMemo(() => {
     return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));
   }, [aiRuleReadiness]);
+  const selectedIssue = selectedIssueId
+    ? ruleIssues.find((item) => item.issue_id === selectedIssueId) ?? null
+    : ruleIssues[0] ?? null;
+  const selectedRuleId = String(selectedIssue?.rule_id ?? "");
   const selectedRule = selectedRuleId ? readinessByRuleId.get(selectedRuleId) ?? null : null;
-  const selectedRuleRow = selectedRuleId
-    ? ruleRows.find((item) => String(item.rule_id ?? "") === selectedRuleId) ?? null
-    : null;
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
+  const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
+
+  function selectIssue(issue: RuleIssue) {
+    setSelectedIssueId(issue.issue_id);
+    const firstBlock = issue.block_indexes[0];
+    if (firstBlock !== undefined) {
+      window.setTimeout(() => {
+        blockRefs.current[String(firstBlock)]?.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 0);
+    }
+  }
 
   return (
     <div className="panel">
@@ -114,82 +141,124 @@ export function RulesPage({
           />
         </div>
       )}
-      {ruleRows.length > 0 && (
-        <div className="split ruleDrilldown">
-          <section className="summaryCard">
-            <h3>失败与阻断规则</h3>
-            <div className="table compactTable">
-              {ruleRows.slice(0, 30).map((item) => {
-                const ruleId = String(item.rule_id ?? "");
-                const readiness = readinessByRuleId.get(ruleId);
-                return (
-                  <button
-                    className={selectedRuleId === ruleId ? "ruleButton active" : "ruleButton"}
-                    key={`${String(item.student ?? "")}-${ruleId}-${String(item.status ?? "")}`}
-                    type="button"
-                    onClick={() => setSelectedRuleId(ruleId)}
-                  >
-                    <span>{String(item.status ?? "")}</span>
-                    <strong>{ruleId}</strong>
-                    <span>{String(readiness?.readiness ?? "未审计")}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-          <section className="summaryCard">
+      {ruleIssues.length > 0 && (
+        <div className="ruleReportLayout">
+          <section className="paperMarkdownPane">
             <div className="sectionHeader">
-              <h3>规则详情</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!selectedRuleId) return;
-                  onDraftMark(buildRuleMarkDraft(selectedRuleRow, selectedRule, evidenceSummary));
-                }}
-                disabled={!selectedRuleId}
-              >
-                转为标记
-              </button>
+              <h3>论文内容</h3>
+              <span>{highlightedBlocks.size > 0 ? `高亮 ${highlightedBlocks.size} 处` : "选择右侧问题定位"}</span>
             </div>
-            <JsonPreview
-              value={
-                selectedRule
-                  ? {
-                      rule_id: selectedRule.rule_id,
-                      node_id: selectedRule.node_id,
-                      category: selectedRule.category,
-                      level: selectedRule.level,
-                      check_method_type: selectedRule.check_method_type,
-                      execution_policy: {
-                        engine: selectedRule.engine,
-                        ai_usage: selectedRule.ai_usage,
-                        fallback: selectedRule.fallback,
-                        requires_human_approval: selectedRule.requires_human_approval,
-                        auto_apply_fix: selectedRule.auto_apply_fix
-                      },
-                      ai_readiness: {
-                        readiness: selectedRule.readiness,
-                        issues: selectedRule.issues,
-                        warnings: selectedRule.warnings,
-                        ai_contract: selectedRule.ai_contract
-                      },
-                      fix_policy: selectedRule.fix_policy,
-                      evidence_packet_audit: aiEvidenceAudit
-                        ? {
-                            overall_status: evidenceSummary.overall_status,
-                            readiness_counts: evidenceSummary.readiness_counts,
-                            issue_counts: evidenceSummary.issue_counts,
-                            target_locator_counts: evidenceSummary.target_locator_counts
-                          }
-                        : "未运行 AI 证据审计"
-                    }
-                  : { hint: "选择左侧失败或阻断规则查看详情" }
-              }
-            />
+            <article className="rulePaperView">
+              {structureBlocks.length > 0 ? (
+                structureBlocks.map((block) => (
+                  <div
+                    className={highlightedBlocks.has(Number(block.block_index)) ? "rulePaperBlock activeIssueBlock" : "rulePaperBlock"}
+                    key={`${block.path}:${String(block.block_index ?? "")}`}
+                    ref={(element) => {
+                      if (block.block_index !== undefined) blockRefs.current[String(block.block_index)] = element;
+                    }}
+                  >
+                    <span className="paperBlockMeta">
+                      #{block.block_index ?? "-"} · {block.role || block.kind || "text"}
+                    </span>
+                    <p>{block.text}</p>
+                  </div>
+                ))
+              ) : (
+                <RuleExcerptFallback issue={selectedIssue} />
+              )}
+            </article>
+          </section>
+          <section className="ruleIssuePane">
+            <div className="sectionHeader">
+              <h3>格式检查报告</h3>
+              <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
+            </div>
+            {issueGroups.map((group) => (
+              <div className="issueGroup" key={group.severity}>
+                <div className="issueGroupHeader">
+                  <strong>{group.severity}</strong>
+                  <span>{group.items.length} 项</span>
+                </div>
+                {group.items.slice(0, 40).map((issue) => (
+                  <button
+                    className={selectedIssue?.issue_id === issue.issue_id ? "ruleIssueCard active" : "ruleIssueCard"}
+                    key={issue.issue_id}
+                    type="button"
+                    onClick={() => selectIssue(issue)}
+                  >
+                    <span className="issueMeta">{String(issue.status ?? "")} · {String(issue.level ?? "")}</span>
+                    <strong>{String(issue.rule_id ?? "")}</strong>
+                    <span>{issue.location}</span>
+                    <span className="issueExcerpt">{issue.original_excerpt}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+            <div className="selectedIssueDetail">
+              <div className="sectionHeader">
+                <h3>处理建议</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!selectedIssue) return;
+                    onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
+                  }}
+                  disabled={!selectedIssue}
+                >
+                  转为标记
+                </button>
+              </div>
+              {selectedIssue ? (
+                <div className="issueDetailGrid">
+                  <span>位置</span>
+                  <strong>{selectedIssue.location}</strong>
+                  <span>原因</span>
+                  <p>{selectedIssue.reason}</p>
+                  <span>建议动作</span>
+                  <p>{selectedIssue.suggested_action}</p>
+                  <span>AI/修复</span>
+                  <p>{selectedRule ? `${selectedRule.readiness ?? "未审计"} · ${selectedRule.ai_usage ?? "none"}` : "未运行 AI 规则审计"}</p>
+                </div>
+              ) : (
+                <div className="emptyState">运行规则后显示可读检查报告。</div>
+              )}
+            </div>
           </section>
         </div>
       )}
-      <JsonPreview value={report?.batch ?? {}} />
+      <details className="rawStructure">
+        <summary>规则运行摘要 JSON</summary>
+        <JsonPreview value={report?.batch ?? {}} />
+      </details>
     </div>
   );
+}
+
+function RuleExcerptFallback({ issue }: { issue: RuleIssue | null }) {
+  return (
+    <div className="rulePaperBlock activeIssueBlock">
+      <span className="paperBlockMeta">规则报告片段</span>
+      <p>{issue?.original_excerpt ?? "暂无可定位的论文片段。先运行结构解析和规则检查。"}</p>
+    </div>
+  );
+}
+
+function flattenStructureBlocks(nodes: PaperStructureNode[]) {
+  const blocks: Array<PaperContentItem & { text: string }> = [];
+  const walk = (node: PaperStructureNode) => {
+    for (const item of node.items) {
+      const text = item.text || item.paragraphTexts.join("\n") || fullStructureText(item.raw);
+      if (text.trim()) blocks.push({ ...item, text: text.trim() });
+    }
+    node.children.forEach(walk);
+  };
+  nodes.forEach(walk);
+  const seen = new Set<string>();
+  return blocks.filter((block) => {
+    const key = String(block.block_index ?? block.path);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

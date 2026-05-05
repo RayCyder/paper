@@ -302,9 +302,16 @@ rg "TaskHistoryPayload|taskHistory|/tasks|TaskStatusPanel|taskTimeline" frontend
 
 规则页拆分结果：
 
-1. `src/pages/RulesPage.tsx` 已落地，页面本地状态只保留当前选中的规则 ID。
+1. `src/pages/RulesPage.tsx` 已落地，页面本地状态只保留当前选中的问题项 ID。
 2. `src/lib/rules.ts` 已落地，`App.tsx` 不再内联 `RulesPanel`、`extractRuleRows`、`buildRuleMarkDraft` 或 `blockedCount`。
 3. `src/app/App.tsx` 继续保留 `runRules`、`auditAiRuleReadiness` 和 `proposeFixes`，不改变 workflow action 位置。
+4. `npm run build` 通过；未运行浏览器端真实后端联调。
+
+规则报告可读化结果：
+
+1. `src/lib/rules.ts` 将 `paper-formater` 的失败/阻断 rule result 归一为普通用户可读的问题项，包含严重程度、位置、原文片段、原因和建议动作。
+2. `src/pages/RulesPage.tsx` 采用结构确认页风格：左侧展示论文内容并高亮当前问题块，右侧按严重程度分组展示问题列表。
+3. 每个问题仍可直接“转为标记”，整页仍可触发“生成修复队列”；前端只做展示归一化，不改规则判定结果。
 4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
 修复页拆分结果：
@@ -336,7 +343,7 @@ rg "TaskHistoryPayload|taskHistory|/tasks|TaskStatusPanel|taskTimeline" frontend
 
 1. 上传页：上传 Word 论文，展示文件校验和解析任务状态。
 2. 结构确认页：展示论文结构树、文档块列表、低置信度对象和局部证据。
-3. 规则报告页：展示通过、失败、阻断和不适用规则，支持按章节、结构节点、规则类别筛选，并能触发 AI 规则判定就绪审计。
+3. 规则报告页：左侧展示论文内容并高亮问题块，右侧按严重程度展示问题位置、原文片段、原因、建议动作，并能触发 AI 规则判定就绪审计。
 
 第二阶段：
 
