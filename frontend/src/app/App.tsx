@@ -57,9 +57,9 @@ export default function App() {
             ))}
           </div>
         </div>
-        <div className="stageGroup supportStageGroup">
-          <span>辅助工作区</span>
-          <div className="stageButtons">
+        <details className="stageGroup supportStageGroup">
+          <summary>辅助工作区</summary>
+          <div className="stageButtons supportStageButtons">
             {supportStages.map((item) => (
               <button
                 key={item.id}
@@ -71,7 +71,7 @@ export default function App() {
               </button>
             ))}
           </div>
-        </div>
+        </details>
       </nav>
 
       <section className="stageGuide" aria-label="当前阶段说明">

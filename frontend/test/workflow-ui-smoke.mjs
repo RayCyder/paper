@@ -24,6 +24,16 @@ const checks = [
       assertIncludes(fixesStage, 'group: "support"');
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.workflow, 'label: "生成下载"');
+      assertIncludes(files.workflow, 'order: 4');
+    }
+  },
+  {
+    name: "support workspaces are folded behind main workflow",
+    run: () => {
+      assertIncludes(files.app, '<details className="stageGroup supportStageGroup">');
+      assertIncludes(files.app, "<summary>辅助工作区</summary>");
+      assertIncludes(files.app, "supportStageButtons");
+      assertIncludes(files.taskStatusPanel, "workflowSteps");
     }
   },
   {
@@ -102,6 +112,8 @@ const checks = [
   {
     name: "README documents the current workflow",
     run: () => {
+      assertIncludes(files.readme, "辅助入口折叠");
+      assertIncludes(files.readme, "辅助工作区改为折叠入口");
       assertIncludes(files.readme, "规则检查合并修复结果");
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成修复预览");
       assertIncludes(files.readme, "逐项采用修复");

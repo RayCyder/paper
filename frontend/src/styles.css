@@ -363,8 +363,9 @@ button:disabled,
 
 .workflowNav {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, auto);
+  grid-template-columns: minmax(0, 1fr) minmax(170px, auto);
   gap: 16px;
+  align-items: start;
   padding: 12px 28px;
   background: #f9fbfc;
   border-bottom: 1px solid #d8e0e8;
@@ -379,6 +380,27 @@ button:disabled,
 .stageGroup > span {
   color: #607286;
   font-size: 12px;
+}
+
+.supportStageGroup {
+  justify-self: end;
+  position: relative;
+  width: min(100%, 360px);
+}
+
+.supportStageGroup summary {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: #314a63;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.supportStageGroup summary::marker {
+  color: #607286;
 }
 
 .stageButtons {
@@ -416,11 +438,12 @@ button:disabled,
   color: #1d4f7a;
 }
 
-.supportStageGroup .stageButtons {
+.supportStageButtons {
   justify-content: flex-end;
+  padding-top: 7px;
 }
 
-.supportStageGroup button {
+.supportStageButtons button {
   background: #f4f7f9;
 }
 
@@ -1763,7 +1786,13 @@ button.selectedAction {
     grid-template-columns: 1fr;
   }
 
-  .supportStageGroup .stageButtons {
+  .supportStageGroup {
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .supportStageGroup summary,
+  .supportStageButtons {
     justify-content: flex-start;
   }
 

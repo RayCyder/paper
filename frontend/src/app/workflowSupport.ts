@@ -43,7 +43,7 @@ export const stages: Array<StageDefinition> = [
     id: "fixes",
     label: "修复审批",
     group: "support",
-    order: 2,
+    order: 3,
     description: "保留为修复诊断入口，主修复流程已并入规则检查。",
     goal: "排查修复 preview、AI 证据和执行车道，不作为主流程步骤。",
     nextAction: "普通修复确认回到规则检查页完成。"
@@ -52,7 +52,7 @@ export const stages: Array<StageDefinition> = [
     id: "generate",
     label: "生成下载",
     group: "main",
-    order: 5,
+    order: 4,
     description: "查看生成稿、验收摘要、在线预览和下载入口。",
     goal: "确认生成稿可下载，并结合复跑结果判断是否可交付。",
     nextAction: "刷新预览，确认无阻断后下载。"
@@ -70,7 +70,7 @@ export const stages: Array<StageDefinition> = [
     id: "ruleCatalog",
     label: "规则库",
     group: "support",
-    order: 3,
+    order: 2,
     description: "只读查看格式规则库摘要、分类和执行策略。",
     goal: "辅助排查规则定义，不打断论文检查主流程。",
     nextAction: "查看完规则定义后返回规则检查页处理论文问题。"
