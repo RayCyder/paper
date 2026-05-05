@@ -131,6 +131,7 @@ frontend/
     main.tsx
     pages/
       FixesPage.tsx
+      GeneratePage.tsx
       MarksPage.tsx
       RulesPage.tsx
       StructurePage.tsx
@@ -166,7 +167,8 @@ frontend/
 9. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
 10. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
 11. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
-12. 本轮拆分后 `src/app/App.tsx` 为 `565` 行；后续重点是继续拆 `GeneratePage`，再考虑 workflow action/state 下沉。
+12. `src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
+13. 本轮拆分后 `src/app/App.tsx` 为 `543` 行；后续重点是考虑 workflow action/state 下沉。
 
 生成页拆分计划：
 
@@ -174,6 +176,13 @@ frontend/
 2. `src/app/App.tsx` 继续保留 `generate` workflow action、`generated` 状态和 `downloadUrl` 计算。
 3. 生成页只消费 `generated` 与后端受控下载 URL，不解释模板填充规则、不读取本地文件路径。
 4. 验证使用 `npm run build`，并检查 `GeneratePanel` 不再留在 `App.tsx`。
+
+生成页拆分结果：
+
+1. `src/pages/GeneratePage.tsx` 已落地，页面只接收 `generated`、`downloadUrl` 和 `canDownload`。
+2. `App.tsx` 不再内联 `GeneratePanel`，但继续保留 `/generate`、`/validate` 和 `/download` 相关 workflow 边界。
+3. 生成页不解释模板填充规则、不读取本地路径；下载仍通过后端受控 URL。
+4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
 下一步规则页拆分计划：
 

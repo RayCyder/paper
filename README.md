@@ -77,6 +77,27 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 4. 保持 `/api/sessions/{session_id}/generate`、`/validate` 和 `/download` 路径不变。
 5. 验证以 `npm run build`、行数检查和关键入口静态检查为主，不改 FastAPI 后端接口。
 
+## 2026-05-05 生成页拆分结果
+
+已完成：
+
+1. `frontend/src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
+2. `frontend/src/app/App.tsx` 从 `565` 行降到 `543` 行，仍保留生成 action、验收 action 和受控下载 URL 计算。
+3. `GeneratePanel` 已从 App shell 移除，生成页继续复用 `frontend/src/components/common.tsx` 的 `JsonPreview`。
+4. 本轮未修改 FastAPI 后端接口，也未改变 `paper-formater` 的模板填充、验收或规则复跑能力。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+cd ..
+wc -l frontend/src/app/App.tsx frontend/src/pages/GeneratePage.tsx frontend/src/pages/MarksPage.tsx frontend/src/pages/FixesPage.tsx
+rg "GeneratePage|GeneratePanel|/generate|/validate|/download|生成结果|下载 DOCX" frontend/src -n
+```
+
+结果：React/Vite 生产构建通过；静态检查确认生成、验收、下载接口仍在 App workflow action 中，生成页展示入口已迁出；本轮未运行后端 HTTP smoke。
+
 ## 2026-05-05 规则页拆分计划
 
 本轮继续前端框架拆分，先从规则报告页入手：

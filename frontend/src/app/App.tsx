@@ -19,9 +19,9 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "../api/client";
-import { JsonPreview } from "../components/common";
 import { buildStructureDecision } from "../lib/structure";
 import { FixesPage } from "../pages/FixesPage";
+import { GeneratePage } from "../pages/GeneratePage";
 import { MarksPage } from "../pages/MarksPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
@@ -535,31 +535,9 @@ export default function App() {
           />
         )}
         {stage === "generate" && (
-          <GeneratePanel generated={generated} downloadUrl={downloadUrl} canDownload={Boolean(generated)} />
+          <GeneratePage generated={generated} downloadUrl={downloadUrl} canDownload={Boolean(generated)} />
         )}
       </section>
     </main>
-  );
-}
-
-function GeneratePanel({
-  generated,
-  downloadUrl,
-  canDownload
-}: {
-  generated: Record<string, unknown> | null;
-  downloadUrl: string;
-  canDownload: boolean;
-}) {
-  return (
-    <div className="panel">
-      <div className="panelHeader">
-        <h2>生成结果</h2>
-        <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
-          下载 DOCX
-        </a>
-      </div>
-      <JsonPreview value={generated ?? {}} />
-    </div>
   );
 }
