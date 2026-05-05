@@ -92,6 +92,7 @@ export function RulesPage({
   const fixPreviews = fixPreview?.result?.previews ?? [];
   const repairableCount = fixPreviews.filter((item) => item.status === "preview_ready").length;
   const selectedFixCount = selectedPreviewIds.length;
+  const canPreviewFixes = Boolean(fixQueue);
 
   return (
     <div className="panel">
@@ -101,15 +102,13 @@ export function RulesPage({
           <p className="panelLead">这里处理当前论文的问题；格式规则库仅作为只读参考。</p>
         </div>
         <div className="actions">
-          <button type="button" onClick={onOpenCatalog}>查看规则库</button>
-          <button type="button" onClick={onAuditAiRuleReadiness} disabled={busy || aiRuleReadinessRunning}>
-            {aiRuleReadinessRunning ? "AI 配置检查中" : "检查 AI 规则配置"}
-          </button>
           <button type="button" onClick={onRun} disabled={!canRun || busy || rulesRunning}>
             {rulesRunning ? "规则检查中" : "运行规则"}
           </button>
-          <button type="button" onClick={onFixes} disabled={!report}>生成待修复任务</button>
-          <button type="button" onClick={onSkipFixes} disabled={!canUseSession}>跳过修复，进入生成</button>
+          <button type="button" onClick={canPreviewFixes ? onPreviewFixes : onFixes} disabled={!report}>
+            {canPreviewFixes ? "生成修复预览" : "生成待修复任务"}
+          </button>
+          <button type="button" onClick={onSkipFixes} disabled={!canUseSession}>进入生成</button>
         </div>
       </div>
       {catalog && (
@@ -126,8 +125,6 @@ export function RulesPage({
         <Metric label="已采用修复" value={selectedFixCount || "-"} />
       </div>
       <div className="actions ruleRepairActions">
-        <button type="button" onClick={onPreviewFixes} disabled={!fixQueue}>生成修复预览</button>
-        <button type="button" onClick={onAiPreviewFixes} disabled={!fixQueue}>预览 AI 建议</button>
         <button type="button" onClick={onApplyPreviewFixes} disabled={selectedFixCount === 0}>
           应用已确认修复并复跑
         </button>
@@ -135,6 +132,16 @@ export function RulesPage({
           <span className="actionHint">复跑：{String(repairRerun?.comparison?.status)}</span>
         )}
       </div>
+      <details className="rawStructure">
+        <summary>诊断与高级操作</summary>
+        <div className="actions ruleRepairActions">
+          <button type="button" onClick={onOpenCatalog}>查看规则库</button>
+          <button type="button" onClick={onAuditAiRuleReadiness} disabled={busy || aiRuleReadinessRunning}>
+            {aiRuleReadinessRunning ? "AI 配置检查中" : "检查 AI 规则配置"}
+          </button>
+          <button type="button" onClick={onAiPreviewFixes} disabled={!fixQueue}>预览 AI 建议</button>
+        </div>
+      </details>
       {aiRuntimeWarning && (
         <div className="notice warningNotice">
           AI 规则已尝试执行 {aiRuntimeWarning.attemptedRuleCount} 项，

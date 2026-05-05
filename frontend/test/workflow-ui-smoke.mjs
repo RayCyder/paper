@@ -34,7 +34,8 @@ const checks = [
       assertIncludes(files.rulesPage, "onSkipFixes");
       assertIncludes(files.rulesPage, "生成修复预览");
       assertIncludes(files.rulesPage, "应用已确认修复并复跑");
-      assertIncludes(files.rulesPage, "跳过修复，进入生成");
+      assertIncludes(files.rulesPage, "进入生成");
+      assertIncludes(files.rulesPage, "诊断与高级操作");
     }
   },
   {
