@@ -27,6 +27,7 @@ export function RulesPage({
   aiRuleReadiness,
   aiEvidenceAudit,
   fixQueue,
+  structureApplied,
   onRun,
   onAuditAiRuleReadiness,
   onOpenCatalog,
@@ -46,6 +47,7 @@ export function RulesPage({
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
   fixQueue: FixQueuePayload | null;
+  structureApplied: boolean;
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
@@ -76,6 +78,15 @@ export function RulesPage({
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const queuedFixCount = fixQueue?.queue.queue_count ?? fixQueue?.queue.items?.length ?? 0;
+  const workflowSteps = buildRuleWorkflowSteps({
+    hasAppliedStructure: structureApplied,
+    hasReport: Boolean(report),
+    rulesRunning,
+    failedCount: readCount(counts.failed),
+    blockedCount: blockedCount(counts),
+    queuedFixCount,
+    hasFixQueue: Boolean(fixQueue)
+  });
 
   return (
     <div className="panel">
@@ -97,6 +108,16 @@ export function RulesPage({
           <button type="button" onClick={onSkipFixes} disabled={!canUseSession}>进入生成</button>
         </div>
       </div>
+      <section className="ruleWorkflowConsole" aria-label="规则检查处理台">
+        {workflowSteps.map((item) => (
+          <article key={item.title} className={`ruleWorkflowStep ${item.tone}`}>
+            <span>{item.kicker}</span>
+            <strong>{item.title}</strong>
+            <p>{item.detail}</p>
+            <em>{item.nextAction}</em>
+          </article>
+        ))}
+      </section>
       {catalog && (
         <div className="notice">
           已加载 {catalog.summary?.rule_count ?? catalog.rule_count ?? "-"} 条格式规则。规则库详情已移到只读页面，当前页聚焦论文检查结果。
@@ -149,4 +170,105 @@ export function RulesPage({
       </details>
     </div>
   );
+}
+
+type RuleWorkflowStep = {
+  kicker: string;
+  title: string;
+  detail: string;
+  nextAction: string;
+  tone: "ready" | "waiting" | "attention";
+};
+
+function buildRuleWorkflowSteps({
+  hasAppliedStructure,
+  hasReport,
+  rulesRunning,
+  failedCount,
+  blockedCount,
+  queuedFixCount,
+  hasFixQueue
+}: {
+  hasAppliedStructure: boolean;
+  hasReport: boolean;
+  rulesRunning: boolean;
+  failedCount: number;
+  blockedCount: number;
+  queuedFixCount: number;
+  hasFixQueue: boolean;
+}): Array<RuleWorkflowStep> {
+  const inputStep: RuleWorkflowStep = hasAppliedStructure
+    ? {
+        kicker: "检查输入",
+        title: "结构确认已可用",
+        detail: "规则检查会基于当前会话的结构结果和定位证据运行。",
+        nextAction: "可以运行规则或刷新报告。",
+        tone: "ready"
+      }
+    : {
+        kicker: "检查输入",
+        title: "先完成结构确认",
+        detail: "规则检查依赖章节、图表、摘要、签名页等结构定位。",
+        nextAction: "回到结构解析页提交并应用确认结果。",
+        tone: "attention"
+      };
+
+  const reportStep: RuleWorkflowStep = rulesRunning
+    ? {
+        kicker: "报告结果",
+        title: "规则检查中",
+        detail: "等待当前任务完成后再阅读失败、阻断和不适用项。",
+        nextAction: "先查看顶部任务状态。",
+        tone: "waiting"
+      }
+    : hasReport
+      ? {
+          kicker: "报告结果",
+          title: `${failedCount} 个失败，${blockedCount} 个阻断`,
+          detail: "当前页只阅读报告和定位问题，逐项修复交给修复处理页。",
+          nextAction: blockedCount > 0 ? "先处理阻断原因，再生成待修复任务。" : "生成待修复任务后进入修复处理。",
+          tone: failedCount > 0 || blockedCount > 0 ? "attention" : "ready"
+        }
+      : {
+          kicker: "报告结果",
+          title: "尚未运行规则",
+          detail: "还没有当前论文检查报告，不能判断是否需要修复。",
+          nextAction: "点击运行规则。",
+          tone: "attention"
+        };
+
+  const handoffStep: RuleWorkflowStep = hasFixQueue
+    ? {
+        kicker: "修复交接",
+        title: `已生成 ${queuedFixCount || 0} 项待修复任务`,
+        detail: "待修复任务已经从报告中拆出，后续逐项确认应在修复处理页完成。",
+        nextAction: "进入修复处理。",
+        tone: "ready"
+      }
+    : hasReport
+      ? {
+          kicker: "修复交接",
+          title: "待修复任务未生成",
+          detail: "报告仍停留在检查页，修复处理页可能没有可处理队列。",
+          nextAction: "点击生成待修复任务。",
+          tone: "attention"
+        }
+      : {
+          kicker: "修复交接",
+          title: "等待报告生成",
+          detail: "先完成规则检查，再决定进入修复处理或跳过修复进入生成。",
+          nextAction: "运行规则后再交接。",
+          tone: "waiting"
+        };
+
+  return [inputStep, reportStep, handoffStep];
+}
+
+function readCount(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
 }

@@ -117,8 +117,17 @@ const checks = [
       assertIncludes(files.rulesPage, "生成待修复任务");
       assertIncludes(files.rulesPage, "进入修复处理");
       assertIncludes(files.rulesPage, "进入生成");
+      assertIncludes(files.rulesPage, "规则检查处理台");
+      assertIncludes(files.rulesPage, "buildRuleWorkflowSteps");
+      assertIncludes(files.rulesPage, "检查输入");
+      assertIncludes(files.rulesPage, "报告结果");
+      assertIncludes(files.rulesPage, "修复交接");
+      assertIncludes(files.rulesPage, "先完成结构确认");
+      assertIncludes(files.rulesPage, "尚未运行规则");
+      assertIncludes(files.rulesPage, "待修复任务未生成");
       assertIncludes(files.rulesPage, "诊断与高级操作");
       assertIncludes(files.rulesPage, "AiRuleReadinessSummary");
+      assertIncludes(files.rulesPage, "逐项修复交给修复处理页");
       assertOrder(files.rulesPage, "诊断与高级操作", "<AiRuleReadinessSummary readiness={aiRuleReadiness} />");
     }
   },

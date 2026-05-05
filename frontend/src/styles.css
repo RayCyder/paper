@@ -919,6 +919,64 @@ button:disabled,
   max-width: 560px;
 }
 
+.ruleWorkflowConsole {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ruleWorkflowStep {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.ruleWorkflowStep.ready {
+  border-color: #b8d8c5;
+  background: #f5fbf6;
+}
+
+.ruleWorkflowStep.waiting {
+  border-color: #c5d5ea;
+  background: #f3f7fc;
+}
+
+.ruleWorkflowStep.attention {
+  border-color: #ead4af;
+  background: #fff9ed;
+}
+
+.ruleWorkflowStep span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.ruleWorkflowStep strong {
+  color: #172b3d;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ruleWorkflowStep p,
+.ruleWorkflowStep em {
+  margin: 0;
+  color: #42576b;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.45;
+}
+
+.ruleWorkflowStep em {
+  color: #18324a;
+  font-weight: 700;
+}
+
 .repairProgress {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2213,6 +2271,7 @@ button.selectedAction {
   .stageGuide,
   .stepBoundary,
   .workflowEntryReadiness,
+  .ruleWorkflowConsole,
   .repairProgress,
   .governanceFlow,
   .workflowProgress,

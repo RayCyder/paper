@@ -2848,3 +2848,30 @@ git diff --check
 3. 处理台只解释当前论文检查流程，不展示正式规则库维护入口，不承载逐项修复审批。
 4. 规则库和 AI 配置检查继续放在诊断折叠区。
 5. 更新前端 README、workflow smoke，并运行 smoke、build 和 diff 检查。
+
+## 2026-05-11 规则检查页处理台结果
+
+已完成：
+
+1. `frontend/src/pages/RulesPage.tsx` 新增“规则检查处理台”，把规则页拆成检查输入、报告结果和修复交接三段状态。
+2. 处理台明确提示结构确认缺失、规则检查运行中、报告未生成、待修复任务未生成和可进入修复处理等状态。
+3. `frontend/src/styles.css` 新增三段处理台的 ready、waiting、attention 状态样式，移动端跟随单列布局。
+4. `frontend/test/workflow-ui-smoke.mjs` 增加规则页处理台契约检查。
+5. 本轮没有修改 FastAPI 后端、`paper-formater` 引擎、规则报告 payload、修复队列或生成下载链路。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+git diff --check
+```
+
+结果：workflow smoke 12 项通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+二次分析：
+
+1. 主流程规则页现在先回答“我能否检查、检查结果是什么、是否能交接修复”，再让用户进入报告 drilldown。
+2. 规则库和 AI 配置仍作为诊断能力存在，没有回到主流程顶部。
+3. 剩余风险是未运行真实浏览器截图 smoke，尤其需要看移动端三段卡片的换行和视觉权重。
