@@ -1,6 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { apiGet, apiPost, type ApiResult } from "./api/client";
+import {
+  apiGet,
+  apiPost,
+  type AiEvidenceAuditRequest,
+  type AiPreviewRequest,
+  type ApiResult,
+  type ApplyPreviewAndRerunRequest,
+  type GenerationRequest,
+  type StructureConfirmationRequest,
+  type StructureRevisionMarksRequest,
+  type UserMarkCreateRequest,
+  type UserMarkDraftExportRequest,
+  type UserMarkDraftReplayRequest,
+  type UserMarkMergeGateRequest,
+  type UserMarkMergePackageRequest,
+  type UserMarkPatchPreviewRequest,
+  type UserMarkPromotionPlanRequest,
+  type UserMarkReviewPackageRequest,
+  type UserMarkReviewRequest
+} from "./api/client";
 import "./styles.css";
 
 type Stage = "upload" | "structure" | "rules" | "fixes" | "marks" | "generate";
@@ -389,7 +408,7 @@ function App() {
   async function confirmStructure() {
     if (!session) return;
     const confirmed = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(
+      apiPost<ApiResult<Record<string, unknown>>, StructureConfirmationRequest>(
         `/api/sessions/${session.session_id}/structure-confirmations`,
         {
           decisions: Object.values(structureDecisions),
@@ -427,8 +446,9 @@ function App() {
   async function exportStructureRevisionMarks() {
     if (!session) return;
     const exported = await run(() =>
-      apiPost<ApiResult<StructureRevisionMarksPayload>>(
-        `/api/sessions/${session.session_id}/structure-confirmations/export-revision-marks`
+      apiPost<ApiResult<StructureRevisionMarksPayload>, StructureRevisionMarksRequest>(
+        `/api/sessions/${session.session_id}/structure-confirmations/export-revision-marks`,
+        {}
       )
     );
     if (exported) {
@@ -506,7 +526,7 @@ function App() {
   async function previewAiFixes() {
     if (!session) return;
     const preview = await run(() =>
-      apiPost<FixPreviewPayload>(`/api/sessions/${session.session_id}/fixes/ai-preview`)
+      apiPost<FixPreviewPayload, AiPreviewRequest>(`/api/sessions/${session.session_id}/fixes/ai-preview`, {})
     );
     if (preview) {
       setFixPreview(preview);
@@ -518,7 +538,10 @@ function App() {
   async function auditAiEvidence() {
     if (!session) return;
     const audit = await run(() =>
-      apiPost<ApiResult<AiEvidenceAuditPayload>>(`/api/sessions/${session.session_id}/ai/evidence-audit`)
+      apiPost<ApiResult<AiEvidenceAuditPayload>, AiEvidenceAuditRequest>(
+        `/api/sessions/${session.session_id}/ai/evidence-audit`,
+        {}
+      )
     );
     if (audit) {
       setAiEvidenceAudit(audit.result);
@@ -529,7 +552,7 @@ function App() {
   async function applyPreviewFixes() {
     if (!session) return;
     const result = await run(() =>
-      apiPost<ApiResult<RepairRerunPayload>>(
+      apiPost<ApiResult<RepairRerunPayload>, ApplyPreviewAndRerunRequest>(
         `/api/sessions/${session.session_id}/fixes/apply-preview-and-rerun`,
         {
           approved_preview_ids: selectedPreviewIds,
@@ -547,7 +570,7 @@ function App() {
   async function generate() {
     if (!session) return;
     const result = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/generate`, {
+      apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${session.session_id}/generate`, {
         table_fill_mode: "structured-cells"
       })
     );
@@ -558,10 +581,13 @@ function App() {
     }
   }
 
-  async function createUserMark(payload: Record<string, unknown>) {
+  async function createUserMark(payload: UserMarkCreateRequest) {
     if (!session) return;
     const created = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/user-marks`, payload)
+      apiPost<ApiResult<Record<string, unknown>>, UserMarkCreateRequest>(
+        `/api/sessions/${session.session_id}/user-marks`,
+        payload
+      )
     );
     if (created) {
       await loadUserMarks();
@@ -580,7 +606,7 @@ function App() {
   async function reviewUserMarkCandidate(candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) {
     if (!session) return;
     const reviewed = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(
+      apiPost<ApiResult<Record<string, unknown>>, UserMarkReviewRequest>(
         `/api/sessions/${session.session_id}/user-marks/${candidateType}/${candidateId}/review`,
         { review_status: reviewStatus, notes: "reviewed in web workspace" }
       )
@@ -591,7 +617,7 @@ function App() {
   async function exportUserMarkDrafts() {
     if (!session) return;
     const exported = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateDraftExportPayload }>>(
+      apiPost<ApiResult<{ summary?: CandidateDraftExportPayload }>, UserMarkDraftExportRequest>(
         `/api/sessions/${session.session_id}/user-marks/export-drafts`,
         { include_statuses: ["accepted"] }
       )
@@ -602,8 +628,9 @@ function App() {
   async function replayUserMarkDrafts() {
     if (!session) return;
     const replayed = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateDraftReplayPayload }>>(
-        `/api/sessions/${session.session_id}/user-marks/replay-drafts`
+      apiPost<ApiResult<{ summary?: CandidateDraftReplayPayload }>, UserMarkDraftReplayRequest>(
+        `/api/sessions/${session.session_id}/user-marks/replay-drafts`,
+        {}
       )
     );
     if (replayed?.result.summary) setCandidateDraftReplay(replayed.result.summary);
@@ -612,8 +639,9 @@ function App() {
   async function previewUserMarkPatches() {
     if (!session) return;
     const preview = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidatePatchPreviewPayload }>>(
-        `/api/sessions/${session.session_id}/user-marks/preview-patches`
+      apiPost<ApiResult<{ summary?: CandidatePatchPreviewPayload }>, UserMarkPatchPreviewRequest>(
+        `/api/sessions/${session.session_id}/user-marks/preview-patches`,
+        {}
       )
     );
     if (preview?.result.summary) setCandidatePatchPreview(preview.result.summary);
@@ -622,8 +650,9 @@ function App() {
   async function exportUserMarkReviewPackage() {
     if (!session) return;
     const exported = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateReviewPackagePayload }>>(
-        `/api/sessions/${session.session_id}/user-marks/export-review-package`
+      apiPost<ApiResult<{ summary?: CandidateReviewPackagePayload }>, UserMarkReviewPackageRequest>(
+        `/api/sessions/${session.session_id}/user-marks/export-review-package`,
+        {}
       )
     );
     if (exported?.result.summary) setCandidateReviewPackage(exported.result.summary);
@@ -632,8 +661,9 @@ function App() {
   async function planUserMarkPromotion() {
     if (!session) return;
     const planned = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidatePromotionPlanPayload }>>(
-        `/api/sessions/${session.session_id}/user-marks/plan-promotion`
+      apiPost<ApiResult<{ summary?: CandidatePromotionPlanPayload }>, UserMarkPromotionPlanRequest>(
+        `/api/sessions/${session.session_id}/user-marks/plan-promotion`,
+        {}
       )
     );
     if (planned?.result.summary) setCandidatePromotionPlan(planned.result.summary);
@@ -642,8 +672,9 @@ function App() {
   async function buildUserMarkMergePackage() {
     if (!session) return;
     const built = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateMergePackagePayload }>>(
-        `/api/sessions/${session.session_id}/user-marks/build-merge-package`
+      apiPost<ApiResult<{ summary?: CandidateMergePackagePayload }>, UserMarkMergePackageRequest>(
+        `/api/sessions/${session.session_id}/user-marks/build-merge-package`,
+        {}
       )
     );
     if (built?.result.summary) setCandidateMergePackage(built.result.summary);
@@ -652,8 +683,9 @@ function App() {
   async function gateUserMarkMergeAcceptance() {
     if (!session) return;
     const gated = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateMergeAcceptancePayload }>>(
-        `/api/sessions/${session.session_id}/user-marks/gate-merge`
+      apiPost<ApiResult<{ summary?: CandidateMergeAcceptancePayload }>, UserMarkMergeGateRequest>(
+        `/api/sessions/${session.session_id}/user-marks/gate-merge`,
+        {}
       )
     );
     if (gated?.result.summary) setCandidateMergeAcceptance(gated.result.summary);
@@ -809,7 +841,7 @@ function UserMarksPanel({
   mergeAcceptance: CandidateMergeAcceptancePayload | null;
   draft: UserMarkDraft | null;
   canCreate: boolean;
-  onCreate: (payload: Record<string, unknown>) => void;
+  onCreate: (payload: UserMarkCreateRequest) => void;
   onReload: () => void;
   onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
   onExportDrafts: () => void;

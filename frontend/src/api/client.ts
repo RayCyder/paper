@@ -4,12 +4,101 @@ export type ApiResult<T> = {
   result: T;
 };
 
+export type JsonValue = unknown;
+export type JsonObject = Record<string, unknown>;
+
+export type StructureConfirmationRequest = {
+  decisions?: JsonObject[];
+  notes?: string;
+  confirmed_by?: string;
+};
+
+export type StructureRevisionMarksRequest = {
+  confirmation_path?: string | null;
+  created_by?: string;
+};
+
+export type GenerationRequest = {
+  template_docx?: string | null;
+  strict?: boolean;
+  strict_level?: string | null;
+  table_fill_mode?: string;
+};
+
+export type AiEvidenceAuditRequest = {
+  tasks_path?: string | null;
+};
+
+export type AiPreviewRequest = {
+  tasks_path?: string | null;
+};
+
+export type ApplyPreviewFixesRequest = {
+  approved_preview_ids?: string[];
+  approve_all_preview_ready?: boolean;
+};
+
+export type ApplyPreviewAndRerunRequest = ApplyPreviewFixesRequest & GenerationRequest;
+
+export type FixApprovalRequest = {
+  action: string;
+  approved_by?: string;
+  human_notes?: string;
+  suggested_fix?: JsonValue;
+};
+
+export type UserMarkCreateRequest = {
+  surface: string;
+  target: JsonObject;
+  issue_type: string;
+  description: string;
+  expected?: JsonValue;
+  actual?: JsonValue;
+  evidence?: JsonObject;
+  created_by?: string;
+};
+
+export type UserMarkReviewRequest = {
+  review_status: string;
+  reviewer?: string;
+  notes?: string;
+};
+
+export type UserMarkDraftExportRequest = {
+  include_statuses?: string[];
+};
+
+export type UserMarkDraftReplayRequest = {
+  drafts_dir?: string | null;
+};
+
+export type UserMarkPatchPreviewRequest = UserMarkDraftReplayRequest & {
+  replay_path?: string | null;
+};
+
+export type UserMarkReviewPackageRequest = UserMarkPatchPreviewRequest & {
+  preview_path?: string | null;
+};
+
+export type UserMarkPromotionPlanRequest = UserMarkReviewPackageRequest & {
+  package_path?: string | null;
+};
+
+export type UserMarkMergePackageRequest = UserMarkPromotionPlanRequest & {
+  plan_path?: string | null;
+};
+
+export type UserMarkMergeGateRequest = UserMarkDraftReplayRequest & {
+  plan_path?: string | null;
+  merge_package_path?: string | null;
+};
+
 export async function apiGet<T>(path: string): Promise<T> {
   const response = await fetch(path);
   return readResponse<T>(response);
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+export async function apiPost<T, TBody = unknown>(path: string, body?: TBody | FormData): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
     headers: body instanceof FormData ? undefined : { "Content-Type": "application/json" },
@@ -25,4 +114,3 @@ async function readResponse<T>(response: Response): Promise<T> {
   }
   return (await response.json()) as T;
 }
-
