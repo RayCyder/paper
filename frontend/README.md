@@ -928,6 +928,31 @@ npm run build
 
 结果：TypeScript 与 Vite build 均通过。
 
+## 任务状态自动轮询
+
+前端任务状态面板已从手动刷新推进到“活动任务自动刷新”：
+
+1. `src/types/workflow.ts` 的 `TaskRecord` 增加 `execution.mode`，用于展示后端任务当前执行车道。
+2. `src/app/useWorkflowController.ts` 在最近任务状态为 `queued` 或 `running` 时，每 `2500ms` 静默刷新 `/api/tasks/{task_id}`。
+3. 同一轮询会同步刷新当前 session 的 `/api/sessions/{session_id}/tasks`，让会话时间线跟随后台任务变化。
+4. `src/components/tasks/TaskStatusPanel.tsx` 展示执行模式和“自动刷新中”提示。
+5. 手动刷新最近任务和会话时间线入口仍保留。
+
+边界：
+
+1. 当前后端任务仍是 `inline` 同步执行，所以轮询主要服务后续后台队列化和长任务迁移。
+2. 前端不解释任务 `result` 内的规则报告、修复 DSL、AI evidence packet 或 DOCX 产物。
+3. 本轮不引入 WebSocket、SSE、新状态库或新依赖；真正后台化后可继续复用现有 `TaskRecord` 和 `TaskHistoryPayload`。
+
+验证：
+
+```bash
+npm run build
+rg "isTaskPolling|autoRefresh|执行：|自动刷新中|execution\\?|setInterval|queued" src -n
+```
+
+结果：React/Vite 生产构建通过，静态检查确认轮询状态、执行模式展示和活动任务判断均存在。未运行浏览器端真实后端联调。
+
 ## 生成页在线预览
 
 生成页现在支持在线审阅预览：

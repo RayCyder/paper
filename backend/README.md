@@ -970,3 +970,39 @@ PY
 ```
 
 结果：后端编译、AST 解析和 endpoint 静态检查通过；本轮未运行 FastAPI HTTP smoke。
+
+## 任务执行模式元数据
+
+为了给后台队列化预留稳定契约，任务记录现在显式写入执行模式：
+
+```json
+{
+  "execution": {
+    "mode": "inline"
+  }
+}
+```
+
+当前含义：
+
+1. `inline` 表示任务仍在当前 HTTP 请求内同步执行，endpoint 继续返回 `{task_id, result}`。
+2. 该字段由 `app/services/tasks.py` 的 `create_task` 和 `run_tracked_task` 统一写入。
+3. 前端可以读取 `execution.mode` 展示执行车道，但不能据此推断论文规则、修复方案或 DOCX 内部状态。
+4. 后续迁入后台执行器时，可把新任务写为 `queued/background` 等模式，同时保持 `task_id/status/context/progress/result/error` 主结构不变。
+
+本轮没有引入队列、数据库、新依赖或响应形状变化。执行模式字段只是把当前同步行为显式化，避免未来异步迁移时再重新设计任务 JSON。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-execution-mode-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+```
+
+结果：后端 Python 编译通过，AST 解析通过；当前环境仍未运行 FastAPI HTTP smoke。

@@ -258,6 +258,43 @@ cd ../frontend
 npm run build
 cd ..
 rg "list_session_tasks|/tasks|taskHistory|TaskStatusPanel|TaskHistoryPayload|taskTimeline" backend/app frontend/src -n
+
+## 2026-05-05 任务执行模式与前端轮询结果
+
+本轮继续补齐 Web 长任务体验，但仍不改变 `paper-formater` 的论文解析、格式规则、修复 DSL、AI 判定或模板生成逻辑。
+
+已完成：
+
+1. `backend/app/services/tasks.py` 的 task JSON 增加 `execution.mode`，当前统一写为 `inline`，明确任务仍在 HTTP 请求内同步执行。
+2. `frontend/src/types/workflow.ts` 同步增加 `TaskRecord.execution` 类型。
+3. `frontend/src/app/useWorkflowController.ts` 在最近任务为 `queued/running` 时自动轮询 `/api/tasks/{task_id}`，并刷新 `/api/sessions/{session_id}/tasks`。
+4. `frontend/src/components/tasks/TaskStatusPanel.tsx` 展示执行模式和自动刷新状态；手动刷新按钮保留。
+5. 本轮未引入队列、数据库、SSE、WebSocket 或新依赖，endpoint 路径和响应形状保持兼容。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-execution-mode-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+rg "isTaskPolling|autoRefresh|执行：|自动刷新中|execution\\?|setInterval|queued" src -n
+```
+
+二次分析：
+
+1. 论文结构解析：结构解析仍由 `paper-formater` 执行；轮询只让解析任务未来后台化后可在 Web 中持续可见。
+2. 格式规则分析：规则运行、AI readiness 和修复预览的执行状态可与规则报告结论继续分开展示。
+3. 模板生成与内容填充：生成和验收如果迁入后台队列，前端已有最近任务和会话时间线的刷新机制。
+4. 修复方案设计：纯文档修复方案、专用解析执行器、preview diff 和审批边界未变；Web 只读取任务元数据。
+5. AI 能力：AI evidence audit、AI preview 和规则 readiness 后续可进入后台任务，不影响正式规则库写入仍需人工审核与验收门。
 ```
 
 结果：后端 Python 编译通过，AST 解析通过，session tasks endpoint 静态检查通过，React/Vite 生产构建通过，关键 API、controller 状态、组件和样式均可静态检出。未运行真实上传 DOCX 的浏览器联调。
