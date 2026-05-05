@@ -1348,3 +1348,41 @@ npm run build
 3. 模板生成与内容填充：生成、验收、预览和下载仍在 session 路由；规则路由不会直接生成 DOCX 或填充模板。
 4. 修复方案设计：修复 DSL 和修复库 catalog 保持在修复/定义边界，规则路由只负责格式规则判定与报告。
 5. AI 能力：AI readiness 继续通过任务 runner 记录 `running -> completed/failed`，但 readiness 算法仍在 `paper-formater` service 内部。
+
+## 2026-05-05 AI 分层审计接入结果
+
+已完成：
+
+1. 后端新增 `POST /api/sessions/{session_id}/ai/lane-audit`，用于会话级 AI 分层审计。
+2. endpoint 只调用 `PaperFormatterService.audit_ai_lanes()`，不在 Web 中复制结构解析、规则判定、修复 DSL 或用户标记候选逻辑。
+3. AI 分层审计进入统一 task lifecycle，任务 `kind=audit_ai_lanes`，`context.session_id` 可追踪。
+4. 前端 AI 审计页新增“审计 AI 分层”，展示分层状态、风险分布和结构解析、规则判定、模板填充修复、用户标记学习等 lane。
+5. 现有 AI 规则 readiness、AI evidence packet、修复 preview、用户标记、生成和下载 endpoint 保持兼容。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-lane-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "ai/lane-audit|audit_ai_lanes|AiLaneAuditPayload|审计 AI 分层|aiLaneAudit" backend/app frontend/src -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认 endpoint、controller、类型和页面入口均存在。未运行 live FastAPI/browser smoke。
+
+二次分析：
+
+1. 论文结构解析：AI 分层审计只展示 parse gate、低置信度结构和人工确认风险，不替代 `content-map/chapter-map`。
+2. 格式规则分析：规则 lane 展示 deterministic、ai_assisted、ai_primary 的治理边界，正式通过/失败仍来自规则报告。
+3. 模板生成与内容填充：模板填充修复 lane 展示 preview、AI 批准和复跑风险，不直接生成 DOCX。
+4. 用户标记与规则学习：用户标记 lane 展示候选审核、样本回放、patch、合并包和验收门状态，不自动写正式规则库。
+5. Web 框架分离：FastAPI 和 React 只展示 service 返回的审计对象，AI lane 风险与 next_action 仍由 `paper-formater` 计算。

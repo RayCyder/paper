@@ -1223,3 +1223,37 @@ PY
 2. 会话规则运行仍写入统一 task 记录，`context.session_id` 保持可追踪。
 3. 规则报告读取仍只读取当前 session artifact，不访问任意本地路径。
 4. 后续若增加规则回放、规则候选晋级或 AI 判定策略，应优先进入 `rules.py`，不要回填到 `sessions.py` 或 `system.py`。
+
+## AI 分层审计接口
+
+新增接口：
+
+```text
+POST /api/sessions/{session_id}/ai/lane-audit
+```
+
+该接口面向当前 session 运行 `PaperFormatterService.audit_ai_lanes(results_dir=...)`，把结构解析、规则判定、模板填充修复和用户标记学习四条 AI 车道汇总为只读审计报告。
+
+实现边界：
+
+1. 路由位于 `app/api/fixes.py` 的 session AI 区域，复用 `run_tracked_task`。
+2. 任务 `kind=audit_ai_lanes`，`phase=audit_ai_lanes`，`context.session_id` 指向当前会话。
+3. session 只保存 `audit_path`、`audit_markdown_path` 和 `summary` 摘要；完整报告仍在 task result 与 `paper-formater` artifact 中。
+4. FastAPI 不解释 lane 状态、风险、gate、approval 或 next_action。
+5. 该接口不调用 AI provider，不修改规则库、修复库、DOCX 或结构确认结果。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-lane-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "ai/lane-audit|audit_ai_lanes" app -n
+```
+
+结果：后端 Python 编译和 AST 解析通过，静态检查确认 session 级 AI 分层审计 endpoint 已接入。未运行 `TestClient` 或 uvicorn smoke。

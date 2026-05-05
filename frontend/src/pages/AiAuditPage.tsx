@@ -1,24 +1,32 @@
 import { JsonPreview, Metric, SummaryCard } from "../components/common";
 import type {
   AiEvidenceAuditPayload,
+  AiLaneAuditPayload,
   AiRuleReadinessPayload
 } from "../types/workflow";
 
 export function AiAuditPage({
   aiRuleReadiness,
   aiEvidenceAudit,
+  aiLaneAudit,
   onAuditAiRuleReadiness,
   onAuditAiEvidence,
-  canAuditEvidence
+  onAuditAiLanes,
+  canAuditEvidence,
+  canAuditLanes
 }: {
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
+  aiLaneAudit: AiLaneAuditPayload | null;
   onAuditAiRuleReadiness: () => void;
   onAuditAiEvidence: () => void;
+  onAuditAiLanes: () => void;
   canAuditEvidence: boolean;
+  canAuditLanes: boolean;
 }) {
   const ruleSummary = aiRuleReadiness?.summary ?? {};
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
+  const laneSummary = aiLaneAudit?.summary ?? {};
   const notReadyRules = (aiRuleReadiness?.rules ?? [])
     .filter((item) => item.readiness && item.readiness !== "ready")
     .slice(0, 20);
@@ -32,6 +40,9 @@ export function AiAuditPage({
           <button type="button" onClick={onAuditAiEvidence} disabled={!canAuditEvidence}>
             审计修复证据
           </button>
+          <button type="button" onClick={onAuditAiLanes} disabled={!canAuditLanes}>
+            审计 AI 分层
+          </button>
         </div>
       </div>
 
@@ -42,6 +53,9 @@ export function AiAuditPage({
         <Metric label="证据状态" value={evidenceSummary.overall_status} />
         <Metric label="AI 任务" value={evidenceSummary.task_count} />
         <Metric label="证据就绪" value={JSON.stringify(evidenceSummary.readiness_counts ?? {})} />
+        <Metric label="分层状态" value={laneSummary.overall_status} />
+        <Metric label="分层数量" value={laneSummary.lane_count} />
+        <Metric label="分层风险" value={JSON.stringify(laneSummary.lane_risk_counts ?? {})} />
       </div>
 
       <div className="split">
@@ -65,7 +79,32 @@ export function AiAuditPage({
             audit_path: aiEvidenceAudit?.audit_path
           }}
         />
+        <SummaryCard
+          title="AI 分层边界"
+          value={{
+            lane_status_counts: laneSummary.lane_status_counts,
+            lane_risk_counts: laneSummary.lane_risk_counts,
+            audit_path: aiLaneAudit?.audit_path
+          }}
+        />
       </div>
+
+      {(aiLaneAudit?.lanes ?? []).length > 0 && (
+        <section className="summaryCard">
+          <h3>AI 分层车道</h3>
+          <div className="table">
+            {(aiLaneAudit?.lanes ?? []).map((lane) => (
+              <div className="row" key={String(lane.lane ?? lane.purpose)}>
+                <span>{String(lane.status ?? "")}</span>
+                <span>{String(lane.risk ?? "")}</span>
+                <span>{String(lane.lane ?? "")}</span>
+                <span>{String(lane.gate ?? "")}</span>
+                <span>{String(lane.next_action ?? "")}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {notReadyRules.length > 0 && (
         <section className="summaryCard">
@@ -87,8 +126,11 @@ export function AiAuditPage({
       <div className="split">
         <SummaryCard title="规则审计原始摘要" value={aiRuleReadiness ?? {}} />
         <SummaryCard title="证据审计原始摘要" value={aiEvidenceAudit ?? {}} />
+        <SummaryCard title="分层审计原始摘要" value={aiLaneAudit ?? {}} />
       </div>
-      {!aiRuleReadiness && !aiEvidenceAudit && <JsonPreview value={{ hint: "先运行 AI 规则审计或修复证据审计" }} />}
+      {!aiRuleReadiness && !aiEvidenceAudit && !aiLaneAudit && (
+        <JsonPreview value={{ hint: "先运行 AI 规则审计、修复证据审计或 AI 分层审计" }} />
+      )}
     </div>
   );
 }

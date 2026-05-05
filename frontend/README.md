@@ -951,6 +951,25 @@ npm run build
 
 结果：TypeScript 与 Vite build 均通过。
 
+## AI 分层审计视图
+
+AI 审计页新增会话级“审计 AI 分层”能力：
+
+1. `src/types/workflow.ts` 新增 `AiLaneAuditPayload`，表达后端返回的 lane summary、lane status/risk 分布和每条 lane 的 gate/approval/next_action。
+2. `src/app/useWorkflowController.ts` 新增 `aiLaneAudit` 状态和 `auditAiLanes()` action，调用 `POST /api/sessions/{session_id}/ai/lane-audit`。
+3. `src/app/App.tsx` 将 `aiLaneAudit`、`auditAiLanes` 和 `canAuditLanes` 传入 `AiAuditPage`。
+4. `src/pages/AiAuditPage.tsx` 展示 AI 分层状态、分层数量、风险分布、分层边界摘要和 lane 表格。
+5. 页面只展示后端和 `paper-formater` 的审计产物，不解释规则、不执行修复、不调用 AI provider。
+
+验证：
+
+```bash
+npm run build
+rg "AiLaneAuditPayload|aiLaneAudit|auditAiLanes|审计 AI 分层|ai/lane-audit" src -n
+```
+
+结果：React/Vite 生产构建通过；静态检查确认类型、controller action、页面按钮和 endpoint 调用存在。未运行浏览器端真实后端联调。
+
 ## 任务状态自动轮询
 
 前端任务状态面板已从手动刷新推进到“活动任务自动刷新”：

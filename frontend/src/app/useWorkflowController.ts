@@ -22,6 +22,7 @@ import {
 import { buildStructureDecision } from "../lib/structure";
 import type {
   AiEvidenceAuditPayload,
+  AiLaneAuditPayload,
   AiRuleReadinessPayload,
   CandidateDraftExportPayload,
   CandidateDraftReplayPayload,
@@ -128,6 +129,7 @@ export function useWorkflowController() {
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
   const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
   const [aiEvidenceAudit, setAiEvidenceAudit] = useState<AiEvidenceAuditPayload | null>(null);
+  const [aiLaneAudit, setAiLaneAudit] = useState<AiLaneAuditPayload | null>(null);
   const [selectedPreviewIds, setSelectedPreviewIds] = useState<string[]>([]);
   const [repairRerun, setRepairRerun] = useState<RepairRerunPayload | null>(null);
   const [userMarks, setUserMarks] = useState<UserMarkCandidatesPayload | null>(null);
@@ -516,6 +518,18 @@ export function useWorkflowController() {
     }
   }
 
+  async function auditAiLanes() {
+    if (!session) return;
+    const audit = await run(() =>
+      apiPost<ApiResult<AiLaneAuditPayload>>(`/api/sessions/${session.session_id}/ai/lane-audit`)
+    );
+    if (audit) {
+      await rememberTask(audit.task_id);
+      setAiLaneAudit(audit.result);
+      setStage("ai");
+    }
+  }
+
   async function applyPreviewFixes() {
     if (!session) return;
     const result = await run(() =>
@@ -713,10 +727,12 @@ export function useWorkflowController() {
 
   return {
     aiEvidenceAudit,
+    aiLaneAudit,
     aiRuleReadiness,
     applyPreviewFixes,
     applyStructureConfirmation,
     auditAiEvidence,
+    auditAiLanes,
     auditAiRuleReadiness,
     busy,
     buildUserMarkMergePackage,

@@ -241,6 +241,32 @@ export type AiRuleReadinessPayload = {
   audit_markdown_path?: string;
 };
 
+export type AiLaneAuditPayload = {
+  status?: string;
+  summary?: {
+    overall_status?: string;
+    lane_count?: number;
+    lane_status_counts?: Record<string, unknown>;
+    lane_risk_counts?: Record<string, unknown>;
+  };
+  lanes?: Array<{
+    lane?: string;
+    purpose?: string;
+    status?: string;
+    risk?: string;
+    gate?: string;
+    approval?: string;
+    next_action?: string;
+    summary?: Record<string, unknown>;
+    examples?: Array<Record<string, unknown>>;
+    ai_rules?: Array<Record<string, unknown>>;
+    blockers?: Array<Record<string, unknown>>;
+  }>;
+  audit_path?: string;
+  audit_markdown_path?: string;
+  report?: Record<string, unknown>;
+};
+
 export type UserMarkCandidatesPayload = {
   candidates: {
     summary?: Record<string, unknown>;

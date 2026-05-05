@@ -92,9 +92,12 @@ export default function App() {
           <AiAuditPage
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
+            aiLaneAudit={workflow.aiLaneAudit}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onAuditAiEvidence={workflow.auditAiEvidence}
+            onAuditAiLanes={workflow.auditAiLanes}
             canAuditEvidence={Boolean(workflow.fixQueue)}
+            canAuditLanes={workflow.canUseSession}
           />
         )}
         {workflow.stage === "fixes" && (

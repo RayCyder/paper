@@ -91,6 +91,30 @@ def audit_ai_evidence_packets(session_id: str, payload: AiEvidenceAuditRequest |
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@router.post("/{session_id}/ai/lane-audit")
+def audit_ai_lanes(session_id: str) -> dict[str, Any]:
+    session = get_session(session_id)
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.audit_ai_lanes(results_dir=Path(session["artifacts_dir"]))
+        session["status"] = result["status"]
+        session["ai_lane_audit"] = {
+            "audit_path": result["audit_path"],
+            "audit_markdown_path": result["audit_markdown_path"],
+            "summary": result["summary"],
+        }
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "audit_ai_lanes",
+        action,
+        context={"session_id": session_id},
+        phase="audit_ai_lanes",
+    )
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @router.post("/{session_id}/fixes/preview")
 def preview_fixes(session_id: str) -> dict[str, Any]:
     session = get_session(session_id)
