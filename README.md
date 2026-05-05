@@ -2406,3 +2406,15 @@ git diff --check
 结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
 
 剩余风险：未运行真实浏览器刷新恢复 smoke；分享链接恢复生成后验证表格仍需手动点验。
+
+## 2026-05-06 生成复核异步任务计划
+
+生成论文后的复核包含 DOCX 验收、生成稿解析、格式规则复跑和源/生成规则对比，耗时和失败边界都不同于模板生成。本轮把“生成”和“生成后复核”拆成两个异步任务，避免一个 `generate_document` task 同时承担产物生成与复核报告职责。
+
+执行计划：
+
+1. `/api/sessions/{session_id}/generate` 只负责排队普通生成任务；生成任务完成后自动提交 `review_generated_document` 异步任务。
+2. 新增或复用后端复核动作：`review_generated_document` 执行 `validate_document()` 和 `compare_generated_rules()`，session 保存 `validation` 与 `generated_rule_comparison`。
+3. 生成任务 result 返回 `review_task_id`，前端收到生成任务完成后切换追踪复核任务。
+4. 任务状态面板把 `review_generated_document` 归入生成下载步骤，并展示“正在验收生成稿/正在对比生成前后规则报告/生成后规则对比完成”等状态。
+5. 生成页继续只消费最终 comparison，不把复核任务拆成新的主流程页面。

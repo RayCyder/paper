@@ -266,6 +266,18 @@ git diff --check
 
 剩余风险：未运行真实浏览器刷新恢复 smoke；分享链接恢复生成后验证表格仍需手动点验。
 
+### 2026-05-06 生成复核异步任务计划
+
+生成页仍是主流程最后一步，但生成后的复核不应继续塞在普通生成任务里。用户点击“生成论文”后，前端先追踪 `generate_document`；生成完成并拿到 `review_task_id` 后，任务面板继续追踪 `review_generated_document`，生成页等待复核任务写入 comparison 后展示“已自动解决、仍未解决、新增问题”。
+
+执行计划：
+
+1. 前端保持一个生成入口，不新增复核页面。
+2. `useWorkflowController` 在 `generate_document` 完成后读取 `review_task_id` 并切换到复核任务轮询。
+3. `review_generated_document` 完成后回填 `GeneratedWorkflowPayload`，刷新预览并保持在生成下载页。
+4. `TaskStatusPanel` 把复核任务纳入“生成下载”步骤。
+5. Workflow smoke 增加复核任务异步契约检查。
+
 ### 3. 运行格式规则
 
 业务目的：用正式规则库检查当前论文是否符合格式要求，并把失败结果转成可定位、可解释的问题列表。
