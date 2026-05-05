@@ -2339,3 +2339,15 @@ git diff --check
 结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
 
 剩余风险：未运行真实浏览器截图 smoke，仍需检查辅助入口在桌面和移动宽度下的展开、收起、长文案和当前辅助页高亮。
+
+## 2026-05-06 普通生成后验证契约计划
+
+生成论文的主任务契约调整为：模板生成后必须自动验收、重新解析生成稿、重新运行格式规则，并与源论文规则报告对比。生成页后续展示“已自动解决、仍未解决、新增问题”，规则页不再把缺少 DSL preview 的格式问题直接标成不可修复。
+
+执行计划：
+
+1. 后端 `/api/sessions/{session_id}/generate` 复合执行生成、验收和 `compare_generated_rules()`。
+2. session 写入 `generation`、`validation` 和 `generated_rule_comparison`。
+3. 前端 `GeneratePage` 消费生成任务 result 中的 comparison summary，替代当前源问题下载风险列表。
+4. 规则页无 preview 的格式问题文案改为“生成后验证/模板生成预计修复”。
+5. 保持修复 DSL、AI 建议和主动标记候选治理边界不变。
