@@ -76,10 +76,12 @@ export default function App() {
         )}
         {workflow.stage === "rules" && (
           <RulesPage
+            catalog={workflow.formatRuleCatalog}
             report={workflow.ruleReport}
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             onRun={workflow.runRules}
+            onReloadCatalog={workflow.loadFormatRuleCatalog}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onFixes={workflow.proposeFixes}
             onDraftMark={workflow.draftRuleUserMark}
