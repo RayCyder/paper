@@ -1403,3 +1403,21 @@ rg "isRulesTaskRunning|isAiRuleReadinessTaskRunning|summarizeAiRuntimeWarnings|w
 ```
 
 结果：TypeScript 与 Vite build 通过；静态检查确认规则任务状态和 AI 错误提示已接入。
+
+## 2026-05-05 Controller 支撑层拆分计划
+
+当前 `src/app/useWorkflowController.ts` 已经从 `App.tsx` 中拆出，但仍包含一部分框架工具：阶段定义、缓存读写、URL 分享参数、分享链接生成、上传文件 SHA-256 和重复论文预检。这些逻辑不是页面组件，也不是论文规则或修复执行，适合先收敛到独立支撑模块。
+
+计划：
+
+1. 新增 `src/app/workflowSupport.ts`，承载阶段定义、`paper-web-workflow-v1` 缓存、URL 参数读写、分享链接生成、文件 hash 和重复论文预检。
+2. `src/app/useWorkflowController.ts` 只导入这些 helper，继续负责状态、任务轮询、API action 和页面阶段切换。
+3. `src/app/App.tsx` 仍从 controller 模块获得 `stages`，不直接触碰缓存或 URL。
+4. 不修改 API client、请求类型、后端 endpoint、页面文案或样式。
+
+验证：
+
+```bash
+npm run build
+rg "workflowSupport|readWorkflowCache|sha256File|workflowShareUrl|stages" src/app src -n
+```

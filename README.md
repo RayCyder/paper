@@ -2164,3 +2164,22 @@ npm run build
 ```
 
 结果：TypeScript 与 Vite build 通过。
+
+## 2026-05-05 前端控制器支撑层计划
+
+下一步继续缩小 React 工作台控制器，但先只拆框架支撑工具，不改变用户流程：
+
+1. 新增 `frontend/src/app/workflowSupport.ts`，集中阶段定义、localStorage cache、分享 URL 参数、分享链接生成、文件 SHA-256 和重复论文预检。
+2. `frontend/src/app/useWorkflowController.ts` 保留 workflow 状态与 action 编排，不再直接实现 URL/cache/hash 这类框架工具。
+3. `frontend/src/app/App.tsx` 继续只消费 controller 返回值和 `stages`；页面与组件不直接读取缓存或 URL。
+4. Web 仍只调用后端 API，论文解析、规则判定、修复方案执行和模板生成继续由 `paper-formater` 提供。
+
+验证目标：
+
+```bash
+cd web/frontend
+npm run build
+rg "workflowSupport|readWorkflowCache|sha256File|workflowShareUrl|stages" src/app src -n
+cd ..
+git diff --check
+```
