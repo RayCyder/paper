@@ -857,8 +857,8 @@ PY
 1. 页面优先使用后端随 `GET /structure` 返回的 `structure_confirmation.result.review_items`。
 2. 每个待复核项支持“接受”“退修”“标记”三个动作。
 3. “接受/退修”会写入本地 `StructureDecision`，点击“确认结构”后提交到 `POST /structure-confirmations`。
-4. “全部接受”用于快速覆盖所有待复核项；确认门仍由 `paper-formater` 判断是否 ready。
-5. 页面展示确认门状态、已接受数量、需退修数量、未覆盖数量和 blockers 摘要。
+4. “全部接受”用于快速覆盖所有待复核项；是否可进入下一步仍由 `paper-formater` 判断。
+5. 页面展示确认状态、已接受数量、需退修数量、未覆盖数量和 blockers 摘要。
 
 补充静态验证：
 
@@ -868,7 +868,7 @@ python3 - <<'PY'
 from pathlib import Path
 source = Path('src/main.tsx').read_text(encoding='utf-8')
 style = Path('src/styles.css').read_text(encoding='utf-8')
-for needle in ['StructureDecision', 'StructureConfirmationPayload', 'structureDecisions', 'buildStructureDecision', '全部接受', '确认门']:
+for needle in ['StructureDecision', 'StructureConfirmationPayload', 'structureDecisions', 'buildStructureDecision', '全部接受', '确认状态']:
     assert needle in source, needle
 for needle in ['selectedAction', 'background: #1d4f7a']:
     assert needle in style, needle
@@ -883,7 +883,7 @@ PY
 结构页新增“应用确认层”动作：
 
 1. 用户先完成逐项接受/退修并点击“确认结构”。
-2. 当确认门为 `ready` 时，“应用确认层”会调用 `POST /api/sessions/{session_id}/structure-confirmations/apply`。
+2. 当确认状态为 `ready` 时，“应用确认层”会调用 `POST /api/sessions/{session_id}/structure-confirmations/apply`。
 3. 页面展示派生层 gate、应用摘要、blockers、`content_map_overrides` 和 `chapter_map_overrides`。
 4. 应用成功后切换到规则页；后续规则检查、修复预览和生成由后端传入 confirmed map override。
 5. 前端不解析结构路径、不改写结构 JSON，只显示 `paper-formater` 返回的派生结果。

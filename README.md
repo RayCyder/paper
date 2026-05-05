@@ -999,7 +999,7 @@ POST /api/sessions/{session_id}/structure-confirmations
 
 1. 后端只调用 `PaperFormatterService.read_structure_confirmation` 与 `PaperFormatterService.confirm_structure`。
 2. 确认报告写入 session artifact 的 `structure-confirmation.json/md`。
-3. React 结构页展示引擎返回的待复核项，支持逐项“接受/退修”、全部接受和确认门摘要。
+3. React 结构页展示引擎返回的待复核项，支持逐项“接受/退修”、全部接受和确认状态摘要。
 4. 确认层只做 gate 和审计，不改写 `content-map.json` 或 `chapter-map.json`。
 5. 后续规则检查和模板生成若要消费确认结果，应通过新的派生结构产物，而不是读取 Web session 字段。
 

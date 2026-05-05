@@ -103,7 +103,7 @@ export function StructurePage({
         <Metric label="可确认" value={allConfirmableItems.length} />
         <Metric label="标题确认" value={confirmedSeparatorCount} />
         <Metric label="需退修" value={needsRevisionCount} />
-        <Metric label="确认门" value={confirmation?.gate_status} />
+        <Metric label="确认状态" value={confirmation?.gate_status} />
         <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count} />
         <Metric label="派生层" value={application?.gate_status} />
       </div>
