@@ -49,6 +49,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 9. AI 修复建议可转换为同形 preview 项，进入逐项勾选、应用、生成、验收和复跑闭环。
 10. AI evidence packet 审计可在 Web 修复页触发，作为真实 provider 启用前的证据质量门禁。
 11. AI 规则判定就绪审计可在 Web 规则页触发，用于区分确定性规则、AI 辅助规则和 AI 主判定规则的定义完整性。
+12. Web 后端高风险写接口已改为 Pydantic 请求模型，覆盖结构确认、生成、修复审批、AI preview、用户标记、候选晋级、合并包和验收门。
 
 尚未落地：
 
@@ -57,6 +58,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 数据库、对象存储和用户账号。
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test 和前端构建验证。
+6. 前端 API 请求类型尚未完全对齐后端 Pydantic schema。
 
 ## 修复方案 DSL 预览
 

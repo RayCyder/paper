@@ -81,6 +81,9 @@ backend/
       user_marks.py
     core/
       config.py
+    schemas/
+      __init__.py
+      requests.py
     services/
       formatter.py
       tasks.py
@@ -125,6 +128,19 @@ backend/
 4. `storage/` 负责 document/session/task artifact 的读写，禁止散落在路由函数里拼路径。
 5. `schemas/` 中的 Pydantic 模型应稳定面向前端；内部 artifact JSON 可继续保持 `paper-formater` 原始结构。
 6. 任何目录拆分都必须保持当前 API 路径兼容，前端不应因为后端内部拆分而改 endpoint。
+
+当前已落地的请求模型：
+
+1. 结构与生成：`StructureConfirmationRequest`、`StructureRevisionMarksRequest`、`GenerationRequest`。
+2. 修复与 AI preview：`AiEvidenceAuditRequest`、`AiPreviewRequest`、`ApplyPreviewFixesRequest`、`ApplyPreviewAndRerunRequest`、`FixApprovalRequest`。
+3. 用户标记与候选流：`UserMarkCreateRequest`、`UserMarkReviewRequest`、`UserMarkDraftExportRequest`、`UserMarkDraftReplayRequest`、`UserMarkPatchPreviewRequest`、`UserMarkReviewPackageRequest`、`UserMarkPromotionPlanRequest`、`UserMarkMergePackageRequest`、`UserMarkMergeGateRequest`。
+
+请求模型边界：
+
+1. Pydantic schema 只定义 Web API 契约。
+2. `target`、`evidence`、`suggested_fix` 这类引擎透传对象暂时保持为结构化字典或 JSON 值。
+3. Router 不再直接接收这些高风险写接口的裸 `dict[str, Any]` 请求体。
+4. Endpoint 路径和响应结构保持兼容。
 
 ## 依赖边界
 
