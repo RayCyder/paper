@@ -156,6 +156,14 @@ frontend/
 6. `src/components/common.tsx` 暂放 `Metric`、`JsonPreview` 和 `SummaryCard`，后续拆规则/修复页时继续复用。
 7. 本轮拆分后 `src/app/App.tsx` 为 `1227` 行；后续重点是继续拆 `RulesPage`、`FixesPage`、`MarksPage` 和 `GeneratePage`。
 
+下一步规则页拆分计划：
+
+1. 新增 `src/pages/RulesPage.tsx`，承载规则报告、AI readiness drilldown、AI evidence 摘要和规则转主动标记按钮。
+2. 新增 `src/lib/rules.ts`，承载 `blockedCount`、失败/阻断规则提取和规则转 `UserMarkDraft` 的纯函数。
+3. `src/app/App.tsx` 继续保留 `runRules`、`auditAiRuleReadiness` 和 `proposeFixes` 等 workflow action，但不再内联规则页 JSX。
+4. 规则页只消费 `RuleReportPayload`、`AiRuleReadinessPayload` 和 `AiEvidenceAuditPayload`，不解释 `paper-formater` 规则语义。
+5. 验证使用 `npm run build`，并检查关键入口和中文操作文案仍存在。
+
 ## 页面流
 
 第一阶段：

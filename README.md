@@ -65,6 +65,16 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 5. 可用依赖环境下的 HTTP smoke test。
 6. 规则、修复、标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
+## 2026-05-05 规则页拆分计划
+
+本轮继续前端框架拆分，先从规则报告页入手：
+
+1. 将规则报告、AI readiness drilldown 和“规则转标记”入口迁入 `frontend/src/pages/RulesPage.tsx`。
+2. 将失败/阻断规则提取、阻断计数和规则转 `UserMarkDraft` 的逻辑迁入 `frontend/src/lib/rules.ts`。
+3. `frontend/src/app/App.tsx` 只保留规则相关 API action 与状态传递，不再内联规则页展示逻辑。
+4. Web 仍不解释格式规则；规则结论、AI readiness 和 fix policy 均来自 `paper-formater` service 产物。
+5. 验证以 `npm run build` 和静态边界检查为主，不改 FastAPI 后端接口。
+
 ## 修复方案 DSL 预览
 
 后端新增只读预览边界：
