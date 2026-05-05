@@ -377,6 +377,31 @@ cd ..
 git diff --check
 ```
 
+### 2026-05-06 前端工作流 Smoke 结果
+
+已完成：
+
+1. 新增 `frontend/test/workflow-ui-smoke.mjs`。
+2. `package.json` 新增 `npm run smoke:workflow`。
+3. Smoke 覆盖以下流程契约：
+   - `fixes` 不再是主流程步骤，而是辅助诊断入口。
+   - 规则页拥有修复队列、修复 preview、逐项采用、应用复跑和跳过修复入口。
+   - 规则问题卡片包含“采用此修复”“不可自动修复”“生成修复预览”等关键动作。
+   - 生成页聚焦“生成论文”“刷新预览”“下载 DOCX”“未修复或不可修复问题”和临时预览说明。
+   - README 记录当前推荐流程。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：6 个 workflow smoke 检查通过；前端 TypeScript/Vite 生产构建通过；diff 空白检查通过。仍未运行真实浏览器交互 smoke。
+
 ### 1. 建立业务主流程视图
 
 现状：顶部 tab 同时放了主流程和支撑流程，用户容易把“AI 审计”“标记”误认为必须步骤。
