@@ -2381,3 +2381,28 @@ git diff --check
 结果：后端 Python 编译通过；9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
 
 剩余风险：未运行真实浏览器生成页截图 smoke；生成后规则对比需要真实 DOCX 样本端到端回放确认。
+
+## 2026-05-06 生成后验证恢复与任务文案结果
+
+本轮补齐生成后验证契约的刷新恢复体验：用户通过解析流程链接或刷新页面恢复 session 时，生成页应继续展示已落盘的 `generation`、`validation` 和 `generated_rule_comparison`。
+
+已完成：
+
+1. `frontend/src/types/workflow.ts` 为 session 状态补充生成、验收和生成后规则对比字段。
+2. `frontend/src/app/useWorkflowController.ts` 在恢复 session 时回填生成页状态。
+3. `frontend/src/components/tasks/TaskStatusPanel.tsx` 补充普通生成任务的验收、对比和生成后规则状态文案。
+4. `frontend/src/pages/GeneratePage.tsx` 的区域可访问标签改为“生成后验证与产物状态”。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：未运行真实浏览器刷新恢复 smoke；分享链接恢复生成后验证表格仍需手动点验。

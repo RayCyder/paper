@@ -244,6 +244,28 @@ git diff --check
 
 剩余风险：未运行真实浏览器生成页截图 smoke；生成后规则对比依赖 `paper-formater` 产物完整性，真实 DOCX 样本仍需端到端回放。
 
+### 2026-05-06 生成后验证恢复与任务文案结果
+
+已完成：
+
+1. session 恢复时会把已落盘的 `generation`、`validation` 和 `generated_rule_comparison` 回填到生成页。
+2. 生成任务状态文案覆盖 `validating_after_generation`、`comparing_generated_rules` 和生成后规则对比结果状态。
+3. 生成页状态区域的可访问标签同步为“生成后验证与产物状态”。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：未运行真实浏览器刷新恢复 smoke；分享链接恢复生成后验证表格仍需手动点验。
+
 ### 3. 运行格式规则
 
 业务目的：用正式规则库检查当前论文是否符合格式要求，并把失败结果转成可定位、可解释的问题列表。
