@@ -230,6 +230,33 @@ git diff --check
 4. 更新 `web/frontend/README.md` 的使用指引，说明页面底部也可按交接条推进流程。
 5. 更新 workflow smoke，防止交接条缺失或错误出现在辅助页面。
 
+## 2026-05-06 主流程交接导航结果
+
+已完成：
+
+1. `frontend/src/app/App.tsx` 新增 `WorkflowHandoff`，在主流程页面底部统一展示上一步、当前步骤和下一步。
+2. 交接条的相邻步骤来自现有 `stages` 定义，不在页面组件里重复维护流程顺序。
+3. 辅助工作区页面不渲染交接条，避免 AI 审计、规则库和主动标记被误读为主流程必经步骤。
+4. `frontend/src/styles.css` 增加桌面三列、移动单列布局，保持工作台式紧凑展示。
+5. `frontend/test/workflow-ui-smoke.mjs` 增加交接条和辅助页面隔离检查。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 10 项通过；React/Vite 生产构建通过；diff 空白检查通过。真实浏览器 smoke 未完成：当前沙箱拒绝 Vite 监听 `127.0.0.1`/`::1` 端口，Codex in-app browser 也未发现可用 IAB 后端。
+
+剩余风险：
+
+1. 需要在可用浏览器环境检查交接条桌面三列、移动单列和长中文文案换行。
+2. 后续可按真实操作数据决定是否把下一步按钮改成带条件状态，例如规则报告未生成时提示先运行规则。
+
 ## 2026-05-05 论文历史入口结果
 
 已完成：

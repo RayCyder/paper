@@ -586,6 +586,54 @@ button:disabled,
   padding: 24px 28px;
 }
 
+.workflowHandoff {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.75fr) minmax(260px, 1.25fr) minmax(180px, 0.75fr);
+  gap: 12px;
+  padding: 0 28px 28px;
+}
+
+.handoffSlot,
+.handoffCurrent {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.handoffSlot span,
+.handoffCurrent span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.handoffSlot strong,
+.handoffCurrent strong {
+  color: #172b3d;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.handoffSlot button {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.handoffCurrent {
+  background: #f8fafc;
+}
+
+.handoffCurrent p {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .panel {
   max-width: 1180px;
   display: grid;
@@ -2029,7 +2077,8 @@ button.selectedAction {
   .workflowNav,
   .stageGuide,
   .actionOrder,
-  .stepBoundary {
+  .stepBoundary,
+  .workflowHandoff {
     padding-left: 18px;
     padding-right: 18px;
   }
@@ -2053,7 +2102,8 @@ button.selectedAction {
 
   .fixIssueHeader,
   .fixDiffGrid,
-  .fixIssueMeta {
+  .fixIssueMeta,
+  .workflowHandoff {
     grid-template-columns: 1fr;
   }
 

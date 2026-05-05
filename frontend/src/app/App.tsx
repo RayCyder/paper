@@ -8,6 +8,8 @@ import { RuleCatalogPage } from "../pages/RuleCatalogPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
+import type { Stage } from "../types/workflow";
+import type { StageDefinition } from "./workflowSupport";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
 const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
@@ -261,6 +263,57 @@ export default function App() {
           />
         )}
       </section>
+
+      {currentStage.group === "main" && (
+        <WorkflowHandoff
+          currentStage={currentStage}
+          onSelectStage={workflow.setStage}
+        />
+      )}
     </main>
+  );
+}
+
+function WorkflowHandoff({
+  currentStage,
+  onSelectStage
+}: {
+  currentStage: StageDefinition;
+  onSelectStage: (stage: Stage) => void;
+}) {
+  const currentIndex = mainStages.findIndex((item) => item.id === currentStage.id);
+  const previousStage = currentIndex > 0 ? mainStages[currentIndex - 1] : null;
+  const nextStage = currentIndex >= 0 && currentIndex < mainStages.length - 1 ? mainStages[currentIndex + 1] : null;
+
+  return (
+    <nav className="workflowHandoff" aria-label="主流程交接">
+      <div className="handoffSlot">
+        <span>上一步</span>
+        {previousStage ? (
+          <button type="button" onClick={() => onSelectStage(previousStage.id)}>
+            {previousStage.order}. {previousStage.label}
+          </button>
+        ) : (
+          <strong>当前是第一步</strong>
+        )}
+      </div>
+      <div className="handoffCurrent">
+        <span>当前步骤</span>
+        <strong>
+          {currentStage.order}. {currentStage.label}
+        </strong>
+        <p>{currentStage.handoff}</p>
+      </div>
+      <div className="handoffSlot">
+        <span>下一步</span>
+        {nextStage ? (
+          <button type="button" onClick={() => onSelectStage(nextStage.id)}>
+            {nextStage.order}. {nextStage.label}
+          </button>
+        ) : (
+          <strong>主流程已到最后一步</strong>
+        )}
+      </div>
+    </nav>
   );
 }

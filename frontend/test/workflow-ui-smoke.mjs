@@ -41,6 +41,11 @@ const checks = [
       assertIncludes(files.app, 'className="actionOrder"');
       assertIncludes(files.app, "推荐操作顺序");
       assertIncludes(files.app, "currentStage.actionOrder.map");
+      assertIncludes(files.app, "WorkflowHandoff");
+      assertIncludes(files.app, 'className="workflowHandoff"');
+      assertIncludes(files.app, "主流程交接");
+      assertIncludes(files.app, "上一步");
+      assertIncludes(files.app, "下一步");
     }
   },
   {
@@ -52,6 +57,7 @@ const checks = [
       assertIncludes(files.app, 'currentStage.group === "support"');
       assertIncludes(files.app, "<summary>辅助工作区</summary>");
       assertIncludes(files.app, "supportStageButtons");
+      assertIncludes(files.app, 'currentStage.group === "main"');
       assertIncludes(files.taskStatusPanel, "workflowSteps");
     }
   },
