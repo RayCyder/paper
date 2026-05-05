@@ -1200,6 +1200,12 @@ function StructurePanel({
         <Metric label="派生层" value={application?.gate_status} />
       </div>
       <div className="structureReaderLayout">
+        <PaperMarkdownPreview
+          nodes={structureTree}
+          activeNodeId={activeNodeId}
+          nodeRefs={paperNodeRefs}
+          onSelectNode={focusTreeNode}
+        />
         <section className="paperTree">
           <div className="sectionHeader">
             <h3>论文结构树</h3>
@@ -1224,12 +1230,6 @@ function StructurePanel({
             <div className="emptyState">上传并解析后显示论文切分结构。</div>
           )}
         </section>
-        <PaperMarkdownPreview
-          nodes={structureTree}
-          activeNodeId={activeNodeId}
-          nodeRefs={paperNodeRefs}
-          onSelectNode={focusTreeNode}
-        />
       </div>
       {reviewItems.length > 0 && (
         <section className="candidateList">
@@ -1499,7 +1499,18 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
       </figure>
     );
   }
-  const text = item.text || summarizeStructureText(item.raw);
+  if (isSignatureLikeContent(item)) {
+    return (
+      <div className="paperBlock paperSignatureBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "signature"}</span>
+        <div className="signaturePlaceholder">
+          <span>签名占位</span>
+          <strong>{item.text || signatureLabel(item)}</strong>
+        </div>
+      </div>
+    );
+  }
+  const text = item.text || fullStructureText(item.raw);
   if (!text) return null;
   return (
     <p className="paperBlock paperParagraph" data-block-index={item.block_index}>
@@ -2025,7 +2036,7 @@ function extractContentItems(contentMap: Record<string, unknown>): PaperContentI
           kind: firstText(value.kind),
           role: firstText(value.role),
           owner: firstText(value.owner),
-          text: summarizeStructureText(value),
+          text: fullStructureText(value),
           needs_review: value.needs_review === true,
           confidence: numericValue(value.confidence),
           path: `items[${index}]`,
@@ -2180,6 +2191,10 @@ function summarizeStructureText(value: Record<string, unknown>) {
   return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 }
 
+function fullStructureText(value: Record<string, unknown>) {
+  return firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
+}
+
 function tableRowsFromContentItem(item: PaperContentItem): string[][] {
   const cells = arrayValue(item.raw.source_cells).filter(isRecord);
   if (!cells.length && item.kind !== "table" && item.role !== "cover_info_table") return [];
@@ -2214,6 +2229,33 @@ function isFigureLikeContent(item: PaperContentItem) {
   const kind = String(item.kind ?? "").toLowerCase();
   const role = String(item.role ?? "").toLowerCase();
   return kind.includes("image") || kind.includes("figure") || role.includes("figure") || role.includes("caption");
+}
+
+function isSignatureLikeContent(item: PaperContentItem) {
+  const text = String(item.text ?? "").toLowerCase();
+  const kind = String(item.kind ?? "").toLowerCase();
+  const role = String(item.role ?? "").toLowerCase();
+  const evidence = JSON.stringify(compactEvidence(item.raw)).toLowerCase();
+  return (
+    role.includes("signature") ||
+    kind.includes("signature") ||
+    evidence.includes("signature") ||
+    text.includes("签名") ||
+    text.includes("签字") ||
+    text.includes("签  名") ||
+    text.includes("学生签") ||
+    text.includes("指导教师签")
+  );
+}
+
+function signatureLabel(item: PaperContentItem) {
+  const role = item.role || item.kind || "";
+  if (role.includes("advisor")) return "指导教师签名";
+  if (role.includes("author") || role.includes("student")) return "学生签名";
+  if (role.includes("copyright")) return "版权授权签名";
+  if (role.includes("originality")) return "独创性承诺签名";
+  if (role.includes("office")) return "学院盖章/签章";
+  return "待补充签名";
 }
 
 function firstText(...values: unknown[]) {
