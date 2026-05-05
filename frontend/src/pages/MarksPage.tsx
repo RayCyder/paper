@@ -21,6 +21,17 @@ import type {
 } from "../types/workflow";
 
 type MarkPageMode = "submit" | "governance";
+type GovernanceStatus = "completed" | "current" | "blocked" | "pending";
+type GovernanceStep = {
+  id: string;
+  label: string;
+  actionLabel: string;
+  dependency: string;
+  artifact: string;
+  completed: boolean;
+  available: boolean;
+  onRun: () => void;
+};
 
 export function MarksPage({
   candidates,
@@ -77,6 +88,27 @@ export function MarksPage({
   const store = candidates?.candidates.store ?? {};
   const ruleCandidates = store.rule_candidates ?? [];
   const fixCandidates = store.fix_candidates ?? [];
+  const governanceSteps = buildGovernanceSteps({
+    canCreate,
+    draftExport,
+    draftReplay,
+    patchPreview,
+    reviewPackage,
+    promotionPlan,
+    mergePackage,
+    mergeAcceptance,
+    onExportDrafts,
+    onReplayDrafts,
+    onPreviewPatches,
+    onExportReviewPackage,
+    onPlanPromotion,
+    onBuildMergePackage,
+    onGateMergeAcceptance
+  });
+  const currentGovernanceStep =
+    governanceSteps.find((step) => !step.completed && step.available) ??
+    governanceSteps.find((step) => !step.completed) ??
+    governanceSteps[governanceSteps.length - 1];
 
   useEffect(() => {
     if (!draft) return;
@@ -203,15 +235,40 @@ export function MarksPage({
 
       {mode === "governance" && (
         <>
-          <div className="actions governanceActions">
-            <button type="button" onClick={onExportDrafts} disabled={!canCreate}>导出草案库</button>
-            <button type="button" onClick={onReplayDrafts} disabled={!canCreate || !draftExport}>样本回放</button>
-            <button type="button" onClick={onPreviewPatches} disabled={!canCreate || !draftReplay}>patch 预览</button>
-            <button type="button" onClick={onExportReviewPackage} disabled={!canCreate || !patchPreview}>导出审阅包</button>
-            <button type="button" onClick={onPlanPromotion} disabled={!canCreate || !reviewPackage}>晋级计划</button>
-            <button type="button" onClick={onBuildMergePackage} disabled={!canCreate || !promotionPlan}>合并包</button>
-            <button type="button" onClick={onGateMergeAcceptance} disabled={!canCreate || !mergePackage}>验收门</button>
-          </div>
+          <section className="governanceFlow" aria-label="规则治理阶段条">
+            <div className="governanceCurrent">
+              <span>当前治理阶段</span>
+              <strong>{currentGovernanceStep.label}</strong>
+              <p>下一步：{currentGovernanceStep.actionLabel}</p>
+              <p>依赖：{currentGovernanceStep.dependency}</p>
+              <p>产物：{currentGovernanceStep.artifact}</p>
+              <button
+                type="button"
+                onClick={currentGovernanceStep.onRun}
+                disabled={!currentGovernanceStep.available || currentGovernanceStep.completed}
+              >
+                {currentGovernanceStep.completed ? "治理链路已完成" : currentGovernanceStep.actionLabel}
+              </button>
+            </div>
+            <ol className="governanceSteps">
+              {governanceSteps.map((step, index) => {
+                const status = governanceStepStatus(step, currentGovernanceStep);
+                return (
+                  <li key={step.id} className={status}>
+                    <span>{index + 1}</span>
+                    <div>
+                      <strong>{step.label}</strong>
+                      <p>{step.dependency}</p>
+                      <em>{statusLabel(status)}</em>
+                    </div>
+                    <button type="button" onClick={step.onRun} disabled={!step.available}>
+                      {step.actionLabel}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
           <div className="metrics">
             <Metric label="规则草案" value={draftExport?.rule_draft_count} />
             <Metric label="修复草案" value={draftExport?.fix_draft_count} />
@@ -259,4 +316,125 @@ function parseStructuredInput(value: string): Record<string, unknown> {
     return { selector: trimmed };
   }
   return { selector: trimmed };
+}
+
+function buildGovernanceSteps({
+  canCreate,
+  draftExport,
+  draftReplay,
+  patchPreview,
+  reviewPackage,
+  promotionPlan,
+  mergePackage,
+  mergeAcceptance,
+  onExportDrafts,
+  onReplayDrafts,
+  onPreviewPatches,
+  onExportReviewPackage,
+  onPlanPromotion,
+  onBuildMergePackage,
+  onGateMergeAcceptance
+}: {
+  canCreate: boolean;
+  draftExport: CandidateDraftExportPayload | null;
+  draftReplay: CandidateDraftReplayPayload | null;
+  patchPreview: CandidatePatchPreviewPayload | null;
+  reviewPackage: CandidateReviewPackagePayload | null;
+  promotionPlan: CandidatePromotionPlanPayload | null;
+  mergePackage: CandidateMergePackagePayload | null;
+  mergeAcceptance: CandidateMergeAcceptancePayload | null;
+  onExportDrafts: () => void;
+  onReplayDrafts: () => void;
+  onPreviewPatches: () => void;
+  onExportReviewPackage: () => void;
+  onPlanPromotion: () => void;
+  onBuildMergePackage: () => void;
+  onGateMergeAcceptance: () => void;
+}): GovernanceStep[] {
+  return [
+    {
+      id: "export",
+      label: "导出草案库",
+      actionLabel: "导出草案库",
+      dependency: "已提交用户标记并生成候选",
+      artifact: "规则草案与修复草案",
+      completed: Boolean(draftExport),
+      available: canCreate,
+      onRun: onExportDrafts
+    },
+    {
+      id: "replay",
+      label: "样本回放",
+      actionLabel: "样本回放",
+      dependency: "需要先导出草案库",
+      artifact: "回放结果和可生成 patch 清单",
+      completed: Boolean(draftReplay),
+      available: canCreate && Boolean(draftExport),
+      onRun: onReplayDrafts
+    },
+    {
+      id: "patch",
+      label: "patch 预览",
+      actionLabel: "patch 预览",
+      dependency: "需要样本回放通过",
+      artifact: "规则与修复定义 patch 预览",
+      completed: Boolean(patchPreview),
+      available: canCreate && Boolean(draftReplay),
+      onRun: onPreviewPatches
+    },
+    {
+      id: "review",
+      label: "导出审阅包",
+      actionLabel: "导出审阅包",
+      dependency: "需要 patch 预览可审阅",
+      artifact: "人工审阅包",
+      completed: Boolean(reviewPackage),
+      available: canCreate && Boolean(patchPreview),
+      onRun: onExportReviewPackage
+    },
+    {
+      id: "promotion",
+      label: "晋级计划",
+      actionLabel: "晋级计划",
+      dependency: "需要审阅包完成",
+      artifact: "候选晋级计划",
+      completed: Boolean(promotionPlan),
+      available: canCreate && Boolean(reviewPackage),
+      onRun: onPlanPromotion
+    },
+    {
+      id: "merge",
+      label: "合并包",
+      actionLabel: "合并包",
+      dependency: "需要晋级计划允许合并",
+      artifact: "待入库合并包",
+      completed: Boolean(mergePackage),
+      available: canCreate && Boolean(promotionPlan),
+      onRun: onBuildMergePackage
+    },
+    {
+      id: "acceptance",
+      label: "验收门",
+      actionLabel: "验收门",
+      dependency: "需要合并包完成",
+      artifact: "候选入库验收结果",
+      completed: Boolean(mergeAcceptance),
+      available: canCreate && Boolean(mergePackage),
+      onRun: onGateMergeAcceptance
+    }
+  ];
+}
+
+function governanceStepStatus(step: GovernanceStep, currentStep: GovernanceStep): GovernanceStatus {
+  if (step.completed) return "completed";
+  if (step.id === currentStep.id && step.available) return "current";
+  if (!step.available) return "blocked";
+  return "pending";
+}
+
+function statusLabel(status: GovernanceStatus): string {
+  if (status === "completed") return "已完成";
+  if (status === "current") return "当前可执行";
+  if (status === "blocked") return "等待前置产物";
+  return "待处理";
 }

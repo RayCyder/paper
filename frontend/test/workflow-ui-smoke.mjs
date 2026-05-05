@@ -14,6 +14,7 @@ const files = {
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
+  marksPage: read("src/pages/MarksPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
   generationLib: read("src/lib/generation.ts"),
   generationStatusCards: read("src/components/generation/GenerationStatusCards.tsx"),
@@ -141,6 +142,27 @@ const checks = [
       if (primaryActions.includes("AI 证据审计") || primaryActions.includes("预览 AI 建议")) {
         throw new Error("AI assistance returned to the primary repair action group");
       }
+    }
+  },
+  {
+    name: "active mark governance uses a staged lane",
+    run: () => {
+      assertIncludes(files.marksPage, "governanceFlow");
+      assertIncludes(files.marksPage, "规则治理阶段条");
+      assertIncludes(files.marksPage, "当前治理阶段");
+      assertIncludes(files.marksPage, "buildGovernanceSteps");
+      assertIncludes(files.marksPage, "governanceStepStatus");
+      assertIncludes(files.marksPage, "导出草案库");
+      assertIncludes(files.marksPage, "样本回放");
+      assertIncludes(files.marksPage, "patch 预览");
+      assertIncludes(files.marksPage, "导出审阅包");
+      assertIncludes(files.marksPage, "晋级计划");
+      assertIncludes(files.marksPage, "合并包");
+      assertIncludes(files.marksPage, "验收门");
+      assertIncludes(files.marksPage, "当前可执行");
+      assertIncludes(files.marksPage, "等待前置产物");
+      assertIncludes(files.readme, "规则治理模式");
+      assertIncludes(files.readme, "阶段条");
     }
   },
   {

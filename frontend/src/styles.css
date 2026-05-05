@@ -720,6 +720,119 @@ button:disabled,
   justify-content: flex-start;
 }
 
+.governanceFlow {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(420px, 1.2fr);
+  gap: 12px;
+}
+
+.governanceCurrent,
+.governanceSteps li {
+  min-width: 0;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.governanceCurrent {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 14px;
+}
+
+.governanceCurrent span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.governanceCurrent strong {
+  color: #172b3d;
+  font-size: 18px;
+}
+
+.governanceCurrent p,
+.governanceSteps p,
+.governanceSteps em {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.governanceCurrent button {
+  width: fit-content;
+  margin-top: 4px;
+}
+
+.governanceSteps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.governanceSteps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 10px;
+}
+
+.governanceSteps li > span {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #e7edf2;
+  color: #314a63;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.governanceSteps li > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.governanceSteps strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.governanceSteps em {
+  font-weight: 700;
+}
+
+.governanceSteps button {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 30px;
+  padding: 5px 9px;
+}
+
+.governanceSteps li.completed {
+  border-color: #8fbd9c;
+  background: #f5fbf6;
+}
+
+.governanceSteps li.current {
+  border-color: #6690bd;
+  box-shadow: 0 0 0 2px rgba(29, 79, 122, 0.1);
+}
+
+.governanceSteps li.blocked {
+  background: #f8fafc;
+}
+
 .repairPrimaryActions {
   max-width: 560px;
 }
@@ -2032,6 +2145,7 @@ button.selectedAction {
   .stageGuide,
   .stepBoundary,
   .repairProgress,
+  .governanceFlow,
   .workflowProgress,
   .stageGuide dl {
     grid-template-columns: 1fr;
@@ -2053,6 +2167,7 @@ button.selectedAction {
 
   .markForm,
   .split,
+  .governanceSteps,
   .generateStatusGrid,
   .structureOverview,
   .structureReaderLayout,
