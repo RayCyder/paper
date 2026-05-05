@@ -160,6 +160,13 @@ backend/
       filesystem.py      # 当前 .data 文件系统存储
 ```
 
+预览容错规则：
+
+1. `GET /api/sessions/{session_id}/preview` 可以在生成 DOCX 前调用。
+2. 未生成 DOCX 时仍返回内容预览，`summary.generated=false`、`summary.download_ready=false`。
+3. `generated_docx_batch_path` 缺失、为空、指向目录或非文件时按“未生成稿”处理，不允许抛出 500。
+4. 只有批次文件和生成 DOCX 文件都存在且是普通文件时，下载状态才可置为 ready。
+
 拆分规则：
 
 1. `app/main.py` 只负责创建 `FastAPI`、注册 router 和初始化依赖。

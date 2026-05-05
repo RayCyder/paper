@@ -142,12 +142,18 @@ def hash_file(path: Path) -> str:
 
 def latest_generated_docx(session: dict[str, Any]) -> Path:
     generated = session.get("generation") or {}
-    batch_path = Path(generated.get("generated_docx_batch_path") or "")
-    if not batch_path.exists():
+    batch_path_value = str(generated.get("generated_docx_batch_path") or "").strip()
+    if not batch_path_value:
+        raise HTTPException(status_code=404, detail="generated DOCX batch not found")
+    batch_path = Path(batch_path_value)
+    if not batch_path.is_file():
         raise HTTPException(status_code=404, detail="generated DOCX batch not found")
     batch = read_json(batch_path)
     for item in batch.get("results") or []:
-        docx = Path(item.get("generated_docx_path") or item.get("generated_docx") or "")
-        if docx.exists():
+        docx_path_value = str(item.get("generated_docx_path") or item.get("generated_docx") or "").strip()
+        if not docx_path_value:
+            continue
+        docx = Path(docx_path_value)
+        if docx.is_file():
             return docx
     raise HTTPException(status_code=404, detail="generated DOCX not found")

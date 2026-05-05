@@ -204,6 +204,25 @@ git diff --check
 2. 旧数据没有 `share_token` 时暂时兼容放行，避免破坏已有本地调试数据。
 3. 任何拿到 token 的人仍可访问对应论文，生产化还需要账号、过期时间或可撤销分享记录。
 
+## 2026-05-05 未生成预览 500 修复结果
+
+已完成：
+
+1. 修复 `latest_generated_docx()` 对空 `generated_docx_batch_path` 的处理，避免 `Path("")` 变成当前目录 `.`。
+2. 生成批次路径缺失、为空、指向目录或非文件时统一返回 404 语义，由预览服务转换为 `download_ready=false`。
+3. 批次内单条生成稿路径为空或不是文件时跳过，不再把目录当成可下载 DOCX。
+4. 新增 `backend/scripts/smoke_preview_without_generation.py`，覆盖有 content-map 但还未生成 DOCX 时 preview 返回 200。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-preview-pycache python3 -m py_compile $(find app scripts -name '*.py' -print)
+conda run -n base python scripts/smoke_preview_without_generation.py
+```
+
+结果：预览接口在未生成稿时返回 `preview_ready`，`summary.generated=false`，`summary.download_ready=false`；缺 token 仍返回 403。未运行真实浏览器预览页 smoke。
+
 ## 2026-05-05 AI 审计恢复结果
 
 已完成：
