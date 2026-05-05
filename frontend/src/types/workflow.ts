@@ -169,6 +169,42 @@ export type FixDefinitionCatalogPayload = {
   items?: Array<FixDefinitionCatalogItem>;
 };
 
+export type FixExecutionAuditItem = {
+  id?: string;
+  format_rule_id?: string;
+  node_id?: string;
+  field?: string;
+  strategy?: string;
+  operation_type?: string;
+  risk?: string;
+  deterministic?: boolean;
+  auto_apply?: boolean;
+  execution_lane?: string;
+  supported_by_engine?: boolean;
+  requires_human_approval?: boolean;
+  can_auto_apply_after_preview?: boolean;
+  reasons?: Array<string>;
+};
+
+export type FixExecutionAuditPayload = {
+  artifact?: string;
+  definition_id?: string;
+  version?: string;
+  summary?: {
+    rule_count?: number;
+    supported_count?: number;
+    unsupported_count?: number;
+    auto_apply_executable_count?: number;
+    ai_suggestion_count?: number;
+    human_or_asset_block_count?: number;
+    execution_lane_counts?: Record<string, unknown>;
+    operation_type_counts?: Record<string, unknown>;
+    definition_valid?: boolean;
+    validation_issue_count?: number;
+  };
+  items?: Array<FixExecutionAuditItem>;
+};
+
 export type RepairRerunPayload = {
   application?: Record<string, unknown>;
   generation?: Record<string, unknown>;

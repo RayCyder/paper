@@ -2,6 +2,7 @@ import { Metric, SummaryCard } from "../components/common";
 import type {
   AiEvidenceAuditPayload,
   FixDefinitionCatalogPayload,
+  FixExecutionAuditPayload,
   FixPreviewPayload,
   FixQueuePayload,
   RepairRerunPayload
@@ -9,6 +10,7 @@ import type {
 
 export function FixesPage({
   catalog,
+  executionAudit,
   queue,
   preview,
   aiEvidenceAudit,
@@ -24,6 +26,7 @@ export function FixesPage({
   canGenerate
 }: {
   catalog: FixDefinitionCatalogPayload | null;
+  executionAudit: FixExecutionAuditPayload | null;
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
@@ -39,6 +42,7 @@ export function FixesPage({
   canGenerate: boolean;
 }) {
   const catalogSummary = catalog?.summary ?? {};
+  const executionSummary = executionAudit?.summary ?? {};
   const summary = preview?.result?.summary ?? {};
   const auditSummary = aiEvidenceAudit?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
@@ -67,12 +71,35 @@ export function FixesPage({
         <Metric label="AI 候选" value={catalogSummary.ai_fix_candidate_count} />
         <Metric label="需确认" value={catalogSummary.human_approval_required_count} />
       </div>
-      {catalog && (
+      {(catalog || executionAudit) && (
         <div className="split">
           <SummaryCard title="修复库风险" value={catalogSummary.risk_counts} />
           <SummaryCard title="操作类型" value={catalogSummary.operation_type_counts} />
           <SummaryCard title="策略分布" value={catalogSummary.strategy_counts} />
+          <SummaryCard title="执行车道" value={executionSummary.execution_lane_counts} />
         </div>
+      )}
+      {executionAudit && (
+        <>
+          <div className="metrics">
+            <Metric label="执行支持" value={executionSummary.supported_count} />
+            <Metric label="不可执行" value={executionSummary.unsupported_count} />
+            <Metric label="规则执行器" value={executionSummary.auto_apply_executable_count} />
+            <Metric label="AI 队列" value={executionSummary.ai_suggestion_count} />
+            <Metric label="人工/资产阻断" value={executionSummary.human_or_asset_block_count} />
+          </div>
+          <div className="table">
+            {(executionAudit.items ?? []).slice(0, 12).map((item) => (
+              <div className="row" key={String(item.id)}>
+                <span>{String(item.id ?? "")}</span>
+                <span>{String(item.execution_lane ?? "")}</span>
+                <span>{item.supported_by_engine ? "支持" : "不支持"}</span>
+                <span>{item.can_auto_apply_after_preview ? "可自动" : "需确认"}</span>
+                <span>{(item.reasons ?? []).join("；")}</span>
+              </div>
+            ))}
+          </div>
+        </>
       )}
       <div className="metrics">
         <Metric label="队列" value={queue?.queue.queue_count} />

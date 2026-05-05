@@ -33,6 +33,7 @@ import type {
   CandidateReviewPackagePayload,
   DocumentRecord,
   FixDefinitionCatalogPayload,
+  FixExecutionAuditPayload,
   FixPreviewPayload,
   FixQueuePayload,
   FormatRuleCatalogPayload,
@@ -126,6 +127,7 @@ export function useWorkflowController() {
   const [formatRuleCatalog, setFormatRuleCatalog] = useState<FormatRuleCatalogPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
+  const [fixExecutionAudit, setFixExecutionAudit] = useState<FixExecutionAuditPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
   const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
   const [aiEvidenceAudit, setAiEvidenceAudit] = useState<AiEvidenceAuditPayload | null>(null);
@@ -235,6 +237,7 @@ export function useWorkflowController() {
   useEffect(() => {
     void loadFormatRuleCatalog({ silent: true });
     void loadFixDefinitionCatalog({ silent: true });
+    void loadFixExecutionAudit({ silent: true });
   }, []);
 
   useEffect(() => {
@@ -308,6 +311,20 @@ export function useWorkflowController() {
     }
     const catalog = await run(() => apiGet<FixDefinitionCatalogPayload>("/api/fix-definition/catalog"));
     if (catalog) setFixDefinitionCatalog(catalog);
+  }
+
+  async function loadFixExecutionAudit(options: { silent?: boolean } = {}) {
+    if (options.silent) {
+      try {
+        const audit = await apiGet<FixExecutionAuditPayload>("/api/fix-definition/execution-audit");
+        setFixExecutionAudit(audit);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    const audit = await run(() => apiGet<FixExecutionAuditPayload>("/api/fix-definition/execution-audit"));
+    if (audit) setFixExecutionAudit(audit);
   }
 
   async function upload(file: File) {
@@ -768,6 +785,7 @@ export function useWorkflowController() {
     exportUserMarkDrafts,
     exportUserMarkReviewPackage,
     fixDefinitionCatalog,
+    fixExecutionAudit,
     fixPreview,
     fixQueue,
     formatRuleCatalog,
@@ -781,6 +799,7 @@ export function useWorkflowController() {
     loadStructure,
     loadFormatRuleCatalog,
     loadFixDefinitionCatalog,
+    loadFixExecutionAudit,
     loadTask,
     loadTaskHistory,
     loadUserMarks,
