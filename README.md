@@ -773,3 +773,46 @@ rg "save_task|run_tracked_task|context=|phase=" app/api app/services -n
 2. 格式规则分析：修复 preview 和 AI evidence audit 失败会落盘为 failed task，避免与规则报告中的失败项混淆。
 3. 模板生成与内容填充：preview 应用并复跑会在同一任务中串联应用、生成、验收和生成后规则对比，便于前端展示修复闭环状态。
 4. 用户主动标记与 AI 能力：用户标记候选流的每一步都进入任务状态，为“AI 生成候选、人工审核、验收门”提供可恢复的审计轨迹。
+
+## 修复与用户标记任务追踪结果
+
+已完成：
+
+1. `backend/app/api/fixes.py` 已将修复建议生成、AI evidence audit、DSL preview、AI preview、preview 应用、preview 应用并复跑、人工审批和已批准修复应用迁入 `run_tracked_task`。
+2. `backend/app/api/user_marks.py` 已将主动标记、候选审核、草案导出、样本回放、patch preview、审阅包、晋级计划、合并包和验收门迁入 `run_tracked_task`。
+3. 修复审批任务 `context` 包含 `session_id/fix_id`；候选审核任务 `context` 包含 `session_id/candidate_type/candidate_id`；其他修复与标记任务至少包含 `session_id`。
+4. Endpoint 路径、请求 schema 和 `{session_id, task_id, result}` 响应形状保持不变；前端无需跟随本轮后端内部迁移改接口。
+5. `app/services/tasks.py` 的兼容 `save_task` 仍保留；当前仅 `system.py` 的只读 AI readiness 审计继续使用它，便于后续单独迁移。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-mark-tasks-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+for path in [Path('app/api/fixes.py'), Path('app/api/user_marks.py')]:
+    text = path.read_text()
+    assert 'save_task' not in text, path
+    assert 'run_tracked_task' in text, path
+print('router task migration static ok')
+PY
+rg "save_task|run_tracked_task|context=|phase=" app/api app/services -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过，静态检查确认修复和用户标记 router 已脱离 `save_task`。本轮未运行 HTTP `TestClient` smoke，原因仍是当前基础 Python 环境缺少 FastAPI 运行时依赖。
+
+二次分析：
+
+1. 论文结构解析：结构确认、结构应用和结构修订标记已经是可追踪任务；修复和标记任务接入后，结构低置信度对象转标记、再转规则候选的链路更容易回溯。
+2. 格式规则分析：规则运行失败、修复预览失败和 AI evidence 不足现在都能落盘为任务失败或审计结果，前端可以把系统执行错误、规则不通过和 AI 阻断分开展示。
+3. 模板生成与内容填充：`apply-preview-and-rerun` 现在作为一个可追踪任务串联修复应用、DOCX 生成、验收和生成后规则对比，适合后续替换为后台任务。
+4. 修复方案设计：纯文档 DSL 的编译、preview、审批和应用仍由 `paper-formater` 执行；Web 只负责把每个阶段变成可查询任务，不解释修复操作。
+5. 用户主动标记与 AI 能力：主动标记候选从创建、审核、导出、回放、晋级、合并到验收门都具备任务轨迹。下一步应把 `system.py` 的 AI readiness 审计也迁入 runner，并在前端加任务轮询/失败详情面板。

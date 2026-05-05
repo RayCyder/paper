@@ -900,3 +900,36 @@ PYTHONPYCACHEPREFIX=/tmp/paper-web-preview-pycache python3 -m py_compile $(find 
 ```
 
 结果：后端 Python 编译通过。当前 `python3` 环境缺 `fastapi`，`TestClient` HTTP smoke 未运行。
+
+## 修复与用户标记任务追踪
+
+本轮补齐主 workflow 之外的写动作任务记录：
+
+1. `app/api/fixes.py` 中修复建议生成、AI evidence audit、DSL/AI preview、preview 应用、应用并复跑、人工审批和已批准修复应用均使用 `run_tracked_task`。
+2. `app/api/user_marks.py` 中主动标记、候选审核、草案导出、样本回放、patch preview、审阅包、晋级计划、合并包和验收门均使用 `run_tracked_task`。
+3. 任务 `context` 记录 `session_id`，修复审批额外记录 `fix_id`，候选审核额外记录 `candidate_type/candidate_id`。
+4. API 路径、请求 schema 和响应结构保持兼容，前端仍通过返回的 `task_id` 读取任务状态。
+5. 兼容 `save_task` 暂保留给 `system.py` 的只读 AI readiness 审计；它不影响修复/标记链路的失败落盘。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-mark-tasks-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+for path in [Path('app/api/fixes.py'), Path('app/api/user_marks.py')]:
+    text = path.read_text()
+    assert 'save_task' not in text, path
+    assert 'run_tracked_task' in text, path
+print('router task migration static ok')
+PY
+```
+
+结果：后端编译、AST 解析和 router 静态检查通过；当前环境仍未运行 FastAPI HTTP smoke。
