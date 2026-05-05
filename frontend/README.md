@@ -14,13 +14,14 @@
 4. 构建命令固定为 `npm run build`，内部执行 `tsc -b && vite build`。
 5. 开发服务端口固定为 `5173`，`vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`。
 6. 构建产物输出到 `frontend/dist/`，该目录已在 `web/.gitignore` 中忽略。
-7. 当前严格 TypeScript 构建还需要补齐 React 类型声明依赖：`@types/react` 与 `@types/react-dom`；本 README 只记录配置缺口，未在本轮修改依赖清单。
+7. React 类型声明依赖 `@types/react` 与 `@types/react-dom` 必须写入 `devDependencies`，不能只依赖本地 `node_modules`。
+8. 工程配置脚本为 `scripts/setup-frontend.mjs`，通过 `npm run setup` 执行 Node 版本检查、依赖安装和构建校验。
 
 推荐本地初始化：
 
 ```bash
 cd web/frontend
-npm install
+npm run setup
 npm run dev
 ```
 
@@ -28,7 +29,16 @@ npm run dev
 
 ```bash
 cd web/frontend
+npm run setup:check
 npm run build
+```
+
+脚本参数：
+
+```bash
+npm run setup -- --skip-build      # 只安装依赖，不跑构建
+npm run setup -- --skip-install    # 跳过安装，只跑构建
+npm run setup:check                # 只检查 Node 版本、package.json 和 package-lock.json
 ```
 
 配置原则：
@@ -40,11 +50,11 @@ npm run build
 5. 复杂 workflow 状态以后端 session/task 为准，前端本地状态只做当前页面缓存和表单草稿。
 6. 新增依赖前应先确认是否能用 React/Vite/TypeScript 原生能力解决；确需新增时同步更新 `package.json` 与 `package-lock.json`。
 
-当前配置缺口：
+当前依赖状态：
 
-1. `node_modules/` 当前存在，`npm run build` 已能执行到 `tsc`。
-2. 构建失败原因是缺少 React JSX 类型声明，首要错误为 `Could not find a declaration file for module 'react'` 与 `react-dom/client`。
-3. 后续若允许补依赖，应执行 `npm install -D @types/react @types/react-dom`，再复跑 `npm run build`。
+1. `@types/react` 和 `@types/react-dom` 已写入 `devDependencies`。
+2. `package-lock.json` 已记录类型依赖和传递依赖。
+3. `npm run build` 已可完成 TypeScript 与 Vite 生产构建。
 
 ## 目录结构设定
 
@@ -58,6 +68,8 @@ frontend/
   index.html
   tsconfig.json
   vite.config.ts
+  scripts/
+    setup-frontend.mjs    # 工程配置、依赖安装和构建前置检查
   src/
     main.tsx              # React 入口；后续只保留 app 挂载
     app/
@@ -644,3 +656,29 @@ PY
 ```
 
 结果：静态检查通过；当前未安装前端依赖，未运行 `npm run build`。
+
+## 结构确认派生视图
+
+结构页新增“应用确认层”动作：
+
+1. 用户先完成逐项接受/退修并点击“确认结构”。
+2. 当确认门为 `ready` 时，“应用确认层”会调用 `POST /api/sessions/{session_id}/structure-confirmations/apply`。
+3. 页面展示派生层 gate、应用摘要、blockers、`content_map_overrides` 和 `chapter_map_overrides`。
+4. 应用成功后切换到规则页；后续规则检查、修复预览和生成由后端传入 confirmed map override。
+5. 前端不解析结构路径、不改写结构 JSON，只显示 `paper-formater` 返回的派生结果。
+
+补充验证：
+
+```bash
+node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); JSON.parse(require('fs').readFileSync('tsconfig.json','utf8')); console.log('frontend_json_ok')"
+python3 - <<'PY'
+from pathlib import Path
+source = Path('src/main.tsx').read_text(encoding='utf-8')
+for needle in ['StructureApplicationPayload', 'applyStructureConfirmation', '/structure-confirmations/apply', '应用确认层', '派生摘要', 'content_map_overrides']:
+    assert needle in source, needle
+print('frontend_structure_application_static_ok')
+PY
+npm run build
+```
+
+结果：静态检查与 `npm run build` 均通过。
