@@ -53,7 +53,7 @@ button:disabled,
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
 }
 
 .topbar {
@@ -95,13 +95,18 @@ button:disabled,
 }
 
 .taskStatus {
+  display: grid;
+  gap: 14px;
+  padding: 10px 28px;
+  background: #f5f8fb;
+  border-bottom: 1px solid #d8e0e8;
+}
+
+.taskStatusCurrent {
   display: flex;
   justify-content: space-between;
   gap: 14px;
   align-items: center;
-  padding: 10px 28px;
-  background: #f5f8fb;
-  border-bottom: 1px solid #d8e0e8;
 }
 
 .taskStatusMain {
@@ -168,6 +173,72 @@ button:disabled,
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #9b2c2c !important;
+}
+
+.taskTimeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taskTimeline li {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 7px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.taskTimeline strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskTimeline span:not(.taskDot),
+.taskTimeline time,
+.taskTimeline em {
+  grid-column: 2;
+  min-width: 0;
+  color: #607286;
+  font-size: 12px;
+  font-style: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskTimeline em {
+  color: #9b2c2c;
+}
+
+.taskDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #9aaabd;
+}
+
+.taskDot.completed {
+  background: #3f8f57;
+}
+
+.taskDot.failed {
+  background: #b94a48;
+}
+
+.taskDot.running {
+  background: #3f75a6;
 }
 
 .tabs {

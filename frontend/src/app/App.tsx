@@ -27,8 +27,10 @@ export default function App() {
       <TaskStatusPanel
         task={workflow.lastTask}
         taskId={workflow.lastTaskId}
+        history={workflow.taskHistory}
         busy={workflow.busy}
         onRefresh={() => workflow.loadTask()}
+        onRefreshHistory={() => workflow.loadTaskHistory()}
       />
 
       <nav className="tabs" aria-label="工作流阶段">

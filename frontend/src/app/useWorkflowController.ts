@@ -44,6 +44,7 @@ import type {
   StructurePayload,
   StructureRevisionMarksPayload,
   StructureReviewItem,
+  TaskHistoryPayload,
   TaskRecord,
   UserMarkCandidatesPayload,
   UserMarkDraft
@@ -88,6 +89,7 @@ export function useWorkflowController() {
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
   const [lastTaskId, setLastTaskId] = useState("");
   const [lastTask, setLastTask] = useState<TaskRecord | null>(null);
+  const [taskHistory, setTaskHistory] = useState<TaskRecord[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -110,16 +112,25 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadTask(taskId = lastTaskId) {
-    if (!taskId) return;
+  async function loadTask(taskId = lastTaskId): Promise<TaskRecord | null> {
+    if (!taskId) return null;
     const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`));
     if (task) setLastTask(task);
+    return task;
   }
 
-  async function rememberTask(taskId?: string) {
+  async function loadTaskHistory(sessionId = session?.session_id) {
+    if (!sessionId) return;
+    const history = await run(() => apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks`));
+    if (history) setTaskHistory(history.tasks ?? []);
+  }
+
+  async function rememberTask(taskId?: string, sessionId = session?.session_id) {
     if (!taskId) return;
     setLastTaskId(taskId);
-    await loadTask(taskId);
+    const task = await loadTask(taskId);
+    const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
+    await loadTaskHistory(sessionId || contextSessionId);
   }
 
   async function upload(file: File) {
@@ -132,7 +143,7 @@ export function useWorkflowController() {
         apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${uploaded.document_id}/parse`)
       );
       if (parsed?.session_id) {
-        await rememberTask(parsed.task_id);
+        await rememberTask(parsed.task_id, parsed.session_id);
         setSession({ session_id: parsed.session_id, document_id: uploaded.document_id });
         setStage("structure");
         await loadStructure(parsed.session_id);
@@ -148,6 +159,7 @@ export function useWorkflowController() {
       setSession(loaded.session);
       setStructureConfirmation(loaded.structure_confirmation?.result ?? null);
       setStructureApplication(loaded.session.structure_application ?? null);
+      await loadTaskHistory(sessionId);
     }
   }
 
@@ -535,8 +547,10 @@ export function useWorkflowController() {
     generated,
     lastTask,
     lastTaskId,
+    taskHistory,
     loadStructure,
     loadTask,
+    loadTaskHistory,
     loadUserMarks,
     planUserMarkPromotion,
     preview,

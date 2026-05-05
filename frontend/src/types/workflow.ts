@@ -33,6 +33,11 @@ export type TaskRecord = {
   } | null;
 };
 
+export type TaskHistoryPayload = {
+  session_id: string;
+  tasks: Array<TaskRecord>;
+};
+
 export type StructurePayload = {
   session: SessionState;
   content_map: Record<string, unknown>;

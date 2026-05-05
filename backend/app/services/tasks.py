@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
+from app.core.config import TASKS_DIR
 from app.storage.filesystem import now_iso, read_json, task_record_path, write_json
 
 
@@ -68,6 +69,17 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
 def save_task(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
     task = create_task(kind, phase=kind)
     return complete_task(task["task_id"], payload)
+
+
+def list_session_tasks(session_id: str, *, limit: int = 50) -> list[dict[str, Any]]:
+    tasks: list[dict[str, Any]] = []
+    for path in sorted(TASKS_DIR.glob("*.json")):
+        task = read_json(path)
+        context = task.get("context") or {}
+        if context.get("session_id") == session_id:
+            tasks.append(task)
+    tasks.sort(key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""), reverse=True)
+    return tasks[:limit]
 
 
 def run_tracked_task(

@@ -15,10 +15,16 @@ from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
-from app.services.tasks import run_tracked_task
+from app.services.tasks import list_session_tasks, run_tracked_task
 from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
+
+
+@router.get("/{session_id}/tasks")
+def get_session_tasks(session_id: str) -> dict[str, Any]:
+    get_session(session_id)
+    return {"session_id": session_id, "tasks": list_session_tasks(session_id)}
 
 
 @router.get("/{session_id}/structure")
