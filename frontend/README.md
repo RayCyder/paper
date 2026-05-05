@@ -711,3 +711,21 @@ npm run build
 ```
 
 结果：静态检查与 `npm run build` 均通过。
+
+## 结构退修转标记视图
+
+结构页新增“退修转标记”动作：
+
+1. 用户先在待复核结构项或论文结构树中选择“退修”，再点击“确认结构”。
+2. “退修转标记”调用 `POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks`。
+3. 页面展示退修导出摘要，包括 created、skipped、blockers、created_marks 和 skipped_decisions。
+4. 成功导出的候选仍在“标记”页继续处理，前端不直接写规则库或修复库。
+5. 重复点击同一确认报告时，后端按 `decision_id` 幂等跳过，前端只展示 skipped 结果。
+
+补充验证：
+
+```bash
+npm run build
+```
+
+结果：TypeScript 与 Vite build 均通过。

@@ -332,3 +332,21 @@ POST /api/sessions/{session_id}/structure-confirmations/apply
 5. 分隔点确认保留边界编辑扩展字段，后续可接入在线修改标题块、起止块和结构类型。
 
 当前验证：前端结构树静态检查通过，`npm run build` 通过。
+
+## 结构退修转主动标记
+
+结构确认后，Web 现在可以把退修项导出为主动标记候选：
+
+```text
+POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks
+```
+
+执行边界：
+
+1. 后端只调用 `PaperFormatterService.export_structure_revision_marks`。
+2. 引擎读取 `structure-confirmation.json`，只处理 `review_status=needs_revision` 的 decision。
+3. 每个退修项生成 `source_mark`、规则候选和修复候选，候选仍为 `draft`。
+4. 导出按 `decision_id` 幂等去重，重复点击只返回 skipped，不重复创建候选。
+5. React 结构页新增“退修转标记”按钮和摘要展示，后续审核、回放、patch 预览、合并包和验收门仍在“标记”页完成。
+
+当前验证：`paper-formater` 合成 service 流覆盖 created/skipped；Web 后端 `py_compile`、AST parse 和 conda base TestClient 基础 smoke 通过；前端 `npm run build` 通过。

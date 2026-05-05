@@ -682,3 +682,33 @@ PY
 ```
 
 结果：后端语法验证通过；当前 `python3` 环境仍缺 `fastapi`，未运行 HTTP smoke test。
+
+## 结构退修标记导出接口
+
+结构确认中存在退修 decision 时，后端提供导出接口：
+
+```text
+POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks
+```
+
+路由职责：
+
+1. 读取 session 的 `artifacts_dir` 与 `structure_confirmation.confirmation_path`。
+2. 调用 `PaperFormatterService.export_structure_revision_marks`。
+3. 将 `structure_revision_marks` 和 `user_mark_candidates` 摘要保存到 session。
+4. 不解析 structure path，不直接创建规则库/修复库定义，不绕过 service 幂等判重。
+
+补充验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-pycache-revision-marks python3 -m py_compile app/main.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+ast.parse(Path('app/main.py').read_text(encoding='utf-8'))
+print('backend_ast_ok')
+PY
+conda run -n base python -c "from fastapi.testclient import TestClient; from app.main import app; client=TestClient(app); paths=['/api/health','/api/fix-definition/validation','/api/rules/ai-readiness']; statuses=[(p, client.get(p).status_code) for p in paths]; print(statuses); assert all(s == 200 for _, s in statuses)"
+```
+
+结果：后端语法验证和 conda base FastAPI TestClient 基础 smoke 通过。
