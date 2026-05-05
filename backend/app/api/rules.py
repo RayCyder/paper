@@ -69,4 +69,8 @@ def get_rule_report(session_id: str) -> dict[str, Any]:
     batch_path = Path(rules.get("format_check_batch_path") or Path(session["artifacts_dir"]) / "format-check-batch.json")
     batch = read_json(batch_path)
     reports = [read_json(Path(item["format_report_path"])) for item in (batch.get("results") or [])]
-    return {"batch": batch, "reports": reports}
+    return {
+        "batch": batch,
+        "reports": reports,
+        "issue_view": formatter_service.build_rule_issue_view(reports),
+    }

@@ -42,6 +42,11 @@ export function blockedCount(counts: Record<string, unknown>) {
 }
 
 export function extractRuleIssues(report: RuleReportPayload | null): RuleIssue[] {
+  const backendIssues = report?.issue_view?.issues;
+  if (backendIssues?.length) {
+    return backendIssues.map(normalizeBackendIssue).sort(compareRuleIssues);
+  }
+
   const rows: RuleIssue[] = [];
   for (const studentReport of report?.reports ?? []) {
     const student = studentReport.student;
@@ -98,14 +103,7 @@ export function extractRuleIssues(report: RuleReportPayload | null): RuleIssue[]
       }
     }
   }
-  return rows.sort((left, right) => {
-    if (left.workflow_rank !== right.workflow_rank) return left.workflow_rank - right.workflow_rank;
-    if (left.severity_rank !== right.severity_rank) return left.severity_rank - right.severity_rank;
-    const leftBlock = left.block_indexes[0] ?? Number.MAX_SAFE_INTEGER;
-    const rightBlock = right.block_indexes[0] ?? Number.MAX_SAFE_INTEGER;
-    if (leftBlock !== rightBlock) return leftBlock - rightBlock;
-    return String(left.rule_id ?? "").localeCompare(String(right.rule_id ?? ""));
-  });
+  return rows.sort(compareRuleIssues);
 }
 
 export function extractRuleRows(report: RuleReportPayload | null) {
@@ -191,6 +189,75 @@ function asStringList(value: unknown): string[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
+  return {
+    issue_id: String(issue.issue_id ?? `${String(issue.student ?? "student")}:${String(issue.rule_id ?? "rule")}`),
+    student: issue.student,
+    rule_id: issue.rule_id,
+    rule_description: issue.rule_description,
+    status: issue.status,
+    category: issue.category,
+    level: issue.level,
+    node_id: issue.node_id,
+    checked_target_count: issue.checked_target_count,
+    severity: normalizeSeverity(issue.severity),
+    severity_rank: Number(issue.severity_rank ?? 3),
+    workflow_group: normalizeWorkflowGroup(issue.workflow_group),
+    workflow_rank: Number(issue.workflow_rank ?? 4),
+    title: String(issue.title ?? issue.rule_description ?? issue.rule_id ?? "规则检查问题"),
+    location: String(issue.location ?? issue.node_id ?? "未定位到具体段落"),
+    block_indexes: uniqueNumbers(asUnknownList(issue.block_indexes)),
+    original_excerpt: String(issue.original_excerpt ?? ""),
+    expected: String(issue.expected ?? ""),
+    actual: String(issue.actual ?? ""),
+    evidence: String(issue.evidence ?? ""),
+    fixability: normalizeFixability(issue.fixability),
+    locator_quality: normalizeLocatorQuality(issue.locator_quality),
+    reason: String(issue.reason ?? ""),
+    suggested_action: String(issue.suggested_action ?? ""),
+    raw_failure: String(issue.raw_failure ?? ""),
+    failure_details: asRecordList(issue.failure_details),
+    raw: isRecord(issue.raw) ? issue.raw : issue
+  };
+}
+
+function compareRuleIssues(left: RuleIssue, right: RuleIssue) {
+  if (left.workflow_rank !== right.workflow_rank) return left.workflow_rank - right.workflow_rank;
+  if (left.severity_rank !== right.severity_rank) return left.severity_rank - right.severity_rank;
+  const leftBlock = left.block_indexes[0] ?? Number.MAX_SAFE_INTEGER;
+  const rightBlock = right.block_indexes[0] ?? Number.MAX_SAFE_INTEGER;
+  if (leftBlock !== rightBlock) return leftBlock - rightBlock;
+  return String(left.rule_id ?? "").localeCompare(String(right.rule_id ?? ""));
+}
+
+function asUnknownList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeSeverity(value: unknown): RuleIssue["severity"] {
+  if (value === "严重" || value === "较重" || value === "一般" || value === "提示") return value;
+  return "提示";
+}
+
+function normalizeWorkflowGroup(value: unknown): RuleIssue["workflow_group"] {
+  if (value === "结构阻断" || value === "内容风险" || value === "可规则修复" || value === "AI/人工确认" || value === "格式与提示") {
+    return value;
+  }
+  return "格式与提示";
+}
+
+function normalizeFixability(value: unknown): RuleIssue["fixability"] {
+  if (value === "先处理结构" || value === "规则修复" || value === "AI辅助" || value === "人工确认" || value === "暂不处理") {
+    return value;
+  }
+  return "暂不处理";
+}
+
+function normalizeLocatorQuality(value: unknown): RuleIssue["locator_quality"] {
+  if (value === "精确定位" || value === "范围定位" || value === "全局问题") return value;
+  return "全局问题";
 }
 
 function uniqueNumbers(values: unknown[]) {

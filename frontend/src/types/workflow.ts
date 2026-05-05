@@ -55,6 +55,13 @@ export type StructurePayload = {
 export type RuleReportPayload = {
   batch: Record<string, unknown>;
   reports: Array<Record<string, unknown>>;
+  issue_view?: {
+    schema?: string;
+    issue_count?: number;
+    workflow_counts?: Record<string, unknown>;
+    severity_counts?: Record<string, unknown>;
+    issues?: Array<Record<string, unknown>>;
+  };
 };
 
 export type FormatRuleCatalogItem = {
