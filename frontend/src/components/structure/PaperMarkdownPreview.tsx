@@ -1,0 +1,180 @@
+import type React from "react";
+import type { PaperContentItem, PaperStructureNode } from "../../types/workflow";
+import {
+  formatStructureHeading,
+  fullStructureText,
+  isFigureLikeContent,
+  isSignatureLikeContent,
+  isTocTitleLine,
+  listBlockFromContentItem,
+  signatureSlots,
+  summarizeStructureText,
+  tableRowsFromContentItem,
+  tocLinesFromContentItem
+} from "../../lib/structure";
+
+export function PaperMarkdownPreview({
+  nodes,
+  activeNodeId,
+  nodeRefs,
+  onSelectNode
+}: {
+  nodes: PaperStructureNode[];
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onSelectNode: (nodeId: string) => void;
+}) {
+  return (
+    <section className="paperMarkdownPane">
+      <div className="sectionHeader">
+        <h3>论文渲染</h3>
+        <span>只读 · 可选择文本</span>
+      </div>
+      <article className="paperMarkdown">
+        {nodes.length > 0 ? (
+          nodes.map((node) => (
+            <PaperMarkdownNode
+              key={node.node_id}
+              node={node}
+              activeNodeId={activeNodeId}
+              nodeRefs={nodeRefs}
+              onSelectNode={onSelectNode}
+            />
+          ))
+        ) : (
+          <div className="emptyState">上传并解析后显示整篇论文。</div>
+        )}
+      </article>
+    </section>
+  );
+}
+
+function PaperMarkdownNode({
+  node,
+  activeNodeId,
+  nodeRefs,
+  onSelectNode
+}: {
+  node: PaperStructureNode;
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onSelectNode: (nodeId: string) => void;
+}) {
+  const headingLevel = Math.min(node.level + 1, 3);
+  const title = formatStructureHeading(node);
+  const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
+  return (
+    <section
+      className={`paperMarkdownSection level${headingLevel} ${activeNodeId === node.node_id ? "activePaperSection" : ""}`}
+      ref={(element) => {
+        nodeRefs.current[node.node_id] = element;
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelectNode(node.node_id);
+      }}
+      onMouseUp={(event) => {
+        event.stopPropagation();
+        onSelectNode(node.node_id);
+      }}
+    >
+      <HeadingTag>{title}</HeadingTag>
+      {node.items.map((item) => (
+        <PaperMarkdownBlock key={`${node.node_id}:${item.path}`} item={item} />
+      ))}
+      {node.children.map((child) => (
+        <PaperMarkdownNode
+          key={child.node_id}
+          node={child}
+          activeNodeId={activeNodeId}
+          nodeRefs={nodeRefs}
+          onSelectNode={onSelectNode}
+        />
+      ))}
+    </section>
+  );
+}
+
+function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
+  const tableRows = tableRowsFromContentItem(item);
+  if (tableRows.length > 0) {
+    return (
+      <div className="paperBlock paperTableBlock" data-block-index={item.block_index}>
+        <div className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "table"}</div>
+        <div className="paperTableScroll">
+          <table>
+            <tbody>
+              {tableRows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {row.map((cell, cellIndex) => (
+                    rowIndex === 0 ? <th key={cellIndex}>{cell}</th> : <td key={cellIndex}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  const tocLines = tocLinesFromContentItem(item);
+  if (tocLines.length > 0) {
+    return (
+      <div className="paperBlock paperTocBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "toc"}</span>
+        <div className="paperTocLines">
+          {tocLines.map((line, index) => (
+            <div className={index === 0 && isTocTitleLine(line) ? "paperTocTitleLine" : "paperTocLine"} key={`${item.path}:toc:${index}`}>
+              {line}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const listBlock = listBlockFromContentItem(item);
+  if (listBlock) {
+    const ListTag = listBlock.ordered ? "ol" : "ul";
+    return (
+      <div className="paperBlock paperListBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "list"}</span>
+        <ListTag className="paperList">
+          {listBlock.items.map((line, index) => (
+            <li key={`${item.path}:list:${index}`}>{line}</li>
+          ))}
+        </ListTag>
+      </div>
+    );
+  }
+  if (isFigureLikeContent(item)) {
+    return (
+      <figure className="paperBlock paperFigureBlock" data-block-index={item.block_index}>
+        <div className="figurePlaceholder">图</div>
+        <figcaption>{item.text || summarizeStructureText(item.raw) || "图片或图注"}</figcaption>
+      </figure>
+    );
+  }
+  if (isSignatureLikeContent(item)) {
+    return (
+      <div className="paperBlock paperSignatureBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "signature"}</span>
+        <div className="signatureLine">
+          {signatureSlots(item).map((slot, index) => (
+            <span className="signatureSlot" key={`${slot}-${index}`}>
+              <span>{slot}</span>
+              <strong aria-label={`${slot}占位`} />
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const text = item.text || fullStructureText(item.raw);
+  if (!text) return null;
+  return (
+    <p className="paperBlock paperParagraph" data-block-index={item.block_index}>
+      <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "text"}</span>
+      {text}
+    </p>
+  );
+}

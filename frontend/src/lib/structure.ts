@@ -1,0 +1,536 @@
+import type {
+  PaperContentItem,
+  PaperStructureNode,
+  StructureDecision,
+  StructurePayload,
+  StructureReviewItem,
+  UserMarkDraft
+} from "../types/workflow";
+
+export type PaperListBlock = {
+  ordered: boolean;
+  items: string[];
+};
+
+export function buildStructureMarkDraft(item: StructureReviewItem): UserMarkDraft {
+  const label = item.object_type || item.path;
+  return {
+    surface: "structure_view",
+    target: {
+      review_id: item.review_id,
+      source: item.source,
+      path: item.path,
+      index: item.index,
+      object_type: item.object_type,
+      confidence: item.confidence,
+      needs_review: item.needs_review,
+      rule_guess: item.rule_guess
+    },
+    issueType: `结构复核：${label}`,
+    description: `${label} 需要人工确认结构解析是否正确。`,
+    expected: "结构对象应有明确类型、章节归属、文本边界和可复跑的解析证据。",
+    actual: item.reason || "解析器输出低置信度、待复核或 rule_guess 证据，需要用户补充判断。",
+    evidence: {
+      source: "structure_review",
+      text: item.text,
+      reason: item.reason,
+      confidence: item.confidence,
+      needs_review: item.needs_review,
+      rule_guess: item.rule_guess,
+      raw: item.evidence
+    }
+  };
+}
+
+export function buildStructureDecision(
+  item: StructureReviewItem,
+  reviewStatus: StructureDecision["review_status"]
+): StructureDecision {
+  return {
+    target: {
+      review_id: item.review_id,
+      source: item.source,
+      path: item.path,
+      object_type: item.object_type,
+      confidence: item.confidence
+    },
+    action: reviewStatus === "accepted" ? "accept" : "request_revision",
+    review_status: reviewStatus,
+    confidence: reviewStatus === "accepted" ? 1 : 0.4,
+    notes: reviewStatus === "accepted" ? "结构项已人工接受" : "结构项需要退修或补充规则"
+  };
+}
+
+export function buildPaperStructureTree(structure: StructurePayload | null): PaperStructureNode[] {
+  if (!structure) return [];
+  const contentItems = extractContentItems(structure.content_map);
+  const chapterMap = structure.chapter_map;
+  const roots: PaperStructureNode[] = [];
+
+  for (const [index, value] of arrayValue(chapterMap.front_matter).entries()) {
+    if (!isRecord(value)) continue;
+    roots.push(buildStructureNode(value, `front_matter[${index}]`, "front_matter", 0, "前置"));
+  }
+
+  for (const [chapterIndex, chapterValue] of arrayValue(chapterMap.chapters).entries()) {
+    if (!isRecord(chapterValue)) continue;
+    const chapter = buildStructureNode(chapterValue, `chapters[${chapterIndex}]`, "chapter", 0, "章");
+    chapter.children = arrayValue(chapterValue.sections).flatMap((sectionValue, sectionIndex) => {
+      if (!isRecord(sectionValue)) return [];
+      const section = buildStructureNode(
+        sectionValue,
+        `chapters[${chapterIndex}].sections[${sectionIndex}]`,
+        "section",
+        1,
+        "节"
+      );
+      section.children = arrayValue(sectionValue.subsections).flatMap((subsectionValue, subsectionIndex) => {
+        if (!isRecord(subsectionValue)) return [];
+        return [
+          buildStructureNode(
+            subsectionValue,
+            `chapters[${chapterIndex}].sections[${sectionIndex}].subsections[${subsectionIndex}]`,
+            "subsection",
+            2,
+            "小节"
+          )
+        ];
+      });
+      return [section];
+    });
+    roots.push(chapter);
+  }
+
+  for (const [index, value] of arrayValue(chapterMap.back_matter).entries()) {
+    if (!isRecord(value)) continue;
+    roots.push(buildStructureNode(value, `back_matter[${index}]`, "back_matter", 0, "后置"));
+  }
+
+  for (const node of roots) {
+    attachContentItems(node, contentItems);
+  }
+  return roots;
+}
+
+function buildStructureNode(
+  value: Record<string, unknown>,
+  path: string,
+  kind: PaperStructureNode["kind"],
+  level: number,
+  labelPrefix: string
+): PaperStructureNode {
+  const number = firstText(value.number);
+  const role = firstText(value.role);
+  const title = firstText(value.title, value.text, value.name, role);
+  const roleLabel = displayRoleLabel(role);
+  const label = number ? `${labelPrefix} ${number}` : roleLabel || labelPrefix;
+  return {
+    node_id: `chapter_map:${path}`,
+    source: "chapter_map",
+    path,
+    level,
+    label,
+    title,
+    start_block: numericValue(value.start_block),
+    end_block: numericValue(value.end_block),
+    title_block: numericValue(value.title_block),
+    kind,
+    children: [],
+    items: []
+  };
+}
+
+function attachContentItems(node: PaperStructureNode, contentItems: PaperContentItem[]) {
+  const childRanges = node.children.map((child) => ({
+    start: child.start_block,
+    end: child.end_block
+  }));
+  node.items = contentItems.filter((item) => {
+    if (!isBlockInRange(item.block_index, node.start_block, node.end_block)) return false;
+    return !childRanges.some((range) => isBlockInRange(item.block_index, range.start, range.end));
+  });
+  for (const child of node.children) {
+    attachContentItems(child, contentItems);
+  }
+}
+
+function extractContentItems(contentMap: Record<string, unknown>): PaperContentItem[] {
+  return arrayValue(contentMap.items)
+    .flatMap((value, index) => {
+      if (!isRecord(value)) return [];
+      return [
+        {
+          block_index: numericValue(value.block_index),
+          kind: firstText(value.kind),
+          role: firstText(value.role),
+          owner: firstText(value.owner),
+          text: fullStructureText(value),
+          paragraphTexts: paragraphTextsFromContentItem(value),
+          needs_review: value.needs_review === true,
+          confidence: numericValue(value.confidence),
+          path: `items[${index}]`,
+          raw: value
+        }
+      ];
+    })
+    .sort((left, right) => (left.block_index ?? 0) - (right.block_index ?? 0));
+}
+
+function isBlockInRange(blockIndex: number | undefined, start: number | undefined, end: number | undefined) {
+  if (blockIndex === undefined || start === undefined || end === undefined) return false;
+  return blockIndex >= start && blockIndex <= end;
+}
+
+export function countNodeItems(node: PaperStructureNode): number {
+  return node.items.length + node.children.reduce((sum, child) => sum + countNodeItems(child), 0);
+}
+
+export function structureNodeToReviewItem(node: PaperStructureNode): StructureReviewItem {
+  return {
+    review_id: node.node_id,
+    source: "chapter_map",
+    path: node.path,
+    index: node.title_block ?? node.start_block,
+    object_type: node.kind,
+    confidence: undefined,
+    needs_review: false,
+    reason: "用户确认论文分隔点标题与内容范围。",
+    text: `${node.label} ${node.title}`.trim(),
+    evidence: {
+      source: "paper_structure_tree",
+      title_block: node.title_block,
+      start_block: node.start_block,
+      end_block: node.end_block,
+      item_count: countNodeItems(node),
+      edit_extension: {
+        can_edit_boundary_later: true,
+        fields: ["title_block", "start_block", "end_block", "kind", "title"]
+      }
+    }
+  };
+}
+
+export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  if (!structure) return [];
+  const serviceItems = structure.structure_confirmation?.result?.review_items;
+  if (serviceItems?.length) return serviceItems.map(normalizeServiceReviewItem).slice(0, 80);
+  const items: StructureReviewItem[] = [];
+  collectReviewItems(structure.content_map, "content_map", "content_map", items);
+  collectReviewItems(structure.chapter_map, "chapter_map", "chapter_map", items);
+  return dedupeReviewItems(items).slice(0, 80);
+}
+
+function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewItem {
+  return {
+    ...item,
+    review_id: String(item.review_id),
+    source: item.source === "chapter_map" ? "chapter_map" : "content_map",
+    path: String(item.path ?? ""),
+    evidence: item.evidence ?? {}
+  };
+}
+
+function collectReviewItems(
+  value: unknown,
+  source: StructureReviewItem["source"],
+  path: string,
+  items: StructureReviewItem[]
+) {
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => collectReviewItems(entry, source, `${path}.${index}`, items));
+    return;
+  }
+  if (!isRecord(value)) return;
+
+  const confidence = numericValue(value.confidence);
+  const needsReview = value.needs_review === true || value.needsReview === true;
+  const ruleGuess = value.rule_guess ?? value.ruleGuess;
+  const reason = firstText(value.review_reason, value.reason, value.note, value.issue, value.status_reason);
+  const shouldShow =
+    needsReview ||
+    confidence !== undefined && confidence < 0.82 ||
+    ruleGuess !== undefined ||
+    Boolean(reason && /review|复核|uncertain|ambiguous|low/i.test(reason));
+
+  if (shouldShow && path !== source) {
+    items.push({
+      review_id: `${source}:${path}`,
+      source,
+      path,
+      index: numericValue(value.index) ?? numericValue(value.block_index) ?? numericValue(value.paragraph_index),
+      object_type: firstText(value.type, value.kind, value.block_type, value.content_type, value.role, value.node_type),
+      confidence,
+      needs_review: needsReview,
+      rule_guess: ruleGuess,
+      reason,
+      text: summarizeStructureText(value),
+      evidence: compactEvidence(value)
+    });
+  }
+
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "raw_xml" || key === "xml") continue;
+    if (Array.isArray(child) || isRecord(child)) {
+      collectReviewItems(child, source, `${path}.${key}`, items);
+    }
+  }
+}
+
+function dedupeReviewItems(items: StructureReviewItem[]) {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.source}:${item.path}:${item.text ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function compactEvidence(value: Record<string, unknown>) {
+  const evidence: Record<string, unknown> = {};
+  for (const key of [
+    "id",
+    "index",
+    "block_index",
+    "paragraph_index",
+    "type",
+    "kind",
+    "block_type",
+    "content_type",
+    "role",
+    "node_type",
+    "confidence",
+    "needs_review",
+    "rule_guess",
+    "review_reason",
+    "chapter_id",
+    "parent_id",
+    "heading_level"
+  ]) {
+    if (value[key] !== undefined) evidence[key] = value[key];
+  }
+  const text = summarizeStructureText(value);
+  if (text) evidence.text = text;
+  return evidence;
+}
+
+export function summarizeStructureText(value: Record<string, unknown>) {
+  const text = firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
+  if (!text) return "";
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+export function formatStructureHeading(node: PaperStructureNode) {
+  const label = node.label.trim();
+  const title = node.title.trim();
+  if (!label && !title) return "未命名分隔点";
+  if (!title || title === label) return label || title;
+  if (normalizeHeadingText(title) === normalizeHeadingText(label)) return label;
+  return `${label} ${title}`;
+}
+
+function normalizeHeadingText(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function displayRoleLabel(role: string) {
+  const labels: Record<string, string> = {
+    cover: "封面",
+    originality_commitment: "独创性承诺",
+    copyright_authorization: "版权使用授权书",
+    abstract_zh: "中文摘要",
+    abstract_en: "英文摘要",
+    toc: "目录",
+    references: "参考文献",
+    acknowledgements: "致谢",
+    appendix: "附录"
+  };
+  return labels[role] ?? role;
+}
+
+export function fullStructureText(value: Record<string, unknown>) {
+  return firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
+}
+
+function isTocLikeContent(item: PaperContentItem) {
+  const role = String(item.role ?? "").toLowerCase();
+  const kind = String(item.kind ?? "").toLowerCase();
+  const evidence = firstText(item.raw.evidence).toLowerCase();
+  return role === "toc" || role === "toc_entries" || kind === "toc" || evidence.includes("region_hint=toc");
+}
+
+export function tocLinesFromContentItem(item: PaperContentItem) {
+  if (!isTocLikeContent(item)) return [];
+  const explicitLines = item.paragraphTexts.length > 1 ? item.paragraphTexts : [];
+  const sourceLines = explicitLines.length ? explicitLines : splitCompressedTocText(item.text || fullStructureText(item.raw));
+  return sourceLines.map((line) => normalizeTocLine(line)).filter(Boolean);
+}
+
+function splitCompressedTocText(text: string) {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (trimmed.includes("\n")) return trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const normalized = trimmed.replace(/\s+/g, " ");
+  return insertTocSectionBreaks(normalized
+    .replace(/^(目\s*录|目录)\s*/, "$1\n")
+    .replace(/(?=第[一二三四五六七八九十\d]+章\s*)/g, "\n")
+    .replace(/(?=参考文献|致谢|附录)/g, "\n"))
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function insertTocSectionBreaks(text: string) {
+  let output = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const previous = text[index - 1] ?? "";
+    const current = text[index];
+    const rest = text.slice(index);
+    const isSectionStart = /^[1-9](?:\.\d+){1,3}\s+/.test(rest);
+    if (isSectionStart && previous !== "." && output && !output.endsWith("\n")) {
+      output += "\n";
+    }
+    output += current;
+  }
+  return output;
+}
+
+function normalizeTocLine(line: string) {
+  return line.replace(/^目\s*录$/, "目录").trim();
+}
+
+export function isTocTitleLine(line: string) {
+  return /^目\s*录$|^目录$/.test(line.trim());
+}
+
+function paragraphTextsFromContentItem(value: Record<string, unknown>) {
+  const paragraphTexts = arrayValue(value.paragraph_texts)
+    .map((line) => (typeof line === "string" ? line.trim() : ""))
+    .filter(Boolean);
+  if (paragraphTexts.length) return paragraphTexts;
+  const text = fullStructureText(value);
+  if (!text.includes("\n")) return [];
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+export function listBlockFromContentItem(item: PaperContentItem): PaperListBlock | null {
+  const lines = listCandidateLines(item);
+  if (lines.length < 2) return null;
+  const explicitKind = firstText(item.raw.body_list_group_kind).toLowerCase();
+  const explicitList =
+    item.raw.is_list_group === true ||
+    explicitKind.includes("list") ||
+    arrayValue(item.raw.list_levels).length > 0 ||
+    arrayValue(item.raw.list_num_ids).length > 0;
+  const markerCount = lines.filter((line) => listMarkerKind(line)).length;
+  if (!explicitList && markerCount < 2) return null;
+  const ordered = explicitKind.includes("ordered") || lines.filter((line) => listMarkerKind(line) === "ordered").length >= markerCount;
+  return {
+    ordered,
+    items: lines.map(stripListMarker).filter(Boolean)
+  };
+}
+
+function listCandidateLines(item: PaperContentItem) {
+  if (item.paragraphTexts.length > 1) return item.paragraphTexts;
+  const text = item.text || fullStructureText(item.raw);
+  if (!text) return [];
+  const newlineLines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (newlineLines.length > 1) return newlineLines;
+  return [];
+}
+
+function listMarkerKind(line: string): "ordered" | "unordered" | "" {
+  if (/^\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)[.)、]\s+/.test(line)) return "ordered";
+  if (/^\s*[（(]\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)\s*[）)]\s*/.test(line)) return "ordered";
+  if (/^\s*[①②③④⑤⑥⑦⑧⑨⑩]\s*/.test(line)) return "ordered";
+  if (/^\s*(?:[-*+]|[•·])\s+/.test(line)) return "unordered";
+  return "";
+}
+
+function stripListMarker(line: string) {
+  return line
+    .replace(/^\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)[.)、]\s+/, "")
+    .replace(/^\s*[（(]\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)\s*[）)]\s*/, "")
+    .replace(/^\s*[①②③④⑤⑥⑦⑧⑨⑩]\s*/, "")
+    .replace(/^\s*(?:[-*+]|[•·])\s+/, "")
+    .trim();
+}
+
+export function tableRowsFromContentItem(item: PaperContentItem): string[][] {
+  const cells = arrayValue(item.raw.source_cells).filter(isRecord);
+  if (!cells.length && item.kind !== "table" && item.role !== "cover_info_table") return [];
+  if (!cells.length) return textToTableRows(item.text || "");
+  const rowNumbers = cells.map((cell) => numericValue(cell.row) ?? 0);
+  const colNumbers = cells.map((cell) => numericValue(cell.col) ?? 0);
+  const minRow = Math.min(...rowNumbers);
+  const minCol = Math.min(...colNumbers);
+  const rowCount = Math.max(...rowNumbers) - minRow + 1;
+  const colCount = Math.max(...colNumbers) - minCol + 1;
+  const rows = Array.from({ length: rowCount }, () => Array.from({ length: colCount }, () => ""));
+  for (const cell of cells) {
+    const row = (numericValue(cell.row) ?? minRow) - minRow;
+    const col = (numericValue(cell.col) ?? minCol) - minCol;
+    rows[row][col] = firstText(cell.text, cell.normalized_text);
+  }
+  return rows.filter((row) => row.some((cell) => cell.trim()));
+}
+
+function textToTableRows(text: string): string[][] {
+  const parts = text.split("|").map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return [];
+  const width = parts.length % 5 === 0 ? 5 : parts.length % 4 === 0 ? 4 : Math.min(parts.length, 4);
+  const rows: string[][] = [];
+  for (let index = 0; index < parts.length; index += width) {
+    rows.push(parts.slice(index, index + width));
+  }
+  return rows;
+}
+
+export function isFigureLikeContent(item: PaperContentItem) {
+  const kind = String(item.kind ?? "").toLowerCase();
+  const role = String(item.role ?? "").toLowerCase();
+  return kind.includes("image") || kind.includes("figure") || role.includes("figure") || role.includes("caption");
+}
+
+export function isSignatureLikeContent(item: PaperContentItem) {
+  const text = String(item.text ?? "");
+  const kind = String(item.kind ?? "").toLowerCase();
+  const role = String(item.role ?? "").toLowerCase();
+  const hasSignatureLabel = /签\s*名|签字|签署/.test(text);
+  return (
+    hasSignatureLabel &&
+    (role.includes("signature") || kind.includes("signature") || text.includes("作者") || text.includes("指导教师"))
+  );
+}
+
+export function signatureSlots(item: PaperContentItem) {
+  const text = item.text || "";
+  const slots: string[] = [];
+  if (text.includes("作者")) slots.push("作者签名");
+  if (text.includes("学生")) slots.push("学生签名");
+  if (text.includes("指导教师")) slots.push("指导教师签名");
+  if (!slots.length) slots.push("签名");
+  return slots;
+}
+
+function firstText(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function numericValue(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
+
+function arrayValue(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}

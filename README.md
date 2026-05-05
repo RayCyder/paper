@@ -53,6 +53,8 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 13. React API 客户端已定义与后端 Pydantic schema 对齐的请求类型，关键写接口调用点显式声明 request body。
 14. React 工作台共享响应/视图类型已拆入 `frontend/src/types/workflow.ts`，为后续 `pages/` 与 `components/` 拆分建立边界。
 15. React 入口已拆为挂载层与 App shell：`frontend/src/main.tsx` 只挂载应用，工作台主体位于 `frontend/src/app/App.tsx`。
+16. 上传页与结构确认页已拆入 `frontend/src/pages/`；结构树、论文阅读区和结构复核列表已拆入 `frontend/src/components/structure/`。
+17. 结构视图纯函数已拆入 `frontend/src/lib/structure.ts`，用于构建结构树、提取复核项、渲染目录/列表/表格/签名等只读展示模型。
 
 尚未落地：
 
@@ -61,6 +63,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 数据库、对象存储和用户账号。
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
+6. 规则、修复、标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
 ## 修复方案 DSL 预览
 

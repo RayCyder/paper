@@ -116,7 +116,18 @@ frontend/
     api/client.ts
     app/
       App.tsx
+    components/
+      common.tsx
+      structure/
+        PaperMarkdownPreview.tsx
+        StructureReviewList.tsx
+        StructureTree.tsx
+    lib/
+      structure.ts
     main.tsx
+    pages/
+      StructurePage.tsx
+      UploadPage.tsx
     styles.css
     types/
       workflow.ts
@@ -125,7 +136,7 @@ frontend/
 拆分规则：
 
 1. `src/main.tsx` 只负责 React root 挂载和全局样式导入，不承载工作流状态或业务组件。
-2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、页面区块和 workflow action；继续新增功能时应优先抽出 `pages/` 与 `components/`，避免 App shell 继续膨胀。
+2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、workflow action，以及尚未拆出的规则、修复、标记和生成页；新增功能应优先进入 `pages/` 与 `components/`，避免 App shell 再次膨胀。
 3. `pages/` 负责组装业务区块，不直接处理底层 fetch。
 4. `components/` 只接收 props，不直接读写 session artifact。
 5. `api/` 负责 endpoint、请求体和响应类型映射，不包含 UI 状态。
@@ -133,6 +144,17 @@ frontend/
 7. `types/` 中的类型以 Web API 响应为准；不要把 `paper-formater` 内部 artifact 全量复制成前端领域模型。
 8. `styles.css` 当前是单文件样式；拆分后仍要保持全局布局、组件样式和响应式规则分层。
 9. 新增页面组件前，应先复用 `src/types/workflow.ts` 中的共享工作台类型，避免在页面内重新声明规则报告、结构节点或候选流类型。
+10. `src/lib/structure.ts` 只放结构视图纯函数，例如结构树构建、复核项提取、目录/列表/表格/签名识别；它不调用 API、不修改 session artifact、不执行论文格式规则。
+
+当前页面/组件拆分进展：
+
+1. `src/pages/UploadPage.tsx` 承载上传页展示和文件选择事件。
+2. `src/pages/StructurePage.tsx` 承载结构确认页组装、结构页局部选择状态和节点滚动联动。
+3. `src/components/structure/PaperMarkdownPreview.tsx` 承载只读论文渲染区。
+4. `src/components/structure/StructureTree.tsx` 承载右侧结构树与节点级确认/退修/标记按钮。
+5. `src/components/structure/StructureReviewList.tsx` 承载低置信度结构复核列表。
+6. `src/components/common.tsx` 暂放 `Metric`、`JsonPreview` 和 `SummaryCard`，后续拆规则/修复页时继续复用。
+7. 本轮拆分后 `src/app/App.tsx` 为 `1227` 行；后续重点是继续拆 `RulesPage`、`FixesPage`、`MarksPage` 和 `GeneratePage`。
 
 ## 页面流
 
@@ -156,6 +178,8 @@ frontend/
 4. 修复审批和 DSL 修复预览。
 5. 标记。
 6. 生成。
+
+上传页和结构确认页已经有独立页面文件；结构确认页的结构树、论文渲染和复核列表已经是只接收 props 的展示组件。结构确认、退修转标记、规则运行和用户标记创建 action 仍集中在 `App.tsx`，避免页面拆分阶段分散 workflow 状态。
 
 ## 交互原则
 
