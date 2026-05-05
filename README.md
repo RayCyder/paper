@@ -152,6 +152,33 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 4. 更新前端 README 与 workflow smoke，记录页面边界并防止页面主体重新承载原始 failure 解析。
 5. 完成后运行 `npm run smoke:workflow`、`npm run build` 和 `git diff --check`。
 
+## 2026-05-06 生成下载页组件边界结果
+
+已完成：
+
+1. `frontend/src/lib/generation.ts` 承载生成后对比 payload 的只读派生逻辑。
+2. `frontend/src/components/generation/GenerationStatusCards.tsx` 承载生成后验证与产物状态摘要。
+3. `frontend/src/components/generation/GeneratedIssueTable.tsx` 承载未解决、新增和已解决问题表格。
+4. `frontend/src/pages/GeneratePage.tsx` 只保留生成、下载、组件组合和诊断 JSON 折叠区。
+5. `frontend/test/workflow-ui-smoke.mjs` 增加生成页边界检查，确保页面仍聚焦“未解决与新增问题”和下载前风险。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 9 项通过；React/Vite 生产构建通过；diff 空白检查通过。没有改动 FastAPI 后端、下载接口、任务流或 `paper-formater` 引擎。
+
+剩余风险：
+
+1. 仍需真实浏览器检查生成下载页在桌面和移动宽度下的长文案换行。
+2. 仍需真实 DOCX 生成结果回放，确认 `failure_details` 丰富 payload 在表格中都能转成用户可读定位。
+
 ## 2026-05-05 论文历史入口结果
 
 已完成：

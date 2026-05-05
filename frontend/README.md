@@ -222,6 +222,34 @@ git diff --check
 4. Workflow smoke 增加生成页组件/派生函数边界检查，防止定位解析逻辑回流到页面主体。
 5. 不改变后端 API、任务追踪、下载 URL、在线预览隐藏策略或 `paper-formater` 引擎逻辑。
 
+### 2026-05-06 生成下载页组件边界结果
+
+已完成：
+
+1. 新增 `src/lib/generation.ts`，集中处理生成后对比 payload 到下载前验证行的转换，保留 `failure_details`、章节、小节、题注、文本片段和角色兜底。
+2. 新增 `src/components/generation/GenerationStatusCards.tsx`，专门展示“生成后验证”和“产物状态”两块摘要。
+3. 新增 `src/components/generation/GeneratedIssueTable.tsx`，复用同一表格展示未解决、新增和已自动解决问题。
+4. `src/pages/GeneratePage.tsx` 删除内联 failure 解析和重复表格，只保留主动作、摘要组件、问题组件和诊断 JSON 折叠区。
+5. Workflow smoke 已改为检查生成页组件边界和 `src/lib/generation.ts`，防止定位解析逻辑回流到页面主体。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：9 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+二次分析：
+
+1. 该拆分让生成下载页更像最后一步工作台：用户先看生成后验证，再看问题表格，最后下载；页面不再承载规则诊断和 failure 字符串解析细节。
+2. 纯函数边界便于后续补真实 payload 单测，也方便后端在 `failure_details` 增加字段时只改一处映射逻辑。
+3. 剩余风险仍是视觉验证：未运行真实浏览器桌面/移动截图，也未用真实 DOCX 生成结果回放长章节名、长题注和长文本片段的换行效果。
+
 ### 2026-05-06 生成下载页收敛计划
 
 按本 README 的业务使用指引，生成下载页是主流程最后一步，只负责生成、预览、下载和下载前风险提示。修复审批已经合并到规则检查页，生成页不应再让用户在生成、修复、规则排查和调试 JSON 之间来回判断。
