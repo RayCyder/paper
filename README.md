@@ -627,3 +627,23 @@ AI 相关能力已从规则页/修复页的局部摘要推进为独立阶段：
 5. 该页面为后续区分 deterministic、ai_assisted、ai_primary、human_required 规则执行策略预留统一决策面板。
 
 当前验证：`frontend npm run build` 通过；静态检查确认 `AiAuditPage`、`ai` stage 和 `setStage("ai")` 路径存在。
+
+## 在线预览最小闭环计划
+
+当前 Web 已支持生成 DOCX、验收和下载，但“在线预览”尚未落地。本轮补一个只读预览闭环：
+
+1. 后端新增 `GET /api/sessions/{session_id}/preview`，返回 HTML 预览字符串和摘要。
+2. 预览只读取 session artifact、确认结构、生成摘要和验收摘要，不修改 DOCX、不解释格式规则、不执行修复 DSL。
+3. 前端生成页新增“刷新预览”入口和 iframe 展示区；下载 DOCX 仍走受控 `download` endpoint。
+4. 第一版预览是审阅视图，不承诺 Word 像素级版式一致；它用于快速核对结构、内容填充、规则/验收状态和下载是否已就绪。
+5. 后续如需 PDF/图片级预览，应在后端新增独立渲染服务，并继续保持 React 只消费受控预览产物。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-preview-pycache python3 -m py_compile $(find app -name '*.py' -print)
+cd ../frontend
+npm run build
+rg "/preview|previewHtml|在线预览|srcDoc" src -n
+```
