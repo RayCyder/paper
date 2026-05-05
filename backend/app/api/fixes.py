@@ -19,6 +19,7 @@ from app.schemas.requests import (
     ApplyPreviewFixesRequest,
     FixApprovalRequest,
 )
+from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.tasks import run_tracked_task, submit_tracked_task
 from app.storage.filesystem import get_session, now_iso, read_json, save_session, write_json
@@ -153,6 +154,7 @@ def preview_ai_suggestion_fixes(session_id: str, payload: AiPreviewRequest | Non
         suggestions = formatter_service.build_repair_suggestions(
             results_dir=Path(session["artifacts_dir"]),
             tasks_path=tasks_path,
+            ai_options=default_ai_options(),
         )
         result = formatter_service.preview_ai_suggestions(
             results_dir=Path(session["artifacts_dir"]),
@@ -241,7 +243,10 @@ def apply_preview_fixes_and_rerun(session_id: str, payload: ApplyPreviewAndRerun
         current_session["validation"] = validation
         current_session["status"] = "comparing_generated_rules"
         save_session(current_session)
-        comparison = formatter_service.compare_generated_rules(results_dir=Path(current_session["artifacts_dir"]))
+        comparison = formatter_service.compare_generated_rules(
+            results_dir=Path(current_session["artifacts_dir"]),
+            ai_options=default_ai_options(),
+        )
         result = {
             "application": application,
             "generation": generation,

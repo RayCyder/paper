@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from app.api.session_utils import structure_chapter_map_overrides, structure_content_map_overrides
 from app.core.config import DATA_ROOT
+from app.services.ai_options import default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import run_tracked_task, submit_tracked_task
 from app.storage.filesystem import get_session, read_json, save_session
@@ -41,6 +42,7 @@ def run_rules(session_id: str) -> dict[str, Any]:
                 results_dir=Path(current_session["artifacts_dir"]),
                 content_map_overrides=structure_content_map_overrides(current_session),
                 chapter_map_overrides=structure_chapter_map_overrides(current_session),
+                ai_options=default_ai_options(),
             )
             current_session["status"] = result["status"]
             current_session["rules"] = result

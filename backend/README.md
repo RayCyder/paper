@@ -51,7 +51,14 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 1. `PAPER_WEB_DATA_ROOT`：后续用于覆盖 `.data` 根目录；当前实现仍使用 `backend/.data` 常量。
 2. `PAPER_FORMATER_ROOT`：后续用于显式指定引擎源码或安装路径；当前实现优先尝试 sibling `../../paper-formater/src`。
 3. `PAPER_WEB_TEMPLATE_DOCX`：后续用于覆盖默认模板；当前实现使用 `../../paper-formater/广州科技职业技术大学.docx`。
-4. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+4. `PAPER_WEB_AI_ENABLED`：后端工具链默认启用 AI，默认值为 `1`；如需离线或排障可设为 `0`。
+5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔。
+6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
+7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
+8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-chat`。
+9. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
+10. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
+11. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
 
 配置原则：
 
@@ -572,7 +579,22 @@ wc -l app/main.py app/api/*.py app/core/*.py app/services/*.py app/storage/*.py
 
 AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出摘要，不能看到密钥。
 
-第一阶段可先不启用 AI；遇到 `ai_primary` 规则时返回阻断状态。
+后端默认启用 AI，并默认使用 `deepseek-api`。上传解析、规则检查、AI 修复建议生成、修复后生成稿规则复检都会通过 `app.services.ai_options.default_ai_options()` 传入统一工具链配置。若环境中没有配置 `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`，DeepSeek 调用会按引擎 provider 失败路径记录错误；本地离线排障时可设置 `PAPER_WEB_AI_ENABLED=0`。
+
+`GET /api/health` 返回脱敏 AI 运行状态：
+
+```json
+{
+  "ai": {
+    "use_ai": true,
+    "providers": ["deepseek-api"],
+    "deepseek_base_url": "https://api.deepseek.com",
+    "deepseek_model": "deepseek-chat",
+    "deepseek_api_key_configured": false,
+    "timeout": 300
+  }
+}
+```
 
 AI provider 启用前应先调用：
 
@@ -596,9 +618,10 @@ POST /api/sessions/{session_id}/ai/evidence-audit
 2. 同一文件可重复解析，产物路径隔离。
 3. 规则报告只来自 `paper-formater`。
 4. 后端错误能在任务状态中被查询。
-5. 不启用 AI 时，AI primary 规则不会被伪造为通过。
+5. 默认 AI 工具链使用 DeepSeek；无密钥时不会把 AI provider 失败伪造成通过。
+6. 不启用 AI 时，AI primary 规则不会被伪造为通过。
 
-当前受限环境未安装 FastAPI 依赖，语法验证使用 AST parse；安装依赖后可启动：
+当前环境可运行 FastAPI `TestClient` smoke；完整服务可启动：
 
 ```bash
 cd web/backend
@@ -618,7 +641,30 @@ print('backend syntax ok')
 PY
 ```
 
-结果：语法验证通过；当前 Python 环境缺少 `fastapi`，未运行 `TestClient` 或 `uvicorn` smoke test。
+历史结果：语法验证通过；当时 Python 环境缺少 `fastapi`，未运行 `TestClient` 或 `uvicorn` smoke test。
+
+后端 AI 工具链默认 DeepSeek 接入后补充验证：
+
+```bash
+python3 -m compileall web/backend/app
+python3 - <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('web/backend').resolve()))
+from fastapi.testclient import TestClient
+from app.main import app
+client = TestClient(app)
+response = client.get('/api/health')
+print(response.status_code)
+print(response.json()['ai'])
+assert response.status_code == 200
+assert response.json()['ai']['use_ai'] is True
+assert response.json()['ai']['providers'] == ['deepseek-api']
+assert 'deepseek_api_key' not in response.json()['ai']
+PY
+```
+
+结果：后端 Python 编译通过，`/api/health` 返回默认 `deepseek-api` 脱敏配置。未在验证中真实调用 DeepSeek provider，避免消耗外部配额。
 
 用户标记接口新增后补充验证：
 

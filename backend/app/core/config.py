@@ -5,6 +5,28 @@ import sys
 from pathlib import Path
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() not in {"0", "false", "no", "off", ""}
+
+
+def _env_csv(name: str, default: str) -> tuple[str, ...]:
+    raw = os.getenv(name, default)
+    return tuple(item.strip() for item in raw.split(",") if item.strip())
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
 APP_ROOT = Path(__file__).resolve().parents[2]
 WEB_ROOT = APP_ROOT.parent
 WORKSPACE_ROOT = WEB_ROOT.parent
@@ -21,4 +43,12 @@ TASKS_DIR = DATA_ROOT / "tasks"
 DEFAULT_TEMPLATE_DOCX = PAPER_FORMATER_ROOT / "广州科技职业技术大学.docx"
 PAPER_FORMATER_DOCS_DIR = PAPER_FORMATER_ROOT / "docs"
 TASK_BACKEND = os.getenv("PAPER_WEB_TASK_BACKEND", "thread")
-TASK_THREAD_WORKERS = int(os.getenv("PAPER_WEB_TASK_THREAD_WORKERS", "2"))
+TASK_THREAD_WORKERS = _env_int("PAPER_WEB_TASK_THREAD_WORKERS", 2)
+AI_ENABLED = _env_bool("PAPER_WEB_AI_ENABLED", True)
+AI_PROVIDERS = _env_csv("PAPER_WEB_AI_PROVIDERS", "deepseek-api")
+AI_CODEX_COMMAND = os.getenv("PAPER_WEB_CODEX_COMMAND", "codex")
+AI_GEMINI_COMMAND = os.getenv("PAPER_WEB_GEMINI_COMMAND", "gemini")
+AI_DEEPSEEK_API_KEY = os.getenv("PAPER_WEB_DEEPSEEK_API_KEY") or os.getenv("DEEPSEEK_API_KEY")
+AI_DEEPSEEK_BASE_URL = os.getenv("PAPER_WEB_DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+AI_DEEPSEEK_MODEL = os.getenv("PAPER_WEB_DEEPSEEK_MODEL", "deepseek-chat")
+AI_TIMEOUT = _env_int("PAPER_WEB_AI_TIMEOUT", 300)

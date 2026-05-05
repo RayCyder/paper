@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from app.core.config import DEFAULT_TEMPLATE_DOCX
+from app.services.ai_options import ai_runtime_summary
 from app.services.formatter import formatter_service
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -16,6 +17,7 @@ def health() -> dict[str, Any]:
         "status": "ok",
         "engine": "paper-formater",
         "template_exists": DEFAULT_TEMPLATE_DOCX.exists(),
+        "ai": ai_runtime_summary(),
     }
 
 

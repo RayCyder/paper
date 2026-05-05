@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+from app.services.ai_options import ai_runtime_summary, default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import submit_tracked_task
 from app.storage.filesystem import (
@@ -76,6 +77,7 @@ def parse_document(document_id: str) -> dict[str, Any]:
         "updated_at": now_iso(),
         "artifacts_dir": str(artifacts_dir),
         "student": Path(document["filename"]).stem,
+        "ai_runtime": ai_runtime_summary(),
         "parse": None,
     }
     write_json(session_record_path(session_id), session)
@@ -89,6 +91,7 @@ def parse_document(document_id: str) -> dict[str, Any]:
                 docx_path=Path(document["path"]),
                 results_dir=artifacts_dir,
                 student=Path(document["filename"]).stem,
+                ai_options=default_ai_options(),
             )
             current_session.update(
                 {
