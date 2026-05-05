@@ -933,3 +933,40 @@ PY
 ```
 
 结果：后端编译、AST 解析和 router 静态检查通过；当前环境仍未运行 FastAPI HTTP smoke。
+
+## 会话任务时间线
+
+后端新增只读会话任务列表：
+
+```text
+GET /api/sessions/{session_id}/tasks
+```
+
+实现边界：
+
+1. `app/services/tasks.py` 的 `list_session_tasks` 扫描当前 `.data/tasks/*.json`，按 `context.session_id` 过滤，并按 `updated_at/created_at` 倒序返回。
+2. `app/api/sessions.py` 的 route 只校验 session 存在并返回任务元数据，不读取规则报告、不解释修复 DSL、不访问 DOCX 内容。
+3. 返回结构为 `{session_id, tasks}`，任务对象沿用现有 `task_id/kind/status/context/progress/result/error` JSON。
+4. 当前实现是文件系统第一阶段方案；后续数据库/队列化时应保留 endpoint schema。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-timeline-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+text = Path('app/api/sessions.py').read_text()
+assert '@router.get("/{session_id}/tasks")' in text
+assert 'list_session_tasks(session_id)' in text
+print('session tasks endpoint static ok')
+PY
+```
+
+结果：后端编译、AST 解析和 endpoint 静态检查通过；本轮未运行 FastAPI HTTP smoke。

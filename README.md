@@ -144,6 +144,52 @@ npm run build
 rg "list_session_tasks|taskHistory|/tasks|TaskStatusPanel" ../backend/app frontend/src -n
 ```
 
+## 2026-05-05 会话任务时间线结果
+
+已完成：
+
+1. `backend/app/services/tasks.py` 新增 `list_session_tasks(session_id, limit=50)`，从现有 task JSON 中按 `context.session_id` 汇总任务。
+2. `backend/app/api/sessions.py` 新增 `GET /api/sessions/{session_id}/tasks`，先校验 session 存在，再返回 `{session_id, tasks}`。
+3. `frontend/src/types/workflow.ts` 新增 `TaskHistoryPayload`，前端不复制或解释后端任务内部产物。
+4. `frontend/src/app/useWorkflowController.ts` 新增 `taskHistory` 和 `loadTaskHistory`，在解析、结构加载和记录最近任务后刷新时间线。
+5. `frontend/src/components/tasks/TaskStatusPanel.tsx` 从最近任务摘要扩展为最近任务 + 会话任务时间线，最多展示最近 8 条。
+6. `frontend/src/styles.css` 补齐时间线布局，并修正 App shell 行定义，避免任务面板挤占 tabs/workspace 布局。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-timeline-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+text = Path('app/api/sessions.py').read_text()
+assert '@router.get("/{session_id}/tasks")' in text
+assert 'list_session_tasks(session_id)' in text
+print('session tasks endpoint static ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "list_session_tasks|/tasks|taskHistory|TaskStatusPanel|TaskHistoryPayload|taskTimeline" backend/app frontend/src -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过，session tasks endpoint 静态检查通过，React/Vite 生产构建通过，关键 API、controller 状态、组件和样式均可静态检出。未运行真实上传 DOCX 的浏览器联调。
+
+二次分析：
+
+1. 论文结构解析：解析、结构确认、结构确认应用和结构退修标记导出能进入同一会话时间线，用户可以回看结构层动作顺序。
+2. 格式规则分析：规则运行、AI readiness、修复预览和候选验收门可以通过任务状态与格式报告分开展示，避免把执行失败误判为规则不合格。
+3. 模板生成与内容填充：生成、验收、预览前动作都能留在时间线里，后续下载前可追溯生成稿来自哪一轮修复和验收。
+4. 修复方案设计：时间线仍只展示 Web 任务元数据，不解释纯文档 DSL、preview diff、AI 修复建议或 OOXML。
+5. 剩余风险：当前任务列表通过扫描本地 JSON 文件实现，只适合第一阶段；引入数据库/队列后应保留 API schema，但把查询迁入持久化任务表，并补自动轮询或 SSE。
+
 ## 2026-05-05 长任务状态模型计划
 
 在线解析、规则检查、修复预览、AI 审计、模板生成和验收都会逐步变成长任务。当前后端虽然返回 `task_id`，但任务记录只在同步调用完成后写入 `completed` 状态，不能表达运行中、失败原因、进度阶段或与 document/session 的关系。本轮先补最小可审计任务模型，不引入 Celery、数据库或新依赖。

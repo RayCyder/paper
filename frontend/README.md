@@ -238,6 +238,32 @@ AI 审计页结果：
 
 生成页拆分结果：
 
+## 会话任务时间线
+
+前端任务面板从“最近任务”扩展为“最近任务 + 会话任务时间线”：
+
+1. `src/types/workflow.ts` 新增 `TaskHistoryPayload`。
+2. `src/app/useWorkflowController.ts` 新增 `taskHistory` 和 `loadTaskHistory`，通过 `/api/sessions/{session_id}/tasks` 读取当前会话任务。
+3. `rememberTask` 在读取最近任务后刷新会话时间线；`loadStructure` 也会同步刷新时间线，便于重新进入结构页时恢复任务轨迹。
+4. `src/components/tasks/TaskStatusPanel.tsx` 展示最近任务、手动刷新任务、手动刷新时间线，以及最近 8 条会话任务。
+5. `src/styles.css` 新增 `taskTimeline` 样式，并把 `.shell` 行定义调整为 `auto auto auto 1fr`，避免任务面板、tabs 和 workspace 互相挤占。
+
+边界：
+
+1. 时间线只展示 `kind/status/phase/updated_at/error` 等任务元数据。
+2. 前端不解释论文结构、规则报告、修复 DSL、AI evidence packet 或模板填充结果。
+3. 当前不做自动轮询、SSE 或 WebSocket；后续异步队列落地后复用同一个 `TaskHistoryPayload`。
+
+验证：
+
+```bash
+npm run build
+cd ..
+rg "TaskHistoryPayload|taskHistory|/tasks|TaskStatusPanel|taskTimeline" frontend/src -n
+```
+
+结果：TypeScript 与 Vite 生产构建通过，关键类型、controller 状态、endpoint 调用、组件和样式均可静态检出。
+
 1. `src/pages/GeneratePage.tsx` 已落地，页面只接收 `generated`、`downloadUrl` 和 `canDownload`。
 2. `App.tsx` 不再内联 `GeneratePanel`，但继续保留 `/generate`、`/validate` 和 `/download` 相关 workflow 边界。
 3. 生成页不解释模板填充规则、不读取本地路径；下载仍通过后端受控 URL。
