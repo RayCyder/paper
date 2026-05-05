@@ -151,16 +151,18 @@ PY
 
 执行结果：
 
-1. 当前本地 Python 环境缺 `fastapi`、`starlette` 和 `python-multipart`，smoke 按设计以退出码 `2` 报出环境依赖缺失。
-2. 后端 app/scripts Python 编译通过，AST 解析通过。
-3. 前端 `npm run build` 通过。
-4. 真实 HTTP 上传、解析和规则报告链路尚未在依赖完整环境中跑通。
+1. 系统 `python3` 环境缺 `fastapi`、`starlette` 和 `python-multipart`，smoke 按设计以退出码 `2` 报出环境依赖缺失。
+2. README 推荐的 conda `base` 后端环境可用，`scripts/setup_backend.sh --check` 通过。
+3. 使用 `PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_upload_rules.py --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' --timeout 240` 跑通真实上传、解析、规则和报告读取。
+4. smoke 输出解析任务 `completed`、规则任务 `completed`、`1` 份规则报告、`16` 个 `issue_view` 问题，分组为结构阻断 `1`、可规则修复 `15`。
+5. 后端 app/scripts Python 编译通过，AST 解析通过。
+6. 前端 `npm run build` 通过。
 
 二次分析：
 
 1. Web 仓库边界保持不变：smoke 只调用 HTTP API，不直接调用 `paper-formater` 引擎 service。
 2. 规则报告展示所需 `issue_view` 已进入 smoke 验收条件，后续问题列表可读性不再只依赖静态历史报告。
-3. 下一个最小可验证目标是在依赖完整环境中重跑 smoke；通过后再扩展到修复 preview、生成、验收、在线预览和下载。
+3. 下一个最小可验证目标是扩展到修复 preview、生成、验收、在线预览和下载，并补浏览器工作台交互 smoke。
 
 ## 2026-05-05 修复库目录化计划
 

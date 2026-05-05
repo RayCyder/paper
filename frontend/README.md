@@ -242,8 +242,9 @@ AI 审计页计划：
 上传规则 smoke 对前端的影响：
 
 1. 本轮没有修改 React 代码；新增的 `backend/scripts/smoke_upload_rules.py` 先验证后端上传、解析和规则报告 API shape。
-2. `npm run build` 已通过，确认后端 smoke 工具和 README 更新没有引入前端构建回归。
-3. 待依赖完整环境中 smoke 通过后，前端下一步应补浏览器工作台联调，覆盖上传页、结构页、规则页 `issue_view` 展示和任务面板状态。
+2. conda `base` 环境中的后端 smoke 已跑通真实上传、解析、规则和报告读取，返回 `16` 个 `issue_view` 问题。
+3. `npm run build` 已通过，确认后端 smoke 工具和 README 更新没有引入前端构建回归。
+4. 前端下一步应补浏览器工作台联调，覆盖上传页、结构页、规则页 `issue_view` 展示和任务面板状态。
 
 AI 审计页结果：
 

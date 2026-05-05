@@ -245,7 +245,14 @@ PAPER_WEB_TASK_BACKEND=inline python3 scripts/smoke_upload_rules.py \
 python3 scripts/smoke_upload_rules.py --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx'
 ```
 
-当前环境缺 `fastapi`、`starlette` 和 `python-multipart`，脚本按设计退出 `2` 并列出缺失项。后端 app/scripts Python 编译通过，AST 解析通过；完整 HTTP smoke 需要先补齐运行依赖。
+系统 `python3` 环境缺 `fastapi`、`starlette` 和 `python-multipart`，脚本按设计退出 `2` 并列出缺失项。README 推荐的 conda `base` 后端环境已通过：
+
+```bash
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_upload_rules.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' --timeout 240
+```
+
+结果：解析任务 `completed`，规则任务 `completed`，规则报告 `1` 份，`issue_view` 问题 `16` 个，分组为结构阻断 `1`、可规则修复 `15`。后端 app/scripts Python 编译通过，AST 解析通过。
 
 ## 修复执行能力审计
 
