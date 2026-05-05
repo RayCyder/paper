@@ -143,7 +143,7 @@ frontend/
 拆分规则：
 
 1. `src/main.tsx` 只负责 React root 挂载和全局样式导入，不承载工作流状态或业务组件。
-2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、workflow action，以及尚未拆出的标记和生成页；新增功能应优先进入 `pages/` 与 `components/`，避免 App shell 再次膨胀。
+2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、workflow action，以及尚未拆出的生成页；新增功能应优先进入 `pages/` 与 `components/`，避免 App shell 再次膨胀。
 3. `pages/` 负责组装业务区块，不直接处理底层 fetch。
 4. `components/` 只接收 props，不直接读写 session artifact。
 5. `api/` 负责 endpoint、请求体和响应类型映射，不包含 UI 状态。
@@ -167,6 +167,13 @@ frontend/
 10. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
 11. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
 12. 本轮拆分后 `src/app/App.tsx` 为 `565` 行；后续重点是继续拆 `GeneratePage`，再考虑 workflow action/state 下沉。
+
+生成页拆分计划：
+
+1. 新增 `src/pages/GeneratePage.tsx`，承载生成结果、下载入口和生成/验收 JSON 摘要。
+2. `src/app/App.tsx` 继续保留 `generate` workflow action、`generated` 状态和 `downloadUrl` 计算。
+3. 生成页只消费 `generated` 与后端受控下载 URL，不解释模板填充规则、不读取本地文件路径。
+4. 验证使用 `npm run build`，并检查 `GeneratePanel` 不再留在 `App.tsx`。
 
 下一步规则页拆分计划：
 

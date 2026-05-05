@@ -65,7 +65,17 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 数据库、对象存储和用户账号。
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
-6. 标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+
+## 2026-05-05 生成页拆分计划
+
+本轮继续前端框架拆分，聚焦模板生成、验收结果和下载入口：
+
+1. 将生成结果、下载入口、生成 JSON 摘要展示迁入 `frontend/src/pages/GeneratePage.tsx`。
+2. `frontend/src/app/App.tsx` 继续保留 `generate` action、生成状态和下载 URL 计算，页面只通过 props 展示结果。
+3. 生成页只展示 Web 后端与 `paper-formater` 返回的生成/验收产物，不解释模板填充规则、不直接读取本地文件、不绕过受控下载接口。
+4. 保持 `/api/sessions/{session_id}/generate`、`/validate` 和 `/download` 路径不变。
+5. 验证以 `npm run build`、行数检查和关键入口静态检查为主，不改 FastAPI 后端接口。
 
 ## 2026-05-05 规则页拆分计划
 
