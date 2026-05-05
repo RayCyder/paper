@@ -140,6 +140,18 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 18. 辅助工作区折叠导航仍需真实浏览器截图检查桌面和移动宽度下展开、收起、当前辅助页高亮和返回主流程后的折叠行为。
 19. 当前步骤边界栏仍需真实浏览器截图检查桌面三列和移动单列换行效果。
 
+## 2026-05-06 生成下载页组件边界计划
+
+本轮继续优化主业务流程最后一步。目标不是新增生成能力，而是把前端生成下载页的职责拆清楚：页面负责主动作和最终组合，生成后验证数据整理进入 `frontend/src/lib/`，下载前风险展示进入 `frontend/src/components/generation/`。
+
+执行计划：
+
+1. 保持 `paper-formater`、FastAPI API、任务状态和下载接口不变。
+2. 把生成后对比 payload 到用户可读风险行的转换移入纯函数，便于单测和后续后端联调。
+3. 把生成后验证摘要、产物状态、未解决/新增问题表格和已解决问题表格拆成专用组件。
+4. 更新前端 README 与 workflow smoke，记录页面边界并防止页面主体重新承载原始 failure 解析。
+5. 完成后运行 `npm run smoke:workflow`、`npm run build` 和 `git diff --check`。
+
 ## 2026-05-05 论文历史入口结果
 
 已完成：
