@@ -7,8 +7,7 @@ export function GeneratePage({
   downloadUrl,
   canDownload,
   canPreview,
-  onGenerate,
-  onPreview
+  onGenerate
 }: {
   generated: GeneratedWorkflowPayload | null;
   preview: PreviewPayload | null;
@@ -23,18 +22,18 @@ export function GeneratePage({
   const unresolvedRows = verificationRows.filter((item) => item.status === "仍未解决");
   const newRows = verificationRows.filter((item) => item.status === "新增问题");
   const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
+  const blockingRows = [...unresolvedRows, ...newRows];
   const blockingRiskCount = unresolvedRows.length + newRows.length;
   const generatedReady = Boolean(generated);
-  const previewReady = Boolean(preview?.html);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
-  const previewItemCount = preview?.summary?.preview_item_count ?? "-";
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
   const comparisonStatus = String(comparison?.status ?? "未验证");
+  const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);
   const readinessText =
     !comparison
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
-      : blockingRiskCount === 0
-        ? "生成后规则对比没有发现未解决或新增问题，可以结合预览和验收结果下载。"
+    : blockingRiskCount === 0
+        ? "生成后规则对比没有发现未解决或新增问题，可以结合验收结果下载。"
       : blockingRiskCount > 0
         ? "生成后仍有未解决或新增问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
         : "生成后对比已完成。";
@@ -44,61 +43,52 @@ export function GeneratePage({
       <div className="panelHeader">
         <div>
           <h2>生成下载</h2>
-          <p className="panelLead">生成 DOCX 后先预览内容，确认无明显问题再下载。</p>
+          <p className="panelLead">生成 DOCX 后优先查看仍未解决和新增问题，确认风险后再下载。</p>
         </div>
         <div className="actions">
           <button type="button" onClick={onGenerate} disabled={!canPreview}>
             生成论文
-          </button>
-          <button type="button" onClick={onPreview} disabled={!canPreview}>
-            刷新预览
           </button>
           <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
             下载 DOCX
           </a>
         </div>
       </div>
-      <section className="generateStatusGrid" aria-label="生成后验证与产物状态">
+      <section className="generateStatusGrid issueFirstGrid" aria-label="生成后问题与产物状态">
         <div className={blockingRiskCount > 0 ? "generateReadiness blocked" : "generateReadiness"}>
           <span className="eyebrow">生成后验证</span>
-          <strong>{comparison ? `${resolvedRows.length} 个已自动解决` : "等待生成后验证"}</strong>
+          <strong>{comparison ? `${blockingRiskCount} 个需处理问题` : "等待生成后验证"}</strong>
           <p>{readinessText}</p>
           <div className="metrics compactMetrics">
-            <Metric label="已自动解决" value={resolvedRows.length || "-"} />
             <Metric label="仍未解决" value={unresolvedRows.length || "-"} />
             <Metric label="新增问题" value={newRows.length || "-"} />
-            <Metric label="对比状态" value={comparisonStatus} />
+            <Metric label="已自动解决" value={resolvedRows.length || "-"} />
+            <Metric label="对比状态" value={comparisonLabel} />
           </div>
         </div>
         <div className="generateReadiness">
           <span className="eyebrow">产物状态</span>
-          <strong>{downloadReady ? "可下载" : generatedReady ? "已生成，待确认预览" : "等待生成"}</strong>
-          <p>生成成功只代表后端已产出文件；下载前仍应结合规则复跑、验收摘要和在线预览判断。</p>
+          <strong>{downloadReady ? "可下载" : generatedReady ? "已生成，待确认风险" : "等待生成"}</strong>
+          <p>在线预览暂时隐藏；下载前以生成后规则对比、验收摘要和未解决/新增问题清单为准。</p>
           <div className="metrics compactMetrics">
             <Metric label="生成记录" value={generationStatus} />
-            <Metric label="在线预览" value={previewReady ? "已就绪" : "未就绪"} />
             <Metric label="下载状态" value={downloadReady ? "可下载" : "不可下载"} />
-            <Metric label="预览块数" value={previewItemCount} />
+            <Metric label="问题总数" value={blockingRiskCount || "-"} />
+            <Metric label="预览状态" value="暂不展示" />
           </div>
         </div>
       </section>
-      <div className="previewShell">
-        <div className="previewHeader">
-          <strong>在线预览</strong>
-          <span>
-            {preview?.summary?.download_ready ? "生成稿可下载" : "生成稿未就绪"}
-            {preview?.summary?.preview_item_count ? ` · ${preview.summary.preview_item_count} 个内容块` : ""}
+      <section className="subpanel priorityIssuePanel">
+        <div className="panelHeader compactHeader">
+          <div>
+            <h3>未解决与新增问题</h3>
+            <p className="panelLead">下载前优先处理这些问题；已自动解决的问题折叠在下方诊断区。</p>
+          </div>
+          <span className={blockingRiskCount > 0 ? "statusPill blocked" : "statusPill ok"}>
+            {blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
           </span>
         </div>
-        {preview?.html ? (
-          <iframe className="previewFrame" title="论文在线预览" srcDoc={preview.html} />
-        ) : (
-          <div className="emptyPreview">暂时复用论文内容预览；后续接入在线 DOCX 展示方案。</div>
-        )}
-      </div>
-      {verificationRows.length > 0 && (
-        <section className="subpanel">
-          <h3>生成后问题验证</h3>
+        {blockingRows.length > 0 ? (
           <div className="table">
             <div className="row generateRiskRow tableHeader">
               <span>状态</span>
@@ -107,8 +97,8 @@ export function GeneratePage({
               <span>失败对象</span>
               <span>说明</span>
             </div>
-            {verificationRows.slice(0, 40).map((item) => (
-              <div className="row generateRiskRow" key={item.id}>
+            {blockingRows.slice(0, 40).map((item) => (
+              <div className={`row generateRiskRow ${item.status === "新增问题" ? "newIssueRow" : "unresolvedIssueRow"}`} key={item.id}>
                 <span>{item.status}</span>
                 <span>{item.source}</span>
                 <span>{item.ruleId}</span>
@@ -117,6 +107,33 @@ export function GeneratePage({
               </div>
             ))}
           </div>
+        ) : (
+          <div className="emptyPreview">生成后规则对比没有发现仍未解决或新增问题。</div>
+        )}
+      </section>
+      {resolvedRows.length > 0 && (
+        <section className="subpanel">
+          <details>
+            <summary>已自动解决问题</summary>
+            <div className="table">
+              <div className="row generateRiskRow tableHeader">
+                <span>状态</span>
+                <span>来源</span>
+                <span>规则</span>
+                <span>失败对象</span>
+                <span>说明</span>
+              </div>
+              {resolvedRows.slice(0, 40).map((item) => (
+                <div className="row generateRiskRow resolvedIssueRow" key={item.id}>
+                  <span>{item.status}</span>
+                  <span>{item.source}</span>
+                  <span>{item.ruleId}</span>
+                  <span>{item.failureCount}</span>
+                  <span>{item.description}</span>
+                </div>
+              ))}
+            </div>
+          </details>
         </section>
       )}
       <details className="rawStructure">
@@ -125,6 +142,15 @@ export function GeneratePage({
       </details>
     </div>
   );
+}
+
+function labelComparisonStatus(status: string, blockingRiskCount: number) {
+  if (!status || status === "未验证") return "未验证";
+  if (blockingRiskCount > 0) return "有待处理";
+  if (status.includes("new")) return "有新增问题";
+  if (status.includes("unresolved")) return "仍有未解决";
+  if (status.includes("compared") || status.includes("passed")) return "已完成";
+  return status.length > 18 ? `${status.slice(0, 18)}...` : status;
 }
 
 function buildGeneratedVerificationRows(comparison: GeneratedRuleComparisonPayload | null) {

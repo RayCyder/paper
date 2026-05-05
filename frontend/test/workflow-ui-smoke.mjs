@@ -28,6 +28,11 @@ const checks = [
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.workflow, 'label: "生成下载"');
       assertIncludes(files.workflow, 'order: 5');
+      assertIncludes(files.workflow, "scope:");
+      assertIncludes(files.workflow, "outOfScope:");
+      assertIncludes(files.workflow, "handoff:");
+      assertIncludes(files.app, 'className="stepBoundary"');
+      assertIncludes(files.app, "当前步骤边界");
     }
   },
   {
@@ -102,18 +107,19 @@ const checks = [
     }
   },
   {
-    name: "generation page focuses on generated verification, preview, and download",
+    name: "generation page focuses on generated issues and download",
     run: () => {
       assertIncludes(files.generatePage, "生成论文");
-      assertIncludes(files.generatePage, "刷新预览");
       assertIncludes(files.generatePage, "下载 DOCX");
       assertIncludes(files.generatePage, "生成后验证");
       assertIncludes(files.generatePage, "产物状态");
-      assertIncludes(files.generatePage, "生成后问题验证");
+      assertIncludes(files.generatePage, "生成后问题与产物状态");
       assertIncludes(files.generatePage, "已自动解决");
       assertIncludes(files.generatePage, "仍未解决");
       assertIncludes(files.generatePage, "新增问题");
-      assertIncludes(files.generatePage, "暂时复用论文内容预览");
+      assertIncludes(files.generatePage, "在线预览暂时隐藏");
+      assertIncludes(files.generatePage, "暂不展示");
+      assertIncludes(files.generatePage, "未解决与新增问题");
       assertIncludes(files.generatePage, "生成诊断 JSON");
       assertIncludes(files.generatePage, "buildGeneratedVerificationRows");
       assertIncludes(files.generatePage, "GeneratedWorkflowPayload");
@@ -127,10 +133,11 @@ const checks = [
       assertIncludes(files.readme, "辅助工作区改为折叠入口");
       assertIncludes(files.readme, "五步主流程取代早期四步方案");
       assertIncludes(files.readme, "普通生成后验证契约");
+      assertIncludes(files.readme, "当前步骤边界");
       assertIncludes(files.readme, "规则与修复主流程拆页计划");
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成待修复任务 -> 修复处理");
       assertIncludes(files.readme, "逐项采用修复");
-      assertIncludes(files.readme, "生成后问题验证");
+      assertIncludes(files.readme, "未解决与新增问题");
     }
   }
 ];

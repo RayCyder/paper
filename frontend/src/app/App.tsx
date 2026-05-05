@@ -104,6 +104,21 @@ export default function App() {
         </dl>
       </section>
 
+      <section className="stepBoundary" aria-label="当前步骤边界">
+        <div>
+          <span>本页只处理</span>
+          <strong>{currentStage.scope}</strong>
+        </div>
+        <div>
+          <span>本页不处理</span>
+          <strong>{currentStage.outOfScope}</strong>
+        </div>
+        <div>
+          <span>完成后交接</span>
+          <strong>{currentStage.handoff}</strong>
+        </div>
+      </section>
+
       {workflow.error && <div className="error">{workflow.error}</div>}
 
       <section className="workspace">

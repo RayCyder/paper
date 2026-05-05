@@ -53,7 +53,7 @@ button:disabled,
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto auto auto auto 1fr;
+  grid-template-rows: auto auto auto auto auto 1fr;
 }
 
 .topbar {
@@ -496,6 +496,37 @@ button:disabled,
   padding-left: 12px;
 }
 
+.stepBoundary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 28px;
+  background: #ffffff;
+  border-bottom: 1px solid #d8e0e8;
+}
+
+.stepBoundary div {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.stepBoundary span {
+  color: #617386;
+  font-size: 12px;
+}
+
+.stepBoundary strong {
+  color: #172b3d;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
 .workspace {
   padding: 24px 28px;
 }
@@ -694,6 +725,7 @@ button.selectedAction {
   min-height: 72px;
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 
 .metric span {
@@ -705,6 +737,10 @@ button.selectedAction {
   font-size: 24px;
   color: #172b3d;
   letter-spacing: 0;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .json {
@@ -734,6 +770,10 @@ button.selectedAction {
   gap: 12px;
 }
 
+.issueFirstGrid {
+  grid-template-columns: minmax(360px, 1.05fr) minmax(300px, 0.95fr);
+}
+
 .generateReadiness {
   display: grid;
   gap: 10px;
@@ -753,6 +793,8 @@ button.selectedAction {
   color: #172b3d;
   font-size: 18px;
   letter-spacing: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .generateReadiness p {
@@ -790,6 +832,42 @@ button.selectedAction {
   display: grid;
   place-items: center;
   color: #607286;
+}
+
+.priorityIssuePanel {
+  border-color: #d8e0e8;
+}
+
+.priorityIssuePanel .emptyPreview {
+  min-height: 96px;
+}
+
+.compactHeader {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.statusPill {
+  align-self: start;
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  color: #314a63;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.statusPill.blocked {
+  border-color: #d39a44;
+  background: #fff5e6;
+  color: #8a3c10;
+}
+
+.statusPill.ok {
+  border-color: #9dc7b1;
+  background: #f1faf5;
+  color: #17613d;
 }
 
 .meta {
@@ -1432,6 +1510,18 @@ button.selectedAction {
   grid-template-columns: minmax(90px, 120px) minmax(150px, 220px) minmax(120px, 170px) minmax(140px, 200px) minmax(220px, 1fr);
 }
 
+.unresolvedIssueRow {
+  background: #fffaf2;
+}
+
+.newIssueRow {
+  background: #fff4f4;
+}
+
+.resolvedIssueRow {
+  background: #f7fbf8;
+}
+
 .structureReviewRow {
   grid-template-columns: minmax(90px, 120px) minmax(150px, 220px) minmax(70px, 100px) minmax(180px, 1fr) minmax(160px, 1fr) minmax(90px, 120px);
 }
@@ -1781,6 +1871,7 @@ button.selectedAction {
 
   .workflowNav,
   .stageGuide,
+  .stepBoundary,
   .workflowProgress,
   .stageGuide dl {
     grid-template-columns: 1fr;
@@ -1824,7 +1915,8 @@ button.selectedAction {
   }
 
   .workflowNav,
-  .stageGuide {
+  .stageGuide,
+  .stepBoundary {
     padding-left: 18px;
     padding-right: 18px;
   }
