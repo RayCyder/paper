@@ -283,11 +283,18 @@ function isCodeTableContent(item: PaperContentItem) {
 }
 
 function codeTextFromContentItem(item: PaperContentItem) {
+  if (item.paragraphTexts.length > 0) {
+    return formatCodeListingText(item.paragraphTexts.join("\n"));
+  }
   const sourceCells = Array.isArray(item.raw.source_cells) ? item.raw.source_cells : [];
   const cellTexts = sourceCells
     .map((cell) => {
       if (!cell || typeof cell !== "object") return "";
-      const value = (cell as Record<string, unknown>).text ?? (cell as Record<string, unknown>).normalized_text;
+      const record = cell as Record<string, unknown>;
+      if (Array.isArray(record.paragraph_texts)) {
+        return record.paragraph_texts.filter((value) => typeof value === "string" && value.trim()).join("\n");
+      }
+      const value = record.raw_text ?? record.text ?? record.normalized_text;
       return typeof value === "string" ? value : "";
     })
     .filter(Boolean);
