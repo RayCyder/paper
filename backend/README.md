@@ -4,17 +4,101 @@
 
 后端采用 FastAPI。第一阶段只做编排层，不重写 `paper-formater` 的规则逻辑。
 
-当前最小骨架：
+## 工程配置
+
+运行要求：
+
+1. Python `>=3.10`。
+2. 后端包名：`paper-web-backend`。
+3. Web 后端依赖通过 `pyproject.toml` 管理，当前直接依赖 `fastapi`、`python-multipart` 和 `uvicorn[standard]`。
+4. 论文格式化引擎通过 sibling 仓库 `../../paper-formater` 的 editable install 或源码路径复用，不复制引擎代码。
+5. 运行时数据只写入 `backend/.data/`，该目录已在 `web/.gitignore` 中忽略。
+6. 本地虚拟环境建议使用 `backend/.venv/`，该目录也已忽略。
+
+推荐本地初始化：
+
+```bash
+cd web/backend
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -e .
+cd ../../paper-formater
+python3 -m pip install -e . --no-build-isolation --no-use-pep517
+```
+
+启动开发服务：
+
+```bash
+cd web/backend
+. .venv/bin/activate
+python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+环境变量约定：
+
+1. `PAPER_WEB_DATA_ROOT`：后续用于覆盖 `.data` 根目录；当前实现仍使用 `backend/.data` 常量。
+2. `PAPER_FORMATER_ROOT`：后续用于显式指定引擎源码或安装路径；当前实现优先尝试 sibling `../../paper-formater/src`。
+3. `PAPER_WEB_TEMPLATE_DOCX`：后续用于覆盖默认模板；当前实现使用 `../../paper-formater/广州科技职业技术大学.docx`。
+4. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+
+配置原则：
+
+1. `pyproject.toml` 是依赖和包元数据的唯一入口。
+2. API 路由不得读取前端传入的任意本地路径；所有文件访问必须经 document/session artifact 映射。
+3. 长任务后续接入队列前，仍以 task JSON 记录状态，避免把任务状态藏在内存变量中。
+4. 开发环境可用本地文件系统；生产环境迁移数据库和对象存储时保持 API schema 不变。
+
+## 目录结构设定
+
+当前骨架：
 
 ```text
 backend/
   README.md
   pyproject.toml
   app/
+    __init__.py
     main.py
 ```
 
-后续业务变复杂后，再把 `main.py` 拆成 `api/`、`core/`、`services/`、`schemas/` 和 `storage/`。
+目标结构：
+
+```text
+backend/
+  README.md
+  pyproject.toml
+  .venv/                 # 本地虚拟环境，禁止提交
+  .data/                 # 本地运行产物，禁止提交
+  app/
+    __init__.py
+    main.py              # FastAPI app 组装；后续只保留路由注册
+    api/
+      documents.py       # 上传、文档记录、下载入口
+      sessions.py        # 解析、结构确认、生成、验收
+      rules.py           # 规则运行、规则报告、AI readiness
+      fixes.py           # 修复队列、DSL preview、应用与复跑
+      user_marks.py      # 用户标记、候选、patch、合并验收
+      tasks.py           # 任务状态查询
+    core/
+      config.py          # 环境变量、路径、模板配置
+      errors.py          # API 错误模型和异常映射
+    schemas/
+      *.py               # Pydantic 请求/响应模型
+    services/
+      formatter.py       # PaperFormatterService 适配层
+      tasks.py           # 同步/异步任务编排
+    storage/
+      filesystem.py      # 当前 .data 文件系统存储
+```
+
+拆分规则：
+
+1. `app/main.py` 只负责创建 `FastAPI`、注册 router 和初始化依赖。
+2. `api/` 只处理 HTTP 输入输出、状态码和 schema，不解释论文规则、修复 DSL 或 OOXML。
+3. `services/formatter.py` 是唯一允许直接调用 `paper_formater.PaperFormatterService` 的 Web 适配层。
+4. `storage/` 负责 document/session/task artifact 的读写，禁止散落在路由函数里拼路径。
+5. `schemas/` 中的 Pydantic 模型应稳定面向前端；内部 artifact JSON 可继续保持 `paper-formater` 原始结构。
+6. 任何目录拆分都必须保持当前 API 路径兼容，前端不应因为后端内部拆分而改 endpoint。
 
 ## 依赖边界
 

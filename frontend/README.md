@@ -4,20 +4,91 @@
 
 前端采用 React + Vite。第一阶段重点是工作台式交互，不做营销页。
 
-建议目录：
+## 工程配置
+
+运行要求：
+
+1. Node.js 建议使用 `>=20`；最低应满足 Vite 5 与 TypeScript 5 的运行要求。
+2. 包管理使用 npm；`package-lock.json` 需要提交，`node_modules/` 禁止提交。
+3. 前端包名：`paper-web-frontend`。
+4. 构建命令固定为 `npm run build`，内部执行 `tsc -b && vite build`。
+5. 开发服务端口固定为 `5173`，`vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8000`。
+6. 构建产物输出到 `frontend/dist/`，该目录已在 `web/.gitignore` 中忽略。
+7. 当前严格 TypeScript 构建还需要补齐 React 类型声明依赖：`@types/react` 与 `@types/react-dom`；本 README 只记录配置缺口，未在本轮修改依赖清单。
+
+推荐本地初始化：
+
+```bash
+cd web/frontend
+npm install
+npm run dev
+```
+
+构建验证：
+
+```bash
+cd web/frontend
+npm run build
+```
+
+配置原则：
+
+1. API base 固定使用相对路径 `/api`，由 Vite dev proxy 或部署网关转发，前端不硬编码后端主机。
+2. 前端不得读取本地文件路径；预览和下载只能使用后端返回的受控 URL。
+3. 任何 AI provider key、模型配置和服务端路径都不能进入前端环境变量或 bundle。
+4. `src/api/client.ts` 是唯一的 HTTP 基础封装；页面组件不直接拼接 fetch 细节。
+5. 复杂 workflow 状态以后端 session/task 为准，前端本地状态只做当前页面缓存和表单草稿。
+6. 新增依赖前应先确认是否能用 React/Vite/TypeScript 原生能力解决；确需新增时同步更新 `package.json` 与 `package-lock.json`。
+
+当前配置缺口：
+
+1. `node_modules/` 当前存在，`npm run build` 已能执行到 `tsc`。
+2. 构建失败原因是缺少 React JSX 类型声明，首要错误为 `Could not find a declaration file for module 'react'` 与 `react-dom/client`。
+3. 后续若允许补依赖，应执行 `npm install -D @types/react @types/react-dom`，再复跑 `npm run build`。
+
+## 目录结构设定
+
+建议目标目录：
 
 ```text
 frontend/
   README.md
   package.json
+  package-lock.json
   index.html
+  tsconfig.json
+  vite.config.ts
   src/
-    main.tsx
+    main.tsx              # React 入口；后续只保留 app 挂载
     app/
+      App.tsx             # 顶层 shell、路由/阶段切换
     pages/
+      UploadPage.tsx
+      StructurePage.tsx
+      RulesPage.tsx
+      FixesPage.tsx
+      MarksPage.tsx
+      GeneratePage.tsx
     components/
+      metrics/
+      tables/
+      forms/
+      panels/
     api/
+      client.ts           # HTTP 基础封装
+      documents.ts
+      sessions.ts
+      rules.ts
+      fixes.ts
+      userMarks.ts
     state/
+      workflow.ts         # 轻量本地状态与派生 selectors
+    types/
+      api.ts              # 前后端共享响应形状的前端类型
+    styles/
+      base.css
+      layout.css
+      components.css
 ```
 
 当前已创建：
@@ -34,6 +105,16 @@ frontend/
     main.tsx
     styles.css
 ```
+
+拆分规则：
+
+1. `src/main.tsx` 当前仍承载工作台主体；继续新增功能时应优先抽出 `pages/` 与 `components/`，避免入口文件继续膨胀。
+2. `pages/` 负责组装业务区块，不直接处理底层 fetch。
+3. `components/` 只接收 props，不直接读写 session artifact。
+4. `api/` 负责 endpoint、请求体和响应类型映射，不包含 UI 状态。
+5. `state/` 只放跨页面本地状态、选择器和表单草稿，不持久化业务事实。
+6. `types/` 中的类型以 Web API 响应为准；不要把 `paper-formater` 内部 artifact 全量复制成前端领域模型。
+7. `styles.css` 当前是单文件样式；拆分后仍要保持全局布局、组件样式和响应式规则分层。
 
 ## 页面流
 
