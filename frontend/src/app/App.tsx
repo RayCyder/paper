@@ -54,10 +54,7 @@ export default function App() {
         taskId={workflow.lastTaskId}
         history={workflow.taskHistory}
         currentStage={workflow.stage}
-        busy={workflow.busy}
         autoRefresh={workflow.isTaskPolling}
-        onRefresh={() => workflow.loadTask()}
-        onRefreshHistory={() => workflow.loadTaskHistory()}
       />
 
       <nav className="workflowNav" aria-label="工作台流程">
@@ -116,21 +113,6 @@ export default function App() {
         </dl>
       </section>
 
-      <section className="stepBoundary" aria-label="当前步骤边界">
-        <div>
-          <span>本页只处理</span>
-          <strong>{currentStage.scope}</strong>
-        </div>
-        <div>
-          <span>本页不处理</span>
-          <strong>{currentStage.outOfScope}</strong>
-        </div>
-        <div>
-          <span>完成后交接</span>
-          <strong>{currentStage.handoff}</strong>
-        </div>
-      </section>
-
       <section className="actionOrder" aria-label="推荐操作顺序">
         <span>推荐操作顺序</span>
         <ol>
@@ -139,10 +121,6 @@ export default function App() {
           ))}
         </ol>
       </section>
-
-      {currentStage.group === "main" && (
-        <WorkflowEntryReadiness currentStage={currentStage} readiness={handoffReadiness} />
-      )}
 
       {workflow.error && <div className="error">{workflow.error}</div>}
 
@@ -294,31 +272,6 @@ export default function App() {
         />
       )}
     </main>
-  );
-}
-
-function WorkflowEntryReadiness({
-  currentStage,
-  readiness
-}: {
-  currentStage: StageDefinition;
-  readiness: HandoffReadiness;
-}) {
-  return (
-    <section className={`workflowEntryReadiness ${readiness.tone}`} aria-label="主流程进入条件">
-      <div>
-        <span>进入条件</span>
-        <strong>{readiness.label}</strong>
-        <p>{readiness.detail}</p>
-      </div>
-      <div>
-        <span>当前页面</span>
-        <strong>
-          {currentStage.order}. {currentStage.label}
-        </strong>
-        <p>{currentStage.nextAction}</p>
-      </div>
-    </section>
   );
 }
 

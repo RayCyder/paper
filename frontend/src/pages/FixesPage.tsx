@@ -88,7 +88,7 @@ export function FixesPage({
         <div>
           <span>复跑状态</span>
           <strong>{repairRerun?.comparison?.status ?? "-"}</strong>
-          <p>完成后交接生成下载页查看生成稿。</p>
+          <p>完成后进入生成下载页查看生成稿。</p>
         </div>
       </section>
 

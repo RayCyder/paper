@@ -5,10 +5,7 @@ type Props = {
   taskId: string;
   history: TaskRecord[];
   currentStage: Stage;
-  busy: boolean;
   autoRefresh: boolean;
-  onRefresh: () => void;
-  onRefreshHistory: () => void;
 };
 
 type WorkflowStep = {
@@ -51,7 +48,7 @@ const workflowSteps: WorkflowStep[] = [
   }
 ];
 
-export function TaskStatusPanel({ task, taskId, history, currentStage, busy, autoRefresh, onRefresh, onRefreshHistory }: Props) {
+export function TaskStatusPanel({ task, taskId, history, currentStage, autoRefresh }: Props) {
   if (!taskId && history.length === 0) return null;
   const taskFeed = mergeTasks(task, history);
   const activeTask = taskFeed.find(isTaskActive);
@@ -73,12 +70,6 @@ export function TaskStatusPanel({ task, taskId, history, currentStage, busy, aut
           {autoRefresh && <span className="taskPolling">自动刷新中</span>}
           <span>{current.updatedAt}</span>
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
-          <button type="button" onClick={onRefresh} disabled={busy || !taskId}>
-            刷新任务
-          </button>
-          <button type="button" onClick={onRefreshHistory} disabled={busy}>
-            刷新时间线
-          </button>
         </div>
       </div>
       <ol className="workflowProgress" aria-label="主流程执行状态">
@@ -131,7 +122,7 @@ function describeWorkflowStep(step: WorkflowStep, taskFeed: TaskRecord[], curren
     return {
       id: step.id,
       label: step.label,
-      statusText: currentStage === step.id ? "当前页面" : "未开始",
+      statusText: currentStage === step.id ? "查看中" : "未开始",
       statusClass: currentStage === step.id ? "running" : "unknown",
       summary: step.nextHint,
       isCurrentStage: currentStage === step.id

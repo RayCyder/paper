@@ -66,17 +66,14 @@ const checks = [
       assertIncludes(files.workflow, "outOfScope:");
       assertIncludes(files.workflow, "handoff:");
       assertIncludes(files.workflow, "actionOrder:");
-      assertIncludes(files.app, 'className="stepBoundary"');
-      assertIncludes(files.app, "当前步骤边界");
       assertIncludes(files.app, 'className="actionOrder"');
       assertIncludes(files.app, "推荐操作顺序");
       assertIncludes(files.app, "currentStage.actionOrder.map");
-      assertIncludes(files.app, "WorkflowEntryReadiness");
-      assertIncludes(files.app, 'className={`workflowEntryReadiness ${readiness.tone}`}');
-      assertIncludes(files.app, "主流程进入条件");
-      assertIncludes(files.app, "进入条件");
-      assertIncludes(files.app, "当前页面");
-      assertOrder(files.app, 'className="actionOrder"', "WorkflowEntryReadiness");
+      for (const removedWidget of ["stepBoundary", "当前步骤边界", "WorkflowEntryReadiness", "主流程进入条件"]) {
+        if (files.app.includes(removedWidget)) {
+          throw new Error(`removed top workflow widget returned: ${removedWidget}`);
+        }
+      }
       assertIncludes(files.app, "WorkflowHandoff");
       assertIncludes(files.app, 'className="workflowHandoff"');
       assertIncludes(files.app, "主流程交接");
@@ -120,6 +117,11 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "describeWorkflowStep");
       assertIncludes(files.taskStatusPanel, "review_generated_document");
       assertIncludes(files.app, "currentStage={workflow.stage}");
+      for (const removedRefreshControl of ["刷新任务", "刷新时间线", "onRefreshHistory", "onRefresh={() => workflow.loadTask()}"]) {
+        if (files.taskStatusPanel.includes(removedRefreshControl) || files.app.includes(removedRefreshControl)) {
+          throw new Error(`manual task refresh control returned: ${removedRefreshControl}`);
+        }
+      }
     }
   },
   {
@@ -312,8 +314,8 @@ const checks = [
       assertIncludes(files.readme, "辅助工作区改为折叠入口");
       assertIncludes(files.readme, "五步主流程取代早期四步方案");
       assertIncludes(files.readme, "普通生成后验证契约");
-      assertIncludes(files.readme, "当前步骤边界");
       assertIncludes(files.readme, "推荐操作顺序");
+      assertIncludes(files.readme, "移除顶部流程说明小部件");
       assertIncludes(files.readme, "规则与修复主流程拆页计划");
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成待修复任务 -> 修复处理");
       assertIncludes(files.readme, "逐项采用修复");
