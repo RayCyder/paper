@@ -246,6 +246,28 @@ validated
 failed
 ```
 
+## 长任务状态模型计划
+
+当前 `/api/tasks/{task_id}` 已存在，但历史实现只在同步动作完成后写入 `completed` 记录。后续上传解析、规则检查、修复预览、AI 审计、模板生成和验收都需要前端轮询进度，因此任务记录必须先具备稳定 lifecycle，再替换为真正异步队列。
+
+本轮目标：
+
+1. `app/services/tasks.py` 提供统一 task runner。
+2. 主 workflow action 写入 `running -> completed` 或 `running -> failed` 状态。
+3. 每条任务携带 `context`，至少能定位 `document_id` 或 `session_id`。
+4. 每条任务携带 `progress.phase`，先用粗粒度阶段描述当前动作。
+5. 不引入新依赖，不改变现有 HTTP endpoint 和响应结构。
+
+后续迁移到异步队列时，API 返回形状保持：
+
+```json
+{
+  "session_id": "session-id",
+  "task_id": "task-id",
+  "result": {}
+}
+```
+
 ## 存储
 
 第一阶段使用文件系统：

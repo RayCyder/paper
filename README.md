@@ -60,12 +60,39 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 尚未落地：
 
-1. 真实在线预览。
-2. 异步任务队列和长任务进度流。
+1. 异步任务队列和长任务进度流。
+2. 预览从当前只读 HTML/Markdown iframe 继续升级到更接近 Word 分页效果的渲染。
 3. 数据库、对象存储和用户账号。
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+
+## 2026-05-05 长任务状态模型计划
+
+在线解析、规则检查、修复预览、AI 审计、模板生成和验收都会逐步变成长任务。当前后端虽然返回 `task_id`，但任务记录只在同步调用完成后写入 `completed` 状态，不能表达运行中、失败原因、进度阶段或与 document/session 的关系。本轮先补最小可审计任务模型，不引入 Celery、数据库或新依赖。
+
+执行目标：
+
+1. 在 `web/backend/app/services/tasks.py` 建立统一任务 lifecycle：`running`、`completed`、`failed`。
+2. 任务记录包含 `kind`、`status`、`created_at`、`updated_at`、`completed_at`、`context`、`progress`、`result` 和 `error`。
+3. 解析、结构确认、规则运行、生成和验收这些主 workflow action 先使用统一 task runner；后续 fixes/user-marks 可按同样方式迁移。
+4. 路由仍保持同步响应和现有 endpoint 兼容；这一步只改变任务记录质量，为后续异步队列和前端进度轮询做准备。
+5. 失败时任务 JSON 必须落盘，`GET /api/tasks/{task_id}` 能读取错误摘要；路由继续按 FastAPI 异常语义向前端返回失败。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-model-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "run_tracked_task|status.*running|status.*failed|context" app/services app/api -n
+```
 
 ## 2026-05-05 生成页拆分计划
 
