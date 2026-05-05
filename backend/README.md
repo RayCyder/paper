@@ -1481,6 +1481,33 @@ rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_
 
 结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
 
+## 完整工作流 Smoke 计划
+
+`scripts/smoke_upload_rules.py` 已覆盖上传、解析、结构读取、规则任务和 `issue_view`。本轮新增 `scripts/smoke_full_workflow.py`，把后端 HTTP smoke 扩展到生成闭环：
+
+```text
+upload -> parse task -> structure -> rules task -> rule-report
+       -> fixes/preview -> generate task -> validate task
+       -> preview -> download
+```
+
+边界要求：
+
+1. 脚本使用 FastAPI `TestClient`，只调用 HTTP API。
+2. 脚本不得直接调用 `paper_formater.PaperFormatterService`、CLI、规则 JSON、修复 DSL 或模板生成函数。
+3. 修复阶段只验证 DSL preview 产物，不自动审批、不应用修复、不调用 AI provider。
+4. 生成和验收必须通过 `/api/tasks/{task_id}` 轮询完成。
+5. 下载检查只验证受控下载 endpoint 返回 DOCX 内容类型和非空响应。
+
+推荐验证：
+
+```bash
+cd web/backend
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240
+```
+
 ## 规则问题视图 API
 
 规则报告接口现在返回引擎层问题视图：

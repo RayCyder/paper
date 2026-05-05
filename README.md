@@ -1812,3 +1812,26 @@ rg "issue_view|build_rule_issue_view|normalizeBackendIssue" web/backend/app web/
 2. 格式规则分析：FastAPI 不解释规则是否通过，只转发引擎的规则报告和问题视图。
 3. 模板生成与内容填充：修复页后续可直接引用稳定 `issue_id` 与修复路径，减少前端模型漂移。
 4. AI 能力完善：AI/人工确认路径由引擎视图标记，Web 负责确认和候选入库流程。
+
+## 2026-05-05 完整工作流 Smoke 计划
+
+上一轮 `scripts/smoke_upload_rules.py` 只覆盖上传、解析、规则运行和 `issue_view`。本轮新增完整工作流 smoke，验证 Web 编排层可以继续走到修复预览、模板生成、生成稿验收、在线预览和下载。
+
+执行目标：
+
+1. 新增 `backend/scripts/smoke_full_workflow.py`。
+2. 脚本只通过 FastAPI `TestClient` 调用 HTTP API，不直接调用 `paper-formater` service。
+3. 流程固定为 `upload -> parse task -> structure -> rules task -> rule-report -> fixes/preview -> generate task -> validate task -> preview -> download`。
+4. 修复 preview 只检查 DSL preview 可生成，不自动批准或应用修复，不触发 AI provider。
+5. 生成与验收均通过 task API 轮询，避免回退到同步长请求假设。
+
+验证命令：
+
+```bash
+cd web/backend
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240
+```
+
+该 smoke 成功后，Web 的最小验收范围从“能展示规则报告”扩展为“能生成可预览、可下载的修复前生成稿”。逐项修复应用、AI 修复建议和浏览器端交互 smoke 仍是后续增量。
