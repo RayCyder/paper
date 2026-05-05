@@ -163,6 +163,21 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
       </div>
     );
   }
+  const referenceLines = referenceLinesFromContentItem(item);
+  if (referenceLines.length > 0) {
+    return (
+      <div className="paperBlock paperReferenceBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "references"}</span>
+        <div className="paperReferenceLines">
+          {referenceLines.map((line, index) => (
+            <p className="paperReferenceLine" key={`${item.path}:reference:${index}`}>
+              {line}
+            </p>
+          ))}
+        </div>
+      </div>
+    );
+  }
   const listBlock = listBlockFromContentItem(item);
   if (listBlock) {
     const ListTag = listBlock.ordered ? "ol" : "ul";
@@ -208,4 +223,19 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
       {text}
     </p>
   );
+}
+
+function referenceLinesFromContentItem(item: PaperContentItem) {
+  const role = String(item.role ?? "").toLowerCase();
+  if (role !== "reference_entries") return [];
+  const sourceLines = item.paragraphTexts.length > 0 ? item.paragraphTexts : splitReferenceEntries(item.text || fullStructureText(item.raw));
+  return sourceLines.map((line) => line.trim()).filter(Boolean);
+}
+
+function splitReferenceEntries(text: string) {
+  return text
+    .replace(/\s*(?=\[\d+\])/g, "\n")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }

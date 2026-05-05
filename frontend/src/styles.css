@@ -643,6 +643,24 @@ button.selectedAction {
   margin-top: 4px;
 }
 
+.paperReferenceBlock {
+  color: #26394d;
+  font-size: 15px;
+  line-height: 1.75;
+  margin: 0 0 12px;
+}
+
+.paperReferenceLines {
+  display: grid;
+  gap: 6px;
+}
+
+.paperReferenceLine {
+  margin: 0;
+  padding-left: 2em;
+  text-indent: -2em;
+}
+
 .paperTocBlock {
   color: #26394d;
   font-size: 15px;
