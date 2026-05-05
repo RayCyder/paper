@@ -191,6 +191,33 @@ git diff --check
 4. 维持后端 API、任务状态、修复 DSL、AI evidence audit 和 AI preview 数据结构不变。
 5. 更新前端 workflow smoke 和 README 使用指引。
 
+## 2026-05-06 修复处理页主动作收敛结果
+
+已完成：
+
+1. 修复处理页主动作收敛为生成修复预览、应用已确认修复并复跑、生成论文。
+2. 新增修复处理进度摘要，优先展示当前待处理量、可预览量、已确认量和复跑状态。
+3. AI 证据审计和 AI 建议预览下沉到“AI 辅助修复”折叠区，继续要求用户确认。
+4. 修复库能力诊断保持折叠展示，仍用于调试规则/修复定义覆盖情况。
+5. Workflow smoke 增加修复页职责检查。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 10 项通过；React/Vite 生产构建通过；diff 空白检查通过。
+
+剩余风险：
+
+1. 未运行真实浏览器桌面和移动截图 smoke。
+2. 需要在真实修复队列上检查长规则名、长 before/after 文案和 AI 折叠区的换行效果。
+
 ## 2026-05-05 论文历史入口结果
 
 已完成：
