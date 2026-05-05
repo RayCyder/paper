@@ -17,7 +17,7 @@ from app.schemas.requests import (
     UserMarkReviewRequest,
 )
 from app.services.formatter import formatter_service
-from app.services.tasks import save_task
+from app.services.tasks import run_tracked_task
 from app.storage.filesystem import get_session, save_session
 
 router = APIRouter(prefix="/api/sessions", tags=["user-marks"])
@@ -26,25 +26,34 @@ router = APIRouter(prefix="/api/sessions", tags=["user-marks"])
 @router.post("/{session_id}/user-marks")
 def create_user_mark(session_id: str, payload: UserMarkCreateRequest) -> dict[str, Any]:
     session = get_session(session_id)
-    result = formatter_service.create_user_mark(
-        results_dir=Path(session["artifacts_dir"]),
-        surface=payload.surface,
-        target=payload.target,
-        issue_type=payload.issue_type,
-        description=payload.description,
-        expected=payload.expected,
-        actual=payload.actual,
-        evidence=payload.evidence,
-        created_by=payload.created_by,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.create_user_mark(
+            results_dir=Path(session["artifacts_dir"]),
+            surface=payload.surface,
+            target=payload.target,
+            issue_type=payload.issue_type,
+            description=payload.description,
+            expected=payload.expected,
+            actual=payload.actual,
+            evidence=payload.evidence,
+            created_by=payload.created_by,
+        )
+        session["status"] = "user_mark_candidates_ready"
+        session["user_mark_candidates"] = {
+            "candidate_store_path": result["candidate_store_path"],
+            "candidate_markdown_path": result["candidate_markdown_path"],
+            "summary": result["summary"],
+        }
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "create_user_mark",
+        action,
+        context={"session_id": session_id},
+        phase="create_user_mark",
     )
-    session["status"] = "user_mark_candidates_ready"
-    session["user_mark_candidates"] = {
-        "candidate_store_path": result["candidate_store_path"],
-        "candidate_markdown_path": result["candidate_markdown_path"],
-        "summary": result["summary"],
-    }
-    save_session(session)
-    task = save_task("create_user_mark", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -63,26 +72,35 @@ def review_user_mark_candidate(
     payload: UserMarkReviewRequest,
 ) -> dict[str, Any]:
     session = get_session(session_id)
-    try:
-        result = formatter_service.review_user_mark_candidate(
-            results_dir=Path(session["artifacts_dir"]),
-            candidate_type=candidate_type,
-            candidate_id=candidate_id,
-            review_status=payload.review_status,
-            reviewer=payload.reviewer,
-            notes=payload.notes,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=f"candidate not found: {exc}") from exc
-    session["user_mark_candidates"] = {
-        "candidate_store_path": result["candidate_store_path"],
-        "candidate_markdown_path": result["candidate_markdown_path"],
-        "summary": result["summary"],
-    }
-    save_session(session)
-    task = save_task("review_user_mark_candidate", result)
+
+    def action() -> dict[str, Any]:
+        try:
+            result = formatter_service.review_user_mark_candidate(
+                results_dir=Path(session["artifacts_dir"]),
+                candidate_type=candidate_type,
+                candidate_id=candidate_id,
+                review_status=payload.review_status,
+                reviewer=payload.reviewer,
+                notes=payload.notes,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"candidate not found: {exc}") from exc
+        session["user_mark_candidates"] = {
+            "candidate_store_path": result["candidate_store_path"],
+            "candidate_markdown_path": result["candidate_markdown_path"],
+            "summary": result["summary"],
+        }
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "review_user_mark_candidate",
+        action,
+        context={"session_id": session_id, "candidate_type": candidate_type, "candidate_id": candidate_id},
+        phase="review_user_mark_candidate",
+    )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -93,13 +111,22 @@ def export_user_mark_candidate_drafts(
 ) -> dict[str, Any]:
     session = get_session(session_id)
     payload = payload or UserMarkDraftExportRequest()
-    result = formatter_service.export_user_mark_candidate_drafts(
-        results_dir=Path(session["artifacts_dir"]),
-        include_statuses=[str(item) for item in payload.include_statuses],
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.export_user_mark_candidate_drafts(
+            results_dir=Path(session["artifacts_dir"]),
+            include_statuses=[str(item) for item in payload.include_statuses],
+        )
+        session["user_mark_draft_export"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "export_user_mark_candidate_drafts",
+        action,
+        context={"session_id": session_id},
+        phase="export_user_mark_candidate_drafts",
     )
-    session["user_mark_draft_export"] = result
-    save_session(session)
-    task = save_task("export_user_mark_candidate_drafts", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -110,13 +137,22 @@ def replay_user_mark_candidate_drafts(
 ) -> dict[str, Any]:
     session = get_session(session_id)
     payload = payload or UserMarkDraftReplayRequest()
-    result = formatter_service.replay_user_mark_candidate_drafts(
-        results_dir=Path(session["artifacts_dir"]),
-        drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.replay_user_mark_candidate_drafts(
+            results_dir=Path(session["artifacts_dir"]),
+            drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+        )
+        session["user_mark_draft_replay"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "replay_user_mark_candidate_drafts",
+        action,
+        context={"session_id": session_id},
+        phase="replay_user_mark_candidate_drafts",
     )
-    session["user_mark_draft_replay"] = result
-    save_session(session)
-    task = save_task("replay_user_mark_candidate_drafts", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -128,16 +164,25 @@ def preview_user_mark_candidate_patches(
     session = get_session(session_id)
     payload = payload or UserMarkPatchPreviewRequest()
     replay_meta = session.get("user_mark_draft_replay") or {}
-    result = formatter_service.preview_user_mark_candidate_patches(
-        results_dir=Path(session["artifacts_dir"]),
-        drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
-        replay_path=Path(payload.replay_path or replay_meta["replay_path"])
-        if payload.replay_path or replay_meta.get("replay_path")
-        else None,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.preview_user_mark_candidate_patches(
+            results_dir=Path(session["artifacts_dir"]),
+            drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+            replay_path=Path(payload.replay_path or replay_meta["replay_path"])
+            if payload.replay_path or replay_meta.get("replay_path")
+            else None,
+        )
+        session["user_mark_patch_preview"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "preview_user_mark_candidate_patches",
+        action,
+        context={"session_id": session_id},
+        phase="preview_user_mark_candidate_patches",
     )
-    session["user_mark_patch_preview"] = result
-    save_session(session)
-    task = save_task("preview_user_mark_candidate_patches", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -150,19 +195,28 @@ def export_user_mark_patch_review_package(
     payload = payload or UserMarkReviewPackageRequest()
     replay_meta = session.get("user_mark_draft_replay") or {}
     preview_meta = session.get("user_mark_patch_preview") or {}
-    result = formatter_service.export_user_mark_patch_review_package(
-        results_dir=Path(session["artifacts_dir"]),
-        drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
-        replay_path=Path(payload.replay_path or replay_meta["replay_path"])
-        if payload.replay_path or replay_meta.get("replay_path")
-        else None,
-        preview_path=Path(payload.preview_path or preview_meta["preview_path"])
-        if payload.preview_path or preview_meta.get("preview_path")
-        else None,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.export_user_mark_patch_review_package(
+            results_dir=Path(session["artifacts_dir"]),
+            drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+            replay_path=Path(payload.replay_path or replay_meta["replay_path"])
+            if payload.replay_path or replay_meta.get("replay_path")
+            else None,
+            preview_path=Path(payload.preview_path or preview_meta["preview_path"])
+            if payload.preview_path or preview_meta.get("preview_path")
+            else None,
+        )
+        session["user_mark_review_package"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "export_user_mark_patch_review_package",
+        action,
+        context={"session_id": session_id},
+        phase="export_user_mark_patch_review_package",
     )
-    session["user_mark_review_package"] = result
-    save_session(session)
-    task = save_task("export_user_mark_patch_review_package", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -176,22 +230,31 @@ def plan_user_mark_patch_promotion(
     replay_meta = session.get("user_mark_draft_replay") or {}
     preview_meta = session.get("user_mark_patch_preview") or {}
     package_meta = session.get("user_mark_review_package") or {}
-    result = formatter_service.plan_user_mark_patch_promotion(
-        results_dir=Path(session["artifacts_dir"]),
-        drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
-        replay_path=Path(payload.replay_path or replay_meta["replay_path"])
-        if payload.replay_path or replay_meta.get("replay_path")
-        else None,
-        preview_path=Path(payload.preview_path or preview_meta["preview_path"])
-        if payload.preview_path or preview_meta.get("preview_path")
-        else None,
-        package_path=Path(payload.package_path or package_meta["package_path"])
-        if payload.package_path or package_meta.get("package_path")
-        else None,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.plan_user_mark_patch_promotion(
+            results_dir=Path(session["artifacts_dir"]),
+            drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+            replay_path=Path(payload.replay_path or replay_meta["replay_path"])
+            if payload.replay_path or replay_meta.get("replay_path")
+            else None,
+            preview_path=Path(payload.preview_path or preview_meta["preview_path"])
+            if payload.preview_path or preview_meta.get("preview_path")
+            else None,
+            package_path=Path(payload.package_path or package_meta["package_path"])
+            if payload.package_path or package_meta.get("package_path")
+            else None,
+        )
+        session["user_mark_promotion_plan"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "plan_user_mark_patch_promotion",
+        action,
+        context={"session_id": session_id},
+        phase="plan_user_mark_patch_promotion",
     )
-    session["user_mark_promotion_plan"] = result
-    save_session(session)
-    task = save_task("plan_user_mark_patch_promotion", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -206,25 +269,34 @@ def build_user_mark_patch_merge_package(
     preview_meta = session.get("user_mark_patch_preview") or {}
     package_meta = session.get("user_mark_review_package") or {}
     promotion_meta = session.get("user_mark_promotion_plan") or {}
-    result = formatter_service.build_user_mark_patch_merge_package(
-        results_dir=Path(session["artifacts_dir"]),
-        drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
-        replay_path=Path(payload.replay_path or replay_meta["replay_path"])
-        if payload.replay_path or replay_meta.get("replay_path")
-        else None,
-        preview_path=Path(payload.preview_path or preview_meta["preview_path"])
-        if payload.preview_path or preview_meta.get("preview_path")
-        else None,
-        package_path=Path(payload.package_path or package_meta["package_path"])
-        if payload.package_path or package_meta.get("package_path")
-        else None,
-        plan_path=Path(payload.plan_path or promotion_meta["plan_path"])
-        if payload.plan_path or promotion_meta.get("plan_path")
-        else None,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.build_user_mark_patch_merge_package(
+            results_dir=Path(session["artifacts_dir"]),
+            drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+            replay_path=Path(payload.replay_path or replay_meta["replay_path"])
+            if payload.replay_path or replay_meta.get("replay_path")
+            else None,
+            preview_path=Path(payload.preview_path or preview_meta["preview_path"])
+            if payload.preview_path or preview_meta.get("preview_path")
+            else None,
+            package_path=Path(payload.package_path or package_meta["package_path"])
+            if payload.package_path or package_meta.get("package_path")
+            else None,
+            plan_path=Path(payload.plan_path or promotion_meta["plan_path"])
+            if payload.plan_path or promotion_meta.get("plan_path")
+            else None,
+        )
+        session["user_mark_merge_package"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "build_user_mark_patch_merge_package",
+        action,
+        context={"session_id": session_id},
+        phase="build_user_mark_patch_merge_package",
     )
-    session["user_mark_merge_package"] = result
-    save_session(session)
-    task = save_task("build_user_mark_patch_merge_package", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -237,17 +309,26 @@ def gate_user_mark_merge_acceptance(
     payload = payload or UserMarkMergeGateRequest()
     promotion_meta = session.get("user_mark_promotion_plan") or {}
     merge_meta = session.get("user_mark_merge_package") or {}
-    result = formatter_service.gate_user_mark_merge_acceptance(
-        results_dir=Path(session["artifacts_dir"]),
-        drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
-        plan_path=Path(payload.plan_path or promotion_meta["plan_path"])
-        if payload.plan_path or promotion_meta.get("plan_path")
-        else None,
-        merge_package_path=Path(payload.merge_package_path or merge_meta["package_path"])
-        if payload.merge_package_path or merge_meta.get("package_path")
-        else None,
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.gate_user_mark_merge_acceptance(
+            results_dir=Path(session["artifacts_dir"]),
+            drafts_dir=Path(payload.drafts_dir) if payload.drafts_dir else None,
+            plan_path=Path(payload.plan_path or promotion_meta["plan_path"])
+            if payload.plan_path or promotion_meta.get("plan_path")
+            else None,
+            merge_package_path=Path(payload.merge_package_path or merge_meta["package_path"])
+            if payload.merge_package_path or merge_meta.get("package_path")
+            else None,
+        )
+        session["user_mark_merge_acceptance_gate"] = result
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "gate_user_mark_merge_acceptance",
+        action,
+        context={"session_id": session_id},
+        phase="gate_user_mark_merge_acceptance",
     )
-    session["user_mark_merge_acceptance_gate"] = result
-    save_session(session)
-    task = save_task("gate_user_mark_merge_acceptance", result)
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
