@@ -1338,6 +1338,32 @@ rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_
 
 结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
 
+## 生成与验收异步任务计划
+
+模板生成和验收是 Web 工作流的最终长任务：生成会调用 `paper-formater` 填充标准模板并写出 DOCX，验收会读取生成稿、产出校验结果，并支撑在线预览与下载。它们不应长期绑定在单个 HTTP 请求生命周期内。
+
+本轮目标：
+
+1. `POST /api/sessions/{session_id}/generate` 使用 `submit_tracked_task`，返回 `generate_document` 的任务接受态。
+2. `POST /api/sessions/{session_id}/validate` 使用 `submit_tracked_task`，返回 `validate_document` 的任务接受态。
+3. 生成线程启动后把 session 标记为 `generating`，成功后写入 `generation` 和最终状态，失败时写入 `generate_failed`。
+4. 验收线程启动后把 session 标记为 `validating`，成功后写入 `validation` 和最终状态，失败时写入 `validate_failed`。
+5. Endpoint 仍只调用 `formatter_service.generate_document()` 与 `formatter_service.validate_document()`；FastAPI 不解释模板填充规则、不直接操作 OOXML。
+
+验证计划：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-generate-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "submit_tracked_task|generating|generate_failed|validating|validate_failed" app -n
+```
+
 ## 解析任务异步任务框架
 
 上传后的论文解析已接入与规则检查相同的任务执行后端。

@@ -1556,3 +1556,33 @@ rg "submit_tracked_task|parse_queued|parse_failed|parse_document|loadStructure|p
 3. 模板生成与内容填充：生成链路未改变，仍依赖确认后的结构和批准后的修复派生产物；本轮只让生成前的解析基础状态可追踪。
 4. Web 框架分离：FastAPI 只负责 session/task 编排，React 只负责任务轮询与页面切换，不解释 DOCX、规则或修复 DSL。
 5. 剩余风险：后台执行仍是本进程线程池，不适合生产级任务恢复；下一步应把结构确认、生成和验收也迁入 `submit_tracked_task`，再替换为持久队列后端。
+
+## 2026-05-05 生成与验收异步任务计划
+
+解析和规则检查已经进入可切换 task backend，但模板生成与验收仍在 HTTP 请求内同步完成。生成 DOCX 会消费确认后的结构、已批准修复和模板填充规则；验收会读取生成产物并产出预览/下载前的质量证据，因此也应具备 `queued/running/completed/failed` 状态。
+
+本轮执行目标：
+
+1. `POST /api/sessions/{session_id}/generate` 改为提交 `generate_document` 后台任务并立即返回任务接受态。
+2. `POST /api/sessions/{session_id}/validate` 改为提交 `validate_document` 后台任务并立即返回任务接受态。
+3. 前端生成按钮只提交生成任务；当 `generate_document` 任务完成后再自动提交验收任务。
+4. 当前 `validate_document` 任务完成后，前端刷新在线预览并停留在生成页。
+5. 保持 `paper-formater` 的模板生成、DOCX 校验、规则复跑和下载能力不变；Web 只改变任务编排。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-generate-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "submit_tracked_task|generate_document|validate_document|loadPreview|validatedGenerationTaskId" backend/app frontend/src -n
+```

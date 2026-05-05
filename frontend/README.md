@@ -994,6 +994,25 @@ npm run build
 
 结果：TypeScript 与 Vite build 均通过。
 
+## 生成与验收异步任务计划
+
+解析和规则检查已经通过任务面板展示后台进度，但生成页仍假设 `/generate` 与 `/validate` 会在请求内连续完成。模板填充、DOCX 写入和验收复跑都可能耗时，前端应把它们视为可轮询任务，而不是同步按钮动作。
+
+本轮目标：
+
+1. `generate()` 只提交生成任务并进入生成页，不立即读取完整生成结果。
+2. 当最近任务为 `generate_document` 且状态为 `completed` 时，controller 自动提交 `validate_document`。
+3. 当最近任务为 `validate_document` 且状态为 `completed` 时，controller 自动刷新在线预览。
+4. 使用 ref 记录已经触发过验收的生成任务，避免轮询或缓存恢复造成重复验收。
+5. 页面组件继续只消费任务状态、预览 payload 和下载 URL，不解释模板填充规则或 DOCX 结构。
+
+验证计划：
+
+```bash
+npm run build
+rg "validatedGenerationTaskId|generate_document|validate_document|loadPreview|自动刷新中" src -n
+```
+
 ## 规则页论文内容对齐
 
 规则页与结构页现在复用同一个论文内容渲染组件：
