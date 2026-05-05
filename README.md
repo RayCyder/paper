@@ -51,6 +51,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 11. AI 规则判定就绪审计可在 Web 规则页触发，用于区分确定性规则、AI 辅助规则和 AI 主判定规则的定义完整性。
 12. Web 后端高风险写接口已改为 Pydantic 请求模型，覆盖结构确认、生成、修复审批、AI preview、用户标记、候选晋级、合并包和验收门。
 13. React API 客户端已定义与后端 Pydantic schema 对齐的请求类型，关键写接口调用点显式声明 request body。
+14. React 工作台共享响应/视图类型已拆入 `frontend/src/types/workflow.ts`，为后续 `pages/` 与 `components/` 拆分建立边界。
 
 尚未落地：
 
