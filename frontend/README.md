@@ -573,6 +573,31 @@ npm run build
 rg "stageGuide|主流程|辅助工作区|nextAction|StageDefinition" src -n
 ```
 
+主流程导航优化结果：
+
+1. `src/app/workflowSupport.ts` 已新增 `StageDefinition`，阶段元数据包含 `group/order/description/goal/nextAction`。
+2. 上传、结构确认、规则检查、修复审批和生成下载现在归为主流程；AI 审计和主动标记归为辅助工作区。
+3. `src/app/App.tsx` 顶部导航已拆成“主流程”和“辅助工作区”，支撑流程仍可访问，但不再和每篇论文必经步骤并列。
+4. 当前阶段上方新增 `stageGuide`，展示阶段说明、当前目标和建议下一步，帮助操作人员判断自己应停留在哪个页面。
+5. `src/styles.css` 增加 `workflowNav` 与 `stageGuide` 样式，并补充移动宽度下的单列布局，避免导航和说明区域互相挤压。
+
+本轮验证：
+
+```bash
+npm run build
+rg "stageGuide|主流程|辅助工作区|nextAction|StageDefinition|workflowNav" src -n
+git diff --check
+```
+
+结果：React/Vite 生产构建通过；静态检索确认新导航、阶段说明和阶段定义均已落地；diff 空白检查通过。未运行浏览器端真实 FastAPI 联调。
+
+二次分析：
+
+1. 主流程现在从视觉上固定为上传 -> 结构确认 -> 规则检查 -> 修复审批 -> 生成下载，降低 AI 审计和主动标记对普通处理流程的干扰。
+2. AI 审计仍保留为可见入口，但语义变成质量门禁与配置诊断；它不再暗示“每篇论文都要先跑 AI”。
+3. 主动标记仍保留为候选治理入口，但语义变成规则/修复库覆盖不足时的补充路径；它不再抢占主流程导航位置。
+4. 这一步只优化工作台 shell，尚未重排规则页、修复页和标记页内部信息密度；下一步应继续把规则页改为“问题处理台”，把标记页拆成“提交问题”和“规则治理”两个模式。
+
 AI 审计页计划：
 
 1. 新增 `src/pages/AiAuditPage.tsx`，把 AI 规则 readiness 与 AI evidence audit 放到独立阶段展示。

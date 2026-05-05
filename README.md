@@ -101,6 +101,8 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 25. 前端上传预检已接入：重复文件在发送上传请求前即可发现，并直接进入已有论文历史列表。
 26. 分享 token 边界已接入：新上传记录返回 `share_token`，前端分享链接携带 token，后端读取论文、session、task 和下载时校验 token。
 27. 后续任务 context 已补齐 `document_id` 和 `paper_id`，便于从任务聚合到论文。
+28. 前端顶部导航已按主业务流程与辅助工作区分组：上传、结构确认、规则检查、修复审批、生成下载为主流程，AI 审计和主动标记为辅助入口。
+29. 前端当前阶段说明已展示阶段目标和建议下一步，用于降低不同流程页面之间的认知干扰。
 
 尚未落地：
 
@@ -111,6 +113,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 7. 分享链接的访问控制；当前本地阶段只依赖不可猜测 ID 和同一后端存储。
+8. 规则页、修复页和主动标记页内部仍需继续按“问题处理台、审批台、治理台”重排信息密度。
 
 ## 2026-05-05 论文历史入口结果
 
