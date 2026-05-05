@@ -67,6 +67,28 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 3. 长任务后续接入队列前，仍以 task JSON 记录状态，避免把任务状态藏在内存变量中。
 4. 开发环境可用本地文件系统；生产环境迁移数据库和对象存储时保持 API schema 不变。
 
+## 产品化编排边界
+
+FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：
+
+1. DOCX 解析、结构角色、规则判断、修复 DSL、模板填充和生成稿验收属于 `paper-formater`。
+2. 上传文件校验、document/session/task ID、artifact 路径、审批记录、AI provider 参数和下载 URL 属于后端。
+3. 结构确认、修复审批、用户主动标记、AI 候选审核等用户决策以 JSON 记录保存，再传给引擎派生 artifact。
+
+后端 endpoint 的标准形状：
+
+1. 长任务 endpoint 返回 `{session_id, task_id, result}`，其中 `result` 是接受态或任务摘要。
+2. 只读 endpoint 返回 artifact 摘要和可展示 JSON，不返回服务器任意本地路径。
+3. 高风险写 endpoint 必须使用 Pydantic schema，不能接收裸 `dict` 后直接写 session。
+4. AI endpoint 只保存 evidence、provider、输出、风险和用户确认，不把 AI 输出直接应用到正式结果。
+
+后端下一步拆分目标：
+
+1. 把当前文件系统 storage 接口抽成可替换 repository，为数据库/对象存储迁移留出边界。
+2. 把 task backend 从 inline/thread 扩展为队列实现，但保持 task API schema 不变。
+3. 为 `preview/download` 增加更接近 Word 的 PDF 或图片预览适配层，仍由后端返回受控 URL。
+4. 增加 HTTP smoke：上传真实 DOCX、解析、结构读取、规则报告、修复 preview、生成、验收、预览和下载。
+
 ## 目录结构设定
 
 当前骨架：

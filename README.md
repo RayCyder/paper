@@ -20,6 +20,32 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 产品化架构原则
+
+后续 Web 产品按“引擎事实层、后端编排层、前端确认层”分工：
+
+1. 引擎事实层：`paper-formater` 负责 DOCX 解析、结构确认派生、规则执行、修复 DSL preview/apply、模板生成、生成稿验收和 AI evidence/lane audit。
+2. 后端编排层：FastAPI 负责受控上传、session、task、artifact 路径、AI provider 配置、审批记录、预览和下载；路由只调用稳定 service API。
+3. 前端确认层：React 工作台负责展示结构、规则报告、修复 diff、AI evidence 和任务状态，并收集用户确认；前端不判断规则是否通过。
+
+核心工作流固定为：
+
+```text
+upload -> parse task -> structure review -> structure confirmation
+       -> rule task -> issue_view report -> fix preview
+       -> user approval -> apply derived artifact -> generate task
+       -> validate task -> generated-format compare -> preview/download
+```
+
+用户主动标记问题走候选治理流：
+
+```text
+user mark -> AI candidate rule/fix -> review -> patch preview
+          -> promotion plan -> merge package -> acceptance gate
+```
+
+正式规则库和修复库的变更仍发生在 `paper-formater` 仓库；Web 仓库只能展示候选、生成草案、触发验收门和保存用户决策。
+
 ## 第一阶段目标
 
 1. 后端通过 editable install 依赖 `../paper-formater`。

@@ -50,6 +50,33 @@ npm run setup:check                # 只检查 Node 版本、package.json 和 pa
 5. 复杂 workflow 状态以后端 session/task 为准，前端本地状态只做当前页面缓存和表单草稿。
 6. 新增依赖前应先确认是否能用 React/Vite/TypeScript 原生能力解决；确需新增时同步更新 `package.json` 与 `package-lock.json`。
 
+## 产品化交互边界
+
+React 前端是工作台，不是规则执行器。页面和组件按以下原则扩展：
+
+1. 上传页只选择文件、展示上传/解析任务和错误。
+2. 结构页展示论文阅读区、结构树、低置信度项和用户确认控件；结构变更只提交确认决策，不直接改 `content_map`。
+3. 规则页展示 catalog、AI readiness、`issue_view` 和规则失败证据；规则是否通过完全以后端报告为准。
+4. 修复页展示修复库、修复 preview、AI evidence、before/after diff、逐项批准/拒绝和复跑任务。
+5. 主动标记页把用户标记转为候选规则/候选修复的审核流；正式规则库晋级仍由后端和引擎验收门控制。
+6. AI 审计页展示 AI 可用性、证据质量和车道状态；页面不能直接调用 provider 生成正式修复。
+7. 生成页只展示任务状态、验收摘要、在线预览和下载入口；预览内容来自后端受控 HTML/PDF/图片。
+
+组件拆分要求：
+
+1. `pages/` 负责组装页面状态和 actions。
+2. `components/` 只消费 props，不能调用 `fetch`，不能解释规则 JSON 或修复 DSL。
+3. `lib/` 只放纯展示派生函数，例如结构树、规则分组和 UI 排序。
+4. `api/` 是唯一 HTTP 封装层；新增 endpoint 时同步更新请求/响应类型。
+5. `types/workflow.ts` 只描述 Web API 与工作台视图模型，不复制 `paper-formater` 内部 artifact 的完整领域模型。
+
+前端下一步目标：
+
+1. 把生成页和修复页继续拆出更细的预览、任务状态、审批列表和结果摘要组件。
+2. 增加浏览器 smoke：上传样本、等待解析、确认结构、运行规则、查看报告、生成 preview、下载。
+3. 为用户主动标记增加更明确的候选生命周期视图：draft、reviewed、previewed、planned、gated。
+4. 为 AI 审计增加 deterministic、ai_assisted、ai_primary 和 human_required 的过滤视图。
+
 当前依赖状态：
 
 1. `@types/react` 和 `@types/react-dom` 已写入 `devDependencies`。
