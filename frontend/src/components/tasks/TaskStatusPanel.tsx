@@ -12,21 +12,21 @@ type Props = {
 
 export function TaskStatusPanel({ task, taskId, history, busy, autoRefresh, onRefresh, onRefreshHistory }: Props) {
   if (!taskId && history.length === 0) return null;
+  const current = describeTask(task, taskId);
 
   return (
     <section className="taskStatus" aria-label="最近任务状态">
       <div className="taskStatusCurrent">
         <div className="taskStatusMain">
-          <span className={`taskBadge ${task?.status ?? "unknown"}`}>{task?.status ?? "未知"}</span>
+          <span className={`taskBadge ${current.statusClass}`}>{current.statusText}</span>
           <div>
-            <strong>{task?.kind ?? "最近任务"}</strong>
-            <span>{task?.progress?.phase ?? "等待任务记录"}</span>
+            <strong>{current.title}</strong>
+            <span>{current.summary}</span>
           </div>
         </div>
         <div className="taskStatusMeta">
-          {task?.execution?.mode && <span>执行：{task.execution.mode}</span>}
           {autoRefresh && <span className="taskPolling">自动刷新中</span>}
-          <span>{task?.updated_at ?? taskId}</span>
+          <span>{current.updatedAt}</span>
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
           <button type="button" onClick={onRefresh} disabled={busy || !taskId}>
             刷新任务
@@ -38,18 +38,157 @@ export function TaskStatusPanel({ task, taskId, history, busy, autoRefresh, onRe
       </div>
       {history.length > 0 && (
         <ol className="taskTimeline" aria-label="会话任务时间线">
-          {history.slice(0, 8).map((item) => (
-            <li key={item.task_id}>
-              <span className={`taskDot ${item.status ?? "unknown"}`} />
-              <strong>{item.kind ?? item.task_id}</strong>
-              <span>{item.progress?.phase ?? item.status ?? "unknown"}</span>
-              {item.has_result && <span>有结果</span>}
-              <time>{item.updated_at ?? item.created_at ?? ""}</time>
-              {item.error?.message && <em>{item.error.message}</em>}
-            </li>
-          ))}
+          {history.slice(0, 8).map((item) => {
+            const display = describeTask(item, item.task_id);
+            return (
+              <li key={item.task_id}>
+                <span className={`taskDot ${display.statusClass}`} />
+                <strong>{display.title}</strong>
+                <span>{display.statusText} · {display.summary}</span>
+                <time>{display.updatedAt}</time>
+                {item.error?.message && <em>{item.error.message}</em>}
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>
   );
+}
+
+function describeTask(task: TaskRecord | null, fallbackId = "") {
+  if (!task) {
+    return {
+      title: "最近任务",
+      statusText: "等待记录",
+      statusClass: "unknown",
+      summary: "尚未读取到任务状态",
+      updatedAt: fallbackId
+    };
+  }
+  const result = asRecord(task.result);
+  const businessStatus = String(result?.status ?? "");
+  const gateStatus = String(result?.gate_status ?? "");
+  const blocked = task.status === "failed" || businessStatus.includes("blocked") || gateStatus === "blocked";
+  const completed = task.status === "completed";
+  const running = task.status === "running" || task.status === "queued";
+  const statusText = task.status === "failed"
+    ? "失败"
+    : blocked
+      ? "需处理"
+      : running
+        ? "进行中"
+        : completed
+          ? "已完成"
+          : "未知";
+  const statusClass = task.status === "failed"
+    ? "failed"
+    : blocked
+      ? "blocked"
+      : running
+        ? "running"
+        : completed
+          ? "completed"
+          : "unknown";
+  return {
+    title: taskTitle(task.kind),
+    statusText,
+    statusClass,
+    summary: taskSummary(task, result, businessStatus, gateStatus),
+    updatedAt: formatTaskTime(task.updated_at ?? task.completed_at ?? task.created_at ?? fallbackId)
+  };
+}
+
+function taskTitle(kind?: string) {
+  const titles: Record<string, string> = {
+    parse_document: "解析论文",
+    confirm_structure: "确认论文结构",
+    apply_structure_confirmation: "应用确认结果",
+    export_structure_revision_marks: "结构退修转标记",
+    run_rules: "检查论文格式",
+    audit_ai_rule_readiness: "审计 AI 规则",
+    propose_fixes: "生成修复队列",
+    preview_fixes: "预览规则修复",
+    preview_ai_suggestion_fixes: "预览 AI 修复",
+    audit_ai_evidence_packets: "审计 AI 证据",
+    audit_ai_lanes: "审计 AI 能力分层",
+    apply_preview_fixes: "应用修复",
+    apply_preview_fixes_and_rerun: "应用修复并复查",
+    create_user_mark: "记录用户标记",
+    review_user_mark_candidate: "审核标记候选",
+    generate_document: "生成格式化论文",
+    validate_document: "验收生成结果"
+  };
+  return titles[String(kind ?? "")] ?? String(kind || "最近任务");
+}
+
+function taskSummary(
+  task: TaskRecord,
+  result: Record<string, unknown> | null,
+  businessStatus: string,
+  gateStatus: string
+) {
+  if (task.error?.message) return task.error.message;
+  if (task.kind === "confirm_structure") {
+    const summary = asRecord(result?.summary);
+    const uncovered = Number(summary?.uncovered_review_item_count ?? 0);
+    if (gateStatus === "ready") return "结构已确认，可以进入规则检查";
+    if (uncovered > 0) return `仍有 ${uncovered} 个结构项未确认`;
+    if (businessStatus) return statusLabel(businessStatus);
+  }
+  if (task.kind === "parse_document") {
+    const summary = asRecord(result?.summary);
+    const content = asRecord(summary?.content);
+    const reviewCount = Number(content?.needs_review_count ?? 0);
+    return reviewCount > 0 ? `解析完成，${reviewCount} 个内容块需复核` : "解析完成，可以确认结构";
+  }
+  if (task.kind === "run_rules") {
+    const summary = asRecord(result?.summary);
+    const failed = Number(summary?.failed_count ?? 0);
+    const blocked = Number(summary?.blocked_count ?? 0);
+    if (failed || blocked) return `发现 ${failed + blocked} 个格式问题`;
+    return "规则检查完成";
+  }
+  if (task.kind === "propose_fixes") return "修复队列已生成，等待预览或确认";
+  if (task.kind === "generate_document") return "生成完成，可预览或下载";
+  if (task.kind === "validate_document") return "验收完成，可查看报告";
+  if (businessStatus) return statusLabel(businessStatus);
+  return progressLabel(task.progress?.phase ?? task.status);
+}
+
+function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    parsed: "解析完成，可以确认结构",
+    structure_confirming: "需要确认论文结构",
+    structure_confirmed: "结构已确认，可以进入规则检查",
+    structure_confirmation_blocked: "结构确认未通过，需要继续处理",
+    rules_checked: "规则检查完成",
+    fixes_proposed: "修复队列已生成",
+    generated: "论文已生成",
+    validated: "生成结果已验收"
+  };
+  return labels[status] ?? status;
+}
+
+function progressLabel(value?: string) {
+  if (!value) return "等待任务进度";
+  const labels: Record<string, string> = {
+    parse_document: "正在解析论文",
+    confirm_structure: "正在确认结构",
+    run_rules: "正在检查格式",
+    generate_document: "正在生成论文",
+    validate_document: "正在验收结果"
+  };
+  return labels[value] ?? value;
+}
+
+function formatTaskTime(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }

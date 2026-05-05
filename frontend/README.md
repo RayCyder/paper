@@ -220,7 +220,7 @@ AI 审计页结果：
 
 任务状态面板计划：
 
-1. 新增 `src/components/tasks/TaskStatusPanel.tsx`，只读展示最近任务的 `kind`、`status`、`progress.phase`、更新时间和错误摘要。
+1. 新增 `src/components/tasks/TaskStatusPanel.tsx`，只读展示最近任务的流程动作、用户可读结果、更新时间和错误摘要。
 2. `src/app/useWorkflowController.ts` 记录最近返回的 `task_id`，并通过 `/api/tasks/{task_id}` 拉取任务详情。
 3. `src/app/App.tsx` 在 topbar 下方展示任务面板，并提供手动刷新按钮。
 4. 本轮不改后端任务模型、不引入自动轮询、不改变页面业务流程。
@@ -1014,8 +1014,8 @@ rg "isTaskPolling|autoRefresh|执行：|自动刷新中|execution\\?|setInterval
 前端任务面板现在使用轻量会话时间线：
 
 1. `useWorkflowController` 请求 `/api/sessions/{session_id}/tasks?limit=12`，只拉取最近 `12` 条任务摘要。
-2. `TaskRecord` 增加 `has_result`，用于提示该任务存在完整结果。
-3. `TaskStatusPanel` 的时间线仍显示 `kind/status/phase/updated_at/error`，并在任务有结果时显示“有结果”。
+2. `TaskRecord` 增加 `has_result`，用于标记该任务存在完整结果，但主界面不直接展示“有结果”。
+3. `TaskStatusPanel` 的时间线显示用户可读流程动作和业务结果；后端 `kind/status/phase/updated_at/error` 只作为映射输入，不直接暴露为主文案。
 4. 最近任务详情仍通过 `/api/tasks/{task_id}` 单独读取完整 task JSON。
 5. 页面不读取或解释任务 `result` 中的结构解析、规则报告、修复 DSL、AI evidence 或生成验收内容。
 
@@ -1023,10 +1023,10 @@ rg "isTaskPolling|autoRefresh|执行：|自动刷新中|execution\\?|setInterval
 
 ```bash
 npm run build
-rg "tasks\\?limit=12|has_result|有结果|TaskHistoryPayload" src -n
+rg "tasks\\?limit=12|TaskHistoryPayload|确认论文结构|检查论文格式" src -n
 ```
 
-结果：TypeScript 与 Vite build 通过，静态检查确认轻量时间线请求、`has_result` 类型和任务面板展示存在。未运行浏览器端真实后端联调。
+结果：TypeScript 与 Vite build 通过，静态检查确认轻量时间线请求、任务类型和用户可读任务面板文案存在。未运行浏览器端真实后端联调。
 
 ## 生成页在线预览
 

@@ -154,6 +154,11 @@ button:disabled,
   color: #9b2c2c;
 }
 
+.taskBadge.blocked {
+  border-color: #d39a44;
+  color: #8a4f00;
+}
+
 .taskBadge.running {
   border-color: #6690bd;
   color: #1d4f7a;
@@ -235,6 +240,10 @@ button:disabled,
 
 .taskDot.failed {
   background: #b94a48;
+}
+
+.taskDot.blocked {
+  background: #c47a1b;
 }
 
 .taskDot.running {
