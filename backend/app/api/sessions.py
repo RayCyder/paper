@@ -13,7 +13,7 @@ from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
-from app.services.tasks import list_session_tasks, run_tracked_task
+from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task
 from app.storage.filesystem import get_session, latest_generated_docx, read_json, save_session
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
@@ -158,50 +158,78 @@ def export_structure_revision_marks(
 def generate_document(session_id: str, payload: GenerationRequest | None = None) -> dict[str, Any]:
     session = get_session(session_id)
     payload = payload or GenerationRequest()
+    session["status"] = "generate_queued"
+    save_session(session)
 
     def action() -> dict[str, Any]:
+        current_session = get_session(session_id)
+        current_session["status"] = "generating"
+        save_session(current_session)
         result = formatter_service.generate_document(
-            results_dir=Path(session["artifacts_dir"]),
+            results_dir=Path(current_session["artifacts_dir"]),
             template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
             generation_options=GenerationOptions(
                 strict=payload.strict,
                 strict_level=payload.strict_level,
                 table_fill_mode=payload.table_fill_mode,
             ),
-            content_map_overrides=current_content_map_overrides(session),
+            content_map_overrides=current_content_map_overrides(current_session),
         )
-        session["status"] = result["status"]
-        session["generation"] = result
-        save_session(session)
+        current_session["status"] = result["status"]
+        current_session["generation"] = result
+        save_session(current_session)
         return result
 
-    task, result = run_tracked_task(
+    def guarded_action() -> dict[str, Any]:
+        try:
+            return action()
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "generate_failed"
+            save_session(failed_session)
+            raise
+
+    submitted = submit_tracked_task(
         "generate_document",
-        action,
+        guarded_action,
         context={"session_id": session_id},
         phase="generate_document",
     )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/validate")
 def validate_document(session_id: str) -> dict[str, Any]:
     session = get_session(session_id)
+    session["status"] = "validate_queued"
+    save_session(session)
 
     def action() -> dict[str, Any]:
-        result = formatter_service.validate_document(results_dir=Path(session["artifacts_dir"]))
-        session["status"] = result["status"]
-        session["validation"] = result
-        save_session(session)
+        current_session = get_session(session_id)
+        current_session["status"] = "validating"
+        save_session(current_session)
+        result = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+        current_session["status"] = result["status"]
+        current_session["validation"] = result
+        save_session(current_session)
         return result
 
-    task, result = run_tracked_task(
+    def guarded_action() -> dict[str, Any]:
+        try:
+            return action()
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "validate_failed"
+            save_session(failed_session)
+            raise
+
+    submitted = submit_tracked_task(
         "validate_document",
-        action,
+        guarded_action,
         context={"session_id": session_id},
         phase="validate_document",
     )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.get("/{session_id}/preview")

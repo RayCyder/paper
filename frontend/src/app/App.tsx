@@ -153,7 +153,7 @@ export default function App() {
             generated={workflow.generated}
             preview={workflow.preview}
             downloadUrl={workflow.downloadUrl}
-            canDownload={Boolean(workflow.generated)}
+            canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
             onPreview={workflow.loadPreview}
             canPreview={workflow.canUseSession}
           />

@@ -151,6 +151,7 @@ export function useWorkflowController() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
+  const validatedGenerationTaskId = useRef("");
 
   const canUseSession = Boolean(session?.session_id);
   const downloadUrl = useMemo(
@@ -237,6 +238,22 @@ export function useWorkflowController() {
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
     void loadStructure(contextSessionId || session?.session_id, { silent: true });
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
+  useEffect(() => {
+    if (lastTask?.kind !== "generate_document" || lastTask.status !== "completed") return;
+    if (!lastTask.task_id || validatedGenerationTaskId.current === lastTask.task_id) return;
+    validatedGenerationTaskId.current = lastTask.task_id;
+    if (lastTask.result && typeof lastTask.result === "object") {
+      setGenerated(lastTask.result as Record<string, unknown>);
+    }
+    void validateGeneratedDocument();
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
+
+  useEffect(() => {
+    if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
+    void loadPreview(undefined, { silent: true });
+    setStage("generate");
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   const isTaskPolling = isTaskActive(lastTask);
 
@@ -604,20 +621,39 @@ export function useWorkflowController() {
 
   async function generate() {
     if (!session) return;
+    if (runningActions.current.has("generate_document")) return;
+    runningActions.current.add("generate_document");
     const result = await run(() =>
       apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${session.session_id}/generate`, {
         table_fill_mode: "structured-cells"
       })
     );
-    if (result) {
-      await rememberTask(result.task_id);
-      setGenerated(result.result);
-      const validation = await run(() =>
-        apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`)
-      );
-      await rememberTask(validation?.task_id);
-      await loadPreview();
-      setStage("generate");
+    try {
+      if (result) {
+        setGenerated(null);
+        setPreview(null);
+        await rememberTask(result.task_id);
+        setStage("generate");
+      }
+    } finally {
+      runningActions.current.delete("generate_document");
+    }
+  }
+
+  async function validateGeneratedDocument() {
+    if (!session) return;
+    if (runningActions.current.has("validate_document")) return;
+    runningActions.current.add("validate_document");
+    const validation = await run(() =>
+      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`)
+    );
+    try {
+      if (validation) {
+        await rememberTask(validation.task_id);
+        setStage("generate");
+      }
+    } finally {
+      runningActions.current.delete("validate_document");
     }
   }
 
