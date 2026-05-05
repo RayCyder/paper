@@ -439,6 +439,26 @@ button.selectedAction {
   margin: 0 0 12px;
 }
 
+.paperListBlock {
+  color: #26394d;
+  font-size: 15px;
+  line-height: 1.75;
+  margin: 0 0 12px;
+}
+
+.paperList {
+  margin: 0 0 0 24px;
+  padding-left: 18px;
+}
+
+.paperList li {
+  padding-left: 4px;
+}
+
+.paperList li + li {
+  margin-top: 4px;
+}
+
 .paperBlockMeta {
   color: #607286;
   display: block;

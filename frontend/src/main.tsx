@@ -227,6 +227,7 @@ type PaperContentItem = {
   role?: string;
   owner?: string;
   text?: string;
+  paragraphTexts: string[];
   needs_review?: boolean;
   confidence?: number;
   path: string;
@@ -1491,6 +1492,20 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
       </div>
     );
   }
+  const listBlock = listBlockFromContentItem(item);
+  if (listBlock) {
+    const ListTag = listBlock.ordered ? "ol" : "ul";
+    return (
+      <div className="paperBlock paperListBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "list"}</span>
+        <ListTag className="paperList">
+          {listBlock.items.map((line, index) => (
+            <li key={`${item.path}:list:${index}`}>{line}</li>
+          ))}
+        </ListTag>
+      </div>
+    );
+  }
   if (isFigureLikeContent(item)) {
     return (
       <figure className="paperBlock paperFigureBlock" data-block-index={item.block_index}>
@@ -2042,6 +2057,7 @@ function extractContentItems(contentMap: Record<string, unknown>): PaperContentI
           role: firstText(value.role),
           owner: firstText(value.owner),
           text: fullStructureText(value),
+          paragraphTexts: paragraphTextsFromContentItem(value),
           needs_review: value.needs_review === true,
           confidence: numericValue(value.confidence),
           path: `items[${index}]`,
@@ -2226,6 +2242,65 @@ function displayRoleLabel(role: string) {
 
 function fullStructureText(value: Record<string, unknown>) {
   return firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
+}
+
+function paragraphTextsFromContentItem(value: Record<string, unknown>) {
+  const paragraphTexts = arrayValue(value.paragraph_texts)
+    .map((line) => (typeof line === "string" ? line.trim() : ""))
+    .filter(Boolean);
+  if (paragraphTexts.length) return paragraphTexts;
+  const text = fullStructureText(value);
+  if (!text.includes("\n")) return [];
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+type PaperListBlock = {
+  ordered: boolean;
+  items: string[];
+};
+
+function listBlockFromContentItem(item: PaperContentItem): PaperListBlock | null {
+  const lines = listCandidateLines(item);
+  if (lines.length < 2) return null;
+  const explicitKind = firstText(item.raw.body_list_group_kind).toLowerCase();
+  const explicitList =
+    item.raw.is_list_group === true ||
+    explicitKind.includes("list") ||
+    arrayValue(item.raw.list_levels).length > 0 ||
+    arrayValue(item.raw.list_num_ids).length > 0;
+  const markerCount = lines.filter((line) => listMarkerKind(line)).length;
+  if (!explicitList && markerCount < 2) return null;
+  const ordered = explicitKind.includes("ordered") || lines.filter((line) => listMarkerKind(line) === "ordered").length >= markerCount;
+  return {
+    ordered,
+    items: lines.map(stripListMarker).filter(Boolean)
+  };
+}
+
+function listCandidateLines(item: PaperContentItem) {
+  if (item.paragraphTexts.length > 1) return item.paragraphTexts;
+  const text = item.text || fullStructureText(item.raw);
+  if (!text) return [];
+  const newlineLines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (newlineLines.length > 1) return newlineLines;
+  return [];
+}
+
+function listMarkerKind(line: string): "ordered" | "unordered" | "" {
+  if (/^\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)[.)、]\s+/.test(line)) return "ordered";
+  if (/^\s*[（(]\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)\s*[）)]\s*/.test(line)) return "ordered";
+  if (/^\s*[①②③④⑤⑥⑦⑧⑨⑩]\s*/.test(line)) return "ordered";
+  if (/^\s*(?:[-*+]|[•·])\s+/.test(line)) return "unordered";
+  return "";
+}
+
+function stripListMarker(line: string) {
+  return line
+    .replace(/^\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)[.)、]\s+/, "")
+    .replace(/^\s*[（(]\s*(?:\d+|[A-Za-z]|[一二三四五六七八九十]+)\s*[）)]\s*/, "")
+    .replace(/^\s*[①②③④⑤⑥⑦⑧⑨⑩]\s*/, "")
+    .replace(/^\s*(?:[-*+]|[•·])\s+/, "")
+    .trim();
 }
 
 function tableRowsFromContentItem(item: PaperContentItem): string[][] {
