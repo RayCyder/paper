@@ -128,6 +128,9 @@ const checks = [
       assertIncludes(files.generatePage, "问题对象");
       assertIncludes(files.generatePage, "buildIssueLocation");
       assertIncludes(files.generatePage, "buildIssueTarget");
+      assertIncludes(files.generatePage, "readFailureDetails");
+      assertIncludes(files.generatePage, "humanRole");
+      assertIncludes(files.generatePage, "需要回到结构解析确认定位");
       assertIncludes(files.generatePage, "caption_text");
       assertIncludes(files.generatePage, "chapter_title");
       assertIncludes(files.generatePage, "生成诊断 JSON");

@@ -208,16 +208,24 @@ function readFailures(item: Record<string, unknown>) {
 }
 
 function buildIssueLocation(student: string, item: Record<string, unknown>, failures: string[]) {
+  const details = readFailureDetails(item);
+  const firstDetail = details[0] ?? {};
   const parts = [
     student !== "论文" ? `论文：${student}` : "",
-    firstString(item, ["chapter_title", "chapterTitle", "chapter_name", "chapter", "parent_chapter_title"]),
-    firstString(item, ["section_title", "sectionTitle", "section_name", "section", "parent_section_title", "heading_title", "heading"]),
-    locationFromFailures(failures)
+    firstString(firstDetail, ["region_label"]),
+    firstString(item, ["chapter_title", "chapterTitle", "chapter_name", "chapter", "parent_chapter_title"]) ||
+      firstString(firstDetail, ["chapter_title", "chapter"]),
+    firstString(item, ["section_title", "sectionTitle", "section_name", "section", "parent_section_title", "heading_title", "heading"]) ||
+      firstString(firstDetail, ["section_title", "section"]),
+    firstString(firstDetail, ["caption_text"]) ? `题注：${firstString(firstDetail, ["caption_text"])}` : "",
+    readableLocationFromFailures(failures)
   ].filter(Boolean);
   return unique(parts).join(" / ") || "未提供章节定位";
 }
 
 function buildIssueTarget(item: Record<string, unknown>, failures: string[], failureCount: string) {
+  const details = readFailureDetails(item);
+  const firstDetail = details[0] ?? {};
   const caption = firstString(item, [
     "caption_text",
     "caption",
@@ -227,21 +235,16 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
     "figure_title",
     "object_title",
     "title"
-  ]);
-  const nodeId = firstString(item, ["node_id", "target_node_id"]);
-  const role = firstString(item, ["role", "content_role", "caption_role"]);
-  const explicitBlock = firstString(item, ["block_index", "caption_block_index", "table_block_index", "figure_block_index", "target_block_index"]);
-  const failureBlock = firstMatch(failures, /(?:^|:)block:(\d+)/);
-  const text = textFromFailures(failures);
+  ]) || firstString(firstDetail, ["caption_text"]);
+  const role = humanRole(firstString(item, ["role", "content_role", "caption_role"]) || firstString(firstDetail, ["role"]));
+  const text = firstString(firstDetail, ["text"]) || textFromFailures(failures);
   const objectParts = [
     caption ? `题注：${caption}` : "",
     text && text !== caption ? `片段：${text}` : "",
-    explicitBlock ? `块 ${explicitBlock}` : failureBlock ? `块 ${failureBlock}` : "",
     role ? `角色：${role}` : "",
-    nodeId ? `节点：${nodeId}` : "",
     `失败对象：${failureCount}`
   ].filter(Boolean);
-  return unique(objectParts).join("；") || "未提供对象定位";
+  return unique(objectParts).join("；") || "需要回到结构解析确认定位";
 }
 
 function buildIssueDescription(item: Record<string, unknown>, failures: string[]) {
@@ -260,14 +263,36 @@ function firstString(item: Record<string, unknown>, keys: string[]) {
   return "";
 }
 
-function locationFromFailures(failures: string[]) {
+function readFailureDetails(item: Record<string, unknown>) {
+  return Array.isArray(item.failure_details)
+    ? item.failure_details.filter((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value))
+    : [];
+}
+
+function humanRole(role: string) {
+  const cleaned = role.trim();
+  if (!cleaned) return "";
+  const tokens = cleaned.split(/\s+/);
+  const lastToken = tokens[tokens.length - 1] ?? cleaned;
+  const labels: Record<string, string> = {
+    table_caption: "表标题",
+    figure_caption: "图标题",
+    table_body: "表格",
+    figure_body: "图片",
+    code_table: "代码框",
+    section_body: "正文段落",
+    subsection_body: "正文段落",
+    chapter_lead_text: "章节正文"
+  };
+  return labels[lastToken] ?? cleaned;
+}
+
+function readableLocationFromFailures(failures: string[]) {
   const chapter = firstMatch(failures, /(?:^|:)chapter:([^:]+)/);
   const section = firstMatch(failures, /(?:^|:)section:([^:]+)/);
-  const block = firstMatch(failures, /(?:^|:)block:(\d+)/);
   const parts = [
     chapter ? `章节 ${chapter}` : "",
-    section ? `小节 ${section}` : "",
-    block ? `块 ${block}` : ""
+    section ? `小节 ${section}` : ""
   ].filter(Boolean);
   return parts.join(" / ");
 }
