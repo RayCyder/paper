@@ -703,6 +703,30 @@ button.selectedAction {
   margin: 0 0 12px;
 }
 
+.paperCodeBlock {
+  margin: 14px 0;
+}
+
+.paperCodeBlock pre {
+  background: #f7fafc;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  color: #172b3d;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+  max-width: 100%;
+  overflow: auto;
+  padding: 12px 14px;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.paperCodeBlock code {
+  font: inherit;
+}
+
 .paperListBlock {
   color: #26394d;
   font-size: 15px;

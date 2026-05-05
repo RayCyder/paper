@@ -158,6 +158,16 @@ function PaperMarkdownBlock({
   const blockRef = (element: HTMLElement | null) => {
     if (blockRefs && item.block_index !== undefined) blockRefs.current[String(item.block_index)] = element;
   };
+  if (isCodeTableContent(item)) {
+    return (
+      <div className={`${blockClass} paperCodeBlock`} data-block-index={item.block_index} ref={blockRef}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "code"}</span>
+        <pre>
+          <code>{codeTextFromContentItem(item)}</code>
+        </pre>
+      </div>
+    );
+  }
   const tableRows = tableRowsFromContentItem(item);
   if (tableRows.length > 0) {
     return (
@@ -254,6 +264,47 @@ function PaperMarkdownBlock({
       {text}
     </p>
   );
+}
+
+function isCodeTableContent(item: PaperContentItem) {
+  const role = String(item.role ?? "").toLowerCase();
+  const kind = String(item.kind ?? "").toLowerCase();
+  const rawRole = String(item.raw.template_role ?? item.raw.node_id ?? item.raw.content_type ?? "").toLowerCase();
+  const styleNames = Array.isArray(item.raw.style_names) ? item.raw.style_names.map(String).join(" ") : "";
+  const cellStyleNames = Array.isArray(item.raw.cell_style_names) ? item.raw.cell_style_names.map(String).join(" ") : "";
+  const styleText = `${styleNames} ${cellStyleNames}`.toLowerCase();
+  return (
+    role === "code_table" ||
+    kind === "code_table" ||
+    rawRole === "code_table" ||
+    rawRole.includes("code_listing") ||
+    styleText.includes("代码")
+  );
+}
+
+function codeTextFromContentItem(item: PaperContentItem) {
+  const sourceCells = Array.isArray(item.raw.source_cells) ? item.raw.source_cells : [];
+  const cellTexts = sourceCells
+    .map((cell) => {
+      if (!cell || typeof cell !== "object") return "";
+      const value = (cell as Record<string, unknown>).text ?? (cell as Record<string, unknown>).normalized_text;
+      return typeof value === "string" ? value : "";
+    })
+    .filter(Boolean);
+  const source = cellTexts.join("\n") || item.text || fullStructureText(item.raw);
+  return formatCodeListingText(source);
+}
+
+function formatCodeListingText(value: string) {
+  const normalized = value.replace(/\r\n?/g, "\n").replace(/\t/g, "  ").trim();
+  if (!normalized || normalized.includes("\n")) return normalized;
+  return normalized
+    .replace(/:\s+(?=(?:__|[A-Za-z_]\w*\s*=|#))/g, ":\n    ")
+    .replace(/\)\s+(?=(?:[A-Za-z_]\w*\s*=|@[A-Za-z_]|def\s+|async\s+def\s+|class\s+))/g, ")\n    ")
+    .replace(/(?<=[\u4e00-\u9fa5A-Za-z0-9）)])\s+(?=[A-Za-z_]\w*\s*=)/g, "\n    ")
+    .replace(/\s+(?=(?:async\s+def|def|class|return|raise|if|elif|else:|for|while|try:|except|finally:|with)\b)/g, "\n")
+    .replace(/\n\s*\n+/g, "\n")
+    .trim();
 }
 
 function referenceLinesFromContentItem(item: PaperContentItem) {
