@@ -490,7 +490,8 @@ function textToTableRows(text: string): string[][] {
 export function isFigureLikeContent(item: PaperContentItem) {
   const kind = String(item.kind ?? "").toLowerCase();
   const role = String(item.role ?? "").toLowerCase();
-  return kind.includes("image") || kind.includes("figure") || role.includes("figure") || role.includes("caption");
+  if (role.includes("caption")) return false;
+  return kind.includes("image") || kind.includes("figure") || role.includes("figure");
 }
 
 export function isSignatureLikeContent(item: PaperContentItem) {
