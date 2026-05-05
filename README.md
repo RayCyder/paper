@@ -1297,3 +1297,54 @@ npm run build
 2. 格式规则分析：规则 API 形成独立路由边界，便于后续添加规则库回放、规则候选晋级和 AI 判定策略。
 3. 模板生成与内容填充：生成与预览仍留在 session 路由，规则路由不触发 DOCX 生成。
 4. Web 框架分离：FastAPI 路由边界更接近前端页面边界，规则页不再依赖 system/sessions 内部混合职责。
+
+## 2026-05-05 规则 API 路由拆分结果
+
+已完成：
+
+1. 新增 `backend/app/api/rules.py`，集中承载 `GET /api/rules/catalog`、`GET /api/rules/ai-readiness`、`POST /api/sessions/{session_id}/rules/run` 和 `GET /api/sessions/{session_id}/rule-report`。
+2. `backend/app/api/sessions.py` 移除了规则运行和规则报告函数，继续保留结构确认、结构退修导出、生成、验收、预览和下载。
+3. `backend/app/api/system.py` 移除了规则 catalog 和 AI readiness，仅保留 health、修复定义 validation 和修复定义 catalog。
+4. `backend/app/main.py` 注册 `rules.router`，现有前端 endpoint 不变。
+5. 新规则路由只调用 `formatter_service`、`run_tracked_task` 和 session artifact 读写，没有解释规则定义、AI readiness 或 OOXML。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-rules-router-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+rules = Path('app/api/rules.py').read_text()
+sessions = Path('app/api/sessions.py').read_text()
+system = Path('app/api/system.py').read_text()
+main = Path('app/main.py').read_text()
+assert '"/rules/catalog"' in rules
+assert '"/rules/ai-readiness"' in rules
+assert '"/sessions/{session_id}/rules/run"' in rules
+assert '"/sessions/{session_id}/rule-report"' in rules
+assert 'def run_rules' not in sessions
+assert 'ai-readiness' not in system
+assert 'rules.router' in main
+print('rules router split static ok')
+PY
+cd ../frontend
+npm run build
+```
+
+结果：后端 Python 编译通过，AST 解析通过，静态路由拆分检查通过，前端 React/Vite 生产构建通过。未运行 live FastAPI/browser smoke。
+
+二次分析：
+
+1. 论文结构解析：结构解析和结构确认仍在 session 路由；规则运行只消费确认后的结构覆盖，未改变 `paper-formater` 产物。
+2. 格式规则分析：规则 catalog、AI readiness、规则运行和报告读取现在有统一 API 边界，更适合继续扩展规则库回放、候选晋级和 AI 判定策略。
+3. 模板生成与内容填充：生成、验收、预览和下载仍在 session 路由；规则路由不会直接生成 DOCX 或填充模板。
+4. 修复方案设计：修复 DSL 和修复库 catalog 保持在修复/定义边界，规则路由只负责格式规则判定与报告。
+5. AI 能力：AI readiness 继续通过任务 runner 记录 `running -> completed/failed`，但 readiness 算法仍在 `paper-formater` service 内部。

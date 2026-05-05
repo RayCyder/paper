@@ -1176,3 +1176,50 @@ assert 'ai-readiness' not in system
 print('rules router split static ok')
 PY
 ```
+
+## 规则 API 路由拆分结果
+
+已完成：
+
+1. `app/api/rules.py` 已落地，集中承载全局规则 catalog、AI readiness、会话规则运行和规则报告。
+2. `app/api/sessions.py` 已移除 `run_rules` 和 `get_rule_report`，当前不再导入结构规则覆盖 helper。
+3. `app/api/system.py` 已移除规则相关 endpoint 和 task runner 依赖，职责收敛为 health 与修复定义元数据。
+4. `app/main.py` 已注册 `rules.router`，原有 HTTP 路径保持不变。
+5. 前端无需修改；`/api/rules/catalog`、`/api/rules/ai-readiness`、`/api/sessions/{session_id}/rules/run` 和 `/api/sessions/{session_id}/rule-report` 仍按原路径访问。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-rules-router-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+rules = Path('app/api/rules.py').read_text()
+sessions = Path('app/api/sessions.py').read_text()
+system = Path('app/api/system.py').read_text()
+main = Path('app/main.py').read_text()
+assert '"/rules/catalog"' in rules
+assert '"/rules/ai-readiness"' in rules
+assert '"/sessions/{session_id}/rules/run"' in rules
+assert '"/sessions/{session_id}/rule-report"' in rules
+assert 'def run_rules' not in sessions
+assert 'ai-readiness' not in system
+assert 'rules.router' in main
+print('rules router split static ok')
+PY
+```
+
+结果：后端 Python 编译、AST 解析和静态路由契约检查通过。前端 `npm run build` 也通过；未运行 live FastAPI/browser smoke。
+
+边界分析：
+
+1. `rules.py` 不解析 `format-rule-definition.json`，规则 catalog 和 AI readiness 仍由 `formatter_service` 提供。
+2. 会话规则运行仍写入统一 task 记录，`context.session_id` 保持可追踪。
+3. 规则报告读取仍只读取当前 session artifact，不访问任意本地路径。
+4. 后续若增加规则回放、规则候选晋级或 AI 判定策略，应优先进入 `rules.py`，不要回填到 `sessions.py` 或 `system.py`。
