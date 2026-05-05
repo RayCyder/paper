@@ -384,6 +384,12 @@ button:disabled,
   letter-spacing: 0;
 }
 
+.panelLead {
+  margin: 5px 0 0;
+  color: #607286;
+  font-size: 13px;
+}
+
 .panelHeader {
   display: flex;
   justify-content: space-between;
@@ -413,6 +419,33 @@ button:disabled,
   background: #1d4f7a;
   border-color: #1d4f7a;
   color: #ffffff;
+}
+
+.modeSwitch {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #cbd6df;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.modeSwitch button {
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.modeSwitch button.active {
+  background: #1d4f7a;
+  border-color: #1d4f7a;
+  color: #ffffff;
+}
+
+.governanceActions {
+  justify-content: flex-start;
 }
 
 button.selectedAction {
