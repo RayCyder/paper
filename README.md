@@ -3044,3 +3044,33 @@ git diff --check
 1. 主流程规则页现在先回答“我能否检查、检查结果是什么、是否能交接修复”，再让用户进入报告 drilldown。
 2. 规则库和 AI 配置仍作为诊断能力存在，没有回到主流程顶部。
 3. 剩余风险是未运行真实浏览器截图 smoke，尤其需要看移动端三段卡片的换行和视觉权重。
+
+## 2026-05-06 生成问题章节定位补证结果
+
+已完成：
+
+1. `paper-formater` 规则失败明细补齐 `chapter_title/section_title`，与原有 `chapter/section` 兼容字段并存。
+2. 生成后规则对比继续传递 `failure_details`，Web 生成下载页可优先展示章节、小节、题注、文本片段和角色。
+3. 前端“未解决与新增问题”表格列名调整为“问题对象（含章节）”，缺少章节证据时明确提示回到结构解析确认。
+4. 本轮没有改变 FastAPI API 路径、任务状态、下载接口、规则判定逻辑、修复 DSL 或 AI 建议审批流程。
+
+验证：
+
+```bash
+cd ../paper-formater
+PYTHONPATH=src python3 -m unittest tests.test_format_rule_targets tests.test_rule_issue_view tests.test_generated_format_compare
+
+cd ../web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：引擎相关 `unittest` 9 项通过；Web workflow smoke 14 项通过；React/Vite 生产构建通过；Web diff 空白检查通过。
+
+二次分析：
+
+1. Web 仍只展示后端/引擎传来的证据，不在 React 中反推章节归属。
+2. 如果仍出现“章节：未定位”，应优先检查结构解析、确认应用和生成后规则报告，而不是在前端补业务推断。
+3. 剩余风险是缺少真实 DOCX 端到端回放和浏览器截图 smoke。
