@@ -783,3 +783,33 @@ conda run -n base python -c "from fastapi.testclient import TestClient; from app
 ```
 
 结果：后端语法验证和 conda base FastAPI TestClient 基础 smoke 通过。
+
+## 在线预览接口
+
+后端新增只读预览接口：
+
+```text
+GET /api/sessions/{session_id}/preview
+```
+
+路由职责：
+
+1. 读取 session 记录和当前 `content_map` override。
+2. 调用 `app.services.preview.build_session_preview` 生成 HTML 审阅预览。
+3. 返回预览摘要、HTML 字符串和生成/验收状态。
+4. 不修改 DOCX、不执行格式规则、不运行修复 DSL、不读取前端传入的本地路径。
+
+预览边界：
+
+1. 第一版预览基于 `content-map.items` 展示结构化内容块，最多展示前 `160` 个非空块。
+2. 预览使用当前结构确认或修复派生产物；如果没有 override，则退回解析阶段 `content_map_path`。
+3. 生成稿是否可下载由后端受控 `latest_generated_docx` 判断，下载仍通过 `/download`。
+4. 该接口不是 Word 像素级渲染服务；后续 PDF/图片级预览应接入独立后端渲染器。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-preview-pycache python3 -m py_compile $(find app -name '*.py' -print)
+```
+
+结果：后端 Python 编译通过。当前 `python3` 环境缺 `fastapi`，`TestClient` HTTP smoke 未运行。

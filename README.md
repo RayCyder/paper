@@ -647,3 +647,33 @@ cd ../frontend
 npm run build
 rg "/preview|previewHtml|在线预览|srcDoc" src -n
 ```
+
+## 在线预览最小闭环结果
+
+已完成：
+
+1. 后端新增 `backend/app/services/preview.py`，把当前 session 的 `content-map`、生成摘要和验收摘要组装成只读 HTML 审阅预览。
+2. 后端新增 `GET /api/sessions/{session_id}/preview`，返回 `{session_id, result}`，不修改 DOCX、不执行规则、不运行修复 DSL。
+3. 前端 `useWorkflowController` 新增 `preview` 状态与 `loadPreview` action；生成与修复复跑后会尝试刷新预览。
+4. `GeneratePage` 增加“刷新预览”按钮、在线预览 iframe 和下载状态摘要；下载仍走 `/api/sessions/{session_id}/download`。
+5. `PreviewPayload` 已写入 `frontend/src/types/workflow.ts`，页面继续只消费 Web API 产物。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-preview-pycache python3 -m py_compile $(find app -name '*.py' -print)
+cd ../frontend
+npm run build
+rg "/preview|preview\\?|在线预览|srcDoc|build_session_preview" backend/app frontend/src -n
+```
+
+结果：后端 Python 编译通过，React/Vite 生产构建通过，静态检查确认 preview endpoint、controller action 和 iframe 展示均存在。当前 Python 环境缺 `fastapi`，未完成 TestClient HTTP smoke。
+
+二次分析：
+
+1. 论文结构解析：预览读取当前确认/修复后的 `content-map` override，展示结构化内容块；它不重新解析 DOCX，也不绕过结构确认层。
+2. 格式规则分析：预览只展示生成/验收摘要，不判定格式合规；规则结论仍来自 `paper-formater` 的规则报告与生成后复跑。
+3. 模板生成与填充：预览跟随生成 action 刷新，下载仍以真实 DOCX 为准；第一版预览是审阅视图，不是 Word 版式渲染器。
+4. 修复方案设计：预览不执行修复，只展示已批准修复应用后的派生产物；修复仍必须走 preview diff、用户确认、应用和复跑。
+5. Web 框架分离：后端 preview service 是 Web presentation 层，前端只消费 HTML 字符串；`paper-formater` 没有新增 Web 专属渲染逻辑。

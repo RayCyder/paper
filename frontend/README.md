@@ -884,6 +884,31 @@ npm run build
 
 结果：TypeScript 与 Vite build 均通过。
 
+## 生成页在线预览
+
+生成页现在支持在线审阅预览：
+
+1. `src/types/workflow.ts` 新增 `PreviewPayload`。
+2. `src/app/useWorkflowController.ts` 新增 `preview` 状态和 `loadPreview` action，生成或修复复跑后会拉取 `/api/sessions/{session_id}/preview`。
+3. `src/pages/GeneratePage.tsx` 新增“刷新预览”按钮、预览状态摘要和 `srcDoc` iframe。
+4. `src/styles.css` 新增 `.previewShell`、`.previewHeader`、`.previewFrame` 和 `.emptyPreview` 样式。
+5. 生成页仍只展示 Web API 返回的只读 HTML；不解析规则、不执行修复、不读取本地 DOCX 路径。
+
+边界：
+
+1. 第一版预览是审阅视图，不承诺还原 Word 分页、页眉页脚、制表符、图片锚点或字体度量。
+2. DOCX 下载仍以 `/api/sessions/{session_id}/download` 为唯一入口。
+3. 后续若接入 PDF/图片预览，应继续通过后端返回受控 URL 或 HTML，不让 React 读取服务器路径。
+
+验证：
+
+```bash
+npm run build
+rg "/preview|preview\\?|在线预览|srcDoc" src -n
+```
+
+结果：TypeScript 与 Vite build 通过，静态检查确认 preview action 与 iframe 展示存在。
+
 ## Workflow Controller 边界
 
 前端工作台已把跨页状态和 API 编排从 App shell 中拆出：
