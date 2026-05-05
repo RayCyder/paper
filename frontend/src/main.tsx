@@ -20,305 +20,37 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "./api/client";
+import type {
+  AiEvidenceAuditPayload,
+  AiRuleReadinessItem,
+  AiRuleReadinessPayload,
+  CandidateDraftExportPayload,
+  CandidateDraftReplayPayload,
+  CandidateMergeAcceptancePayload,
+  CandidateMergePackagePayload,
+  CandidatePatchPreviewPayload,
+  CandidatePromotionPlanPayload,
+  CandidateReviewPackagePayload,
+  CandidateSkippedItem,
+  DocumentRecord,
+  FixPreviewPayload,
+  FixQueuePayload,
+  PaperContentItem,
+  PaperStructureNode,
+  RepairRerunPayload,
+  RuleReportPayload,
+  SessionState,
+  Stage,
+  StructureApplicationPayload,
+  StructureConfirmationPayload,
+  StructureDecision,
+  StructurePayload,
+  StructureRevisionMarksPayload,
+  StructureReviewItem,
+  UserMarkCandidatesPayload,
+  UserMarkDraft
+} from "./types/workflow";
 import "./styles.css";
-
-type Stage = "upload" | "structure" | "rules" | "fixes" | "marks" | "generate";
-
-type DocumentRecord = {
-  document_id: string;
-  filename: string;
-  sha256: string;
-};
-
-type SessionState = {
-  session_id: string;
-  status?: string;
-  document_id?: string;
-  structure_application?: StructureApplicationPayload;
-};
-
-type StructurePayload = {
-  session: SessionState;
-  content_map: Record<string, unknown>;
-  chapter_map: Record<string, unknown>;
-  structure_confirmation?: {
-    result?: StructureConfirmationPayload;
-  };
-};
-
-type RuleReportPayload = {
-  batch: Record<string, unknown>;
-  reports: Array<Record<string, unknown>>;
-};
-
-type FixQueuePayload = {
-  queue: {
-    queue_count?: number;
-    pending_ai_suggestion_count?: number;
-    pending_human_approval_count?: number;
-    approved_count?: number;
-    items?: Array<Record<string, unknown>>;
-  };
-};
-
-type FixPreviewPayload = {
-  result?: {
-    summary?: {
-      definition_valid?: boolean;
-      preview_count?: number;
-      status_counts?: Record<string, unknown>;
-      validation_issue_count?: number;
-    };
-    previews?: Array<Record<string, unknown>>;
-  };
-};
-
-type RepairRerunPayload = {
-  application?: Record<string, unknown>;
-  generation?: Record<string, unknown>;
-  validation?: Record<string, unknown>;
-  comparison?: Record<string, unknown>;
-};
-
-type AiEvidenceAuditPayload = {
-  summary?: {
-    overall_status?: string;
-    task_count?: number;
-    readiness_counts?: Record<string, unknown>;
-    issue_counts?: Record<string, unknown>;
-    warning_counts?: Record<string, unknown>;
-    target_locator_counts?: Record<string, unknown>;
-    application_lane_counts?: Record<string, unknown>;
-    structure_review_candidate_count?: number;
-    structure_risk_counts?: Record<string, unknown>;
-  };
-  audit_path?: string;
-  audit_markdown_path?: string;
-  report?: Record<string, unknown>;
-};
-
-type AiRuleReadinessItem = {
-  rule_id?: string;
-  node_id?: string;
-  category?: string;
-  level?: string;
-  check_method_type?: string;
-  engine?: string;
-  ai_usage?: string;
-  fallback?: string;
-  readiness?: string;
-  issues?: Array<string>;
-  warnings?: Array<string>;
-  requires_human_approval?: boolean;
-  auto_apply_fix?: boolean;
-  ai_contract?: Record<string, unknown>;
-  fix_policy?: Record<string, unknown>;
-};
-
-type AiRuleReadinessPayload = {
-  summary?: {
-    overall_status?: string;
-    rule_count?: number;
-    engine_counts?: Record<string, unknown>;
-    ai_usage_counts?: Record<string, unknown>;
-    readiness_counts?: Record<string, unknown>;
-    issue_counts?: Record<string, unknown>;
-    warning_counts?: Record<string, unknown>;
-  };
-  rules?: Array<AiRuleReadinessItem>;
-  audit_path?: string;
-  audit_markdown_path?: string;
-};
-
-type UserMarkCandidatesPayload = {
-  candidates: {
-    summary?: Record<string, unknown>;
-    store?: {
-      source_marks?: Array<Record<string, unknown>>;
-      rule_candidates?: Array<Record<string, unknown>>;
-      fix_candidates?: Array<Record<string, unknown>>;
-    };
-  };
-};
-
-type CandidateDraftExportPayload = {
-  rule_draft_count?: number;
-  fix_draft_count?: number;
-  included_statuses?: Array<string>;
-};
-
-type CandidateDraftReplayPayload = {
-  rule_draft_count?: number;
-  fix_draft_count?: number;
-  replay_count?: number;
-  status_counts?: Record<string, unknown>;
-  kind_counts?: Record<string, unknown>;
-};
-
-type CandidateSkippedItem = {
-  kind?: string;
-  id?: string;
-  candidate_id?: string;
-  status?: string;
-  issues?: Array<string>;
-  warnings?: Array<string>;
-};
-
-type CandidatePatchPreviewPayload = {
-  rule_patch_count?: number;
-  fix_patch_count?: number;
-  skipped_count?: number;
-  replay_status_counts?: Record<string, unknown>;
-  skipped?: Array<CandidateSkippedItem>;
-};
-
-type CandidateReviewPackagePayload = {
-  rule_patch_count?: number;
-  fix_patch_count?: number;
-  skipped_count?: number;
-  blocked_count?: number;
-  needs_revision_count?: number;
-  replay_status_counts?: Record<string, unknown>;
-  skipped?: Array<CandidateSkippedItem>;
-};
-
-type CandidatePromotionPlanPayload = {
-  item_count?: number;
-  ready_for_manual_merge_count?: number;
-  blocked_count?: number;
-  skipped_count?: number;
-  status_counts?: Record<string, unknown>;
-  blocker_counts?: Record<string, unknown>;
-  skipped?: Array<CandidateSkippedItem>;
-};
-
-type CandidateMergePackagePayload = {
-  item_count?: number;
-  added_count?: number;
-  blocked_count?: number;
-  blocked_by_plan_count?: number;
-  skipped_count?: number;
-  status_counts?: Record<string, unknown>;
-  kind_counts?: Record<string, unknown>;
-  issue_counts?: Record<string, unknown>;
-};
-
-type CandidateMergeAcceptancePayload = {
-  gate_status?: string;
-  blocker_count?: number;
-  warning_count?: number;
-  blockers?: Array<string>;
-  warnings?: Array<string>;
-  merge_summary?: Record<string, unknown>;
-  definition_counts?: Record<string, unknown>;
-  fix_definition_valid?: boolean;
-  coverage_regressions?: Record<string, unknown>;
-  coverage_summary?: Record<string, unknown>;
-};
-
-type UserMarkDraft = {
-  surface: string;
-  target: Record<string, unknown>;
-  issueType: string;
-  description: string;
-  expected: string;
-  actual: string;
-  evidence: Record<string, unknown>;
-};
-
-type StructureReviewItem = {
-  review_id: string;
-  source: "content_map" | "chapter_map";
-  path: string;
-  index?: number;
-  object_type?: string;
-  confidence?: number;
-  needs_review?: boolean;
-  rule_guess?: unknown;
-  reason?: string;
-  text?: string;
-  evidence: Record<string, unknown>;
-};
-
-type PaperContentItem = {
-  block_index?: number;
-  kind?: string;
-  role?: string;
-  owner?: string;
-  text?: string;
-  paragraphTexts: string[];
-  needs_review?: boolean;
-  confidence?: number;
-  path: string;
-  raw: Record<string, unknown>;
-};
-
-type PaperStructureNode = {
-  node_id: string;
-  source: "chapter_map";
-  path: string;
-  level: number;
-  label: string;
-  title: string;
-  start_block?: number;
-  end_block?: number;
-  title_block?: number;
-  kind: "front_matter" | "chapter" | "section" | "subsection" | "back_matter";
-  children: PaperStructureNode[];
-  items: PaperContentItem[];
-};
-
-type StructureDecision = {
-  decision_id?: string;
-  target: Record<string, unknown>;
-  action: string;
-  review_status: "accepted" | "needs_revision";
-  confidence?: number;
-  notes?: string;
-};
-
-type StructureConfirmationPayload = {
-  gate_status?: string;
-  summary?: {
-    decision_count?: number;
-    review_item_count?: number;
-    covered_review_item_count?: number;
-    uncovered_review_item_count?: number;
-    decision_status_counts?: Record<string, unknown>;
-  };
-  blockers?: Array<string>;
-  review_items?: Array<StructureReviewItem>;
-  uncovered_review_items?: Array<StructureReviewItem>;
-  decisions?: Array<StructureDecision>;
-};
-
-type StructureApplicationPayload = {
-  status?: string;
-  gate_status?: string;
-  summary?: {
-    decision_count?: number;
-    application_count?: number;
-    blocked_decision_count?: number;
-    skipped_decision_count?: number;
-  };
-  blockers?: Array<string>;
-  content_map_overrides?: Record<string, string>;
-  chapter_map_overrides?: Record<string, string>;
-};
-
-type StructureRevisionMarksPayload = {
-  status?: string;
-  report_path?: string;
-  markdown_path?: string;
-  summary?: {
-    revision_decision_count?: number;
-    created_count?: number;
-    skipped_count?: number;
-  };
-  blockers?: Array<string>;
-  created_marks?: Array<Record<string, unknown>>;
-  skipped_decisions?: Array<Record<string, unknown>>;
-};
 
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
