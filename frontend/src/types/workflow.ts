@@ -13,6 +13,26 @@ export type SessionState = {
   structure_application?: StructureApplicationPayload;
 };
 
+export type TaskRecord = {
+  task_id: string;
+  kind?: string;
+  status?: string;
+  created_at?: string;
+  updated_at?: string;
+  completed_at?: string | null;
+  context?: Record<string, unknown>;
+  progress?: {
+    phase?: string;
+    [key: string]: unknown;
+  };
+  result?: unknown;
+  error?: {
+    type?: string;
+    message?: string;
+    status_code?: number | null;
+  } | null;
+};
+
 export type StructurePayload = {
   session: SessionState;
   content_map: Record<string, unknown>;

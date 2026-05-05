@@ -44,6 +44,7 @@ import type {
   StructurePayload,
   StructureRevisionMarksPayload,
   StructureReviewItem,
+  TaskRecord,
   UserMarkCandidatesPayload,
   UserMarkDraft
 } from "../types/workflow";
@@ -85,6 +86,8 @@ export function useWorkflowController() {
   const [userMarkDraft, setUserMarkDraft] = useState<UserMarkDraft | null>(null);
   const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
+  const [lastTaskId, setLastTaskId] = useState("");
+  const [lastTask, setLastTask] = useState<TaskRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -107,6 +110,18 @@ export function useWorkflowController() {
     }
   }
 
+  async function loadTask(taskId = lastTaskId) {
+    if (!taskId) return;
+    const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`));
+    if (task) setLastTask(task);
+  }
+
+  async function rememberTask(taskId?: string) {
+    if (!taskId) return;
+    setLastTaskId(taskId);
+    await loadTask(taskId);
+  }
+
   async function upload(file: File) {
     const body = new FormData();
     body.append("file", file);
@@ -117,6 +132,7 @@ export function useWorkflowController() {
         apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${uploaded.document_id}/parse`)
       );
       if (parsed?.session_id) {
+        await rememberTask(parsed.task_id);
         setSession({ session_id: parsed.session_id, document_id: uploaded.document_id });
         setStage("structure");
         await loadStructure(parsed.session_id);
@@ -147,6 +163,7 @@ export function useWorkflowController() {
       )
     );
     if (confirmed) {
+      await rememberTask(confirmed.task_id);
       setStructureConfirmation(confirmed.result as StructureConfirmationPayload);
       setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
       if ((confirmed.result as Record<string, unknown>).gate_status === "ready") {
@@ -163,6 +180,7 @@ export function useWorkflowController() {
       )
     );
     if (applied) {
+      await rememberTask(applied.task_id);
       setStructureApplication(applied.result);
       setSession((current) =>
         current ? { ...current, status: String(applied.result.status ?? current.status) } : current
@@ -182,6 +200,7 @@ export function useWorkflowController() {
       )
     );
     if (exported) {
+      await rememberTask(exported.task_id);
       setStructureRevisionMarks(exported.result);
       await loadUserMarks();
       setStage("structure");
@@ -212,6 +231,7 @@ export function useWorkflowController() {
       apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/rules/run`)
     );
     if (result) {
+      await rememberTask(result.task_id);
       const report = await run(() =>
         apiGet<RuleReportPayload>(`/api/sessions/${session.session_id}/rule-report`)
       );
@@ -222,6 +242,7 @@ export function useWorkflowController() {
   async function auditAiRuleReadiness() {
     const audit = await run(() => apiGet<ApiResult<AiRuleReadinessPayload>>("/api/rules/ai-readiness"));
     if (audit) {
+      await rememberTask(audit.task_id);
       setAiRuleReadiness(audit.result);
       setStage("ai");
     }
@@ -233,6 +254,7 @@ export function useWorkflowController() {
       apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/propose`)
     );
     if (proposed) {
+      await rememberTask(proposed.task_id);
       const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${session.session_id}/fixes`));
       if (queue) {
         setFixQueue(queue);
@@ -244,10 +266,11 @@ export function useWorkflowController() {
   async function previewFixes() {
     if (!session) return;
     const preview = await run(() =>
-      apiPost<FixPreviewPayload>(`/api/sessions/${session.session_id}/fixes/preview`)
+      apiPost<ApiResult<FixPreviewPayload["result"]>>(`/api/sessions/${session.session_id}/fixes/preview`)
     );
     if (preview) {
-      setFixPreview(preview);
+      await rememberTask(preview.task_id);
+      setFixPreview({ result: preview.result });
       setSelectedPreviewIds([]);
       setRepairRerun(null);
     }
@@ -256,10 +279,14 @@ export function useWorkflowController() {
   async function previewAiFixes() {
     if (!session) return;
     const preview = await run(() =>
-      apiPost<FixPreviewPayload, AiPreviewRequest>(`/api/sessions/${session.session_id}/fixes/ai-preview`, {})
+      apiPost<ApiResult<FixPreviewPayload["result"]>, AiPreviewRequest>(
+        `/api/sessions/${session.session_id}/fixes/ai-preview`,
+        {}
+      )
     );
     if (preview) {
-      setFixPreview(preview);
+      await rememberTask(preview.task_id);
+      setFixPreview({ result: preview.result });
       setSelectedPreviewIds([]);
       setRepairRerun(null);
     }
@@ -274,6 +301,7 @@ export function useWorkflowController() {
       )
     );
     if (audit) {
+      await rememberTask(audit.task_id);
       setAiEvidenceAudit(audit.result);
       setStage("ai");
     }
@@ -291,6 +319,7 @@ export function useWorkflowController() {
       )
     );
     if (result) {
+      await rememberTask(result.task_id);
       setRepairRerun(result.result);
       setGenerated(result.result);
       await loadPreview();
@@ -306,8 +335,12 @@ export function useWorkflowController() {
       })
     );
     if (result) {
+      await rememberTask(result.task_id);
       setGenerated(result.result);
-      await run(() => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`));
+      const validation = await run(() =>
+        apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`)
+      );
+      await rememberTask(validation?.task_id);
       await loadPreview();
       setStage("generate");
     }
@@ -330,6 +363,7 @@ export function useWorkflowController() {
       )
     );
     if (created) {
+      await rememberTask(created.task_id);
       await loadUserMarks();
       setStage("marks");
     }
@@ -351,7 +385,10 @@ export function useWorkflowController() {
         { review_status: reviewStatus, notes: "reviewed in web workspace" }
       )
     );
-    if (reviewed) await loadUserMarks();
+    if (reviewed) {
+      await rememberTask(reviewed.task_id);
+      await loadUserMarks();
+    }
   }
 
   async function exportUserMarkDrafts() {
@@ -362,7 +399,10 @@ export function useWorkflowController() {
         { include_statuses: ["accepted"] }
       )
     );
-    if (exported?.result.summary) setCandidateDraftExport(exported.result.summary);
+    if (exported) {
+      await rememberTask(exported.task_id);
+      if (exported.result.summary) setCandidateDraftExport(exported.result.summary);
+    }
   }
 
   async function replayUserMarkDrafts() {
@@ -373,7 +413,10 @@ export function useWorkflowController() {
         {}
       )
     );
-    if (replayed?.result.summary) setCandidateDraftReplay(replayed.result.summary);
+    if (replayed) {
+      await rememberTask(replayed.task_id);
+      if (replayed.result.summary) setCandidateDraftReplay(replayed.result.summary);
+    }
   }
 
   async function previewUserMarkPatches() {
@@ -384,7 +427,10 @@ export function useWorkflowController() {
         {}
       )
     );
-    if (preview?.result.summary) setCandidatePatchPreview(preview.result.summary);
+    if (preview) {
+      await rememberTask(preview.task_id);
+      if (preview.result.summary) setCandidatePatchPreview(preview.result.summary);
+    }
   }
 
   async function exportUserMarkReviewPackage() {
@@ -395,7 +441,10 @@ export function useWorkflowController() {
         {}
       )
     );
-    if (exported?.result.summary) setCandidateReviewPackage(exported.result.summary);
+    if (exported) {
+      await rememberTask(exported.task_id);
+      if (exported.result.summary) setCandidateReviewPackage(exported.result.summary);
+    }
   }
 
   async function planUserMarkPromotion() {
@@ -406,7 +455,10 @@ export function useWorkflowController() {
         {}
       )
     );
-    if (planned?.result.summary) setCandidatePromotionPlan(planned.result.summary);
+    if (planned) {
+      await rememberTask(planned.task_id);
+      if (planned.result.summary) setCandidatePromotionPlan(planned.result.summary);
+    }
   }
 
   async function buildUserMarkMergePackage() {
@@ -417,7 +469,10 @@ export function useWorkflowController() {
         {}
       )
     );
-    if (built?.result.summary) setCandidateMergePackage(built.result.summary);
+    if (built) {
+      await rememberTask(built.task_id);
+      if (built.result.summary) setCandidateMergePackage(built.result.summary);
+    }
   }
 
   async function gateUserMarkMergeAcceptance() {
@@ -428,7 +483,10 @@ export function useWorkflowController() {
         {}
       )
     );
-    if (gated?.result.summary) setCandidateMergeAcceptance(gated.result.summary);
+    if (gated) {
+      await rememberTask(gated.task_id);
+      if (gated.result.summary) setCandidateMergeAcceptance(gated.result.summary);
+    }
   }
 
   function draftRuleUserMark(draft: UserMarkDraft) {
@@ -475,7 +533,10 @@ export function useWorkflowController() {
     gateUserMarkMergeAcceptance,
     generate,
     generated,
+    lastTask,
+    lastTaskId,
     loadStructure,
+    loadTask,
     loadUserMarks,
     planUserMarkPromotion,
     preview,

@@ -94,6 +94,82 @@ button:disabled,
   font-size: 13px;
 }
 
+.taskStatus {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 28px;
+  background: #f5f8fb;
+  border-bottom: 1px solid #d8e0e8;
+}
+
+.taskStatusMain {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.taskStatusMain div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.taskStatusMain strong {
+  color: #172b3d;
+  font-size: 14px;
+}
+
+.taskStatusMain span,
+.taskStatusMeta span {
+  color: #607286;
+  font-size: 13px;
+}
+
+.taskBadge {
+  min-width: 82px;
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  padding: 4px 9px;
+  text-align: center;
+  background: #ffffff;
+  color: #314a63;
+  font-size: 13px;
+}
+
+.taskBadge.completed {
+  border-color: #6aa77b;
+  color: #21643a;
+}
+
+.taskBadge.failed {
+  border-color: #c96f6f;
+  color: #9b2c2c;
+}
+
+.taskBadge.running {
+  border-color: #6690bd;
+  color: #1d4f7a;
+}
+
+.taskStatusMeta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.taskError {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #9b2c2c !important;
+}
+
 .tabs {
   display: flex;
   gap: 6px;

@@ -1,4 +1,5 @@
 import { AiAuditPage } from "../pages/AiAuditPage";
+import { TaskStatusPanel } from "../components/tasks/TaskStatusPanel";
 import { FixesPage } from "../pages/FixesPage";
 import { GeneratePage } from "../pages/GeneratePage";
 import { MarksPage } from "../pages/MarksPage";
@@ -22,6 +23,13 @@ export default function App() {
           {workflow.busy && <span>处理中</span>}
         </div>
       </header>
+
+      <TaskStatusPanel
+        task={workflow.lastTask}
+        taskId={workflow.lastTaskId}
+        busy={workflow.busy}
+        onRefresh={() => workflow.loadTask()}
+      />
 
       <nav className="tabs" aria-label="工作流阶段">
         {stages.map((item) => (
