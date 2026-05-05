@@ -1,19 +1,86 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
-from app.storage.filesystem import now_iso, task_record_path, write_json
+from app.storage.filesystem import now_iso, read_json, task_record_path, write_json
 
 
-def save_task(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+def create_task(
+    kind: str,
+    *,
+    context: dict[str, Any] | None = None,
+    phase: str | None = None,
+) -> dict[str, Any]:
+    now = now_iso()
     task = {
         "task_id": str(uuid4()),
         "kind": kind,
-        "status": "completed",
-        "created_at": now_iso(),
-        "completed_at": now_iso(),
-        "result": payload,
+        "status": "running",
+        "created_at": now,
+        "updated_at": now,
+        "completed_at": None,
+        "context": context or {},
+        "progress": {"phase": phase or kind},
+        "result": None,
+        "error": None,
     }
     write_json(task_record_path(task["task_id"]), task)
     return task
+
+
+def complete_task(task_id: str, result: dict[str, Any]) -> dict[str, Any]:
+    task = read_json(task_record_path(task_id))
+    now = now_iso()
+    task.update(
+        {
+            "status": "completed",
+            "updated_at": now,
+            "completed_at": now,
+            "result": result,
+            "error": None,
+        }
+    )
+    write_json(task_record_path(task_id), task)
+    return task
+
+
+def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
+    task = read_json(task_record_path(task_id))
+    now = now_iso()
+    task.update(
+        {
+            "status": "failed",
+            "updated_at": now,
+            "completed_at": now,
+            "error": {
+                "type": error.__class__.__name__,
+                "message": str(getattr(error, "detail", error)),
+                "status_code": getattr(error, "status_code", None),
+            },
+        }
+    )
+    write_json(task_record_path(task_id), task)
+    return task
+
+
+def save_task(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+    task = create_task(kind, phase=kind)
+    return complete_task(task["task_id"], payload)
+
+
+def run_tracked_task(
+    kind: str,
+    action: Callable[[], dict[str, Any]],
+    *,
+    context: dict[str, Any] | None = None,
+    phase: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    task = create_task(kind, context=context, phase=phase)
+    try:
+        result = action()
+    except Exception as error:
+        fail_task(task["task_id"], error)
+        raise
+    return complete_task(task["task_id"], result), result
