@@ -61,8 +61,8 @@ export function FixesPage({
     <div className="panel">
       <div className="panelHeader">
         <div>
-          <h2>修复审批</h2>
-          <p className="panelLead">对定位到的违规问题逐项预览修复，用户确认采用后再应用并复跑。</p>
+          <h2>修复处理</h2>
+          <p className="panelLead">这是独立的主流程步骤：对定位到的违规问题逐项预览修复，用户确认采用后再应用并复跑。</p>
         </div>
         <div className="actions">
           <button type="button" onClick={onPreview} disabled={!queue}>生成一键修复预览</button>

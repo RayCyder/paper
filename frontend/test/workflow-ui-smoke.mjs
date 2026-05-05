@@ -6,6 +6,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const files = {
   app: read("src/app/App.tsx"),
+  controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
@@ -18,13 +19,15 @@ const files = {
 
 const checks = [
   {
-    name: "main workflow excludes standalone fixes step",
+    name: "main workflow keeps repair as standalone step",
     run: () => {
       const fixesStage = stageBlock("fixes");
-      assertIncludes(fixesStage, 'group: "support"');
+      assertIncludes(fixesStage, 'group: "main"');
+      assertIncludes(fixesStage, 'label: "修复处理"');
+      assertIncludes(fixesStage, 'order: 4');
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.workflow, 'label: "生成下载"');
-      assertIncludes(files.workflow, 'order: 4');
+      assertIncludes(files.workflow, 'order: 5');
     }
   },
   {
@@ -63,37 +66,34 @@ const checks = [
     }
   },
   {
-    name: "rules page owns repair preview and adoption flow",
+    name: "rules page stays focused on report and handoff",
     run: () => {
       assertIncludes(files.rulesPage, "fixQueue");
-      assertIncludes(files.rulesPage, "fixPreview");
-      assertIncludes(files.rulesPage, "selectedPreviewIds");
-      assertIncludes(files.rulesPage, "onPreviewFixes");
-      assertIncludes(files.rulesPage, "onApplyPreviewFixes");
+      assertIncludes(files.rulesPage, "onOpenFixes");
       assertIncludes(files.rulesPage, "onSkipFixes");
-      assertIncludes(files.rulesPage, "生成修复预览");
-      assertIncludes(files.rulesPage, "应用已确认修复并复跑");
+      assertIncludes(files.rulesPage, "生成待修复任务");
+      assertIncludes(files.rulesPage, "进入修复处理");
       assertIncludes(files.rulesPage, "进入生成");
       assertIncludes(files.rulesPage, "诊断与高级操作");
     }
   },
   {
-    name: "rule report issue cards expose per-issue repair actions",
+    name: "rule report issue cards hand off to repair page",
     run: () => {
-      assertIncludes(files.ruleDrilldown, "matchIssueRepair");
-      assertIncludes(files.ruleDrilldown, "采用此修复");
-      assertIncludes(files.ruleDrilldown, "已采用");
-      assertIncludes(files.ruleDrilldown, "生成后验证");
-      assertIncludes(files.ruleDrilldown, "模板生成预计修复");
+      assertIncludes(files.ruleDrilldown, "onOpenFixes");
+      assertIncludes(files.ruleDrilldown, "进入修复处理页预览并确认");
+      assertIncludes(files.ruleDrilldown, "生成待修复任务");
+      assertIncludes(files.ruleDrilldown, "进入修复处理");
     }
   },
   {
-    name: "workflow controller returns to rules after repair queue and apply",
+    name: "workflow controller routes repair work to repair step",
     run: () => {
       assertIncludes(files.app, "onSkipFixes");
       assertIncludes(files.app, "onGenerate={workflow.generate}");
       assertIncludes(files.app, "generated={workflow.generated}");
       assertIncludes(files.app, "preview={workflow.preview}");
+      assertIncludes(files.controller, 'setStage("fixes")');
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.taskStatusPanel, "复核生成稿");
     }
@@ -123,7 +123,8 @@ const checks = [
       assertIncludes(files.readme, "辅助入口折叠");
       assertIncludes(files.readme, "辅助工作区改为折叠入口");
       assertIncludes(files.readme, "普通生成后验证契约");
-      assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成修复预览");
+      assertIncludes(files.readme, "规则与修复主流程拆页计划");
+      assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成待修复任务 -> 修复处理");
       assertIncludes(files.readme, "逐项采用修复");
       assertIncludes(files.readme, "生成后问题验证");
     }

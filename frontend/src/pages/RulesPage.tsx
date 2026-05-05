@@ -13,10 +13,8 @@ import { buildPaperStructureTree } from "../lib/structure";
 import type {
   AiEvidenceAuditPayload,
   AiRuleReadinessPayload,
-  FixPreviewPayload,
   FixQueuePayload,
   FormatRuleCatalogPayload,
-  RepairRerunPayload,
   RuleReportPayload,
   StructurePayload,
   UserMarkDraft
@@ -29,17 +27,11 @@ export function RulesPage({
   aiRuleReadiness,
   aiEvidenceAudit,
   fixQueue,
-  fixPreview,
-  selectedPreviewIds,
-  repairRerun,
   onRun,
   onAuditAiRuleReadiness,
   onOpenCatalog,
   onFixes,
-  onPreviewFixes,
-  onAiPreviewFixes,
-  onApplyPreviewFixes,
-  onTogglePreview,
+  onOpenFixes,
   onSkipFixes,
   onDraftMark,
   canRun,
@@ -54,17 +46,11 @@ export function RulesPage({
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
   fixQueue: FixQueuePayload | null;
-  fixPreview: FixPreviewPayload | null;
-  selectedPreviewIds: string[];
-  repairRerun: RepairRerunPayload | null;
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
   onFixes: () => void;
-  onPreviewFixes: () => void;
-  onAiPreviewFixes: () => void;
-  onApplyPreviewFixes: () => void;
-  onTogglePreview: (previewId: string) => void;
+  onOpenFixes: () => void;
   onSkipFixes: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
@@ -89,10 +75,7 @@ export function RulesPage({
   const selectedRule = selectedRuleId ? readinessByRuleId.get(selectedRuleId) ?? null : null;
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
-  const fixPreviews = fixPreview?.result?.previews ?? [];
-  const repairableCount = fixPreviews.filter((item) => item.status === "preview_ready").length;
-  const selectedFixCount = selectedPreviewIds.length;
-  const canPreviewFixes = Boolean(fixQueue);
+  const queuedFixCount = fixQueue?.queue.queue_count ?? fixQueue?.queue.items?.length ?? 0;
 
   return (
     <div className="panel">
@@ -105,8 +88,11 @@ export function RulesPage({
           <button type="button" onClick={onRun} disabled={!canRun || busy || rulesRunning}>
             {rulesRunning ? "规则检查中" : "运行规则"}
           </button>
-          <button type="button" onClick={canPreviewFixes ? onPreviewFixes : onFixes} disabled={!report}>
-            {canPreviewFixes ? "生成修复预览" : "生成待修复任务"}
+          <button type="button" onClick={onFixes} disabled={!report}>
+            生成待修复任务
+          </button>
+          <button type="button" onClick={onOpenFixes} disabled={!fixQueue}>
+            进入修复处理
           </button>
           <button type="button" onClick={onSkipFixes} disabled={!canUseSession}>进入生成</button>
         </div>
@@ -121,16 +107,8 @@ export function RulesPage({
         <Metric label="失败" value={counts.failed} />
         <Metric label="阻断" value={blockedCount(counts)} />
         <Metric label="不适用" value={counts.not_applicable_no_target} />
-        <Metric label="可修复" value={repairableCount || "-"} />
-        <Metric label="已采用修复" value={selectedFixCount || "-"} />
-      </div>
-      <div className="actions ruleRepairActions">
-        <button type="button" onClick={onApplyPreviewFixes} disabled={selectedFixCount === 0}>
-          应用已确认修复并复跑
-        </button>
-        {Boolean(repairRerun?.comparison?.status) && (
-          <span className="actionHint">复跑：{String(repairRerun?.comparison?.status)}</span>
-        )}
+        <Metric label="待修复任务" value={queuedFixCount || "-"} />
+        <Metric label="处理入口" value={fixQueue ? "已生成" : "未生成"} />
       </div>
       <details className="rawStructure">
         <summary>诊断与高级操作</summary>
@@ -139,7 +117,6 @@ export function RulesPage({
           <button type="button" onClick={onAuditAiRuleReadiness} disabled={busy || aiRuleReadinessRunning}>
             {aiRuleReadinessRunning ? "AI 配置检查中" : "检查 AI 规则配置"}
           </button>
-          <button type="button" onClick={onAiPreviewFixes} disabled={!fixQueue}>预览 AI 建议</button>
         </div>
       </details>
       {aiRuntimeWarning && (
@@ -160,10 +137,8 @@ export function RulesPage({
           highlightedBlocks={highlightedBlocks}
           onSelectIssue={(issue: RuleIssue) => setSelectedIssueId(issue.issue_id)}
           onFixes={onFixes}
-          fixPreviews={fixPreviews}
-          selectedPreviewIds={selectedPreviewIds}
-          onPreviewFixes={onPreviewFixes}
-          onTogglePreview={onTogglePreview}
+          onOpenFixes={onOpenFixes}
+          hasFixQueue={Boolean(fixQueue)}
           onDraftMark={onDraftMark}
           reportReady={Boolean(report)}
         />

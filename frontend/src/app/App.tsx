@@ -134,17 +134,11 @@ export default function App() {
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             fixQueue={workflow.fixQueue}
-            fixPreview={workflow.fixPreview}
-            selectedPreviewIds={workflow.selectedPreviewIds}
-            repairRerun={workflow.repairRerun}
             onRun={workflow.runRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onFixes={workflow.proposeFixes}
-            onPreviewFixes={workflow.previewFixes}
-            onAiPreviewFixes={workflow.previewAiFixes}
-            onApplyPreviewFixes={workflow.applyPreviewFixes}
-            onTogglePreview={workflow.togglePreview}
+            onOpenFixes={() => workflow.setStage("fixes")}
             onSkipFixes={() => workflow.setStage("generate")}
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}

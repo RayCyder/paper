@@ -37,22 +37,22 @@ export const stages: Array<StageDefinition> = [
     order: 3,
     description: "聚焦当前论文的问题报告和处理路径。",
     goal: "区分格式不合格、结构阻断、AI 配置问题和人工处理项。",
-    nextAction: "根据报告生成待修复任务，或把未覆盖问题提交为候选。"
+    nextAction: "根据报告生成待修复任务，再进入修复处理。"
   },
   {
     id: "fixes",
-    label: "修复审批",
-    group: "support",
-    order: 3,
-    description: "保留为修复诊断入口，主修复流程已并入规则检查。",
-    goal: "排查修复 preview、AI 证据和执行车道，不作为主流程步骤。",
-    nextAction: "普通修复确认回到规则检查页完成。"
+    label: "修复处理",
+    group: "main",
+    order: 4,
+    description: "预览规则或 AI 修复建议，逐项确认后应用并复跑。",
+    goal: "让修改决策从规则检查报告中分离出来，避免检查和修复互相干扰。",
+    nextAction: "生成修复预览，确认采用项后应用并复跑。"
   },
   {
     id: "generate",
     label: "生成下载",
     group: "main",
-    order: 4,
+    order: 5,
     description: "查看生成稿、验收摘要、在线预览和下载入口。",
     goal: "确认生成稿可下载，并结合复跑结果判断是否可交付。",
     nextAction: "刷新预览，确认无阻断后下载。"
