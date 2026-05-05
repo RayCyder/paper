@@ -354,6 +354,29 @@ git diff --check
 
 结果：前端 TypeScript/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器逐项修复和跳过修复 smoke。
 
+### 2026-05-09 前端工作流 Smoke 计划
+
+当前最大剩余风险是规则页内逐项修复、跳过修复进入生成、生成页预览下载这几条新流程缺少自动验证。项目目前没有 Playwright、Vitest、Testing Library 或 jsdom，且不应为这一步新增依赖；因此先补一个无依赖的 Node smoke，对关键源码和 README 文案做流程契约检查，作为真实浏览器 smoke 前的最低保护。
+
+执行计划：
+
+1. 新增 `frontend/test/workflow-ui-smoke.mjs`，只读取源码和 README，不访问后端、不启动浏览器。
+2. 检查主流程导航不再把 `fixes` 作为 main stage，且 `fixes` 保留为 support diagnostics。
+3. 检查规则页已接入修复队列、preview、逐项采用、应用复跑和跳过修复入口。
+4. 检查规则问题列表组件包含“采用此修复”“不可自动修复”“生成修复预览”等关键交互文案。
+5. 检查生成页包含“生成论文”“下载 DOCX”“未修复或不可修复问题”和临时预览说明。
+6. 在 `package.json` 增加 `smoke:workflow` 脚本，并在 README 记录运行方式。
+
+验证计划：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
 ### 1. 建立业务主流程视图
 
 现状：顶部 tab 同时放了主流程和支撑流程，用户容易把“AI 审计”“标记”误认为必须步骤。
