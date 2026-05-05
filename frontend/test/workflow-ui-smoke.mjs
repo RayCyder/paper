@@ -9,6 +9,7 @@ const files = {
   controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
+  uploadPage: read("src/pages/UploadPage.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
   structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
@@ -25,6 +26,22 @@ const files = {
 };
 
 const checks = [
+  {
+    name: "upload page explains document and parse handoff",
+    run: () => {
+      assertIncludes(files.uploadPage, "上传解析处理台");
+      assertIncludes(files.uploadPage, "buildUploadWorkflowSteps");
+      assertIncludes(files.uploadPage, "论文记录");
+      assertIncludes(files.uploadPage, "解析流程");
+      assertIncludes(files.uploadPage, "结构交接");
+      assertIncludes(files.uploadPage, "等待上传论文");
+      assertIncludes(files.uploadPage, "需要选择历史流程");
+      assertIncludes(files.uploadPage, "尚未发起解析");
+      assertIncludes(files.uploadPage, "可交接结构解析");
+      assertIncludes(files.uploadPage, "先建立论文记录，再选择历史解析流程或发起新的解析任务");
+      assertIncludes(files.readme, "上传页解析入口处理台");
+    }
+  },
   {
     name: "main workflow keeps repair as standalone step",
     run: () => {

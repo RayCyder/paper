@@ -919,13 +919,15 @@ button:disabled,
   max-width: 560px;
 }
 
-.ruleWorkflowConsole {
+.ruleWorkflowConsole,
+.uploadWorkflowConsole {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
-.ruleWorkflowStep {
+.ruleWorkflowStep,
+.uploadWorkflowStep {
   min-width: 0;
   display: grid;
   gap: 6px;
@@ -936,27 +938,32 @@ button:disabled,
   padding: 12px;
 }
 
-.ruleWorkflowStep.ready {
+.ruleWorkflowStep.ready,
+.uploadWorkflowStep.ready {
   border-color: #b8d8c5;
   background: #f5fbf6;
 }
 
-.ruleWorkflowStep.waiting {
+.ruleWorkflowStep.waiting,
+.uploadWorkflowStep.waiting {
   border-color: #c5d5ea;
   background: #f3f7fc;
 }
 
-.ruleWorkflowStep.attention {
+.ruleWorkflowStep.attention,
+.uploadWorkflowStep.attention {
   border-color: #ead4af;
   background: #fff9ed;
 }
 
-.ruleWorkflowStep span {
+.ruleWorkflowStep span,
+.uploadWorkflowStep span {
   color: #607286;
   font-size: 12px;
 }
 
-.ruleWorkflowStep strong {
+.ruleWorkflowStep strong,
+.uploadWorkflowStep strong {
   color: #172b3d;
   font-size: 15px;
   line-height: 1.35;
@@ -964,7 +971,9 @@ button:disabled,
 }
 
 .ruleWorkflowStep p,
-.ruleWorkflowStep em {
+.ruleWorkflowStep em,
+.uploadWorkflowStep p,
+.uploadWorkflowStep em {
   margin: 0;
   color: #42576b;
   font-size: 13px;
@@ -972,7 +981,8 @@ button:disabled,
   line-height: 1.45;
 }
 
-.ruleWorkflowStep em {
+.ruleWorkflowStep em,
+.uploadWorkflowStep em {
   color: #18324a;
   font-weight: 700;
 }
@@ -2423,6 +2433,7 @@ button.selectedAction {
   .stepBoundary,
   .workflowEntryReadiness,
   .ruleWorkflowConsole,
+  .uploadWorkflowConsole,
   .repairProgress,
   .catalogBoundary,
   .catalogOverview,
