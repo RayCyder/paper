@@ -13,14 +13,13 @@
 3. Web 后端依赖通过 `pyproject.toml` 管理，当前直接依赖 `fastapi`、`python-multipart` 和 `uvicorn[standard]`。
 4. 论文格式化引擎通过 sibling 仓库 `../../paper-formater` 的 editable install 或源码路径复用，不复制引擎代码。
 5. 运行时数据只写入 `backend/.data/`，该目录已在 `web/.gitignore` 中忽略。
-6. 本地虚拟环境建议使用 `backend/.venv/`，该目录也已忽略。
+6. 本地 Python 环境采用 conda 的 `base` 环境，不再为后端单独创建 `backend/.venv/`。
 
 推荐本地初始化：
 
 ```bash
+conda activate base
 cd web/backend
-python3 -m venv .venv
-. .venv/bin/activate
 python3 -m pip install -e .
 cd ../../paper-formater
 python3 -m pip install -e . --no-build-isolation --no-use-pep517
@@ -29,8 +28,8 @@ python3 -m pip install -e . --no-build-isolation --no-use-pep517
 启动开发服务：
 
 ```bash
+conda activate base
 cd web/backend
-. .venv/bin/activate
 python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -67,7 +66,6 @@ backend/
 backend/
   README.md
   pyproject.toml
-  .venv/                 # 本地虚拟环境，禁止提交
   .data/                 # 本地运行产物，禁止提交
   app/
     __init__.py
@@ -258,6 +256,7 @@ POST /api/sessions/{session_id}/ai/evidence-audit
 当前受限环境未安装 FastAPI 依赖，语法验证使用 AST parse；安装依赖后可启动：
 
 ```bash
+conda activate base
 cd web/backend
 python3 -m pip install -e .
 python3 -m uvicorn app.main:app --reload

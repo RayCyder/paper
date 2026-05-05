@@ -83,14 +83,17 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 ## 本地开发顺序
 
+Python 后端统一使用 conda `base` 环境。
+
 1. 安装引擎：
 
    ```bash
+   conda activate base
    cd ../paper-formater
    python3 -m pip install -e . --no-build-isolation --no-use-pep517
    ```
 
-2. 启动后端：见 `backend/README.md`。
+2. 安装并启动后端：见 `backend/README.md`。
 3. 启动前端：见 `frontend/README.md`。
 
 ## 修复方案 DSL 审批应用
