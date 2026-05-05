@@ -177,6 +177,20 @@ frontend/
 14. `src/pages/AiAuditPage.tsx` 承载 AI 规则判定 readiness、AI evidence packet、目标定位和应用车道摘要。
 15. 本轮拆分后 `src/app/App.tsx` 为 `137` 行；后续重点是把 controller 内部 action 继续按结构、规则、修复、标记和生成拆组。
 
+AI 审计恢复：
+
+1. `src/types/workflow.ts` 定义 `AiAuditRestorePayload`，对应后端 `GET /api/sessions/{session_id}/ai-audits`。
+2. `src/app/useWorkflowController.ts` 在缓存会话恢复时调用 `loadAiAudits()`。
+3. 恢复结果只写回 `aiEvidenceAudit` 和 `aiLaneAudit` 本地展示状态，不触发新的 AI 审计任务。
+4. AI 规则 readiness 仍通过全局 `/api/rules/ai-readiness` 审计动作生成，session 恢复入口只处理会话级 evidence/lane 审计 artifact。
+
+验证使用：
+
+```bash
+npm run build
+rg "ai-audits|loadAiAudits|AiAuditRestorePayload" src -n
+```
+
 格式规则库展示：
 
 1. `src/app/useWorkflowController.ts` 启动时加载 `/api/rules/catalog`，并向规则页提供 `formatRuleCatalog`。

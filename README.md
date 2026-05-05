@@ -59,6 +59,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 19. 修复审批页已拆入 `frontend/src/pages/FixesPage.tsx`，App shell 继续只保留修复相关 API action、选择状态和生成复跑编排。
 20. 修复方案执行能力审计已接入，Web 可展示每条正式修复方案对应的确定性执行器、AI 建议队列、人工/资产阻断或不可执行状态。
 21. 规则页内部展示已拆入 `frontend/src/components/rules/`，规则库摘要、AI readiness 摘要和规则报告 drilldown 只消费 props，不调用 API 或解释规则定义。
+22. 会话级 AI 审计恢复接口已落地，刷新页面后可从 session artifact 恢复 AI evidence audit 与 AI lane audit。
 
 尚未落地：
 
@@ -68,6 +69,41 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+
+## 2026-05-05 AI 审计恢复结果
+
+已完成：
+
+1. 后端新增 `GET /api/sessions/{session_id}/ai-audits`，只读恢复会话中已落盘的 AI evidence audit 与 AI lane audit。
+2. 恢复接口读取 session 记录的 artifact JSON，不重新运行 AI provider、不解析格式规则、不执行修复 DSL。
+3. 前端新增 `AiAuditRestorePayload`，缓存会话恢复时调用 `loadAiAudits()`。
+4. AI 审计页刷新后可继续展示 evidence summary、lane summary 和 lane 列表。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-audit-restore-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+conda run -n base python -c "... get_session_ai_audits smoke ..."
+cd ../frontend
+npm run build
+rg "ai-audits|loadAiAudits|AiAuditRestorePayload" src -n
+```
+
+结果：后端编译和 AST 解析通过；函数级 smoke 能从临时 session 读回 AI evidence 与 `rule_judgement` lane；前端生产构建通过。未运行真实浏览器刷新 smoke。
+
+二次分析：
+
+1. Web 边界保持不变：FastAPI/React 只恢复引擎产物，不重判规则。
+2. AI 能力链路更完整：规则 readiness、证据质量和分层车道不再只依赖浏览器内存。
+3. 下一步可补浏览器 smoke，覆盖上传、运行 AI 审计、刷新页面、恢复 AI 审计页。
 
 ## 2026-05-05 规则报告组件化结果
 

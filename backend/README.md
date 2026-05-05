@@ -196,6 +196,7 @@ GET  /api/sessions/{session_id}/structure
 POST /api/sessions/{session_id}/structure-confirmations
 POST /api/sessions/{session_id}/rules/run
 GET  /api/sessions/{session_id}/rule-report
+GET  /api/sessions/{session_id}/ai-audits
 POST /api/sessions/{session_id}/fixes/propose
 GET  /api/sessions/{session_id}/fixes
 POST /api/sessions/{session_id}/ai/evidence-audit
@@ -257,6 +258,22 @@ PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_upload_rule
 ## 修复执行能力审计
 
 `GET /api/fix-definition/execution-audit` 返回 `paper-formater` 对正式修复 DSL 的只读执行能力审计。该接口用于展示每条修复方案是否进入确定性 preview 执行器、AI 建议队列、人工/资产阻断或不可执行状态。
+
+## AI 审计恢复
+
+`GET /api/sessions/{session_id}/ai-audits` 返回当前会话已经生成的 AI 审计结果：
+
+1. `ai_evidence_audit`：读取 session 中 `ai_evidence_audit.audit_path` 指向的 JSON。
+2. `ai_lane_audit`：读取 session 中 `ai_lane_audit.audit_path` 指向的 JSON，并返回 `lanes` 供前端恢复分层表格。
+
+接口边界：
+
+1. 只读恢复，不创建 task。
+2. 不调用 AI provider。
+3. 不解析格式规则、不执行修复 DSL、不修改 session artifact。
+4. 若会话尚未运行对应审计，字段返回 `null`。
+
+2026-05-05 验证：后端 `py_compile` 与 AST 解析通过；conda `base` 下函数级 smoke 写入临时 session 与审计 JSON 后，`get_session_ai_audits()` 能读回 evidence summary 和 `rule_judgement` lane，并清理临时 `.data`。
 
 边界：
 
