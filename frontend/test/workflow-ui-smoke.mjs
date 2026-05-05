@@ -48,6 +48,15 @@ const checks = [
       assertIncludes(files.app, "主流程交接");
       assertIncludes(files.app, "上一步");
       assertIncludes(files.app, "下一步");
+      assertIncludes(files.app, "buildHandoffReadiness");
+      assertIncludes(files.app, "交接条件");
+      assertIncludes(files.app, "需要运行规则");
+      assertIncludes(files.app, "可进入修复处理");
+      assertIncludes(files.app, "可下载 DOCX");
+      assertIncludes(files.app, "handoffReadiness");
+      assertIncludes(files.app, 'tone: "ready"');
+      assertIncludes(files.app, 'tone: "waiting"');
+      assertIncludes(files.app, 'tone: "attention"');
     }
   },
   {

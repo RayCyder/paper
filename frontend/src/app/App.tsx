@@ -16,10 +16,19 @@ import { stages, useWorkflowController } from "./useWorkflowController";
 const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
 const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
 
+type WorkflowController = ReturnType<typeof useWorkflowController>;
+
+type HandoffReadiness = {
+  tone: "waiting" | "ready" | "attention";
+  label: string;
+  detail: string;
+};
+
 export default function App() {
   const workflow = useWorkflowController();
   const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
   const [supportOpen, setSupportOpen] = useState(currentStage.group === "support");
+  const handoffReadiness = buildHandoffReadiness(workflow, currentStage);
 
   useEffect(() => {
     if (currentStage.group === "support") {
@@ -275,6 +284,7 @@ export default function App() {
       {currentStage.group === "main" && (
         <WorkflowHandoff
           currentStage={currentStage}
+          readiness={handoffReadiness}
           onSelectStage={workflow.setStage}
         />
       )}
@@ -284,9 +294,11 @@ export default function App() {
 
 function WorkflowHandoff({
   currentStage,
+  readiness,
   onSelectStage
 }: {
   currentStage: StageDefinition;
+  readiness: HandoffReadiness;
   onSelectStage: (stage: Stage) => void;
 }) {
   const currentIndex = mainStages.findIndex((item) => item.id === currentStage.id);
@@ -311,6 +323,11 @@ function WorkflowHandoff({
           {currentStage.order}. {currentStage.label}
         </strong>
         <p>{currentStage.handoff}</p>
+        <div className={`handoffReadiness ${readiness.tone}`}>
+          <span>交接条件</span>
+          <strong>{readiness.label}</strong>
+          <p>{readiness.detail}</p>
+        </div>
       </div>
       <div className="handoffSlot">
         <span>下一步</span>
@@ -324,4 +341,172 @@ function WorkflowHandoff({
       </div>
     </nav>
   );
+}
+
+function buildHandoffReadiness(workflow: WorkflowController, currentStage: StageDefinition): HandoffReadiness {
+  switch (currentStage.id) {
+    case "upload":
+      if (hasActiveTaskKind(workflow, "parse_document")) {
+        return {
+          tone: "waiting",
+          label: "等待解析完成",
+          detail: "解析任务仍在运行，完成后再进入结构解析页审阅结果。"
+        };
+      }
+      if (workflow.structure) {
+        return {
+          tone: "ready",
+          label: "可进入结构解析",
+          detail: "当前会话已有解析结果，可以继续审阅结构。"
+        };
+      }
+      if (workflow.session) {
+        return {
+          tone: "attention",
+          label: "需要等待或刷新解析",
+          detail: "当前已有解析流程，但还没有读取到结构结果。"
+        };
+      }
+      if (workflow.documentRecord) {
+        return {
+          tone: "attention",
+          label: "需要选择解析流程",
+          detail: "先选择历史解析流程，或发起新的解析任务。"
+        };
+      }
+      return {
+        tone: "attention",
+        label: "需要上传论文",
+        detail: "先上传 Word 论文或用分享链接恢复论文记录。"
+      };
+    case "structure":
+      if (!workflow.structure) {
+        return {
+          tone: "waiting",
+          label: "等待解析结果",
+          detail: "结构数据尚未加载，先等待解析任务完成或刷新解析。"
+        };
+      }
+      if (workflow.structureApplication) {
+        return {
+          tone: "ready",
+          label: "可进入规则检查",
+          detail: "结构确认结果已应用，规则检查可基于确认后的结构运行。"
+        };
+      }
+      if (workflow.structureConfirmation) {
+        return {
+          tone: "attention",
+          label: "需要应用确认结果",
+          detail: "已提交结构确认，继续应用确认结果后再运行规则。"
+        };
+      }
+      return {
+        tone: "attention",
+        label: "需要提交结构确认",
+        detail: "先处理待复核解析项并提交结构确认。"
+      };
+    case "rules":
+      if (!workflow.structureApplication) {
+        return {
+          tone: "attention",
+          label: "先完成结构确认",
+          detail: "规则检查应基于已应用的结构确认结果。"
+        };
+      }
+      if (workflow.isRulesTaskRunning) {
+        return {
+          tone: "waiting",
+          label: "规则检查中",
+          detail: "等待任务完成后再阅读报告或生成待修复任务。"
+        };
+      }
+      if (!workflow.ruleReport) {
+        return {
+          tone: "attention",
+          label: "需要运行规则",
+          detail: "先运行格式规则，生成当前论文检查报告。"
+        };
+      }
+      if (!workflow.fixQueue) {
+        return {
+          tone: "attention",
+          label: "需要生成待修复任务",
+          detail: "报告已存在，进入修复处理前先生成修复队列。"
+        };
+      }
+      return {
+        tone: "ready",
+        label: "可进入修复处理",
+        detail: "当前会话已有待修复任务，可以逐项预览和确认。"
+      };
+    case "fixes": {
+      const previewCount = workflow.fixPreview?.result?.summary?.preview_count ?? 0;
+      const selectedCount = workflow.selectedPreviewIds.length;
+      if (!workflow.fixQueue) {
+        return {
+          tone: "attention",
+          label: "先生成修复队列",
+          detail: "请回到规则检查页生成待修复任务。"
+        };
+      }
+      if (!workflow.fixPreview || previewCount === 0) {
+        return {
+          tone: "attention",
+          label: "需要生成修复预览",
+          detail: "先生成 before/after 预览，再决定采用哪些修复。"
+        };
+      }
+      if (selectedCount > 0 && !workflow.repairRerun) {
+        return {
+          tone: "attention",
+          label: "需要应用并复跑",
+          detail: `已有 ${selectedCount} 项确认采用，继续应用修复并复跑规则。`
+        };
+      }
+      if (workflow.repairRerun) {
+        return {
+          tone: "ready",
+          label: "可进入生成下载",
+          detail: "修复复跑结果已返回，可以生成论文并查看下载前风险。"
+        };
+      }
+      return {
+        tone: "attention",
+        label: "需要确认采用项",
+        detail: "先逐项勾选要采用的修复，或确认无需修复后进入生成。"
+      };
+    }
+    case "generate":
+      if (workflow.preview?.summary?.download_ready) {
+        return {
+          tone: "ready",
+          label: "可下载 DOCX",
+          detail: "下载前仍应查看未解决与新增问题。"
+        };
+      }
+      if (workflow.generated) {
+        return {
+          tone: "attention",
+          label: "查看生成后验证",
+          detail: "生成结果已返回，先阅读验证摘要和问题表格再下载。"
+        };
+      }
+      return {
+        tone: "attention",
+        label: "需要生成论文",
+        detail: "先触发生成任务，等待生成后验证和预览结果。"
+      };
+    default:
+      return {
+        tone: "attention",
+        label: "返回主流程",
+        detail: "辅助工作区不参与主流程交接条件。"
+      };
+  }
+}
+
+function hasActiveTaskKind(workflow: WorkflowController, kind: string): boolean {
+  const tasks = [workflow.lastTask, ...workflow.taskHistory];
+  return tasks.some((task) => task?.kind === kind && (task.status === "queued" || task.status === "running"));
 }

@@ -634,6 +634,35 @@ button:disabled,
   line-height: 1.45;
 }
 
+.handoffReadiness {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.handoffReadiness.ready {
+  border-color: #b8d8c5;
+  background: #f3faf5;
+}
+
+.handoffReadiness.waiting {
+  border-color: #c5d5ea;
+  background: #f3f7fc;
+}
+
+.handoffReadiness.attention {
+  border-color: #ead4af;
+  background: #fff9ed;
+}
+
+.handoffReadiness p {
+  color: #42576b;
+}
+
 .panel {
   max-width: 1180px;
   display: grid;
