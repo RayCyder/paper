@@ -998,6 +998,25 @@ rg "论文渲染|catalog\\.items|ruleButton|rulePaperView|flattenStructureBlocks
 
 结果：React/Vite 生产构建通过；静态检查确认旧规则页论文渲染和格式规则库列表入口已移除。
 
+## 规则检查异步联动
+
+规则检查接口现在会立即返回后台任务，前端不再假定规则报告在同一个请求内可读：
+
+1. `runRules()` 提交 `POST /api/sessions/{session_id}/rules/run` 后只记录 `task_id`。
+2. 任务面板继续通过 `/api/tasks/{task_id}` 轮询 `queued/running/completed/failed`。
+3. 当最近任务 `kind=run_rules` 且 `status=completed` 时，controller 自动读取 `/api/sessions/{session_id}/rule-report`。
+4. 任务面板对 `queued/running` 的规则检查显示“正在检查格式”，避免把排队任务误报为“规则检查完成”。
+5. 页面请求契约不变；后端后续从线程切到 RabbitMQ 时，前端仍只依赖 `task_id` 和任务状态。
+
+验证：
+
+```bash
+npm run build
+rg "run_rules|queued|loadRuleReport|正在检查格式" src -n
+```
+
+结果：React/Vite 生产构建通过；静态检查确认规则任务完成后再加载报告。
+
 ## AI 分层审计视图
 
 AI 审计页新增会话级“审计 AI 分层”能力：

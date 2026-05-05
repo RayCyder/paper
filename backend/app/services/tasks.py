@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from app.core.config import TASKS_DIR
+from app.core.config import TASK_BACKEND, TASK_THREAD_WORKERS, TASKS_DIR
 from app.storage.filesystem import now_iso, read_json, task_record_path, write_json
 
 
@@ -14,12 +16,13 @@ def create_task(
     context: dict[str, Any] | None = None,
     phase: str | None = None,
     execution_mode: str = "inline",
+    status: str = "running",
 ) -> dict[str, Any]:
     now = now_iso()
     task = {
         "task_id": str(uuid4()),
         "kind": kind,
-        "status": "running",
+        "status": status,
         "created_at": now,
         "updated_at": now,
         "completed_at": None,
@@ -30,6 +33,20 @@ def create_task(
         "error": None,
     }
     write_json(task_record_path(task["task_id"]), task)
+    return task
+
+
+def start_task(task_id: str) -> dict[str, Any]:
+    task = read_json(task_record_path(task_id))
+    now = now_iso()
+    task.update(
+        {
+            "status": "running",
+            "updated_at": now,
+            "error": None,
+        }
+    )
+    write_json(task_record_path(task_id), task)
     return task
 
 
@@ -123,3 +140,92 @@ def run_tracked_task(
         fail_task(task["task_id"], error)
         raise
     return complete_task(task["task_id"], result), result
+
+
+@dataclass(frozen=True)
+class SubmittedTask:
+    task: dict[str, Any]
+    accepted: dict[str, Any]
+
+
+class TaskExecutionBackend:
+    """Execution boundary that can be replaced by a broker-backed implementation."""
+
+    name = "inline"
+
+    def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
+        start_task(task_id)
+        try:
+            complete_task(task_id, action())
+        except Exception as error:
+            fail_task(task_id, error)
+
+
+class ThreadTaskExecutionBackend(TaskExecutionBackend):
+    name = "thread"
+
+    def __init__(self, *, max_workers: int) -> None:
+        self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="paper-web-task")
+
+    def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
+        self._executor.submit(self._run, task_id, action)
+
+    @staticmethod
+    def _run(task_id: str, action: Callable[[], dict[str, Any]]) -> None:
+        start_task(task_id)
+        try:
+            complete_task(task_id, action())
+        except Exception as error:
+            fail_task(task_id, error)
+
+
+class BrokerTaskExecutionBackend(TaskExecutionBackend):
+    name = "broker"
+
+    def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
+        raise NotImplementedError("broker task backend is reserved for RabbitMQ or another message queue")
+
+
+def _task_backend() -> TaskExecutionBackend:
+    if TASK_BACKEND == "thread":
+        return _THREAD_BACKEND
+    if TASK_BACKEND == "inline":
+        return TaskExecutionBackend()
+    if TASK_BACKEND in {"rabbitmq", "broker"}:
+        return BrokerTaskExecutionBackend()
+    raise ValueError(f"unsupported task backend: {TASK_BACKEND}")
+
+
+_THREAD_BACKEND = ThreadTaskExecutionBackend(max_workers=TASK_THREAD_WORKERS)
+
+
+def submit_tracked_task(
+    kind: str,
+    action: Callable[[], dict[str, Any]],
+    *,
+    context: dict[str, Any] | None = None,
+    phase: str | None = None,
+) -> SubmittedTask:
+    backend = _task_backend()
+    task = create_task(
+        kind,
+        context=context,
+        phase=phase,
+        execution_mode=backend.name,
+        status="queued",
+    )
+    try:
+        backend.submit(task["task_id"], action)
+    except Exception as error:
+        fail_task(task["task_id"], error)
+        raise
+    current = read_json(task_record_path(task["task_id"]))
+    return SubmittedTask(
+        task=current,
+        accepted={
+            "status": current.get("status"),
+            "task_id": current["task_id"],
+            "execution": current.get("execution"),
+            "progress": current.get("progress"),
+        },
+    )

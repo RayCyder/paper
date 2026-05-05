@@ -225,6 +225,12 @@ export function useWorkflowController() {
     return () => window.clearInterval(timer);
   }, [lastTaskId, lastTask?.status, session?.session_id]);
 
+  useEffect(() => {
+    if (lastTask?.kind !== "run_rules" || lastTask.status !== "completed") return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    void loadRuleReport(contextSessionId || session?.session_id, { silent: true });
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
   const isTaskPolling = isTaskActive(lastTask);
 
   useEffect(() => {
@@ -451,7 +457,6 @@ export function useWorkflowController() {
     try {
       if (result) {
         await rememberTask(result.task_id);
-        await loadRuleReport(session.session_id);
       }
     } finally {
       runningActions.current.delete("run_rules");

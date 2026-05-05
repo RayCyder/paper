@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -19,3 +20,5 @@ SESSIONS_DIR = DATA_ROOT / "sessions"
 TASKS_DIR = DATA_ROOT / "tasks"
 DEFAULT_TEMPLATE_DOCX = PAPER_FORMATER_ROOT / "广州科技职业技术大学.docx"
 PAPER_FORMATER_DOCS_DIR = PAPER_FORMATER_ROOT / "docs"
+TASK_BACKEND = os.getenv("PAPER_WEB_TASK_BACKEND", "thread")
+TASK_THREAD_WORKERS = int(os.getenv("PAPER_WEB_TASK_THREAD_WORKERS", "2"))

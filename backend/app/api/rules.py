@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from app.api.session_utils import structure_chapter_map_overrides, structure_content_map_overrides
 from app.core.config import DATA_ROOT
 from app.services.formatter import formatter_service
-from app.services.tasks import run_tracked_task
+from app.services.tasks import run_tracked_task, submit_tracked_task
 from app.storage.filesystem import get_session, read_json, save_session
 
 router = APIRouter(prefix="/api", tags=["rules"])
@@ -35,23 +35,31 @@ def run_rules(session_id: str) -> dict[str, Any]:
     session = get_session(session_id)
 
     def action() -> dict[str, Any]:
-        result = formatter_service.run_rules(
-            results_dir=Path(session["artifacts_dir"]),
-            content_map_overrides=structure_content_map_overrides(session),
-            chapter_map_overrides=structure_chapter_map_overrides(session),
-        )
-        session["status"] = result["status"]
-        session["rules"] = result
-        save_session(session)
-        return result
+        current_session = get_session(session_id)
+        try:
+            result = formatter_service.run_rules(
+                results_dir=Path(current_session["artifacts_dir"]),
+                content_map_overrides=structure_content_map_overrides(current_session),
+                chapter_map_overrides=structure_chapter_map_overrides(current_session),
+            )
+            current_session["status"] = result["status"]
+            current_session["rules"] = result
+            save_session(current_session)
+            return result
+        except Exception:
+            current_session["status"] = "rules_failed"
+            save_session(current_session)
+            raise
 
-    task, result = run_tracked_task(
+    session["status"] = "rules_running"
+    save_session(session)
+    submitted = submit_tracked_task(
         "run_rules",
         action,
         context={"session_id": session_id},
         phase="run_rules",
     )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.get("/sessions/{session_id}/rule-report")

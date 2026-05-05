@@ -143,6 +143,7 @@ function taskSummary(
     return reviewCount > 0 ? `解析完成，${reviewCount} 个内容块需复核` : "解析完成，可以确认结构";
   }
   if (task.kind === "run_rules") {
+    if (task.status === "queued" || task.status === "running") return progressLabel(task.progress?.phase ?? "run_rules");
     const summary = asRecord(result?.summary);
     const failed = Number(summary?.failed_count ?? 0);
     const blocked = Number(summary?.blocked_count ?? 0);

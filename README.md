@@ -1456,3 +1456,34 @@ rg "ai/lane-audit|audit_ai_lanes|AiLaneAuditPayload|审计 AI 分层|aiLaneAudit
 3. 模板生成与内容填充：模板填充修复 lane 展示 preview、AI 批准和复跑风险，不直接生成 DOCX。
 4. 用户标记与规则学习：用户标记 lane 展示候选审核、样本回放、patch、合并包和验收门状态，不自动写正式规则库。
 5. Web 框架分离：FastAPI 和 React 只展示 service 返回的审计对象，AI lane 风险与 next_action 仍由 `paper-formater` 计算。
+
+## 2026-05-05 规则检查异步线程框架结果
+
+已完成：
+
+1. 后端任务模型支持 `queued -> running -> completed/failed`。
+2. `backend/app/services/tasks.py` 新增可替换的任务执行后端边界，当前实现为 `ThreadTaskExecutionBackend`。
+3. 新增配置 `PAPER_WEB_TASK_BACKEND`，当前默认 `thread`；预留 `rabbitmq/broker` 后端入口，后续可替换为消息队列而不改变 task JSON 和 `/api/tasks/{task_id}`。
+4. `POST /api/sessions/{session_id}/rules/run` 现在先把 session 标记为 `rules_running`，提交后台线程任务后立即返回 `task_id`。
+5. 后台任务完成后写入 session 的 `rules` 摘要；失败时 task 进入 `failed`，session 标记为 `rules_failed`。
+6. 前端继续通过任务轮询显示规则检查进度，并在 `run_rules` 任务完成后自动读取规则报告。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-rules-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_running|queued|run_rules" backend/app frontend/src -n
+```
+
+结果：后端 Python 编译和 AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认线程任务后端、配置、规则入队和前端轮询联动存在。未运行 live FastAPI/browser smoke。

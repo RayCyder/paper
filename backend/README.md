@@ -1284,3 +1284,56 @@ rg "ai/lane-audit|audit_ai_lanes" app -n
 ```
 
 结果：后端 Python 编译和 AST 解析通过，静态检查确认 session 级 AI 分层审计 endpoint 已接入。未运行 `TestClient` 或 uvicorn smoke。
+
+## 规则检查异步任务框架
+
+规则检查可能调用 AI 判定或 AI 辅助证据，因此不能继续要求 HTTP 请求等待完整规则执行。本轮先接入线程异步，后续可替换为 RabbitMQ 等消息队列。
+
+配置：
+
+```text
+PAPER_WEB_TASK_BACKEND=thread          # 默认；当前可用实现
+PAPER_WEB_TASK_BACKEND=inline          # 兼容同步执行，主要用于调试
+PAPER_WEB_TASK_BACKEND=rabbitmq        # 预留 broker 入口，当前未实现投递
+PAPER_WEB_TASK_THREAD_WORKERS=2        # 线程 worker 数
+```
+
+实现边界：
+
+1. `app/services/tasks.py` 保留 task JSON 为稳定状态契约。
+2. `TaskExecutionBackend` 是后续 RabbitMQ/Celery/RQ 等队列后端的替换点。
+3. `ThreadTaskExecutionBackend` 当前使用 `ThreadPoolExecutor` 执行后台任务。
+4. `submit_tracked_task()` 创建 `queued` 任务并提交执行器；执行器启动后写 `running`，完成后写 `completed/failed`。
+5. `POST /api/sessions/{session_id}/rules/run` 现在只提交规则检查任务并立即返回 `{session_id, task_id, result}`。
+6. 规则报告仍由 `GET /api/sessions/{session_id}/rule-report` 读取，只有后台任务完成后才可用。
+
+规则接口返回示例：
+
+```json
+{
+  "session_id": "session-id",
+  "task_id": "task-id",
+  "result": {
+    "status": "queued",
+    "task_id": "task-id",
+    "execution": {"mode": "thread"},
+    "progress": {"phase": "run_rules"}
+  }
+}
+```
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-rules-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_running|queued|run_rules" app -n
+```
+
+结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
