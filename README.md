@@ -56,6 +56,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 16. 上传页与结构确认页已拆入 `frontend/src/pages/`；结构树、论文阅读区和结构复核列表已拆入 `frontend/src/components/structure/`。
 17. 结构视图纯函数已拆入 `frontend/src/lib/structure.ts`，用于构建结构树、提取复核项、渲染目录/列表/表格/签名等只读展示模型。
 18. 规则报告页已拆入 `frontend/src/pages/RulesPage.tsx`，规则页派生函数已拆入 `frontend/src/lib/rules.ts`。
+19. 修复审批页已拆入 `frontend/src/pages/FixesPage.tsx`，App shell 继续只保留修复相关 API action、选择状态和生成复跑编排。
 
 尚未落地：
 
@@ -64,7 +65,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 3. 数据库、对象存储和用户账号。
 4. 候选规则自动生成正式规则 patch 前的样本回放/coverage audit 流程。
 5. 可用依赖环境下的 HTTP smoke test。
-6. 修复、标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
+6. 标记和生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
 ## 2026-05-05 规则页拆分计划
 
@@ -93,6 +94,36 @@ npm run build
 ```
 
 结果：React/Vite 生产构建通过；本轮未修改后端接口，未运行 HTTP smoke。
+
+## 2026-05-05 修复页拆分计划
+
+本轮继续前端框架拆分，聚焦修复审批页：
+
+1. 将修复队列、DSL preview、AI evidence audit、AI preview、逐项勾选和应用复跑摘要迁入 `frontend/src/pages/FixesPage.tsx`。
+2. `frontend/src/app/App.tsx` 继续保留 `previewFixes`、`previewAiFixes`、`auditAiEvidence`、`applyPreviewFixes` 和 `generate` 等 workflow action。
+3. 修复页只展示 `paper-formater` service 产物，不解释修复 DSL、不编辑 OOXML、不绕过用户确认。
+4. 保持 API 路径、请求体、响应结构和 UI 文案不变。
+5. 验证以 `npm run build`、行数检查和关键入口静态检查为主。
+
+## 2026-05-05 修复页拆分结果
+
+已完成：
+
+1. `frontend/src/pages/FixesPage.tsx` 承载修复审批 UI、证据审计摘要、preview 列表和复跑摘要。
+2. `frontend/src/app/App.tsx` 从 `987` 行降到 `881` 行，仍只负责修复相关 API action 与状态传递。
+3. `frontend/src/components/common.tsx` 的 `Metric` 与 `SummaryCard` 继续作为跨页展示部件复用。
+4. 本轮未修改 FastAPI 后端接口，也未改变 `paper-formater` 的规则或修复执行器。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/App.tsx src/pages/FixesPage.tsx src/pages/RulesPage.tsx src/pages/StructurePage.tsx src/main.tsx
+rg "FixesPage|修复审批|fixes/apply-preview-and-rerun|AI 证据审计|预览 DSL 修复" src/app/App.tsx src/pages/FixesPage.tsx -n
+```
+
+结果：React/Vite 生产构建通过；`FixesPage` 与修复复跑入口静态检查通过；本轮未运行后端 HTTP smoke。
 
 ## 修复方案 DSL 预览
 

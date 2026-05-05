@@ -127,6 +127,8 @@ frontend/
       structure.ts
     main.tsx
     pages/
+      FixesPage.tsx
+      RulesPage.tsx
       StructurePage.tsx
       UploadPage.tsx
     styles.css
@@ -137,7 +139,7 @@ frontend/
 拆分规则：
 
 1. `src/main.tsx` 只负责 React root 挂载和全局样式导入，不承载工作流状态或业务组件。
-2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、workflow action，以及尚未拆出的规则、修复、标记和生成页；新增功能应优先进入 `pages/` 与 `components/`，避免 App shell 再次膨胀。
+2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、workflow action，以及尚未拆出的标记和生成页；新增功能应优先进入 `pages/` 与 `components/`，避免 App shell 再次膨胀。
 3. `pages/` 负责组装业务区块，不直接处理底层 fetch。
 4. `components/` 只接收 props，不直接读写 session artifact。
 5. `api/` 负责 endpoint、请求体和响应类型映射，不包含 UI 状态。
@@ -157,7 +159,8 @@ frontend/
 6. `src/components/common.tsx` 暂放 `Metric`、`JsonPreview` 和 `SummaryCard`，后续拆规则/修复页时继续复用。
 7. `src/pages/RulesPage.tsx` 承载规则报告、AI readiness drilldown、AI evidence 摘要和规则转主动标记入口。
 8. `src/lib/rules.ts` 承载规则页纯函数：阻断计数、失败/阻断规则提取和规则转 `UserMarkDraft`。
-9. 本轮拆分后 `src/app/App.tsx` 为 `987` 行；后续重点是继续拆 `FixesPage`、`MarksPage` 和 `GeneratePage`。
+9. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
+10. 本轮拆分后 `src/app/App.tsx` 为 `881` 行；后续重点是继续拆 `MarksPage` 和 `GeneratePage`。
 
 下一步规则页拆分计划：
 
@@ -172,6 +175,13 @@ frontend/
 1. `src/pages/RulesPage.tsx` 已落地，页面本地状态只保留当前选中的规则 ID。
 2. `src/lib/rules.ts` 已落地，`App.tsx` 不再内联 `RulesPanel`、`extractRuleRows`、`buildRuleMarkDraft` 或 `blockedCount`。
 3. `src/app/App.tsx` 继续保留 `runRules`、`auditAiRuleReadiness` 和 `proposeFixes`，不改变 workflow action 位置。
+4. `npm run build` 通过；未运行浏览器端真实后端联调。
+
+修复页拆分结果：
+
+1. `src/pages/FixesPage.tsx` 已落地，页面只接收修复队列、preview、AI evidence audit、勾选 ID 和复跑结果。
+2. `App.tsx` 不再内联 `FixesPanel`，但继续保留 `previewFixes`、`previewAiFixes`、`auditAiEvidence`、`applyPreviewFixes` 和 `generate`。
+3. 修复页不解释修复 DSL 或 OOXML；它只展示后端/引擎产物并提交用户选择的 `preview_id`。
 4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
 ## 页面流
