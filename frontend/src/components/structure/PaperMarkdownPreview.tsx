@@ -63,6 +63,7 @@ function PaperMarkdownNode({
   const headingLevel = Math.min(node.level + 1, 3);
   const title = formatStructureHeading(node);
   const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
+  const renderSyntheticHeading = shouldRenderSyntheticHeading(node, title);
   return (
     <section
       className={`paperMarkdownSection level${headingLevel} ${activeNodeId === node.node_id ? "activePaperSection" : ""}`}
@@ -78,7 +79,7 @@ function PaperMarkdownNode({
         onSelectNode(node.node_id);
       }}
     >
-      <HeadingTag>{title}</HeadingTag>
+      {renderSyntheticHeading ? <HeadingTag>{title}</HeadingTag> : null}
       {node.items.map((item) => (
         <PaperMarkdownBlock key={`${node.node_id}:${item.path}`} item={item} />
       ))}
@@ -93,6 +94,36 @@ function PaperMarkdownNode({
       ))}
     </section>
   );
+}
+
+function shouldRenderSyntheticHeading(node: PaperStructureNode, title: string) {
+  const titleItem = node.items.find((item) => {
+    if (node.title_block !== undefined && item.block_index === node.title_block) return true;
+    return item.block_index === node.start_block;
+  });
+  if (!titleItem?.text) return true;
+  return !isSameHeadingText(titleItem.text, node, title);
+}
+
+function isSameHeadingText(text: string, node: PaperStructureNode, syntheticTitle: string) {
+  const actual = normalizeHeadingForPreview(text);
+  if (!actual) return false;
+  return headingVariants(node, syntheticTitle).some((candidate) => normalizeHeadingForPreview(candidate) === actual);
+}
+
+function headingVariants(node: PaperStructureNode, syntheticTitle: string) {
+  const labelWithoutPrefix = node.label.replace(/^(?:章|节|小节|前置|后置)\s*/, "").trim();
+  const title = node.title.trim();
+  const variants = [syntheticTitle, syntheticTitle.replace(/^(?:章|节|小节|前置|后置)\s*/, ""), title];
+  if (labelWithoutPrefix && title) {
+    variants.push(`${labelWithoutPrefix} ${title}`, `${labelWithoutPrefix}${title}`);
+    if (node.kind === "chapter") variants.push(`第${labelWithoutPrefix}章 ${title}`, `第${labelWithoutPrefix}章${title}`);
+  }
+  return variants;
+}
+
+function normalizeHeadingForPreview(text: string) {
+  return text.replace(/\s+/g, "").replace(/[．]/g, ".").trim();
 }
 
 function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
