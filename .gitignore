@@ -1,4 +1,47 @@
+# Backend runtime data
 backend/.data/
+
+# Python environments and install metadata
 backend/.venv/
+backend/venv/
+backend/env/
+backend/*.egg-info/
+backend/.eggs/
+backend/build/
+backend/dist/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.py[cod]
+
+# Python tooling caches
+backend/.pytest_cache/
+backend/.mypy_cache/
+backend/.ruff_cache/
+backend/.coverage
+backend/htmlcov/
+
+# Backend local configuration
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
+frontend/.cache/
+frontend/coverage/
+frontend/tsconfig.tsbuildinfo
+
+# Frontend local configuration and logs
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/pnpm-debug.log*
+
+# OS/editor noise
+.DS_Store
+*.swp
