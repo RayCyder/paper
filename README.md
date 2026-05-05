@@ -67,6 +67,41 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
+## 2026-05-05 AI Readiness 任务化计划
+
+当前 Web 后端的解析、结构确认、规则运行、修复、主动标记、生成和验收都已经进入统一 task lifecycle；剩余缺口是全局 `GET /api/rules/ai-readiness` 仍通过兼容 `save_task` 直接写 completed 记录。AI readiness 是判断哪些格式规则可确定性执行、哪些需要 AI 辅助、哪些必须人工确认的入口，也应该写入 `running -> completed/failed` 任务状态。
+
+执行目标：
+
+1. 将 `web/backend/app/api/system.py` 的 AI readiness 审计迁入 `run_tracked_task`。
+2. 任务 `kind` 保持 `audit_ai_rule_readiness`，`context` 标记为全局规则审计，`phase` 标记为 `audit_ai_rule_readiness`。
+3. 保持 endpoint 路径和响应形状 `{task_id, result}` 不变，前端无需改 API。
+4. 保留 `/api/health` 与 `/api/fix-definition/validation` 的轻量只读语义，不为它们制造无意义任务记录。
+5. Web 只记录审计任务状态，AI readiness 的规则分类、阻断条件和证据仍由 `paper-formater` 引擎提供。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-readiness-task-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+text = Path('app/api/system.py').read_text()
+assert 'save_task' not in text
+assert 'run_tracked_task' in text
+assert 'audit_ai_rule_readiness' in text
+print('ai readiness task route static ok')
+PY
+rg "save_task|run_tracked_task|audit_ai_rule_readiness" app/api app/services -n
+```
+
 ## 2026-05-05 前端任务状态面板计划
 
 后端已经为解析、结构确认、规则检查、修复预览、AI 审计、主动标记、模板生成和验收写入统一 task JSON，但前端目前只显示全局 `处理中`，没有展示最近任务的 `kind/status/phase/context/error`。本轮先补一个只读任务状态面板，保持同步 API 不变，为后续异步队列和轮询进度流预留前端状态模型。
