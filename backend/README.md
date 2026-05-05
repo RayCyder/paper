@@ -220,6 +220,25 @@ GET  /api/sessions/{session_id}/download
 GET  /api/tasks/{task_id}
 ```
 
+## 上传规则 Smoke
+
+`scripts/smoke_upload_rules.py` 用于验证真实 `.docx` 通过 FastAPI 编排层完成上传、解析任务、结构读取、规则任务和规则报告 `issue_view` 输出。
+
+运行方式：
+
+```bash
+cd web/backend
+PAPER_WEB_TASK_BACKEND=inline python3 scripts/smoke_upload_rules.py \
+  --docx "../../out/陈亮新/陈亮新-毕业设计说明书(4).docx"
+```
+
+脚本边界：
+
+1. 只通过 HTTP API 调用 `app.main:app`，不直接调用 `paper-formater` service。
+2. 不解析格式规则、不解释修复 DSL、不读写 DOCX OOXML。
+3. 成功时输出 document、session、parse/rules task 状态、结构 map key 和 `issue_view` 统计。
+4. 依赖缺失时以退出码 `2` 报出缺少的 Python 包，便于区分环境问题和功能回归。
+
 ## 修复执行能力审计
 
 `GET /api/fix-definition/execution-audit` 返回 `paper-formater` 对正式修复 DSL 的只读执行能力审计。该接口用于展示每条修复方案是否进入确定性 preview 执行器、AI 建议队列、人工/资产阻断或不可执行状态。
