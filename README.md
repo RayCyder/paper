@@ -67,6 +67,26 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
+## 2026-05-05 前端任务状态面板计划
+
+后端已经为解析、结构确认、规则检查、修复预览、AI 审计、主动标记、模板生成和验收写入统一 task JSON，但前端目前只显示全局 `处理中`，没有展示最近任务的 `kind/status/phase/context/error`。本轮先补一个只读任务状态面板，保持同步 API 不变，为后续异步队列和轮询进度流预留前端状态模型。
+
+执行目标：
+
+1. 前端记录最近一次返回的 `task_id`，并通过 `GET /api/tasks/{task_id}` 读取任务记录。
+2. 在 App shell 顶部增加最近任务摘要，显示任务类型、状态、阶段和更新时间。
+3. 提供手动刷新最近任务按钮；不引入 WebSocket、SSE 或新依赖。
+4. 任务面板只展示 Web 后端任务记录，不解释 `paper-formater` 规则报告、修复 DSL 或 DOCX 生成细节。
+5. 保持现有 endpoint 与页面流兼容，后端本轮不改。
+
+验证计划：
+
+```bash
+cd web/frontend
+npm run build
+rg "TaskStatusPanel|lastTask|/api/tasks" src -n
+```
+
 ## 2026-05-05 长任务状态模型计划
 
 在线解析、规则检查、修复预览、AI 审计、模板生成和验收都会逐步变成长任务。当前后端虽然返回 `task_id`，但任务记录只在同步调用完成后写入 `completed` 状态，不能表达运行中、失败原因、进度阶段或与 document/session 的关系。本轮先补最小可审计任务模型，不引入 Celery、数据库或新依赖。

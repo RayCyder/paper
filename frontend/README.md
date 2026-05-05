@@ -211,6 +211,14 @@ AI 审计页结果：
 3. `src/app/App.tsx` 已接入 AI 审计页，页面仍只通过 props 接收 controller 状态与动作。
 4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
+任务状态面板计划：
+
+1. 新增 `src/components/tasks/TaskStatusPanel.tsx`，只读展示最近任务的 `kind`、`status`、`progress.phase`、更新时间和错误摘要。
+2. `src/app/useWorkflowController.ts` 记录最近返回的 `task_id`，并通过 `/api/tasks/{task_id}` 拉取任务详情。
+3. `src/app/App.tsx` 在 topbar 下方展示任务面板，并提供手动刷新按钮。
+4. 本轮不改后端任务模型、不引入自动轮询、不改变页面业务流程。
+5. 验证使用 `npm run build` 和关键字符串静态检查。
+
 生成页拆分计划：
 
 1. 新增 `src/pages/GeneratePage.tsx`，承载生成结果、下载入口和生成/验收 JSON 摘要。
