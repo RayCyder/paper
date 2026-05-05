@@ -20,7 +20,7 @@ from app.schemas.requests import (
     FixApprovalRequest,
 )
 from app.services.formatter import GenerationOptions, formatter_service
-from app.services.tasks import run_tracked_task
+from app.services.tasks import run_tracked_task, submit_tracked_task
 from app.storage.filesystem import get_session, now_iso, read_json, save_session, write_json
 
 router = APIRouter(prefix="/api/sessions", tags=["fixes"])
@@ -204,16 +204,24 @@ def apply_preview_fixes(session_id: str, payload: ApplyPreviewFixesRequest) -> d
 def apply_preview_fixes_and_rerun(session_id: str, payload: ApplyPreviewAndRerunRequest) -> dict[str, Any]:
     session = get_session(session_id)
     preview_meta = session.get("fix_preview") or {}
+    session["status"] = "fix_rerun_queued"
+    save_session(session)
 
     def action() -> dict[str, Any]:
+        current_session = get_session(session_id)
+        current_session["status"] = "applying_preview_fixes"
+        save_session(current_session)
         application = formatter_service.apply_fix_plan(
-            results_dir=Path(session["artifacts_dir"]),
+            results_dir=Path(current_session["artifacts_dir"]),
             preview_path=Path(preview_meta["preview_path"]) if preview_meta.get("preview_path") else None,
             approved_preview_ids=[str(item) for item in payload.approved_preview_ids],
             approve_all_preview_ready=payload.approve_all_preview_ready,
         )
+        current_session["fix_dsl_application"] = application
+        current_session["status"] = "generating_after_fix"
+        save_session(current_session)
         generation = formatter_service.generate_document(
-            results_dir=Path(session["artifacts_dir"]),
+            results_dir=Path(current_session["artifacts_dir"]),
             template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
             generation_options=GenerationOptions(
                 strict=payload.strict,
@@ -221,34 +229,46 @@ def apply_preview_fixes_and_rerun(session_id: str, payload: ApplyPreviewAndRerun
                 table_fill_mode=payload.table_fill_mode,
             ),
             content_map_overrides={
-                **structure_content_map_overrides(session),
+                **structure_content_map_overrides(current_session),
                 **(application.get("content_map_overrides") or {}),
             }
             or None,
         )
-        validation = formatter_service.validate_document(results_dir=Path(session["artifacts_dir"]))
-        comparison = formatter_service.compare_generated_rules(results_dir=Path(session["artifacts_dir"]))
+        current_session["generation"] = generation
+        current_session["status"] = "validating_after_fix"
+        save_session(current_session)
+        validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+        current_session["validation"] = validation
+        current_session["status"] = "comparing_generated_rules"
+        save_session(current_session)
+        comparison = formatter_service.compare_generated_rules(results_dir=Path(current_session["artifacts_dir"]))
         result = {
             "application": application,
             "generation": generation,
             "validation": validation,
             "comparison": comparison,
         }
-        session["status"] = comparison["status"]
-        session["fix_dsl_application"] = application
-        session["generation"] = generation
-        session["validation"] = validation
-        session["generated_rule_comparison"] = comparison
-        save_session(session)
+        current_session["status"] = comparison["status"]
+        current_session["generated_rule_comparison"] = comparison
+        save_session(current_session)
         return result
 
-    task, result = run_tracked_task(
+    def guarded_action() -> dict[str, Any]:
+        try:
+            return action()
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "fix_rerun_failed"
+            save_session(failed_session)
+            raise
+
+    submitted = submit_tracked_task(
         "apply_preview_fixes_and_rerun",
-        action,
+        guarded_action,
         context={"session_id": session_id},
         phase="apply_preview_fixes_and_rerun",
     )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/fixes/{fix_id}/approval")

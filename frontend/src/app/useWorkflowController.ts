@@ -255,6 +255,17 @@ export function useWorkflowController() {
     setStage("generate");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
+  useEffect(() => {
+    if (lastTask?.kind !== "apply_preview_fixes_and_rerun" || lastTask.status !== "completed") return;
+    if (lastTask.result && typeof lastTask.result === "object") {
+      const result = lastTask.result as RepairRerunPayload;
+      setRepairRerun(result);
+      setGenerated(result as Record<string, unknown>);
+    }
+    void loadPreview(undefined, { silent: true });
+    setStage("fixes");
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
+
   const isTaskPolling = isTaskActive(lastTask);
 
   useEffect(() => {
@@ -601,8 +612,10 @@ export function useWorkflowController() {
 
   async function applyPreviewFixes() {
     if (!session) return;
+    if (runningActions.current.has("apply_preview_fixes_and_rerun")) return;
+    runningActions.current.add("apply_preview_fixes_and_rerun");
     const result = await run(() =>
-      apiPost<ApiResult<RepairRerunPayload>, ApplyPreviewAndRerunRequest>(
+      apiPost<ApiResult<Record<string, unknown>>, ApplyPreviewAndRerunRequest>(
         `/api/sessions/${session.session_id}/fixes/apply-preview-and-rerun`,
         {
           approved_preview_ids: selectedPreviewIds,
@@ -610,12 +623,22 @@ export function useWorkflowController() {
         }
       )
     );
-    if (result) {
-      await rememberTask(result.task_id);
-      setRepairRerun(result.result);
-      setGenerated(result.result);
-      await loadPreview();
-      setStage("fixes");
+    try {
+      if (result) {
+        setRepairRerun(null);
+        setGenerated(null);
+        setPreview(null);
+        const task = await rememberTask(result.task_id);
+        if (task?.status === "completed" && task.result && typeof task.result === "object") {
+          const rerun = task.result as RepairRerunPayload;
+          setRepairRerun(rerun);
+          setGenerated(rerun as Record<string, unknown>);
+          await loadPreview();
+        }
+        setStage("fixes");
+      }
+    } finally {
+      runningActions.current.delete("apply_preview_fixes_and_rerun");
     }
   }
 

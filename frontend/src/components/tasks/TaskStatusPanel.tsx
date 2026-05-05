@@ -151,6 +151,10 @@ function taskSummary(
     return "规则检查完成";
   }
   if (task.kind === "propose_fixes") return "修复队列已生成，等待预览或确认";
+  if (task.kind === "apply_preview_fixes_and_rerun") {
+    if (task.status === "queued" || task.status === "running") return progressLabel(task.progress?.phase ?? "apply_preview_fixes_and_rerun");
+    return "修复复跑完成，可查看预览与对比";
+  }
   if (task.kind === "generate_document") return "生成完成，可预览或下载";
   if (task.kind === "validate_document") return "验收完成，可查看报告";
   if (businessStatus) return statusLabel(businessStatus);
@@ -165,6 +169,12 @@ function statusLabel(status: string) {
     structure_confirmation_blocked: "结构确认未通过，需要继续处理",
     rules_checked: "规则检查完成",
     fixes_proposed: "修复队列已生成",
+    fix_rerun_queued: "修复复跑已排队",
+    applying_preview_fixes: "正在应用已批准修复",
+    generating_after_fix: "修复后正在生成论文",
+    validating_after_fix: "修复后正在验收生成稿",
+    comparing_generated_rules: "正在对比生成前后规则报告",
+    fix_rerun_failed: "修复复跑失败",
     generated: "论文已生成",
     validated: "生成结果已验收"
   };
@@ -177,6 +187,7 @@ function progressLabel(value?: string) {
     parse_document: "正在解析论文",
     confirm_structure: "正在确认结构",
     run_rules: "正在检查格式",
+    apply_preview_fixes_and_rerun: "正在应用修复并复查",
     generate_document: "正在生成论文",
     validate_document: "正在验收结果"
   };
