@@ -44,6 +44,7 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "workflowProgress");
       assertIncludes(files.taskStatusPanel, "历史任务记录");
       assertIncludes(files.taskStatusPanel, "describeWorkflowStep");
+      assertIncludes(files.taskStatusPanel, "review_generated_document");
       assertIncludes(files.app, "currentStage={workflow.stage}");
     }
   },
@@ -93,6 +94,8 @@ const checks = [
       assertIncludes(files.app, "onGenerate={workflow.generate}");
       assertIncludes(files.app, "generated={workflow.generated}");
       assertIncludes(files.app, "preview={workflow.preview}");
+      assertIncludes(files.workflow, 'id: "generate"');
+      assertIncludes(files.taskStatusPanel, "复核生成稿");
     }
   },
   {
@@ -111,6 +114,7 @@ const checks = [
       assertIncludes(files.generatePage, "生成诊断 JSON");
       assertIncludes(files.generatePage, "buildGeneratedVerificationRows");
       assertIncludes(files.generatePage, "GeneratedWorkflowPayload");
+      assertIncludes(files.readme, "review_generated_document");
     }
   },
   {

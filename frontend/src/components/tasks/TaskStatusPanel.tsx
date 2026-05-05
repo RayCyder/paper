@@ -46,7 +46,7 @@ const workflowSteps: WorkflowStep[] = [
   {
     id: "generate",
     label: "生成下载",
-    kinds: ["generate_document", "validate_document"],
+    kinds: ["generate_document", "review_generated_document", "validate_document"],
     nextHint: "生成、预览并下载 DOCX"
   }
 ];
@@ -209,6 +209,7 @@ function taskTitle(kind?: string) {
     create_user_mark: "记录用户标记",
     review_user_mark_candidate: "审核标记候选",
     generate_document: "生成格式化论文",
+    review_generated_document: "复核生成稿",
     validate_document: "验收生成结果"
   };
   return titles[String(kind ?? "")] ?? String(kind || "最近任务");
@@ -253,6 +254,12 @@ function taskSummary(
     }
     return businessStatus ? statusLabel(businessStatus) : "生成后验证完成，可预览或下载";
   }
+  if (task.kind === "review_generated_document") {
+    if (task.status === "queued" || task.status === "running") {
+      return progressLabel(task.progress?.phase ?? "review_generated_document");
+    }
+    return businessStatus ? statusLabel(businessStatus) : "生成稿复核完成，可查看问题变化";
+  }
   if (task.kind === "validate_document") return "验收完成，可查看报告";
   if (businessStatus) return statusLabel(businessStatus);
   return progressLabel(task.progress?.phase ?? task.status);
@@ -269,9 +276,11 @@ function statusLabel(status: string) {
     fix_rerun_queued: "修复复跑已排队",
     applying_preview_fixes: "正在应用已批准修复",
     generating_after_fix: "修复后正在生成论文",
+    generated_review_queued: "生成稿复核已排队",
     validating_after_fix: "修复后正在验收生成稿",
     comparing_generated_rules: "正在对比生成前后规则报告",
     fix_rerun_failed: "修复复跑失败",
+    generated_review_failed: "生成稿复核失败",
     generated_rules_blocked: "生成后规则对比被阻断",
     generated_rules_new_failures: "生成稿引入新增格式问题",
     generated_rules_unresolved: "生成稿仍有未解决格式问题",
@@ -290,6 +299,7 @@ function progressLabel(value?: string) {
     run_rules: "正在检查格式",
     apply_preview_fixes_and_rerun: "正在应用修复并复查",
     generate_document: "正在生成论文",
+    review_generated_document: "正在复核生成稿",
     validating_after_generation: "正在验收生成稿",
     comparing_generated_rules: "正在对比生成前后规则报告",
     validate_document: "正在验收结果"

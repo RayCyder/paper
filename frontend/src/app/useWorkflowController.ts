@@ -168,6 +168,7 @@ export function useWorkflowController() {
       try {
         const task = await apiGet<TaskRecord>(`/api/tasks/${taskId}`);
         setLastTask(task);
+        if (taskId !== lastTaskId) setLastTaskId(taskId);
         return task;
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
@@ -175,7 +176,10 @@ export function useWorkflowController() {
       }
     }
     const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`));
-    if (task) setLastTask(task);
+    if (task) {
+      setLastTask(task);
+      if (taskId !== lastTaskId) setLastTaskId(taskId);
+    }
     return task;
   }
 
@@ -208,19 +212,22 @@ export function useWorkflowController() {
     return task;
   }
 
+  const activeHistoryTask = taskHistory.find((task) => task.task_id !== lastTask?.task_id && isTaskActive(task));
+  const pollingTaskId = isTaskActive(lastTask) ? lastTaskId : activeHistoryTask?.task_id ?? "";
+
   useEffect(() => {
-    if (!lastTaskId || !isTaskActive(lastTask)) return undefined;
+    if (!pollingTaskId) return undefined;
 
     const timer = window.setInterval(() => {
       void (async () => {
-        const task = await loadTask(lastTaskId, { silent: true });
+        const task = await loadTask(pollingTaskId, { silent: true });
         const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
         await loadTaskHistory(session?.session_id || contextSessionId, { silent: true });
       })();
     }, 2500);
 
     return () => window.clearInterval(timer);
-  }, [lastTaskId, lastTask?.status, session?.session_id]);
+  }, [pollingTaskId, session?.session_id]);
 
   useEffect(() => {
     if (lastTask?.kind !== "run_rules" || lastTask.status !== "completed") return;
@@ -236,6 +243,22 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "generate_document" || lastTask.status !== "completed") return;
+    let reviewTaskId = "";
+    if (lastTask.result && typeof lastTask.result === "object") {
+      const generatedResult = lastTask.result as GeneratedWorkflowPayload;
+      setGenerated(generatedResult);
+      reviewTaskId = generatedResult.review_task_id ?? "";
+    }
+    void loadPreview(undefined, { silent: true });
+    if (reviewTaskId) {
+      const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
+      void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
+    }
+    setStage("generate");
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
+  useEffect(() => {
+    if (lastTask?.kind !== "review_generated_document" || lastTask.status !== "completed") return;
     if (lastTask.result && typeof lastTask.result === "object") {
       setGenerated(lastTask.result as GeneratedWorkflowPayload);
     }
@@ -260,7 +283,7 @@ export function useWorkflowController() {
     setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
-  const isTaskPolling = isTaskActive(lastTask);
+  const isTaskPolling = Boolean(pollingTaskId);
   const hasActiveTaskKind = (kind: string) =>
     isActiveTaskKind(lastTask, kind) || taskHistory.some((task) => task.task_id !== lastTask?.task_id && isActiveTaskKind(task, kind));
   const isRulesTaskRunning = hasActiveTaskKind("run_rules");

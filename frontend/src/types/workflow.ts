@@ -277,6 +277,8 @@ export type GeneratedWorkflowPayload = {
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   comparison?: GeneratedRuleComparisonPayload;
+  review_task_id?: string;
+  review_task?: Record<string, unknown>;
 };
 
 export type PreviewPayload = {

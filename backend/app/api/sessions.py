@@ -201,6 +201,53 @@ def export_structure_revision_marks(
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+def _review_generated_document_action(session_id: str) -> dict[str, Any]:
+    current_session = get_session(session_id)
+    current_session["status"] = "validating_after_generation"
+    save_session(current_session)
+    validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+    current_session["validation"] = validation
+    current_session["status"] = "comparing_generated_rules"
+    save_session(current_session)
+    comparison = formatter_service.compare_generated_rules(
+        results_dir=Path(current_session["artifacts_dir"]),
+        ai_options=default_ai_options(),
+    )
+    current_session["generated_rule_comparison"] = comparison
+    current_session["status"] = comparison["status"]
+    save_session(current_session)
+    return {
+        "status": comparison["status"],
+        "validation": validation,
+        "comparison": comparison,
+    }
+
+
+def _submit_generated_review_task(session_id: str, session: dict[str, Any]) -> dict[str, Any]:
+    session["status"] = "generated_review_queued"
+    save_session(session)
+
+    def guarded_action() -> dict[str, Any]:
+        try:
+            return _review_generated_document_action(session_id)
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "generated_review_failed"
+            save_session(failed_session)
+            raise
+
+    submitted = submit_tracked_task(
+        "review_generated_document",
+        guarded_action,
+        context=task_context_for_session(session),
+        phase="review_generated_document",
+    )
+    return {
+        "review_task_id": submitted.task["task_id"],
+        "review_task": submitted.accepted,
+    }
+
+
 @router.post("/{session_id}/generate")
 def generate_document(session_id: str, payload: GenerationRequest | None = None, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
@@ -225,25 +272,13 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
         current_session["status"] = result["status"]
         current_session["generation"] = result
         save_session(current_session)
-        current_session["status"] = "validating_after_generation"
-        save_session(current_session)
-        validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
-        current_session["validation"] = validation
-        current_session["status"] = "comparing_generated_rules"
-        save_session(current_session)
-        comparison = formatter_service.compare_generated_rules(
-            results_dir=Path(current_session["artifacts_dir"]),
-            ai_options=default_ai_options(),
-        )
-        current_session["generated_rule_comparison"] = comparison
-        current_session["status"] = comparison["status"]
-        save_session(current_session)
-        return {
-            "status": comparison["status"],
+        response = {
+            "status": result["status"],
             "generation": result,
-            "validation": validation,
-            "comparison": comparison,
         }
+        if result["status"] == "generated":
+            response.update(_submit_generated_review_task(session_id, current_session))
+        return response
 
     def guarded_action() -> dict[str, Any]:
         try:
@@ -261,6 +296,17 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
         phase="generate_document",
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
+
+
+@router.post("/{session_id}/generated-review")
+def review_generated_document(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    submitted = _submit_generated_review_task(session_id, session)
+    return {
+        "session_id": session_id,
+        "task_id": submitted["review_task_id"],
+        "result": submitted["review_task"],
+    }
 
 
 @router.post("/{session_id}/validate")
