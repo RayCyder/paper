@@ -107,7 +107,7 @@ rg "GeneratePage|GeneratePanel|/generate|/validate|/download|生成结果|下载
 3. 关键编排接口仍在 controller 中：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`。
 4. 新增 `frontend/src/pages/AiAuditPage.tsx`，把 AI 规则就绪审计与 AI 修复证据审计从规则/修复页面中抽成独立阶段展示。
 5. 页面组件继续只通过 props 展示 `paper-formater` service 产物并提交用户动作，不解释论文结构、规则 DSL、修复 DSL 或 AI evidence packet。
-5. 本轮未修改 FastAPI 后端接口，也未修改 `paper-formater` 解析、规则、修复、AI 候选或模板生成逻辑。
+6. 本轮未修改 FastAPI 后端接口，也未修改 `paper-formater` 解析、规则、修复、AI 候选或模板生成逻辑。
 
 验证：
 
