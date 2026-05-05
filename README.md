@@ -269,6 +269,34 @@ git diff --check
 4. 更新 `web/frontend/README.md` 使用指引和 workflow smoke，防止治理模式回退成纯按钮堆叠。
 5. 完成后运行 `npm run smoke:workflow`、`npm run build` 和 `git diff --check`。
 
+## 2026-05-06 主动标记治理阶段条结果
+
+已完成：
+
+1. `frontend/src/pages/MarksPage.tsx` 的规则治理模式新增“规则治理阶段条”，按导出草案库、样本回放、patch 预览、导出审阅包、晋级计划、合并包、验收门展示状态。
+2. 当前治理阶段前置展示下一步动作、依赖和产物；按钮只有在前置产物存在时可执行。
+3. 原来的治理动作 toolbar 已移除，普通“提交问题”模式仍只保留问题表单、候选规则和候选修复审核。
+4. `frontend/src/styles.css` 增加桌面双栏与移动单栏布局，避免七个治理动作挤在一个横向按钮组里。
+5. `frontend/test/workflow-ui-smoke.mjs` 增加主动标记治理阶段条契约检查。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 11 项通过；React/Vite 生产构建通过；diff 空白检查通过。没有改动 FastAPI 后端、`paper-formater` 引擎、候选治理 API、规则定义或修复 DSL。
+
+二次分析：
+
+1. 该改动继续把标准论文处理主流程和规则库候选治理分离；主动标记仍是辅助工作区，不会出现在五步主流程中。
+2. 阶段条比按钮组更符合候选规则入库的真实顺序，能减少“直接点合并包/验收门”的误用。
+3. 剩余风险是未运行真实浏览器桌面和移动截图 smoke；长中文依赖说明和阶段卡片按钮仍需在真实 viewport 下检查。
+
 ## 2026-05-05 论文历史入口结果
 
 已完成：
