@@ -172,6 +172,13 @@ frontend/
 13. `src/pages/AiAuditPage.tsx` 承载 AI 规则判定 readiness、AI evidence packet、目标定位和应用车道摘要。
 14. 本轮拆分后 `src/app/App.tsx` 为 `137` 行；后续重点是把 controller 内部 action 继续按结构、规则、修复、标记和生成拆组。
 
+格式规则库展示：
+
+1. `src/app/useWorkflowController.ts` 启动时加载 `/api/rules/catalog`，并向规则页提供 `formatRuleCatalog`。
+2. `src/pages/RulesPage.tsx` 在运行会话规则前展示正式规则库摘要，包括规则数、节点数、修复覆盖、执行器分布、AI 使用方式和 readiness 分布。
+3. 规则页只消费 `FormatRuleCatalogPayload`，不解析格式规则 JSON，不复制 AI readiness 逻辑，也不计算修复覆盖。
+4. “刷新规则库”按钮只重新读取后端 catalog，不修改规则库、修复库、DOCX 或 session artifact。
+
 workflow controller 拆分计划：
 
 1. 新增 `src/app/useWorkflowController.ts`，承载当前 App shell 中的 workflow state、derived state、API action、错误处理和忙碌状态。

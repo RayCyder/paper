@@ -186,6 +186,7 @@ GET  /api/tasks/{task_id}
 GET  /api/health
 GET  /api/fix-definition/validation
 GET  /api/fix-definition/catalog
+GET  /api/rules/catalog
 GET  /api/rules/ai-readiness
 POST /api/documents
 GET  /api/documents/{document_id}
@@ -216,6 +217,13 @@ POST /api/sessions/{session_id}/validate
 GET  /api/sessions/{session_id}/download
 GET  /api/tasks/{task_id}
 ```
+
+格式规则 catalog：
+
+1. `GET /api/rules/catalog` 返回 `paper-formater` 正式规则库的只读 catalog。
+2. Endpoint 只调用 `PaperFormatterService.get_format_rule_catalog()`；FastAPI 不解析 `format-rule-definition.json`，也不复制 AI readiness 或修复覆盖算法。
+3. 返回内容用于前端展示规则数、节点数、执行器分布、AI 使用方式、readiness、证据字段和修复覆盖情况。
+4. 该接口不写任务记录、不读取上传论文、不修改规则库或修复库。
 
 规则 drilldown 到用户标记的联动不新增后端接口。前端只把规则详情映射为 `POST /api/sessions/{session_id}/user-marks` 的结构化 `target` 与 `evidence`，候选生成仍由 `PaperFormatterService.create_user_mark` 执行。
 

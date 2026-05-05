@@ -171,6 +171,49 @@ npm run build
 rg "rules/catalog|FormatRuleCatalog|格式规则库|check_method_counts|readiness_counts" ../backend/app src -n
 ```
 
+## 2026-05-05 格式规则库目录化结果
+
+已完成：
+
+1. `web/backend/app/api/system.py` 新增 `GET /api/rules/catalog`。
+2. 后端 endpoint 只调用 `formatter_service.get_format_rule_catalog()`，不解析 `format-rule-definition.json`、不复制 AI readiness 逻辑、不计算修复覆盖。
+3. 前端 controller 使用现有 `FormatRuleCatalogPayload` 和 `loadFormatRuleCatalog` 启动加载能力，把 catalog 提供给规则页。
+4. `web/frontend/src/pages/RulesPage.tsx` 展示格式规则库摘要：规则数、节点数、修复覆盖、未覆盖、执行器分布、AI 使用分布、readiness 分布、分类分布和前若干规则条目。
+5. 上传、解析、结构确认、规则运行、AI readiness、修复、标记、生成、预览和下载 endpoint 均保持兼容。
+
+当前 catalog 显示正式规则库：`100` 条格式规则覆盖 `58` 个结构节点，其中 `90` 条确定性规则、`3` 条 AI 辅助规则、`1` 条 AI 主判定规则、`6` 条人工复核规则；正式修复库覆盖 `4` 条格式规则。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPYCACHEPREFIX=/tmp/paper-format-rule-catalog-pycache python3 -m py_compile src/paper_formater/format_rule_catalog.py src/paper_formater/services.py src/paper_formater/cli.py
+PYTHONPATH=src python3 -m paper_formater.cli build-format-rule-catalog --docs-dir docs --output /tmp/paper-format-rule-catalog.json
+python3 -m json.tool /tmp/paper-format-rule-catalog.json >/tmp/paper-format-rule-catalog.pretty.json
+cd ../web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-format-rule-catalog-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+rg "rules/catalog|FormatRuleCatalog|格式规则库|check_method_counts|readiness_counts" ../backend/app src -n
+```
+
+结果：引擎 touched 模块编译通过，CLI catalog 输出通过 JSON 校验，service smoke 通过；Web 后端编译和 AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认 endpoint、类型、controller 和规则页展示存在。未运行 live FastAPI/browser smoke。
+
+二次分析：
+
+1. 论文结构解析：Web 现在能展示规则依赖的 `node_id` 和证据字段，帮助定位结构解析缺口；仍不在 Web 中解析论文结构。
+2. 格式规则分析：规则页从“只看某篇论文失败项”升级为“先看正式规则库，再运行会话规则报告”，更适合规则设计和 AI/传统判定边界治理。
+3. 模板生成与内容填充：catalog 不触发生成；模板生成仍只消费确认结构、批准修复和生成后验收结果。
+4. Web 框架分离：FastAPI/React 只展示 `paper-formater` service 产物，没有复制规则分类、AI readiness 或修复覆盖算法。
+5. 用户标记与 AI 能力：未覆盖规则可作为用户标记转规则/修复候选的治理入口，但正式写库仍需要人工审核、样本回放、patch preview、合并包和验收门。
+
 ## 2026-05-05 AI Readiness 任务化计划
 
 当前 Web 后端的解析、结构确认、规则运行、修复、主动标记、生成和验收都已经进入统一 task lifecycle；剩余缺口是全局 `GET /api/rules/ai-readiness` 仍通过兼容 `save_task` 直接写 completed 记录。AI readiness 是判断哪些格式规则可确定性执行、哪些需要 AI 辅助、哪些必须人工确认的入口，也应该写入 `running -> completed/failed` 任务状态。
