@@ -70,14 +70,12 @@ function readFailures(item: Record<string, unknown>) {
 function buildIssueLocation(student: string, item: Record<string, unknown>, failures: string[]) {
   const details = readFailureDetails(item);
   const firstDetail = details[0] ?? {};
+  const chapterPath = buildIssueChapterPath(item, details, failures);
   const parts = [
     student !== "论文" ? `论文：${student}` : "",
     firstString(firstDetail, ["region_label"]),
-    firstString(item, ["chapter_title", "chapterTitle", "chapter_name", "chapter", "parent_chapter_title"]) ||
-      firstString(firstDetail, ["chapter_title", "chapter"]),
-    firstString(item, ["section_title", "sectionTitle", "section_name", "section", "parent_section_title", "heading_title", "heading"]) ||
-      firstString(firstDetail, ["section_title", "section"]),
-    firstString(firstDetail, ["caption_text"]) ? `题注：${firstString(firstDetail, ["caption_text"])}` : "",
+    chapterPath,
+    firstStringFromRecords(details, ["caption_text"]) ? `题注：${firstStringFromRecords(details, ["caption_text"])}` : "",
     readableLocationFromFailures(failures)
   ].filter(Boolean);
   return unique(parts).join(" / ") || "未提供章节定位";
@@ -85,7 +83,7 @@ function buildIssueLocation(student: string, item: Record<string, unknown>, fail
 
 function buildIssueTarget(item: Record<string, unknown>, failures: string[], failureCount: string) {
   const details = readFailureDetails(item);
-  const firstDetail = details[0] ?? {};
+  const chapterPath = buildIssueChapterPath(item, details, failures);
   const caption = firstString(item, [
     "caption_text",
     "caption",
@@ -95,16 +93,31 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
     "figure_title",
     "object_title",
     "title"
-  ]) || firstString(firstDetail, ["caption_text"]);
-  const role = humanRole(firstString(item, ["role", "content_role", "caption_role"]) || firstString(firstDetail, ["role"]));
-  const text = firstString(firstDetail, ["text"]) || textFromFailures(failures);
+  ]) || firstStringFromRecords(details, ["caption_text"]);
+  const role = humanRole(firstString(item, ["role", "content_role", "caption_role"]) || firstStringFromRecords(details, ["role"]));
+  const text = firstStringFromRecords(details, ["text"]) || textFromFailures(failures);
   const objectParts = [
+    chapterPath || "章节：未定位（需回到结构解析确认）",
     caption ? `题注：${caption}` : "",
     text && text !== caption ? `片段：${text}` : "",
     role ? `角色：${role}` : "",
     `失败对象：${failureCount}`
   ].filter(Boolean);
   return unique(objectParts).join("；") || "需要回到结构解析确认定位";
+}
+
+function buildIssueChapterPath(item: Record<string, unknown>, details: Array<Record<string, unknown>>, failures: string[]) {
+  const chapter = firstString(item, ["chapter_title", "chapterTitle", "chapter_name", "chapter", "parent_chapter_title"]) ||
+    firstStringFromRecords(details, ["chapter_title", "chapter"]) ||
+    firstMatch(failures, /(?:^|:)chapter(?:_title)?:([^:]+)/);
+  const section = firstString(item, ["section_title", "sectionTitle", "section_name", "section", "parent_section_title", "heading_title", "heading"]) ||
+    firstStringFromRecords(details, ["section_title", "section"]) ||
+    firstMatch(failures, /(?:^|:)section(?:_title)?:([^:]+)/);
+  const parts = [
+    chapter ? `章节：${chapter}` : "",
+    section ? `小节：${section}` : ""
+  ].filter(Boolean);
+  return parts.join(" / ");
 }
 
 function buildIssueDescription(item: Record<string, unknown>, failures: string[]) {
@@ -119,6 +132,14 @@ function firstString(item: Record<string, unknown>, keys: string[]) {
     if (value === undefined || value === null) continue;
     const text = String(value).trim();
     if (text) return text;
+  }
+  return "";
+}
+
+function firstStringFromRecords(items: Array<Record<string, unknown>>, keys: string[]) {
+  for (const item of items) {
+    const value = firstString(item, keys);
+    if (value) return value;
   }
   return "";
 }

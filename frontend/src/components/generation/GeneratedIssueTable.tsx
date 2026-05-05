@@ -17,7 +17,7 @@ export function GeneratedIssueTable({
         <span>状态</span>
         <span>定位信息</span>
         <span>规则</span>
-        <span>问题对象</span>
+        <span>问题对象（含章节）</span>
         <span>说明</span>
       </div>
       {rows.slice(0, 40).map((item) => (

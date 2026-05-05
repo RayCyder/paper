@@ -293,9 +293,12 @@ const checks = [
       assertIncludes(files.generationStatusCards, "暂不展示");
       assertIncludes(files.generatePage, "已自动解决");
       assertIncludes(files.generatedIssueTable, "定位信息");
-      assertIncludes(files.generatedIssueTable, "问题对象");
+      assertIncludes(files.generatedIssueTable, "问题对象（含章节）");
       assertIncludes(files.generationLib, "buildIssueLocation");
       assertIncludes(files.generationLib, "buildIssueTarget");
+      assertIncludes(files.generationLib, "buildIssueChapterPath");
+      assertIncludes(files.generationLib, "firstStringFromRecords");
+      assertIncludes(files.generationLib, "章节：未定位");
       assertIncludes(files.generationLib, "readFailureDetails");
       assertIncludes(files.generationLib, "humanRole");
       assertIncludes(files.generationLib, "需要回到结构解析确认定位");
