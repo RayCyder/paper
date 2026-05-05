@@ -8,6 +8,7 @@ export type GeneratedVerificationRow = {
   source: string;
   ruleId: string;
   failureCount: string;
+  blockIndexes: number[];
   location: string;
   target: string;
   description: string;
@@ -49,14 +50,16 @@ function toVerificationRow(status: GeneratedVerificationStatus, student: string,
   const failures = readFailures(item);
   const description = buildIssueDescription(item, failures);
   const failureCount = String(item.failure_count ?? (failures.length ? failures.length : "-"));
+  const blockIndexes = buildIssueBlockIndexes(item, failures);
   const location = buildIssueLocation(student, item, failures);
   const target = buildIssueTarget(item, failures, failureCount);
   return {
-    id: `${status}:${student}:${ruleId}:${location}:${target}:${description}:${failureCount}`,
+    id: `${status}:${student}:${ruleId}:${blockIndexes.join(",")}:${location}:${target}:${description}:${failureCount}`,
     status,
     source: student,
     ruleId,
     failureCount,
+    blockIndexes,
     location,
     target,
     description
@@ -124,6 +127,16 @@ function buildIssueDescription(item: Record<string, unknown>, failures: string[]
   const ruleDescription = firstString(item, ["rule_description", "description"]) || firstString(item, ["node_id"]) || "规则检查问题";
   const evidence = failureEvidence(failures);
   return evidence ? `${ruleDescription}。${evidence}` : ruleDescription;
+}
+
+function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
+  const details = readFailureDetails(item);
+  const values = [
+    ...details.map((detail) => detail.block_index),
+    ...details.map((detail) => detail.line_number),
+    ...failures.map((failure) => firstMatch([failure], /(?:^|:)block:(\d+)(?::|$)/))
+  ];
+  return uniqueNumbers(values);
 }
 
 function firstString(item: Record<string, unknown>, keys: string[]) {
@@ -213,4 +226,11 @@ function firstMatch(values: string[], pattern: RegExp) {
 
 function unique(values: string[]) {
   return Array.from(new Set(values));
+}
+
+function uniqueNumbers(values: unknown[]) {
+  const numbers = values
+    .map((value) => Number(value))
+    .filter((value) => Number.isInteger(value) && value >= 0);
+  return Array.from(new Set(numbers));
 }

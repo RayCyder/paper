@@ -2,10 +2,14 @@ import type { GeneratedVerificationRow } from "../../lib/generation";
 
 export function GeneratedIssueTable({
   rows,
-  emptyText
+  emptyText,
+  selectedRowId,
+  onSelectRow
 }: {
   rows: GeneratedVerificationRow[];
   emptyText: string;
+  selectedRowId?: string;
+  onSelectRow?: (row: GeneratedVerificationRow) => void;
 }) {
   if (rows.length === 0) {
     return <div className="emptyPreview">{emptyText}</div>;
@@ -21,7 +25,20 @@ export function GeneratedIssueTable({
         <span>说明</span>
       </div>
       {rows.slice(0, 40).map((item) => (
-        <div className={`row generateRiskRow ${rowClassName(item.status)}`} key={item.id}>
+        <div
+          className={`row generateRiskRow ${rowClassName(item.status)} ${selectedRowId === item.id ? "selectedIssueRow" : ""}`}
+          key={item.id}
+          role={onSelectRow ? "button" : undefined}
+          tabIndex={onSelectRow ? 0 : undefined}
+          onClick={() => onSelectRow?.(item)}
+          onKeyDown={(event) => {
+            if (!onSelectRow) return;
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onSelectRow(item);
+            }
+          }}
+        >
           <span>{item.status}</span>
           <span>{item.location}</span>
           <span>{item.ruleId}</span>

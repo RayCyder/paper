@@ -255,6 +255,7 @@ export default function App() {
           <GeneratePage
             generated={workflow.generated}
             preview={workflow.preview}
+            structure={workflow.structure}
             downloadUrl={workflow.downloadUrl}
             canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
             onGenerate={workflow.generate}

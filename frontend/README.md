@@ -3102,3 +3102,29 @@ git diff --check
 1. 前端能做到的是消费并优先展示章节证据，不能凭空从缺失字段里推断章节。
 2. `paper-formater` 已补齐规则失败明细里的 `chapter_title/section_title` 字段别名，生成后对比会继续把这些字段传给本页面。
 3. 如果仍显示“章节：未定位”，说明该失败项在结构解析、结构确认应用或生成后规则报告阶段没有可用章节证据，需要回到结构解析确认。
+
+## 2026-05-06 生成问题右侧论文定位结果
+
+已完成：
+
+1. 生成下载页“未解决与新增问题”区域恢复左右分栏：左侧问题表格，右侧“论文内容辅助定位”。
+2. `GeneratePage` 复用结构页的 `PaperMarkdownPreview`，论文内容来自 `structure.content_map/chapter_map` 派生的结构树。
+3. `src/lib/generation.ts` 为生成后问题行新增 `blockIndexes`，从 `failure_details.block_index/line_number` 和 failure 串中的 `block:N` 提取定位块。
+4. 点击问题行会选中该问题，并在右侧论文内容中高亮对应块；没有块号证据时显示“暂无块号证据”。
+5. Workflow smoke 增加分栏、论文内容、选中问题和 block index 契约检查。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+二次分析：
+
+1. 该改动只恢复定位辅助视图，不恢复早期在线预览下载前主视图；生成页仍优先展示未解决/新增问题。
+2. 前端只消费已有结构解析和规则失败证据，不推断论文结构、不改写规则报告、不执行修复。
+3. 剩余风险：未运行真实浏览器截图 smoke，需要检查右侧论文内容在桌面高度、移动单列和长表格块下的滚动体验。
