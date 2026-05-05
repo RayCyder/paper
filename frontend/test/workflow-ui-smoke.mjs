@@ -91,8 +91,12 @@ const checks = [
       assertIncludes(files.generatePage, "生成论文");
       assertIncludes(files.generatePage, "刷新预览");
       assertIncludes(files.generatePage, "下载 DOCX");
-      assertIncludes(files.generatePage, "未修复或不可修复问题");
+      assertIncludes(files.generatePage, "生成前检查");
+      assertIncludes(files.generatePage, "产物状态");
+      assertIncludes(files.generatePage, "下载前风险列表");
       assertIncludes(files.generatePage, "暂时复用论文内容预览");
+      assertIncludes(files.generatePage, "生成诊断 JSON");
+      assertIncludes(files.generatePage, "buildDownloadRiskIssues");
     }
   },
   {
