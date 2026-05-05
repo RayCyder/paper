@@ -115,6 +115,35 @@ rg "TaskStatusPanel|lastTask|/api/tasks|taskStatus" src -n
 4. 修复方案设计：任务面板只展示执行元数据，不解释 DSL preview、AI evidence packet 或候选合并内容，继续保持 Web 框架与引擎能力分离。
 5. 剩余风险：当前仍是手动刷新和同步任务；下一步应在后端异步化后加入轮询或 SSE，并把任务历史列表从“最近一次”扩展为“会话任务时间线”。
 
+## 2026-05-05 会话任务时间线计划
+
+当前前端只能展示最近一次任务。论文 Web 工作流实际需要串联上传解析、结构确认、规则检查、AI 审计、修复预览、主动标记、模板生成和验收；如果只看最近任务，用户无法判断某个报告或生成稿来自哪一轮操作。本轮补会话级任务时间线，仍保持同步 API 和文件系统存储，不引入队列、数据库或新依赖。
+
+执行目标：
+
+1. 后端新增 `GET /api/sessions/{session_id}/tasks`，按任务 `context.session_id` 返回最近任务列表。
+2. 任务查询只读取 Web 后端 task JSON，不解释 `paper-formater` 的规则报告、修复 DSL、AI evidence packet 或 DOCX 产物。
+3. 前端 controller 在记住最近任务后刷新会话任务列表，并在切换/加载 session 后可手动刷新。
+4. `TaskStatusPanel` 从“最近任务”升级为“最近任务 + 会话任务时间线”只读视图。
+5. 本轮不做自动轮询、SSE、WebSocket、异步执行器或持久数据库；时间线先服务审计和用户确认。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-task-timeline-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+rg "list_session_tasks|taskHistory|/tasks|TaskStatusPanel" ../backend/app frontend/src -n
+```
+
 ## 2026-05-05 长任务状态模型计划
 
 在线解析、规则检查、修复预览、AI 审计、模板生成和验收都会逐步变成长任务。当前后端虽然返回 `task_id`，但任务记录只在同步调用完成后写入 `completed` 状态，不能表达运行中、失败原因、进度阶段或与 document/session 的关系。本轮先补最小可审计任务模型，不引入 Celery、数据库或新依赖。
