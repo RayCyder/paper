@@ -301,6 +301,37 @@ print('fix catalog route static ok')
 PY
 ```
 
+## 2026-05-05 修复库 Catalog 结果
+
+已完成：
+
+1. `app/api/system.py` 新增 `GET /api/fix-definition/catalog`。
+2. endpoint 返回 `formatter_service.get_fix_definition_catalog()`，不接收路径参数，不解析 `fix-rule-definition.md`，不复制 DSL 校验逻辑。
+3. 该接口保持轻量只读，不写 task JSON；修复预览、AI preview、应用和复跑继续由会话级 task lifecycle 追踪。
+4. 当前 catalog summary 来自 `paper-formater`：`rule_count=4`、`format_rule_count=4`、`auto_apply_count=2`、`ai_fix_candidate_count=2`、`human_approval_required_count=2`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-catalog-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+text = Path('app/api/system.py').read_text()
+assert '"/fix-definition/catalog"' in text
+assert 'get_fix_definition_catalog' in text
+print('fix catalog route static ok')
+PY
+```
+
+结果：后端 Python 编译通过，AST 解析通过，route 静态断言通过。未运行 HTTP `TestClient` smoke，当前自动化仍以静态和编译验证为主。
+
 ## 长任务状态模型执行结果
 
 落地文件：

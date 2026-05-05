@@ -227,6 +227,14 @@ AI 审计页结果：
 4. 修复页只展示 catalog 和条目摘要，不解释 Markdown、不执行 DSL、不修改规则库。
 5. 验证使用 `npm run build` 和 `rg "fix-definition/catalog|FixDefinitionCatalog|修复库"`。
 
+修复库 catalog 结果：
+
+1. `src/types/workflow.ts` 新增 `FixDefinitionCatalogPayload` 和 `FixDefinitionCatalogItem`。
+2. `src/app/useWorkflowController.ts` 启动时请求 `/api/fix-definition/catalog`，并导出 `loadFixDefinitionCatalog` 供修复页手动刷新。
+3. `src/app/App.tsx` 将 catalog 和刷新 action 传入 `FixesPage`。
+4. `src/pages/FixesPage.tsx` 展示修复库指标、风险/操作/策略摘要和前 `12` 条规则。
+5. `npm run build` 通过；静态检查确认 catalog endpoint、类型和修复库展示存在。
+
 任务状态面板结果：
 
 1. `src/types/workflow.ts` 新增 `TaskRecord`。

@@ -96,6 +96,52 @@ npm run build
 rg "fix-definition/catalog|FixDefinitionCatalog|修复库|risk_counts|operation_type_counts" ../backend/app src -n
 ```
 
+## 2026-05-05 修复库目录化结果
+
+已完成：
+
+1. `web/backend/app/api/system.py` 新增 `GET /api/fix-definition/catalog`。
+2. 后端 endpoint 只调用 `formatter_service.get_fix_definition_catalog()`，不解析 Markdown、不复制 DSL 校验逻辑、不写 task JSON。
+3. `web/frontend/src/types/workflow.ts` 新增 `FixDefinitionCatalogPayload` 与 item 类型。
+4. `web/frontend/src/app/useWorkflowController.ts` 启动时加载 catalog，并提供手动刷新 action。
+5. `web/frontend/src/pages/FixesPage.tsx` 展示修复库规则数、覆盖规则数、定义有效性、自动应用、AI 候选、需确认、风险分布、操作类型和前若干规则条目。
+
+当前 catalog 显示正式修复库：`4` 条修复规则覆盖 `4` 个格式规则，其中 `2` 条低风险确定性规则可自动应用，`2` 条高风险 `suggest_text` 规则必须进入 AI/人工确认。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-catalog-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+text = Path('app/api/system.py').read_text()
+assert '"/fix-definition/catalog"' in text
+assert 'get_fix_definition_catalog' in text
+print('fix catalog route static ok')
+PY
+cd ../frontend
+npm run build
+rg "fix-definition/catalog|FixDefinitionCatalog|修复库|risk_counts|operation_type_counts" ../backend/app src -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过，静态 route 检查通过，前端 React/Vite 生产构建通过，静态检查确认 endpoint、类型和页面展示存在。未运行 live FastAPI/browser smoke。
+
+二次分析：
+
+1. 论文结构解析：Web 仍只展示修复库元数据，结构解析继续由 `paper-formater` 的 content/chapter/template map 产物负责。
+2. 格式规则分析：规则报告可与 catalog 的 `format_rule_id` 对齐，用户能区分“有规则修复方案”“需要 AI/人工确认”和“尚未覆盖”。
+3. 模板生成与内容填充：catalog 不触发生成；只有用户选择 preview 项并应用复跑后，模板生成才消费修复后的结构层产物。
+4. Web 框架分离：FastAPI/React 没有解析 Markdown 或执行修复 DSL，只展示引擎 service 返回的只读结果。
+5. AI 能力：AI 修复入口现在在修复库层可见，但仍被 approval gate 阻断，不能自动写入生成稿。
+
 ## 2026-05-05 AI Readiness 任务化计划
 
 当前 Web 后端的解析、结构确认、规则运行、修复、主动标记、生成和验收都已经进入统一 task lifecycle；剩余缺口是全局 `GET /api/rules/ai-readiness` 仍通过兼容 `save_task` 直接写 completed 记录。AI readiness 是判断哪些格式规则可确定性执行、哪些需要 AI 辅助、哪些必须人工确认的入口，也应该写入 `running -> completed/failed` 任务状态。
