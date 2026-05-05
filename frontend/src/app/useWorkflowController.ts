@@ -51,6 +51,7 @@ export const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
   { id: "rules", label: "规则" },
+  { id: "ai", label: "AI 审计" },
   { id: "fixes", label: "修复" },
   { id: "marks", label: "标记" },
   { id: "generate", label: "生成" }
@@ -220,7 +221,7 @@ export function useWorkflowController() {
     const audit = await run(() => apiGet<ApiResult<AiRuleReadinessPayload>>("/api/rules/ai-readiness"));
     if (audit) {
       setAiRuleReadiness(audit.result);
-      setStage("rules");
+      setStage("ai");
     }
   }
 
@@ -272,7 +273,7 @@ export function useWorkflowController() {
     );
     if (audit) {
       setAiEvidenceAudit(audit.result);
-      setStage("fixes");
+      setStage("ai");
     }
   }
 

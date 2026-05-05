@@ -1,3 +1,4 @@
+import { AiAuditPage } from "../pages/AiAuditPage";
 import { FixesPage } from "../pages/FixesPage";
 import { GeneratePage } from "../pages/GeneratePage";
 import { MarksPage } from "../pages/MarksPage";
@@ -72,6 +73,15 @@ export default function App() {
             onFixes={workflow.proposeFixes}
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
+          />
+        )}
+        {workflow.stage === "ai" && (
+          <AiAuditPage
+            aiRuleReadiness={workflow.aiRuleReadiness}
+            aiEvidenceAudit={workflow.aiEvidenceAudit}
+            onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
+            onAuditAiEvidence={workflow.auditAiEvidence}
+            canAuditEvidence={Boolean(workflow.fixQueue)}
           />
         )}
         {workflow.stage === "fixes" && (

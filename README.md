@@ -126,6 +126,56 @@ rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|
 3. 模板生成与内容填充：生成与验收仍是受控 workflow action，页面只展示生成结果和下载入口；模板填充规则不进入 React。
 4. AI 能力：AI 规则审计和 AI evidence audit 仍分散在规则/修复页展示，下一步应新增独立 AI 审计视图，把 deterministic、ai_assisted、ai_primary、human_required 与证据完整性放到同一个决策面板。
 
+## 2026-05-05 AI 审计页计划
+
+Workflow controller 已集中规则 AI readiness 与修复 evidence audit action，但 UI 仍把 AI 相关结果分散在规则页和修复页。本轮补一个独立 AI 审计阶段：
+
+1. 新增 `frontend/src/pages/AiAuditPage.tsx`，统一展示 AI 规则判定边界、AI evidence packet 质量、目标定位和应用车道摘要。
+2. 在 workflow 阶段加入 `ai`，从规则审计和修复证据审计完成后跳转到 AI 审计页。
+3. AI 审计页只展示 `paper-formater` 审计产物，不调用 provider、不解释规则、不生成修复内容。
+4. 保持现有 FastAPI endpoint 不变：`/api/rules/ai-readiness` 与 `/api/sessions/{session_id}/ai/evidence-audit`。
+5. 验证以 `npm run build` 和关键字符串静态检查为主。
+
+## 2026-05-05 AI 审计页结果
+
+已完成：
+
+1. `frontend/src/pages/AiAuditPage.tsx` 已落地，集中展示 AI 规则摘要、AI 证据摘要和未就绪规则列表。
+2. `frontend/src/types/workflow.ts` 的 `Stage` 增加 `ai`。
+3. `frontend/src/app/useWorkflowController.ts` 的 AI 规则审计和证据审计完成后进入 `ai` 阶段。
+4. `frontend/src/app/App.tsx` 接入 AI 审计页，页面仍只通过 props 接收 controller action 和审计产物。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+rg "AiAuditPage|AI 审计|/api/rules/ai-readiness|ai/evidence-audit" src -n
+```
+
+结果：React/Vite 生产构建通过；本轮未修改 FastAPI 后端、未运行浏览器端真实后端联调。
+
+## 2026-05-05 AI 审计页执行结果
+
+本轮完成 AI 能力工作台的第一步集中展示：
+
+1. 新增 `frontend/src/pages/AiAuditPage.tsx`，集中展示 AI 规则 readiness 与 AI evidence audit。
+2. 工作流阶段新增 `AI 审计` tab；运行 `AI 规则审计` 或 `AI 证据审计` 后自动切到该页。
+3. `AiAuditPage` 展示规则状态、规则数、规则就绪分布、证据状态、AI 任务数、证据就绪分布、规则边界和证据边界。
+4. 未就绪规则会以列表方式暴露 `readiness`、`rule_id`、`engine`、`ai_usage`、issues 和 warnings，便于区分 deterministic、ai_assisted、ai_primary 和 human_required 后续治理入口。
+5. 页面仍只消费后端返回的审计产物，不判断规则、不调用 AI provider、不修改规则库或修复库。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/App.tsx src/app/useWorkflowController.ts src/pages/AiAuditPage.tsx src/types/workflow.ts
+rg "AI 审计|AiAuditPage|/api/rules/ai-readiness|/ai/evidence-audit|setStage\\(\"ai\"\\)" src -n
+```
+
+结果：React/Vite 生产构建通过；`AiAuditPage.tsx` 为 `93` 行；前端工作流阶段、审计 endpoint 和自动切页静态检查通过。
+
 ## 2026-05-05 workflow controller 拆分计划
 
 本轮继续前端框架分离，聚焦 `frontend/src/app/App.tsx` 中仍保留的 workflow state 与 API action：
@@ -563,3 +613,15 @@ POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks
 5. 本轮未修改 FastAPI 路由或 `paper-formater` 引擎接口。
 
 当前验证：`frontend npm run build` 通过；静态检查确认 controller hook 和关键 API 路径存在。
+
+## 前端 AI 审计页
+
+AI 相关能力已从规则页/修复页的局部摘要推进为独立阶段：
+
+1. `frontend/src/types/workflow.ts` 新增 `ai` 阶段，顶部工作流 tabs 增加“AI 审计”。
+2. `frontend/src/pages/AiAuditPage.tsx` 展示 AI 规则 readiness、AI evidence audit、未就绪规则、证据定位和应用车道摘要。
+3. 规则页触发 `AI 规则审计`、修复页触发 `AI 证据审计` 后都会跳转到 AI 审计页。
+4. AI 审计页只展示 `paper-formater` 产物，并触发既有后端审计 endpoint；不修改正式规则库、修复库、DOCX 或模板生成结果。
+5. 该页面为后续区分 deterministic、ai_assisted、ai_primary、human_required 规则执行策略预留统一决策面板。
+
+当前验证：`frontend npm run build` 通过；静态检查确认 `AiAuditPage`、`ai` stage 和 `setStage("ai")` 路径存在。

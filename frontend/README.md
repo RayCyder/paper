@@ -887,6 +887,26 @@ rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|
 
 结果：TypeScript 与 Vite build 通过；`src/app/App.tsx` 为 `127` 行，`src/app/useWorkflowController.ts` 为 `493` 行。
 
+## AI 审计页
+
+前端新增独立 AI 审计阶段，用于集中展示规则判定和修复证据中适合 AI 参与的边界：
+
+1. `src/types/workflow.ts` 的 `Stage` 增加 `ai`，`useWorkflowController` 的阶段列表增加“AI 审计”。
+2. `src/pages/AiAuditPage.tsx` 展示 AI 规则 readiness、AI evidence audit、未就绪规则、证据定位和应用车道摘要。
+3. `auditAiRuleReadiness` 与 `auditAiEvidence` 成功后切到 `ai` 阶段，避免规则页和修复页继续承载 AI 审计摘要。
+4. 页面只触发既有后端审计 endpoint，不写规则库、不写修复库、不修改 DOCX，也不执行模板填充。
+5. 该页后续可继续扩展 deterministic、ai_assisted、ai_primary、human_required 的规则执行策略解释与人工确认入口。
+
+补充验证：
+
+```bash
+npm run build
+wc -l src/pages/AiAuditPage.tsx src/app/App.tsx src/app/useWorkflowController.ts
+rg "AiAuditPage|AI 审计|\"ai\"|setStage\\(\"ai\"\\)" src -n
+```
+
+结果：TypeScript 与 Vite build 通过；`AiAuditPage.tsx` 为 `94` 行，AI 审计阶段和跳转路径均可静态检出。
+
 ## 工作流类型边界
 
 前端已完成第一步框架拆分：
