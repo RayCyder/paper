@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   apiGet,
   apiPost,
@@ -19,9 +19,10 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "../api/client";
-import { JsonPreview, Metric } from "../components/common";
+import { JsonPreview } from "../components/common";
 import { buildStructureDecision } from "../lib/structure";
 import { FixesPage } from "../pages/FixesPage";
+import { MarksPage } from "../pages/MarksPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
@@ -35,7 +36,6 @@ import type {
   CandidatePatchPreviewPayload,
   CandidatePromotionPlanPayload,
   CandidateReviewPackagePayload,
-  CandidateSkippedItem,
   DocumentRecord,
   FixPreviewPayload,
   FixQueuePayload,
@@ -511,7 +511,7 @@ export default function App() {
           />
         )}
         {stage === "marks" && (
-          <UserMarksPanel
+          <MarksPage
             candidates={userMarks}
             draftExport={candidateDraftExport}
             draftReplay={candidateDraftReplay}
@@ -542,308 +542,6 @@ export default function App() {
   );
 }
 
-function UserMarksPanel({
-  candidates,
-  draftExport,
-  draftReplay,
-  patchPreview,
-  reviewPackage,
-  promotionPlan,
-  mergePackage,
-  mergeAcceptance,
-  draft,
-  canCreate,
-  onCreate,
-  onReload,
-  onReview,
-  onExportDrafts,
-  onReplayDrafts,
-  onPreviewPatches,
-  onExportReviewPackage,
-  onPlanPromotion,
-  onBuildMergePackage,
-  onGateMergeAcceptance
-}: {
-  candidates: UserMarkCandidatesPayload | null;
-  draftExport: CandidateDraftExportPayload | null;
-  draftReplay: CandidateDraftReplayPayload | null;
-  patchPreview: CandidatePatchPreviewPayload | null;
-  reviewPackage: CandidateReviewPackagePayload | null;
-  promotionPlan: CandidatePromotionPlanPayload | null;
-  mergePackage: CandidateMergePackagePayload | null;
-  mergeAcceptance: CandidateMergeAcceptancePayload | null;
-  draft: UserMarkDraft | null;
-  canCreate: boolean;
-  onCreate: (payload: UserMarkCreateRequest) => void;
-  onReload: () => void;
-  onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
-  onExportDrafts: () => void;
-  onReplayDrafts: () => void;
-  onPreviewPatches: () => void;
-  onExportReviewPackage: () => void;
-  onPlanPromotion: () => void;
-  onBuildMergePackage: () => void;
-  onGateMergeAcceptance: () => void;
-}) {
-  const [surface, setSurface] = useState("structure_view");
-  const [target, setTarget] = useState("abstract_zh");
-  const [issueType, setIssueType] = useState("摘要关键词覆盖不足");
-  const [description, setDescription] = useState("");
-  const [expected, setExpected] = useState("");
-  const [actual, setActual] = useState("");
-  const [evidence, setEvidence] = useState("{}");
-  const summary = candidates?.candidates.summary ?? {};
-  const store = candidates?.candidates.store ?? {};
-  const ruleCandidates = store.rule_candidates ?? [];
-  const fixCandidates = store.fix_candidates ?? [];
-
-  useEffect(() => {
-    if (!draft) return;
-    setSurface(draft.surface);
-    setTarget(JSON.stringify(draft.target, null, 2));
-    setIssueType(draft.issueType);
-    setDescription(draft.description);
-    setExpected(draft.expected);
-    setActual(draft.actual);
-    setEvidence(JSON.stringify(draft.evidence, null, 2));
-  }, [draft]);
-
-  return (
-    <div className="panel">
-      <div className="panelHeader">
-        <h2>主动标记</h2>
-        <div className="actions">
-          <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
-          <button type="button" onClick={onExportDrafts} disabled={!canCreate}>导出草案库</button>
-          <button type="button" onClick={onReplayDrafts} disabled={!canCreate || !draftExport}>样本回放</button>
-          <button type="button" onClick={onPreviewPatches} disabled={!canCreate || !draftReplay}>patch 预览</button>
-          <button type="button" onClick={onExportReviewPackage} disabled={!canCreate || !patchPreview}>导出审阅包</button>
-          <button type="button" onClick={onPlanPromotion} disabled={!canCreate || !reviewPackage}>晋级计划</button>
-          <button type="button" onClick={onBuildMergePackage} disabled={!canCreate || !promotionPlan}>合并包</button>
-          <button type="button" onClick={onGateMergeAcceptance} disabled={!canCreate || !mergePackage}>验收门</button>
-        </div>
-      </div>
-      <div className="metrics">
-        <Metric label="标记" value={summary.source_mark_count} />
-        <Metric label="规则候选" value={summary.rule_candidate_count} />
-        <Metric label="修复候选" value={summary.fix_candidate_count} />
-        <Metric label="状态" value={candidates?.candidates.store ? "ready" : "-"} />
-        <Metric label="规则草案" value={draftExport?.rule_draft_count} />
-        <Metric label="修复草案" value={draftExport?.fix_draft_count} />
-        <Metric label="回放项" value={draftReplay?.replay_count} />
-        <Metric label="可生成 patch" value={draftReplay?.status_counts?.ready_for_patch} />
-        <Metric label="需修订" value={draftReplay?.status_counts?.needs_revision} />
-        <Metric label="阻断" value={draftReplay?.status_counts?.blocked} />
-        <Metric label="规则 patch" value={patchPreview?.rule_patch_count} />
-        <Metric label="修复 patch" value={patchPreview?.fix_patch_count} />
-        <Metric label="跳过 patch" value={patchPreview?.skipped_count} />
-        <Metric label="审阅规则" value={reviewPackage?.rule_patch_count} />
-        <Metric label="审阅修复" value={reviewPackage?.fix_patch_count} />
-        <Metric label="审阅阻断" value={reviewPackage?.blocked_count} />
-        <Metric label="审阅退修" value={reviewPackage?.needs_revision_count} />
-        <Metric label="晋级可合并" value={promotionPlan?.ready_for_manual_merge_count} />
-        <Metric label="晋级阻断" value={promotionPlan?.blocked_count} />
-        <Metric label="合并加入" value={mergePackage?.added_count} />
-        <Metric label="合并阻断" value={mergePackage?.blocked_count} />
-        <Metric label="计划阻断" value={mergePackage?.blocked_by_plan_count} />
-        <Metric label="验收状态" value={mergeAcceptance?.gate_status} />
-        <Metric label="验收阻断" value={mergeAcceptance?.blocker_count} />
-      </div>
-      <SkippedIssuesList
-        title="patch 跳过详情"
-        items={patchPreview?.skipped ?? reviewPackage?.skipped ?? promotionPlan?.skipped ?? []}
-      />
-      <PromotionPlanSummary plan={promotionPlan} />
-      <MergePackageSummary mergePackage={mergePackage} />
-      <MergeAcceptanceSummary acceptance={mergeAcceptance} />
-      <form
-        className="markForm"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onCreate({
-            surface,
-            target: parseStructuredInput(target),
-            issue_type: issueType,
-            description,
-            expected,
-            actual,
-            evidence: parseStructuredInput(evidence)
-          });
-        }}
-      >
-        <label>
-          来源
-          <select value={surface} onChange={(event) => setSurface(event.target.value)} disabled={!canCreate}>
-            <option value="structure_view">结构视图</option>
-            <option value="rule_report">规则报告</option>
-            <option value="preview">预览</option>
-          </select>
-        </label>
-        <label>
-          对象
-          <textarea value={target} onChange={(event) => setTarget(event.target.value)} disabled={!canCreate} />
-        </label>
-        <label>
-          类型
-          <input value={issueType} onChange={(event) => setIssueType(event.target.value)} disabled={!canCreate} />
-        </label>
-        <label>
-          问题
-          <textarea value={description} onChange={(event) => setDescription(event.target.value)} disabled={!canCreate} />
-        </label>
-        <label>
-          期望
-          <textarea value={expected} onChange={(event) => setExpected(event.target.value)} disabled={!canCreate} />
-        </label>
-        <label>
-          当前
-          <textarea value={actual} onChange={(event) => setActual(event.target.value)} disabled={!canCreate} />
-        </label>
-        <label>
-          证据
-          <textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} disabled={!canCreate} />
-        </label>
-        <button type="submit" disabled={!canCreate || !description.trim()}>生成候选</button>
-      </form>
-      <div className="split">
-        <CandidateList
-          title="规则候选"
-          candidateType="rule"
-          items={ruleCandidates}
-          fields={["proposed_rule_id", "candidate_kind", "review_status"]}
-          onReview={onReview}
-        />
-        <CandidateList
-          title="修复候选"
-          candidateType="fix"
-          items={fixCandidates}
-          fields={["fix_kind", "risk", "review_status"]}
-          onReview={onReview}
-        />
-      </div>
-    </div>
-  );
-}
-
-function CandidateList({
-  title,
-  candidateType,
-  items,
-  fields,
-  onReview
-}: {
-  title: string;
-  candidateType: "rule" | "fix";
-  items: Array<Record<string, unknown>>;
-  fields: string[];
-  onReview: (candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) => void;
-}) {
-  return (
-    <section className="candidateList">
-      <h3>{title}</h3>
-      <div className="table">
-        {items.slice(-10).map((item) => (
-          <div className="row" key={String(item.candidate_id)}>
-            {fields.map((field) => (
-              <span key={field}>{String(item[field] ?? "")}</span>
-            ))}
-            <span className="inlineActions">
-              <button type="button" onClick={() => onReview(candidateType, String(item.candidate_id), "accepted")}>通过</button>
-              <button type="button" onClick={() => onReview(candidateType, String(item.candidate_id), "needs_revision")}>退修</button>
-              <button type="button" onClick={() => onReview(candidateType, String(item.candidate_id), "rejected")}>拒绝</button>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function SkippedIssuesList({ title, items }: { title: string; items: Array<CandidateSkippedItem> }) {
-  if (!items.length) return null;
-  return (
-    <section className="candidateList">
-      <h3>{title}</h3>
-      <div className="table">
-        {items.slice(0, 12).map((item) => {
-          const reasons = [...(item.issues ?? []), ...(item.warnings ?? [])].join("；");
-          return (
-            <div className="row issueRow" key={`${item.kind}-${item.id}-${item.candidate_id}`}>
-              <span>{item.status ?? ""}</span>
-              <span>{item.kind ?? ""}</span>
-              <span>{item.id ?? ""}</span>
-              <span>{item.candidate_id ?? ""}</span>
-              <span>{reasons}</span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function PromotionPlanSummary({ plan }: { plan: CandidatePromotionPlanPayload | null }) {
-  if (!plan) return null;
-  return (
-    <section className="candidateList">
-      <h3>晋级计划</h3>
-      <div className="metrics compactMetrics">
-        <Metric label="patch 项" value={plan.item_count} />
-        <Metric label="可人工合并" value={plan.ready_for_manual_merge_count} />
-        <Metric label="阻断" value={plan.blocked_count} />
-        <Metric label="skipped" value={plan.skipped_count} />
-      </div>
-      <JsonPreview value={{ status_counts: plan.status_counts, blocker_counts: plan.blocker_counts }} />
-    </section>
-  );
-}
-
-function MergePackageSummary({ mergePackage }: { mergePackage: CandidateMergePackagePayload | null }) {
-  if (!mergePackage) return null;
-  return (
-    <section className="candidateList">
-      <h3>合并包</h3>
-      <div className="metrics compactMetrics">
-        <Metric label="处理项" value={mergePackage.item_count} />
-        <Metric label="写入 next" value={mergePackage.added_count} />
-        <Metric label="合并阻断" value={mergePackage.blocked_count} />
-        <Metric label="计划阻断" value={mergePackage.blocked_by_plan_count} />
-      </div>
-      <JsonPreview
-        value={{
-          status_counts: mergePackage.status_counts,
-          kind_counts: mergePackage.kind_counts,
-          issue_counts: mergePackage.issue_counts
-        }}
-      />
-    </section>
-  );
-}
-
-function MergeAcceptanceSummary({ acceptance }: { acceptance: CandidateMergeAcceptancePayload | null }) {
-  if (!acceptance) return null;
-  return (
-    <section className="candidateList">
-      <h3>合并验收门</h3>
-      <div className="metrics compactMetrics">
-        <Metric label="状态" value={acceptance.gate_status} />
-        <Metric label="阻断" value={acceptance.blocker_count} />
-        <Metric label="警告" value={acceptance.warning_count} />
-        <Metric label="修复 DSL" value={acceptance.fix_definition_valid ? "valid" : "invalid"} />
-      </div>
-      <JsonPreview
-        value={{
-          blockers: acceptance.blockers,
-          warnings: acceptance.warnings,
-          definition_counts: acceptance.definition_counts,
-          coverage_regressions: acceptance.coverage_regressions,
-          coverage_summary: acceptance.coverage_summary
-        }}
-      />
-    </section>
-  );
-}
-
 function GeneratePanel({
   generated,
   downloadUrl,
@@ -864,18 +562,4 @@ function GeneratePanel({
       <JsonPreview value={generated ?? {}} />
     </div>
   );
-}
-
-function parseStructuredInput(value: string): Record<string, unknown> {
-  const trimmed = value.trim();
-  if (!trimmed) return {};
-  try {
-    const parsed = JSON.parse(trimmed);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    return { selector: trimmed };
-  }
-  return { selector: trimmed };
 }

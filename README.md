@@ -135,6 +135,27 @@ rg "FixesPage|修复审批|fixes/apply-preview-and-rerun|AI 证据审计|预览 
 4. Web 仍不解释候选规则、修复 DSL 或合并包语义；所有候选生成、回放、patch、晋级、合并和验收门均由 `paper-formater` service 产物驱动。
 5. 验证以 `npm run build`、行数检查和关键入口静态检查为主，不改 FastAPI 后端接口。
 
+## 2026-05-05 标记页拆分结果
+
+已完成：
+
+1. `frontend/src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要、候选列表和候选晋级工具栏。
+2. `frontend/src/components/marks/CandidateList.tsx` 承载规则/修复候选审核列表。
+3. `frontend/src/components/marks/CandidateFlowSummaries.tsx` 承载 patch skipped 详情、晋级计划、合并包和验收门只读摘要。
+4. `frontend/src/app/App.tsx` 从 `881` 行降到 `565` 行，仍保留用户标记相关 API action、候选流状态和阶段切换。
+5. 本轮未修改 FastAPI 后端接口，也未改变 `paper-formater` 的规则、修复 DSL、AI 候选或合并验收逻辑。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/App.tsx src/pages/MarksPage.tsx src/components/marks/*.tsx src/pages/FixesPage.tsx
+rg "MarksPage|user-marks/gate-merge|主动标记|patch 预览|验收门" src -n
+```
+
+结果：React/Vite 生产构建通过；`MarksPage`、候选列表、patch 预览、合并包和验收门入口静态检查通过；本轮未运行后端 HTTP smoke。
+
 ## 修复方案 DSL 预览
 
 后端新增只读预览边界：

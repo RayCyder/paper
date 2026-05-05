@@ -118,6 +118,9 @@ frontend/
       App.tsx
     components/
       common.tsx
+      marks/
+        CandidateFlowSummaries.tsx
+        CandidateList.tsx
       structure/
         PaperMarkdownPreview.tsx
         StructureReviewList.tsx
@@ -128,6 +131,7 @@ frontend/
     main.tsx
     pages/
       FixesPage.tsx
+      MarksPage.tsx
       RulesPage.tsx
       StructurePage.tsx
       UploadPage.tsx
@@ -160,7 +164,9 @@ frontend/
 7. `src/pages/RulesPage.tsx` 承载规则报告、AI readiness drilldown、AI evidence 摘要和规则转主动标记入口。
 8. `src/lib/rules.ts` 承载规则页纯函数：阻断计数、失败/阻断规则提取和规则转 `UserMarkDraft`。
 9. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
-10. 本轮拆分后 `src/app/App.tsx` 为 `881` 行；后续重点是继续拆 `MarksPage` 和 `GeneratePage`。
+10. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
+11. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
+12. 本轮拆分后 `src/app/App.tsx` 为 `565` 行；后续重点是继续拆 `GeneratePage`，再考虑 workflow action/state 下沉。
 
 下一步规则页拆分计划：
 
@@ -191,6 +197,14 @@ frontend/
 3. `src/app/App.tsx` 继续保留 `createUserMark`、`loadUserMarks`、`reviewUserMarkCandidate`、`exportUserMarkDrafts`、`replayUserMarkDrafts`、`previewUserMarkPatches`、`exportUserMarkReviewPackage`、`planUserMarkPromotion`、`buildUserMarkMergePackage` 和 `gateUserMarkMergeAcceptance`。
 4. 标记页只消费 `UserMarkCandidatesPayload` 与候选流摘要类型，不解释正式规则库、修复库或 next JSON。
 5. 验证使用 `npm run build`，并检查 `App.tsx` 不再内联 `UserMarksPanel`、候选列表和合并验收摘要组件。
+
+标记页拆分结果：
+
+1. `src/pages/MarksPage.tsx` 已落地，页面本地状态只保留主动标记表单草稿。
+2. `src/components/marks/CandidateList.tsx` 已落地，负责规则/修复候选的审核按钮和摘要行。
+3. `src/components/marks/CandidateFlowSummaries.tsx` 已落地，负责 skipped issue、晋级计划、合并包和验收门只读展示。
+4. `App.tsx` 不再内联 `UserMarksPanel`、候选列表、合并包摘要、验收门摘要或标记表单解析函数；候选治理 action 仍留在 App shell。
+5. `npm run build` 通过；未运行浏览器端真实后端联调。
 
 ## 页面流
 
