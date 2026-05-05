@@ -98,6 +98,27 @@ rg "GeneratePage|GeneratePanel|/generate|/validate|/download|生成结果|下载
 
 结果：React/Vite 生产构建通过；静态检查确认生成、验收、下载接口仍在 App workflow action 中，生成页展示入口已迁出；本轮未运行后端 HTTP smoke。
 
+## 2026-05-05 workflow controller 拆分计划
+
+本轮继续前端框架分离，聚焦 `frontend/src/app/App.tsx` 中仍保留的 workflow state 与 API action：
+
+1. 将上传、结构确认、规则运行、修复 preview、主动标记治理、生成和下载相关 state/action 迁入 `frontend/src/app/useWorkflowController.ts`。
+2. `App.tsx` 收敛为工作台 shell，只负责 topbar、阶段 tab、错误提示和页面 props 组装。
+3. 页面组件继续只通过 props 触发用户动作，不直接调用 `api/client.ts`。
+4. Web 仍不解释论文结构、格式规则、修复 DSL、AI 候选或模板生成语义；这些逻辑继续由 `paper-formater` 和后端 service 产物驱动。
+5. 保持现有 API 路径、请求体和响应类型不变，本轮不修改 FastAPI 后端。
+
+验证计划：
+
+```bash
+cd web/frontend
+npm run build
+wc -l src/app/App.tsx src/app/useWorkflowController.ts
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController" src/app -n
+```
+
+预期结果：React/Vite 构建通过，`App.tsx` 行数明显下降，关键 workflow endpoint 全部迁入 controller hook。
+
 ## 2026-05-05 规则页拆分计划
 
 本轮继续前端框架拆分，先从规则报告页入手：

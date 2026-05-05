@@ -170,6 +170,22 @@ frontend/
 12. `src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
 13. 本轮拆分后 `src/app/App.tsx` 为 `543` 行；后续重点是考虑 workflow action/state 下沉。
 
+workflow controller 拆分计划：
+
+1. 新增 `src/app/useWorkflowController.ts`，承载当前 App shell 中的 workflow state、derived state、API action、错误处理和忙碌状态。
+2. `src/app/App.tsx` 只保留工作台 shell、阶段 tab、页面切换和 props 组装。
+3. 关键 endpoint 仍集中在 controller hook 中，页面组件不直接调用 `api/client.ts`。
+4. `src/api/client.ts` 继续只表达 HTTP 契约，`src/types/workflow.ts` 继续只表达跨页共享类型。
+5. 本轮不改变页面文案、API 路径、后端接口或 `paper-formater` 规则/修复/生成语义。
+
+验证使用：
+
+```bash
+npm run build
+wc -l src/app/App.tsx src/app/useWorkflowController.ts
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController" src/app -n
+```
+
 生成页拆分计划：
 
 1. 新增 `src/pages/GeneratePage.tsx`，承载生成结果、下载入口和生成/验收 JSON 摘要。
