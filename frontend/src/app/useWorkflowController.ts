@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   apiGet,
   apiPost,
@@ -60,6 +60,10 @@ export const stages: Array<{ id: Stage; label: string }> = [
   { id: "generate", label: "生成" }
 ];
 
+function isTaskActive(task: TaskRecord | null): boolean {
+  return task?.status === "queued" || task?.status === "running";
+}
+
 export function useWorkflowController() {
   const [stage, setStage] = useState<Stage>("upload");
   const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(null);
@@ -112,15 +116,34 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadTask(taskId = lastTaskId): Promise<TaskRecord | null> {
+  async function loadTask(taskId = lastTaskId, options: { silent?: boolean } = {}): Promise<TaskRecord | null> {
     if (!taskId) return null;
+    if (options.silent) {
+      try {
+        const task = await apiGet<TaskRecord>(`/api/tasks/${taskId}`);
+        setLastTask(task);
+        return task;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        return null;
+      }
+    }
     const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`));
     if (task) setLastTask(task);
     return task;
   }
 
-  async function loadTaskHistory(sessionId = session?.session_id) {
+  async function loadTaskHistory(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
     if (!sessionId) return;
+    if (options.silent) {
+      try {
+        const history = await apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks`);
+        setTaskHistory(history.tasks ?? []);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
     const history = await run(() => apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks`));
     if (history) setTaskHistory(history.tasks ?? []);
   }
@@ -132,6 +155,22 @@ export function useWorkflowController() {
     const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
     await loadTaskHistory(sessionId || contextSessionId);
   }
+
+  useEffect(() => {
+    if (!lastTaskId || !isTaskActive(lastTask)) return undefined;
+
+    const timer = window.setInterval(() => {
+      void (async () => {
+        const task = await loadTask(lastTaskId, { silent: true });
+        const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
+        await loadTaskHistory(session?.session_id || contextSessionId, { silent: true });
+      })();
+    }, 2500);
+
+    return () => window.clearInterval(timer);
+  }, [lastTaskId, lastTask?.status, session?.session_id]);
+
+  const isTaskPolling = isTaskActive(lastTask);
 
   async function upload(file: File) {
     const body = new FormData();
@@ -548,6 +587,7 @@ export function useWorkflowController() {
     lastTask,
     lastTaskId,
     taskHistory,
+    isTaskPolling,
     loadStructure,
     loadTask,
     loadTaskHistory,

@@ -5,11 +5,12 @@ type Props = {
   taskId: string;
   history: TaskRecord[];
   busy: boolean;
+  autoRefresh: boolean;
   onRefresh: () => void;
   onRefreshHistory: () => void;
 };
 
-export function TaskStatusPanel({ task, taskId, history, busy, onRefresh, onRefreshHistory }: Props) {
+export function TaskStatusPanel({ task, taskId, history, busy, autoRefresh, onRefresh, onRefreshHistory }: Props) {
   if (!taskId && history.length === 0) return null;
 
   return (
@@ -23,6 +24,8 @@ export function TaskStatusPanel({ task, taskId, history, busy, onRefresh, onRefr
           </div>
         </div>
         <div className="taskStatusMeta">
+          {task?.execution?.mode && <span>执行：{task.execution.mode}</span>}
+          {autoRefresh && <span className="taskPolling">自动刷新中</span>}
           <span>{task?.updated_at ?? taskId}</span>
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
           <button type="button" onClick={onRefresh} disabled={busy || !taskId}>

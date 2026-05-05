@@ -29,6 +29,7 @@ export default function App() {
         taskId={workflow.lastTaskId}
         history={workflow.taskHistory}
         busy={workflow.busy}
+        autoRefresh={workflow.isTaskPolling}
         onRefresh={() => workflow.loadTask()}
         onRefreshHistory={() => workflow.loadTaskHistory()}
       />

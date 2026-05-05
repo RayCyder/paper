@@ -21,6 +21,10 @@ export type TaskRecord = {
   updated_at?: string;
   completed_at?: string | null;
   context?: Record<string, unknown>;
+  execution?: {
+    mode?: string;
+    [key: string]: unknown;
+  };
   progress?: {
     phase?: string;
     [key: string]: unknown;
