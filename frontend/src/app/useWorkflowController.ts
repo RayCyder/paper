@@ -203,12 +203,13 @@ export function useWorkflowController() {
     if (history) setTaskHistory(history.tasks ?? []);
   }
 
-  async function rememberTask(taskId?: string, sessionId = session?.session_id) {
-    if (!taskId) return;
+  async function rememberTask(taskId?: string, sessionId = session?.session_id): Promise<TaskRecord | null> {
+    if (!taskId) return null;
     setLastTaskId(taskId);
     const task = await loadTask(taskId);
     const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
     await loadTaskHistory(sessionId || contextSessionId);
+    return task;
   }
 
   useEffect(() => {
@@ -229,6 +230,12 @@ export function useWorkflowController() {
     if (lastTask?.kind !== "run_rules" || lastTask.status !== "completed") return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
     void loadRuleReport(contextSessionId || session?.session_id, { silent: true });
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
+  useEffect(() => {
+    if (lastTask?.kind !== "parse_document" || lastTask.status !== "completed") return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    void loadStructure(contextSessionId || session?.session_id, { silent: true });
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   const isTaskPolling = isTaskActive(lastTask);
@@ -344,10 +351,12 @@ export function useWorkflowController() {
         apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${uploaded.document_id}/parse`)
       );
       if (parsed?.session_id) {
-        await rememberTask(parsed.task_id, parsed.session_id);
         setSession({ session_id: parsed.session_id, document_id: uploaded.document_id });
         setStage("structure");
-        await loadStructure(parsed.session_id);
+        const task = await rememberTask(parsed.task_id, parsed.session_id);
+        if (!isTaskActive(task) && task?.status === "completed") {
+          await loadStructure(parsed.session_id);
+        }
       }
     }
   }

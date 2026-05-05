@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
 from app.services.formatter import formatter_service
-from app.services.tasks import run_tracked_task
+from app.services.tasks import submit_tracked_task
 from app.storage.filesystem import (
     document_record_path,
     hash_file,
@@ -67,30 +67,50 @@ def parse_document(document_id: str) -> dict[str, Any]:
     document = read_json(document_record_path(document_id))
     session_id = str(uuid4())
     session_dir = SESSIONS_DIR / session_id
+    artifacts_dir = session_dir / "artifacts"
+    session = {
+        "session_id": session_id,
+        "document_id": document_id,
+        "status": "parse_queued",
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+        "artifacts_dir": str(artifacts_dir),
+        "student": Path(document["filename"]).stem,
+        "parse": None,
+    }
+    write_json(session_record_path(session_id), session)
 
     def action() -> dict[str, Any]:
-        result = formatter_service.parse_document(
-            docx_path=Path(document["path"]),
-            results_dir=session_dir / "artifacts",
-            student=Path(document["filename"]).stem,
-        )
-        session = {
-            "session_id": session_id,
-            "document_id": document_id,
-            "status": result["status"],
-            "created_at": now_iso(),
-            "updated_at": now_iso(),
-            "artifacts_dir": result["results_dir"],
-            "student": result["student"],
-            "parse": result,
-        }
-        write_json(session_record_path(session_id), session)
-        return result
+        current_session = read_json(session_record_path(session_id))
+        current_session["status"] = "parse_running"
+        write_json(session_record_path(session_id), current_session)
+        try:
+            result = formatter_service.parse_document(
+                docx_path=Path(document["path"]),
+                results_dir=artifacts_dir,
+                student=Path(document["filename"]).stem,
+            )
+            current_session.update(
+                {
+                    "status": result["status"],
+                    "artifacts_dir": result["results_dir"],
+                    "student": result["student"],
+                    "parse": result,
+                    "updated_at": now_iso(),
+                }
+            )
+            write_json(session_record_path(session_id), current_session)
+            return result
+        except Exception:
+            current_session["status"] = "parse_failed"
+            current_session["updated_at"] = now_iso()
+            write_json(session_record_path(session_id), current_session)
+            raise
 
-    task, result = run_tracked_task(
+    submitted = submit_tracked_task(
         "parse_document",
         action,
         context={"document_id": document_id, "session_id": session_id},
         phase="parse_document",
     )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}

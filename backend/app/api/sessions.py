@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from app.api.session_utils import (
@@ -43,6 +43,8 @@ def get_session_tasks(
 def get_structure(session_id: str) -> dict[str, Any]:
     session = get_session(session_id)
     parse = session.get("parse") or {}
+    if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
+        raise HTTPException(status_code=409, detail="parse task has not completed")
     confirmation = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
     return {
         "session": session,
