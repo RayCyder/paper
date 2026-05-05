@@ -50,7 +50,7 @@
 判断完成：
 
 1. 顶部任务面板显示解析任务完成。
-2. “结构”页能看到论文内容、结构树和低置信度复核项。
+2. “结构解析”页能看到论文内容、结构树和结构确认入口。
 
 常见问题：
 
@@ -63,11 +63,11 @@
 
 操作方式：
 
-1. 先看页面顶部的解析概览，确认内容块、章节数、待复核量和结构状态是否符合预期。
-2. 左侧阅读只读论文内容，右侧查看结构树和低置信度解析项。
-3. 对解析正确的节点点击接受。
+1. 先看页面顶部的解析概览，确认内容块、章节数、确认进度和结构状态是否符合预期。
+2. 左侧阅读只读论文内容，右侧查看结构树。
+3. 对解析正确的结构节点点击接受。
 4. 对解析错误、证据不足或需要人工说明的节点点击退修或转为标记。
-5. 可使用“接受全部可确认项”快速确认明显正确的复核项，但结构复杂或论文样式异常时应逐项检查。
+5. 可使用“接受全部可确认项”快速确认明显正确的结构节点，但结构复杂或论文样式异常时应在结构树中逐项检查。
 6. 点击“提交结构确认”后，再进入规则检查。
 
 判断完成：
@@ -265,6 +265,40 @@ git diff --check
 ```
 
 结果：7 个 workflow smoke 检查通过；React/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器结构页截图 smoke。
+
+### 2026-05-06 结构解析页移除待复核解析项计划
+
+根据用户反馈，结构解析页不再展示独立的“待复核解析项”列表。结构页应聚焦论文阅读区、结构树、确认进度和提交确认，不再让用户在结构树之外处理第二套复核列表。
+
+执行计划：
+
+1. 从 `StructurePage` 移除 `StructureReviewList` 渲染。
+2. 删除不再使用的 `components/structure/StructureReviewList.tsx`。
+3. 更新结构阶段文案、进入条件和上传页交接文案，避免继续提示“待复核解析项”。
+4. 更新 workflow smoke，要求结构页不得再渲染“待复核解析项”。
+5. 不改变结构解析、结构确认、接受全部可确认项、退修转标记、后端 API 或 `paper-formater` 结构确认逻辑。
+
+### 2026-05-06 结构解析页移除待复核解析项结果
+
+已完成：
+
+1. 结构解析页已移除独立“待复核解析项”列表，页面只保留解析概览、论文阅读区、结构树、确认摘要和诊断 JSON。
+2. `StructureReviewList.tsx` 已删除；结构树继续承担节点级接受、退修和转标记。
+3. 主流程阶段文案改为“先看解析概览和结构树、确认章节和图表归属、提交结构确认并应用确认结果”。
+4. 入口与交接提示改为审阅论文阅读区和结构树，不再要求用户先处理待复核列表。
+5. Workflow smoke 已增加负向检查，防止结构页重新渲染“待复核解析项”。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 14 项通过；React/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器结构页截图 smoke。
 
 ### 2026-05-06 上传页解析入口处理台计划
 
@@ -1449,7 +1483,6 @@ frontend/
         RuleReportDrilldown.tsx
       structure/
         PaperMarkdownPreview.tsx
-        StructureReviewList.tsx
         StructureTree.tsx
     lib/
       rules.ts
@@ -1478,7 +1511,7 @@ frontend/
 7. `types/` 中的类型以 Web API 响应为准；不要把 `paper-formater` 内部 artifact 全量复制成前端领域模型。
 8. `styles.css` 当前是单文件样式；拆分后仍要保持全局布局、组件样式和响应式规则分层。
 9. 新增页面组件前，应先复用 `src/types/workflow.ts` 中的共享工作台类型，避免在页面内重新声明规则报告、结构节点或候选流类型。
-10. `src/lib/structure.ts` 只放结构视图纯函数，例如结构树构建、复核项提取、目录/列表/表格/签名识别；它不调用 API、不修改 session artifact、不执行论文格式规则。
+10. `src/lib/structure.ts` 只放结构视图纯函数，例如结构树构建、可确认项提取、目录/列表/表格/签名识别；它不调用 API、不修改 session artifact、不执行论文格式规则。
 
 当前页面/组件拆分进展：
 
@@ -1486,13 +1519,12 @@ frontend/
 2. `src/pages/StructurePage.tsx` 承载结构确认页组装、结构页局部选择状态和节点滚动联动。
 3. `src/components/structure/PaperMarkdownPreview.tsx` 承载只读论文渲染区。
 4. `src/components/structure/StructureTree.tsx` 承载右侧结构树与节点级确认/退修/标记按钮。
-5. `src/components/structure/StructureReviewList.tsx` 承载低置信度结构复核列表。
-6. `src/components/common.tsx` 暂放 `Metric`、`JsonPreview` 和 `SummaryCard`，后续拆规则/修复页时继续复用。
-7. `src/pages/RulesPage.tsx` 承载规则报告、AI readiness drilldown、AI evidence 摘要和规则转主动标记入口。
-8. `src/lib/rules.ts` 承载规则页纯函数：阻断计数、失败/阻断规则提取和规则转 `UserMarkDraft`。
-9. `src/components/rules/` 承载格式规则库摘要、AI readiness 摘要和规则报告 drilldown；组件只消费 props，不调用 API、不解释规则定义。
-10. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
-11. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
+5. `src/components/common.tsx` 暂放 `Metric`、`JsonPreview` 和 `SummaryCard`，后续拆规则/修复页时继续复用。
+6. `src/pages/RulesPage.tsx` 承载规则报告、AI readiness drilldown、AI evidence 摘要和规则转主动标记入口。
+7. `src/lib/rules.ts` 承载规则页纯函数：阻断计数、失败/阻断规则提取和规则转 `UserMarkDraft`。
+8. `src/components/rules/` 承载格式规则库摘要、AI readiness 摘要和规则报告 drilldown；组件只消费 props，不调用 API、不解释规则定义。
+9. `src/pages/FixesPage.tsx` 承载修复审批、DSL/AI preview、AI evidence 摘要、逐项勾选和应用复跑摘要。
+10. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
 12. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
 13. `src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
 14. `src/pages/AiAuditPage.tsx` 承载 AI 规则判定 readiness、AI evidence packet、目标定位和应用车道摘要。
@@ -2324,9 +2356,9 @@ PY
 结构页现在支持逐项确认解析结果：
 
 1. 页面优先使用后端随 `GET /structure` 返回的 `structure_confirmation.result.review_items`。
-2. 每个待复核项支持“接受”“退修”“标记”三个动作。
+2. 每个结构树节点支持“接受”“退修”“标记”三个动作。
 3. “接受/退修”会写入本地 `StructureDecision`，点击“确认结构”后提交到 `POST /structure-confirmations`。
-4. “全部接受”用于快速覆盖所有待复核项；是否可进入下一步仍由 `paper-formater` 判断。
+4. “全部接受”用于快速覆盖所有可确认结构节点；是否可进入下一步仍由 `paper-formater` 判断。
 5. 页面展示确认状态、已接受数量、需退修数量、未覆盖数量和 blockers 摘要。
 
 补充静态验证：

@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { JsonPreview, Metric, SummaryCard } from "../components/common";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
-import { StructureReviewList } from "../components/structure/StructureReviewList";
 import { StructureTree } from "../components/structure/StructureTree";
 import { allStructureConfirmableItems, buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
 import type {
@@ -86,7 +85,7 @@ export function StructurePage({
       <div className="panelHeader">
         <div>
           <h2>结构解析</h2>
-          <p className="panelLead">先审阅论文解析结果，再确认结构是否可用于规则检查和生成下载。</p>
+          <p className="panelLead">先审阅论文阅读区和结构树，再确认结构是否可用于规则检查和生成下载。</p>
         </div>
         <div className="actions structureActions">
           <button type="button" onClick={onReload} disabled={!canConfirm}>刷新解析</button>
@@ -167,12 +166,6 @@ export function StructurePage({
           onDraftMark={onDraftMark}
         />
       </div>
-      <StructureReviewList
-        items={reviewItems}
-        decisions={decisions}
-        onDecisionChange={onDecisionChange}
-        onDraftMark={onDraftMark}
-      />
       {confirmation && (
         <div className="split">
           <SummaryCard title="确认摘要" value={confirmation.summary} />
@@ -241,6 +234,6 @@ function structureStatusText({
   if (applicationStatus === "ready" || applicationStatus === "applied") return "确认结果已应用";
   if (needsRevisionCount > 0) return `有 ${needsRevisionCount} 个退修项待处理`;
   if (gateStatus === "ready") return "结构确认可应用";
-  if (reviewItemsCount === 0) return "未发现低置信度解析项";
-  return `还有 ${reviewItemsCount} 个解析项待复核`;
+  if (reviewItemsCount === 0) return "结构树可审阅";
+  return `解析结果包含 ${reviewItemsCount} 个需关注信号`;
 }

@@ -121,6 +121,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 45. 主流程页新增前置“进入条件”提示，用户进入页面即可看到当前步骤是否等待、需处理或可继续。
 46. 格式规则库只读页已改为辅助目录：展示页面边界、规则库概览、分类/执行方式/AI 使用/AI 就绪分布和规则卡片，不承载当前论文规则运行或修复生成。
 47. 上传页新增“上传解析处理台”，把入口状态拆成论文记录、解析流程和结构交接三段，避免用户在上传页混淆历史流程选择与结构解析。
+48. 结构解析页已移除独立“待复核解析项”列表，结构确认入口聚焦解析概览、论文阅读区、结构树和确认摘要。
 48. 上传页补充长文件名、长链接和解析历史行的布局保护，源码级约束移动端单列和长文本换行。
 
 尚未落地：
@@ -214,6 +215,37 @@ git diff --check
 1. 上传页现在只回答“有没有论文记录、有没有选中解析流程、能否交接结构解析”，不会把结构确认或规则检查提前混入入口页。
 2. 该改动继续保持功能与 Web 框架分离：前端只读已有 controller 状态并展示下一步，不解释 DOCX、规则或修复 DSL。
 3. 剩余风险是视觉层：仍需真实浏览器检查桌面三列和移动单列下长链接、长文件名与解析历史按钮是否换行自然。
+
+## 2026-05-06 结构解析页移除待复核解析项结果
+
+根据用户反馈，本轮移除结构解析页中的独立“待复核解析项”区域，让结构页只保留解析概览、论文阅读区、结构树、确认摘要和诊断 JSON。
+
+已完成：
+
+1. `frontend/src/pages/StructurePage.tsx` 删除 `StructureReviewList` 渲染，页面不再出现“待复核解析项”列表。
+2. 删除 `frontend/src/components/structure/StructureReviewList.tsx`，避免后续重新接回第二套结构复核入口。
+3. `frontend/src/app/workflowSupport.ts` 和 `frontend/src/app/App.tsx` 的结构阶段文案改为围绕解析概览、论文阅读区和结构树。
+4. `frontend/src/pages/UploadPage.tsx` 的结构交接提示同步改为结构确认入口，不再承诺展示待复核项。
+5. `frontend/test/workflow-ui-smoke.mjs` 增加负向检查，确认结构页不再渲染 `StructureReviewList` 或“待复核解析项”。
+6. 没有改动 FastAPI 后端、`paper-formater` 结构解析、结构确认 API、规则检查、修复 DSL 或生成逻辑。
+
+验证：
+
+```bash
+cd web/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+git diff --check
+```
+
+结果：workflow smoke 14 项通过；React/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器结构页截图 smoke。
+
+二次分析：
+
+1. 结构解析页现在只通过结构树做审阅和确认，减少“结构树”和“待复核列表”两个入口之间的认知分叉。
+2. `extractStructureReviewItems` 和 `allStructureConfirmableItems` 仍保留在视图纯函数中，供全部接受和结构确认 payload 使用；本轮只是移除独立列表 UI。
+3. 剩余风险是视觉层：仍需真实浏览器检查结构树节点按钮、确认摘要和长章节标题在移动宽度下的换行效果。
 
 ## 2026-05-06 修复处理页主动作收敛计划
 
@@ -1654,7 +1686,7 @@ POST /api/sessions/{session_id}/structure-confirmations
 
 1. 后端只调用 `PaperFormatterService.read_structure_confirmation` 与 `PaperFormatterService.confirm_structure`。
 2. 确认报告写入 session artifact 的 `structure-confirmation.json/md`。
-3. React 结构页展示引擎返回的待复核项，支持逐项“接受/退修”、全部接受和确认状态摘要。
+3. React 结构页聚焦论文阅读区和结构树，支持节点级“接受/退修/标记”、全部接受和确认状态摘要。
 4. 确认层只做 gate 和审计，不改写 `content-map.json` 或 `chapter-map.json`。
 5. 后续规则检查和模板生成若要消费确认结果，应通过新的派生结构产物，而不是读取 Web session 字段。
 
@@ -2521,7 +2553,7 @@ git diff --check
 1. 主流程阶段名和页面标题从“结构确认”调整为“结构解析”。
 2. 顶部按钮改为刷新解析、接受全部可确认项、提交结构确认、应用确认结果、退修项转标记。
 3. 顶部 11 个散点指标收敛为当前状态/确认进度、解析概览、确认与派生细节。
-4. 待复核列表改为“待复核解析项”，补充表头、说明和空状态。
+4. 独立待复核列表已从结构解析页移除，结构树成为结构审阅的唯一主入口。
 5. `npm run smoke:workflow` 增加结构解析页契约检查。
 
 验证：

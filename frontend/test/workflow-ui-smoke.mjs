@@ -12,7 +12,6 @@ const files = {
   uploadPage: read("src/pages/UploadPage.tsx"),
   styles: read("src/styles.css"),
   structurePage: read("src/pages/StructurePage.tsx"),
-  structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
@@ -128,13 +127,18 @@ const checks = [
     run: () => {
       const structureStage = stageBlock("structure");
       assertIncludes(structureStage, 'label: "结构解析"');
+      assertIncludes(structureStage, "先看解析概览和结构树");
+      assertIncludes(structureStage, "确认章节和图表归属");
       assertIncludes(files.structurePage, "<h2>结构解析</h2>");
       assertIncludes(files.structurePage, "刷新解析");
       assertIncludes(files.structurePage, "接受全部可确认项");
       assertIncludes(files.structurePage, "提交结构确认");
       assertIncludes(files.structurePage, "structureOverview");
-      assertIncludes(files.structureReviewList, "待复核解析项");
-      assertIncludes(files.structureReviewList, "当前没有需要逐项复核的解析项");
+      assertIncludes(files.structurePage, "论文阅读区和结构树");
+      assertIncludes(files.app, "先审阅论文阅读区和结构树，再提交结构确认");
+      if (files.structurePage.includes("StructureReviewList") || files.structurePage.includes("待复核解析项")) {
+        throw new Error("structure page still renders the review-item list");
+      }
     }
   },
   {

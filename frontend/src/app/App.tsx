@@ -434,7 +434,7 @@ function buildHandoffReadiness(workflow: WorkflowController, currentStage: Stage
       return {
         tone: "attention",
         label: "需要提交结构确认",
-        detail: "先处理待复核解析项并提交结构确认。"
+        detail: "先审阅论文阅读区和结构树，再提交结构确认。"
       };
     case "rules":
       if (!workflow.structureApplication) {

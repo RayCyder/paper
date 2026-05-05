@@ -204,7 +204,7 @@ function buildUploadWorkflowSteps({
     ? {
         kicker: "结构交接",
         title: "可交接结构解析",
-        detail: "解析任务完成后，结构解析页会展示论文内容、结构树和待复核项。",
+        detail: "解析任务完成后，结构解析页会展示论文内容、结构树和确认入口。",
         nextAction: "进入结构解析页审阅结果。",
         tone: "ready"
       }
