@@ -68,6 +68,17 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
+## 2026-05-05 修复复跑任务链计划
+
+当前解析、规则检查、生成和验收已经进入可切换 task backend；下一步把修复页的 `apply-preview-and-rerun` 从同步复合请求改为后台任务链。该任务链仍只调用 `paper-formater` service API，不在 Web 层解释修复 DSL、格式规则、OOXML 或 AI 输出。
+
+执行目标：
+
+1. 后端提交 `apply_preview_fixes_and_rerun` 后台任务，任务内部按应用修复、生成 DOCX、验收生成稿和规则对比顺序执行。
+2. 任务失败写入 session `fix_rerun_failed` 与 task error。
+3. 前端收到 `task_id` 后展示任务状态，完成后读取 task result，刷新预览和下载状态。
+4. AI preview 仍必须由用户选择批准后才能进入任务链。
+
 ## 2026-05-05 修复库目录化计划
 
 当前 Web 修复页已经能生成修复队列、预览 DSL 修复、审计 AI evidence、预览 AI 建议、逐项选择并应用复跑；缺口是用户在进入某个会话前看不到正式修复库本身的覆盖边界。本轮新增只读修复库 catalog，把 `paper-formater` 的修复 DSL 摘要展示到 Web，但不让 Web 解释 Markdown 或规则细节。
