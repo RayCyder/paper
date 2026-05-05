@@ -2099,3 +2099,38 @@ preview/download: download_ready=true, docx bytes=1931096
 2. 修复复跑没有在 Web 层新增规则解释，仍通过 `paper-formater` DSL 与 service API 完成。
 3. smoke 修正了脚本遗漏 token 的问题，后续 Web 回归会覆盖当前分享权限模型。
 4. 仍剩 1 条 generated-format 未解决规则，下一步应从 comparison 的 remaining action queue 继续补 DSL 或 AI/人工确认。
+
+## 2026-05-05 修复复跑 Smoke 清零复测
+
+`paper-formater` 已修正生成稿封面题目右列样式和封面字段规则取证；Web 仓库没有新增封面规则、修复规则或路由逻辑，只通过既有 FastAPI service 重新消费引擎能力。
+
+复测命令：
+
+```bash
+cd web/backend
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240 \
+  --apply-preview-ready
+cd ../frontend
+npm run build
+```
+
+结果摘要：
+
+```text
+parse/rules/apply-rerun/generate/validate: completed
+rule report: 15 issues, 1 structural blocker, 14 rule-fixable
+fix preview: preview_count=2, preview_ready=2
+fix rerun application: application_count=2, applied=2
+validation: valid_count=1, invalid_count=0
+comparison: source_failed=5, generated_failed=0, resolved=5, unresolved=0, new_failed=0
+all_source_failures_resolved=true
+preview/download: download_ready=true, docx bytes=1931096
+```
+
+分析：
+
+1. Web HTTP 层的确定性修复复跑链路现在能把陈亮新样本的源失败规则全部清零，且没有生成新增失败。
+2. 封面样式问题已在 `paper-formater` 的模板生成和规则取证层解决；Web 继续只负责上传、任务、确认、预览和下载。
+3. 下一步仍是浏览器工作台 smoke，覆盖前端实际点击“选择 preview -> 应用修复并复查”的交互路径。

@@ -1731,3 +1731,34 @@ rg "submit_tracked_task|parse_queued|parse_failed|parse task has not completed" 
 ```
 
 结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
+
+## 2026-05-05 修复复跑清零复测
+
+本轮未修改后端代码。`paper-formater` 修正封面题目右列样式生成与封面字段规则取证后，后端完整 smoke 通过既有 API 复测：
+
+```bash
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240 \
+  --apply-preview-ready
+```
+
+结果：
+
+```text
+parse_task_status=completed
+rules_task_status=completed
+fix_rerun_task_status=completed
+generate_task_status=completed
+validate_task_status=completed
+fix preview: preview_count=2, preview_ready=2
+fix rerun application_count=2, applied=2
+comparison: source_failed=5, generated_failed=0, resolved=5, unresolved=0, new_failed=0
+download_ready=true, docx bytes=1931096
+```
+
+后端结论：
+
+1. FastAPI 仍只编排任务和 artifact，不解释封面样式规则。
+2. 修复复跑 endpoint 已能承载“批准正式 DSL preview -> 应用派生 content-map -> 生成 -> 验收 -> generated-format 对比”闭环。
+3. 剩余缺口是浏览器端交互 smoke，不是后端 API 逻辑。
