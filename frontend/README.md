@@ -219,6 +219,14 @@ AI 审计页结果：
 4. 本轮不改后端任务模型、不引入自动轮询、不改变页面业务流程。
 5. 验证使用 `npm run build` 和关键字符串静态检查。
 
+修复库 catalog 计划：
+
+1. 新增 `FixDefinitionCatalogPayload` 类型，表达后端 `/api/fix-definition/catalog` 的只读响应。
+2. `useWorkflowController` 在工作台启动时加载修复库 catalog；失败只进入现有错误状态，不影响上传解析主流程。
+3. `FixesPage` 展示修复库规则数、风险分布、操作类型、自动应用数量、AI 修复入口和人工确认数量。
+4. 修复页只展示 catalog 和条目摘要，不解释 Markdown、不执行 DSL、不修改规则库。
+5. 验证使用 `npm run build` 和 `rg "fix-definition/catalog|FixDefinitionCatalog|修复库"`。
+
 任务状态面板结果：
 
 1. `src/types/workflow.ts` 新增 `TaskRecord`。

@@ -67,6 +67,35 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 5. 可用依赖环境下的 HTTP smoke test。
 6. 生成页继续从 `frontend/src/app/App.tsx` 拆入 `pages/` 与 `components/`。
 
+## 2026-05-05 修复库目录化计划
+
+当前 Web 修复页已经能生成修复队列、预览 DSL 修复、审计 AI evidence、预览 AI 建议、逐项选择并应用复跑；缺口是用户在进入某个会话前看不到正式修复库本身的覆盖边界。本轮新增只读修复库 catalog，把 `paper-formater` 的修复 DSL 摘要展示到 Web，但不让 Web 解释 Markdown 或规则细节。
+
+执行目标：
+
+1. 后端新增 `GET /api/fix-definition/catalog`，返回正式修复库的统计和条目摘要。
+2. 后端只调用 `PaperFormatterService.get_fix_definition_catalog()`，不得在 FastAPI 路由中解析 `fix-rule-definition.md` 或复制 DSL 校验逻辑。
+3. 前端 controller 启动时加载 catalog，并传给修复页。
+4. 修复页展示规则数、风险、操作类型、自动应用、AI 修复入口和人工确认数量，以及前若干修复规则。
+5. 保持现有上传、解析、规则检查、修复预览、生成和下载 endpoint 兼容。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-catalog-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+rg "fix-definition/catalog|FixDefinitionCatalog|修复库|risk_counts|operation_type_counts" ../backend/app src -n
+```
+
 ## 2026-05-05 AI Readiness 任务化计划
 
 当前 Web 后端的解析、结构确认、规则运行、修复、主动标记、生成和验收都已经进入统一 task lifecycle；剩余缺口是全局 `GET /api/rules/ai-readiness` 仍通过兼容 `save_task` 直接写 completed 记录。AI readiness 是判断哪些格式规则可确定性执行、哪些需要 AI 辅助、哪些必须人工确认的入口，也应该写入 `running -> completed/failed` 任务状态。

@@ -185,6 +185,7 @@ GET  /api/tasks/{task_id}
 ```text
 GET  /api/health
 GET  /api/fix-definition/validation
+GET  /api/fix-definition/catalog
 GET  /api/rules/ai-readiness
 POST /api/documents
 GET  /api/documents/{document_id}
@@ -266,6 +267,38 @@ failed
   "task_id": "task-id",
   "result": {}
 }
+```
+
+## 2026-05-05 修复库 Catalog 计划
+
+`/api/fix-definition/validation` 当前只能回答“正式修复定义是否有效”，不能回答“正式修复库覆盖了哪些规则、风险和执行模式”。本轮补一个只读 catalog endpoint，作为 Web 修复页的能力说明和后续在线修复库治理入口。
+
+执行目标：
+
+1. 新增 `GET /api/fix-definition/catalog`。
+2. 响应由 `PaperFormatterService.get_fix_definition_catalog()` 生成，包含 definition 元数据、统计摘要和规则条目摘要。
+3. `app/api/system.py` 只返回 service 结果，不解析 Markdown、不校验 DSL、不读取任意前端路径。
+4. 该 endpoint 是轻量只读接口，不写 task JSON；正式修复预览和应用仍由会话级任务记录追踪。
+5. 不改变 `/api/fix-definition/validation`、`/api/sessions/{session_id}/fixes/preview` 或 AI preview 语义。
+
+验证计划：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-fix-catalog-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+text = Path('app/api/system.py').read_text()
+assert '"/fix-definition/catalog"' in text
+assert 'get_fix_definition_catalog' in text
+print('fix catalog route static ok')
+PY
 ```
 
 ## 长任务状态模型执行结果
