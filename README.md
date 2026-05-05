@@ -1487,3 +1487,33 @@ rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_
 ```
 
 结果：后端 Python 编译和 AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认线程任务后端、配置、规则入队和前端轮询联动存在。未运行 live FastAPI/browser smoke。
+
+## 2026-05-05 解析任务异步线程框架计划
+
+规则检查已经接入 `submit_tracked_task`，但上传后的论文解析仍通过 `run_tracked_task` 在请求内同步执行。解析是整个 Web 工作流的第一步，也是最容易变成长任务的动作；如果它继续同步返回完整解析结果，前端轮询和会话任务时间线无法覆盖“解析中”状态。
+
+本轮执行目标：
+
+1. 将 `POST /api/documents/{document_id}/parse` 迁入同一个可切换 task backend，返回 `queued/running` 接受态。
+2. 后端在提交解析任务前先创建最小 session 记录，状态标记为 `parse_queued`，使会话任务时间线可以在解析完成前读取。
+3. 解析线程完成后再写入 `parse`、`artifacts_dir`、`student` 和最终 status；失败时写入 `parse_failed`。
+4. 前端上传后不立即读取结构产物，而是进入结构页等待最近任务轮询；当 `parse_document` 任务完成后自动加载结构。
+5. 保持 `paper-formater` 的结构解析、规则定义、修复 DSL 和模板生成逻辑不变；Web 只改变任务编排与状态展示。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-parse-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "submit_tracked_task|parse_queued|parse_failed|parse_document|loadStructure" backend/app frontend/src -n
+```
