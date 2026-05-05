@@ -387,7 +387,7 @@ function suggestedActionForResult(result: Record<string, unknown>) {
   const ruleId = String(result.rule_id ?? "");
   const category = String(result.category ?? "");
   const status = String(result.status ?? "");
-  if (status.startsWith("blocked")) return "先返回结构确认页处理阻断项，再重新运行规则检查。";
+  if (status.startsWith("blocked")) return "先返回结构解析页处理阻断项，再重新运行规则检查。";
   if (ruleId.includes("reference") || category === "citation") return "检查参考文献与正文引用是否一一对应，必要时补引用或删除未引用条目。";
   if (ruleId.includes("signature")) return "补齐签名、日期或授权页固定内容，完成后重新运行规则检查。";
   if (category === "layout") return "套用模板中的对应段落样式，再用预览确认版式效果。";
@@ -414,7 +414,7 @@ function normalizeFailure(failure: string, result: Record<string, unknown>, deta
       expected: "结构解析、定位证据或 AI 前置审计完成后再运行该规则。",
       actual: parsed.actual || "规则未完成检查。",
       reason: "规则检查被前置条件阻断，需要先完成结构确认或补齐检查证据。",
-      suggested_action: "先返回结构确认页处理阻断项，再重新运行规则检查。",
+      suggested_action: "先返回结构解析页处理阻断项，再重新运行规则检查。",
       fixability
     };
   }

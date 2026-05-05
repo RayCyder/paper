@@ -7,6 +7,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const files = {
   app: read("src/app/App.tsx"),
   workflow: read("src/app/workflowSupport.ts"),
+  structurePage: read("src/pages/StructurePage.tsx"),
+  structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
@@ -21,6 +23,20 @@ const checks = [
       assertIncludes(fixesStage, 'group: "support"');
       assertIncludes(files.workflow, 'id: "generate"');
       assertIncludes(files.workflow, 'label: "生成下载"');
+    }
+  },
+  {
+    name: "structure step reads as parsing review",
+    run: () => {
+      const structureStage = stageBlock("structure");
+      assertIncludes(structureStage, 'label: "结构解析"');
+      assertIncludes(files.structurePage, "<h2>结构解析</h2>");
+      assertIncludes(files.structurePage, "刷新解析");
+      assertIncludes(files.structurePage, "接受全部可确认项");
+      assertIncludes(files.structurePage, "提交结构确认");
+      assertIncludes(files.structurePage, "structureOverview");
+      assertIncludes(files.structureReviewList, "待复核解析项");
+      assertIncludes(files.structureReviewList, "当前没有需要逐项复核的解析项");
     }
   },
   {

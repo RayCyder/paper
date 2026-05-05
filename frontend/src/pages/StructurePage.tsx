@@ -57,6 +57,19 @@ export function StructurePage({
   const confirmedSeparatorCount = Object.values(decisions).filter(
     (item) => item.review_status === "accepted" && item.target?.source === "chapter_map"
   ).length;
+  const contentReviewCount = toMetricNumber(contentSummary.needs_review_count);
+  const chapterReviewCount = toMetricNumber(chapterSummary.needs_review_count);
+  const totalReviewCount = contentReviewCount + chapterReviewCount;
+  const confirmProgress = allConfirmableItems.length > 0
+    ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
+    : 0;
+  const statusText = structureStatusText({
+    structure,
+    reviewItemsCount: reviewItems.length,
+    needsRevisionCount,
+    gateStatus: String(confirmation?.gate_status ?? ""),
+    applicationStatus: String(application?.gate_status ?? "")
+  });
 
   function focusTreeNode(nodeId: string) {
     setActiveNodeId(nodeId);
@@ -71,42 +84,72 @@ export function StructurePage({
   return (
     <div className="panel">
       <div className="panelHeader">
-        <h2>结构确认</h2>
-        <div className="actions">
-          <button type="button" onClick={onReload} disabled={!canConfirm}>刷新</button>
+        <div>
+          <h2>结构解析</h2>
+          <p className="panelLead">先审阅论文解析结果，再确认结构是否可用于规则检查和生成下载。</p>
+        </div>
+        <div className="actions structureActions">
+          <button type="button" onClick={onReload} disabled={!canConfirm}>刷新解析</button>
           <button type="button" onClick={() => onAcceptAll(allConfirmableItems)} disabled={!canConfirm || allConfirmableItems.length === 0}>
-            全部接受
+            接受全部可确认项
           </button>
-          <button type="button" onClick={() => onConfirm(allConfirmableItems)} disabled={!canConfirm}>确认结构</button>
+          <button className="selectedAction" type="button" onClick={() => onConfirm(allConfirmableItems)} disabled={!canConfirm}>
+            提交结构确认
+          </button>
           <button
             type="button"
             onClick={onApplyConfirmation}
             disabled={!canConfirm || confirmation?.gate_status !== "ready"}
           >
-            应用确认层
+            应用确认结果
           </button>
           <button
             type="button"
             onClick={onExportRevisionMarks}
             disabled={!canConfirm || !confirmation || needsRevisionCount === 0}
           >
-            退修转标记
+            退修项转标记
           </button>
         </div>
       </div>
-      <div className="metrics">
-        <Metric label="内容块" value={contentSummary.block_count} />
-        <Metric label="待复核" value={contentSummary.needs_review_count} />
-        <Metric label="章节数" value={chapterSummary.chapter_count} />
-        <Metric label="章节复核" value={chapterSummary.needs_review_count} />
-        <Metric label="已接受" value={acceptedCount} />
-        <Metric label="可确认" value={allConfirmableItems.length} />
-        <Metric label="标题确认" value={confirmedSeparatorCount} />
-        <Metric label="需退修" value={needsRevisionCount} />
-        <Metric label="确认状态" value={confirmation?.gate_status} />
-        <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count} />
-        <Metric label="派生层" value={application?.gate_status} />
-      </div>
+      <section className="structureOverview">
+        <div className="structureStatusPanel">
+          <span className="eyebrow">当前状态</span>
+          <strong>{statusText}</strong>
+          <p>
+            {allConfirmableItems.length > 0
+              ? `已接受 ${acceptedCount} / ${allConfirmableItems.length} 个可确认项`
+              : "等待解析结果生成可确认项"}
+          </p>
+          <div className="progressTrack" aria-label={`结构确认进度 ${confirmProgress}%`}>
+            <span style={{ width: `${confirmProgress}%` }} />
+          </div>
+        </div>
+        <div className="metrics structureMetrics">
+          <Metric label="内容块" value={contentSummary.block_count} />
+          <Metric label="章节数" value={chapterSummary.chapter_count} />
+          <Metric label="待复核" value={totalReviewCount} />
+          <Metric label="需退修" value={needsRevisionCount} />
+        </div>
+        <div className="structureDetailPanel">
+          <div>
+            <span>标题确认</span>
+            <strong>{confirmedSeparatorCount}</strong>
+          </div>
+          <div>
+            <span>未覆盖</span>
+            <strong>{confirmationSummary.uncovered_review_item_count ?? "-"}</strong>
+          </div>
+          <div>
+            <span>确认状态</span>
+            <strong>{confirmation?.gate_status ?? "未提交"}</strong>
+          </div>
+          <div>
+            <span>派生状态</span>
+            <strong>{application?.gate_status ?? "未应用"}</strong>
+          </div>
+        </div>
+      </section>
       <div className="structureReaderLayout">
         <PaperMarkdownPreview
           nodes={structureTree}
@@ -173,4 +216,31 @@ export function StructurePage({
       </details>
     </div>
   );
+}
+
+function toMetricNumber(value: unknown): number {
+  if (typeof value === "number") return value;
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function structureStatusText({
+  structure,
+  reviewItemsCount,
+  needsRevisionCount,
+  gateStatus,
+  applicationStatus
+}: {
+  structure: StructurePayload | null;
+  reviewItemsCount: number;
+  needsRevisionCount: number;
+  gateStatus: string;
+  applicationStatus: string;
+}) {
+  if (!structure) return "等待上传并解析论文";
+  if (applicationStatus === "ready" || applicationStatus === "applied") return "确认结果已应用";
+  if (needsRevisionCount > 0) return `有 ${needsRevisionCount} 个退修项待处理`;
+  if (gateStatus === "ready") return "结构确认可应用";
+  if (reviewItemsCount === 0) return "未发现低置信度解析项";
+  return `还有 ${reviewItemsCount} 个解析项待复核`;
 }

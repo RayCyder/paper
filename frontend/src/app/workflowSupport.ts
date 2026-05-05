@@ -23,12 +23,12 @@ export const stages: Array<StageDefinition> = [
   },
   {
     id: "structure",
-    label: "结构确认",
+    label: "结构解析",
     group: "main",
     order: 2,
-    description: "核对封面、摘要、目录、章节、图表和签名页定位。",
-    goal: "让后续规则检查基于已经确认的论文结构。",
-    nextAction: "确认关键结构后运行格式规则。"
+    description: "审阅封面、摘要、目录、章节、图表和签名页等解析结果。",
+    goal: "让后续规则检查基于已确认的论文结构事实。",
+    nextAction: "提交结构确认后运行格式规则。"
   },
   {
     id: "rules",

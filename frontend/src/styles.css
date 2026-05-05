@@ -404,6 +404,10 @@ button:disabled,
   justify-content: flex-end;
 }
 
+.structureActions {
+  max-width: 620px;
+}
+
 .inlineActions {
   display: flex;
   gap: 6px;
@@ -462,6 +466,90 @@ button.selectedAction {
 
 .compactMetrics {
   grid-template-columns: repeat(4, minmax(110px, 1fr));
+}
+
+.structureOverview {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.9fr) minmax(320px, 1.2fr) minmax(260px, 0.9fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.structureStatusPanel,
+.structureDetailPanel {
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 14px;
+}
+
+.structureStatusPanel {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.structureStatusPanel strong {
+  color: #172b3d;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.structureStatusPanel p {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+}
+
+.eyebrow {
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.progressTrack {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7edf2;
+}
+
+.progressTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #1d4f7a;
+}
+
+.structureMetrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.structureDetailPanel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.structureDetailPanel div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  border-left: 3px solid #d8e0e8;
+  padding-left: 10px;
+}
+
+.structureDetailPanel span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.structureDetailPanel strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
 .metric {
@@ -1255,6 +1343,49 @@ button.selectedAction {
   letter-spacing: 0;
 }
 
+.sectionTitleRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: end;
+}
+
+.sectionTitleRow div {
+  display: grid;
+  gap: 4px;
+}
+
+.sectionTitleRow p {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+}
+
+.sectionTitleRow > span {
+  flex: 0 0 auto;
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: #ffffff;
+  color: #314a63;
+  font-size: 12px;
+}
+
+.emptyState {
+  padding: 16px;
+  border: 1px dashed #b7c3cf;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #607286;
+  font-size: 13px;
+}
+
+.tableHeader {
+  background: #f5f8fb;
+  color: #314a63;
+  font-weight: 700;
+}
+
 .summaryCard {
   display: grid;
   gap: 8px;
@@ -1492,6 +1623,7 @@ button.selectedAction {
 
   .markForm,
   .split,
+  .structureOverview,
   .structureReaderLayout,
   .ruleReportLayout {
     grid-template-columns: 1fr;

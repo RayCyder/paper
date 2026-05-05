@@ -102,7 +102,7 @@ function describeTask(task: TaskRecord | null, fallbackId = "") {
 function taskTitle(kind?: string) {
   const titles: Record<string, string> = {
     parse_document: "解析论文",
-    confirm_structure: "确认论文结构",
+    confirm_structure: "提交结构确认",
     apply_structure_confirmation: "应用确认结果",
     export_structure_revision_marks: "结构退修转标记",
     run_rules: "检查论文格式",
@@ -140,7 +140,7 @@ function taskSummary(
     const summary = asRecord(result?.summary);
     const content = asRecord(summary?.content);
     const reviewCount = Number(content?.needs_review_count ?? 0);
-    return reviewCount > 0 ? `解析完成，${reviewCount} 个内容块需复核` : "解析完成，可以确认结构";
+    return reviewCount > 0 ? `解析完成，${reviewCount} 个内容块需复核` : "解析完成，可提交结构确认";
   }
   if (task.kind === "run_rules") {
     if (task.status === "queued" || task.status === "running") return progressLabel(task.progress?.phase ?? "run_rules");
@@ -163,7 +163,7 @@ function taskSummary(
 
 function statusLabel(status: string) {
   const labels: Record<string, string> = {
-    parsed: "解析完成，可以确认结构",
+    parsed: "解析完成，可提交结构确认",
     structure_confirming: "需要确认论文结构",
     structure_confirmed: "结构已确认，可以进入规则检查",
     structure_confirmation_blocked: "结构确认未通过，需要继续处理",
@@ -185,7 +185,7 @@ function progressLabel(value?: string) {
   if (!value) return "等待任务进度";
   const labels: Record<string, string> = {
     parse_document: "正在解析论文",
-    confirm_structure: "正在确认结构",
+    confirm_structure: "正在提交结构确认",
     run_rules: "正在检查格式",
     apply_preview_fixes_and_rerun: "正在应用修复并复查",
     generate_document: "正在生成论文",
