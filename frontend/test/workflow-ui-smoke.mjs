@@ -33,7 +33,10 @@ const checks = [
   {
     name: "support workspaces are folded behind main workflow",
     run: () => {
-      assertIncludes(files.app, '<details className="stageGroup supportStageGroup">');
+      assertIncludes(files.app, 'className="stageGroup supportStageGroup"');
+      assertIncludes(files.app, "open={supportOpen}");
+      assertIncludes(files.app, "supportOpen");
+      assertIncludes(files.app, 'currentStage.group === "support"');
       assertIncludes(files.app, "<summary>辅助工作区</summary>");
       assertIncludes(files.app, "supportStageButtons");
       assertIncludes(files.taskStatusPanel, "workflowSteps");
@@ -122,6 +125,7 @@ const checks = [
     run: () => {
       assertIncludes(files.readme, "辅助入口折叠");
       assertIncludes(files.readme, "辅助工作区改为折叠入口");
+      assertIncludes(files.readme, "五步主流程取代早期四步方案");
       assertIncludes(files.readme, "普通生成后验证契约");
       assertIncludes(files.readme, "规则与修复主流程拆页计划");
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成待修复任务 -> 修复处理");

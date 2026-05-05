@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AiAuditPage } from "../pages/AiAuditPage";
 import { TaskStatusPanel } from "../components/tasks/TaskStatusPanel";
 import { FixesPage } from "../pages/FixesPage";
@@ -15,6 +16,13 @@ const supportStages = stages.filter((item) => item.group === "support").sort((a,
 export default function App() {
   const workflow = useWorkflowController();
   const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
+  const [supportOpen, setSupportOpen] = useState(currentStage.group === "support");
+
+  useEffect(() => {
+    if (currentStage.group === "support") {
+      setSupportOpen(true);
+    }
+  }, [currentStage.group]);
 
   return (
     <main className="shell">
@@ -57,7 +65,11 @@ export default function App() {
             ))}
           </div>
         </div>
-        <details className="stageGroup supportStageGroup">
+        <details
+          className="stageGroup supportStageGroup"
+          open={supportOpen}
+          onToggle={(event) => setSupportOpen(event.currentTarget.open)}
+        >
           <summary>辅助工作区</summary>
           <div className="stageButtons supportStageButtons">
             {supportStages.map((item) => (
