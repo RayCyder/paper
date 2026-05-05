@@ -52,6 +52,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 12. Web 后端高风险写接口已改为 Pydantic 请求模型，覆盖结构确认、生成、修复审批、AI preview、用户标记、候选晋级、合并包和验收门。
 13. React API 客户端已定义与后端 Pydantic schema 对齐的请求类型，关键写接口调用点显式声明 request body。
 14. React 工作台共享响应/视图类型已拆入 `frontend/src/types/workflow.ts`，为后续 `pages/` 与 `components/` 拆分建立边界。
+15. React 入口已拆为挂载层与 App shell：`frontend/src/main.tsx` 只挂载应用，工作台主体位于 `frontend/src/app/App.tsx`。
 
 尚未落地：
 

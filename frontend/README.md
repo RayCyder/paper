@@ -114,6 +114,8 @@ frontend/
   vite.config.ts
   src/
     api/client.ts
+    app/
+      App.tsx
     main.tsx
     styles.css
     types/
@@ -122,14 +124,15 @@ frontend/
 
 拆分规则：
 
-1. `src/main.tsx` 当前仍承载工作台主体，但共享工作流类型已拆入 `src/types/workflow.ts`；继续新增功能时应优先抽出 `pages/` 与 `components/`，避免入口文件继续膨胀。
-2. `pages/` 负责组装业务区块，不直接处理底层 fetch。
-3. `components/` 只接收 props，不直接读写 session artifact。
-4. `api/` 负责 endpoint、请求体和响应类型映射，不包含 UI 状态。
-5. `state/` 只放跨页面本地状态、选择器和表单草稿，不持久化业务事实。
-6. `types/` 中的类型以 Web API 响应为准；不要把 `paper-formater` 内部 artifact 全量复制成前端领域模型。
-7. `styles.css` 当前是单文件样式；拆分后仍要保持全局布局、组件样式和响应式规则分层。
-8. 新增页面组件前，应先复用 `src/types/workflow.ts` 中的共享工作台类型，避免在页面内重新声明规则报告、结构节点或候选流类型。
+1. `src/main.tsx` 只负责 React root 挂载和全局样式导入，不承载工作流状态或业务组件。
+2. `src/app/App.tsx` 当前承载工作台主体、阶段切换、页面区块和 workflow action；继续新增功能时应优先抽出 `pages/` 与 `components/`，避免 App shell 继续膨胀。
+3. `pages/` 负责组装业务区块，不直接处理底层 fetch。
+4. `components/` 只接收 props，不直接读写 session artifact。
+5. `api/` 负责 endpoint、请求体和响应类型映射，不包含 UI 状态。
+6. `state/` 只放跨页面本地状态、选择器和表单草稿，不持久化业务事实。
+7. `types/` 中的类型以 Web API 响应为准；不要把 `paper-formater` 内部 artifact 全量复制成前端领域模型。
+8. `styles.css` 当前是单文件样式；拆分后仍要保持全局布局、组件样式和响应式规则分层。
+9. 新增页面组件前，应先复用 `src/types/workflow.ts` 中的共享工作台类型，避免在页面内重新声明规则报告、结构节点或候选流类型。
 
 ## 页面流
 
@@ -756,9 +759,20 @@ npm run build
 
 1. `src/types/workflow.ts` 承载工作台阶段、文档/会话、结构解析结果、规则报告、修复预览、AI readiness、用户标记候选和生成复跑摘要类型。
 2. `src/api/client.ts` 继续只承载 HTTP 基础封装和后端请求体 schema 对齐类型。
-3. `src/main.tsx` 仍负责页面组件和 workflow 函数，但不再内联大段共享响应类型。
+3. `src/main.tsx` 已收敛为挂载层，当前为 `10` 行。
+4. `src/app/App.tsx` 暂时承载工作台主体和 workflow 函数，作为下一步拆分 `pages/` 与 `components/` 的 App shell。
 
 这个边界用于支撑下一步把上传、结构、规则、修复、标记和生成视图迁入 `pages/`，同时避免页面拆分时复制类型定义。
+
+补充验证：
+
+```bash
+npm run build
+wc -l src/main.tsx src/app/App.tsx src/types/workflow.ts src/api/client.ts
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|论文结构树|export default function App" src/main.tsx src/app/App.tsx -n
+```
+
+结果：TypeScript 与 Vite build 通过；`src/main.tsx` 为 `10` 行；关键工作流路由和结构树标题仍在 `src/app/App.tsx`。
 
 ## 结构页论文 Markdown 渲染区
 
