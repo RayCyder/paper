@@ -87,6 +87,7 @@ export default function App() {
             onFixes={workflow.proposeFixes}
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
+            busy={workflow.busy}
           />
         )}
         {workflow.stage === "ai" && (

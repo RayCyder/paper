@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   apiGet,
   apiPost,
@@ -150,6 +150,7 @@ export function useWorkflowController() {
   const [taskHistory, setTaskHistory] = useState<TaskRecord[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const runningActions = useRef<Set<string>>(new Set());
 
   const canUseSession = Boolean(session?.session_id);
   const downloadUrl = useMemo(
@@ -442,12 +443,18 @@ export function useWorkflowController() {
 
   async function runRules() {
     if (!session) return;
+    if (runningActions.current.has("run_rules")) return;
+    runningActions.current.add("run_rules");
     const result = await run(() =>
       apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/rules/run`)
     );
-    if (result) {
-      await rememberTask(result.task_id);
-      await loadRuleReport(session.session_id);
+    try {
+      if (result) {
+        await rememberTask(result.task_id);
+        await loadRuleReport(session.session_id);
+      }
+    } finally {
+      runningActions.current.delete("run_rules");
     }
   }
 

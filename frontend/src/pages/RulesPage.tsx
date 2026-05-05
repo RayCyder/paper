@@ -30,7 +30,8 @@ export function RulesPage({
   onAuditAiRuleReadiness,
   onFixes,
   onDraftMark,
-  canRun
+  canRun,
+  busy
 }: {
   catalog: FormatRuleCatalogPayload | null;
   report: RuleReportPayload | null;
@@ -43,6 +44,7 @@ export function RulesPage({
   onFixes: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
+  busy: boolean;
 }) {
   const [selectedIssueId, setSelectedIssueId] = useState("");
   const blockRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -80,7 +82,9 @@ export function RulesPage({
         <div className="actions">
           <button type="button" onClick={onReloadCatalog}>刷新规则库</button>
           <button type="button" onClick={onAuditAiRuleReadiness}>AI 规则审计</button>
-          <button type="button" onClick={onRun} disabled={!canRun}>运行规则</button>
+          <button type="button" onClick={onRun} disabled={!canRun || busy}>
+            {busy ? "规则检查中" : "运行规则"}
+          </button>
           <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
         </div>
       </div>
