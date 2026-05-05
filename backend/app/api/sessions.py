@@ -8,8 +8,6 @@ from fastapi.responses import FileResponse
 
 from app.api.session_utils import (
     current_content_map_overrides,
-    structure_chapter_map_overrides,
-    structure_content_map_overrides,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
@@ -152,39 +150,6 @@ def export_structure_revision_marks(
         phase="export_structure_revision_marks",
     )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
-
-
-@router.post("/{session_id}/rules/run")
-def run_rules(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
-
-    def action() -> dict[str, Any]:
-        result = formatter_service.run_rules(
-            results_dir=Path(session["artifacts_dir"]),
-            content_map_overrides=structure_content_map_overrides(session),
-            chapter_map_overrides=structure_chapter_map_overrides(session),
-        )
-        session["status"] = result["status"]
-        session["rules"] = result
-        save_session(session)
-        return result
-
-    task, result = run_tracked_task(
-        "run_rules",
-        action,
-        context={"session_id": session_id},
-        phase="run_rules",
-    )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
-
-
-@router.get("/{session_id}/rule-report")
-def get_rule_report(session_id: str) -> dict[str, Any]:
-    session = get_session(session_id)
-    rules = session.get("rules") or {}
-    batch_path = Path(rules.get("format_check_batch_path") or Path(session["artifacts_dir"]) / "format-check-batch.json")
-    reports = [read_json(Path(item["format_report_path"])) for item in (read_json(batch_path).get("results") or [])]
-    return {"batch": read_json(batch_path), "reports": reports}
 
 
 @router.post("/{session_id}/generate")
