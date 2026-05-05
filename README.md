@@ -103,9 +103,10 @@ rg "GeneratePage|GeneratePanel|/generate|/validate|/download|生成结果|下载
 本轮完成前端工作流 controller 拆分，继续落实“功能与 Web 框架分离”：
 
 1. 新增 `frontend/src/app/useWorkflowController.ts`，集中承载上传、解析、结构确认、规则运行、修复预览、AI 审计、主动标记、生成、验收和下载 URL 等 workflow state/action。
-2. `frontend/src/app/App.tsx` 收敛为 `127` 行，只负责 topbar、tabs、错误提示和页面组件装配。
+2. `frontend/src/app/App.tsx` 收敛为 `137` 行，只负责 topbar、tabs、错误提示和页面组件装配。
 3. 关键编排接口仍在 controller 中：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`。
-4. 页面组件继续只通过 props 展示 `paper-formater` service 产物并提交用户动作，不解释论文结构、规则 DSL、修复 DSL 或 AI evidence packet。
+4. 新增 `frontend/src/pages/AiAuditPage.tsx`，把 AI 规则就绪审计与 AI 修复证据审计从规则/修复页面中抽成独立阶段展示。
+5. 页面组件继续只通过 props 展示 `paper-formater` service 产物并提交用户动作，不解释论文结构、规则 DSL、修复 DSL 或 AI evidence packet。
 5. 本轮未修改 FastAPI 后端接口，也未修改 `paper-formater` 解析、规则、修复、AI 候选或模板生成逻辑。
 
 验证：
@@ -113,11 +114,11 @@ rg "GeneratePage|GeneratePanel|/generate|/validate|/download|生成结果|下载
 ```bash
 cd web/frontend
 npm run build
-wc -l src/app/App.tsx src/app/useWorkflowController.ts
-rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|useWorkflowController|export const stages|export default function App" src/app src/pages -n
+wc -l src/app/App.tsx src/app/useWorkflowController.ts src/pages/AiAuditPage.tsx
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|useWorkflowController|export const stages|stage === \"ai\"|AI 审计|export default function App" src/app src/pages -n
 ```
 
-结果：React/Vite 生产构建通过；`App.tsx` 为 `127` 行，`useWorkflowController.ts` 为 `493` 行；关键 API 编排已集中在 controller。
+结果：React/Vite 生产构建通过；`App.tsx` 为 `137` 行，`useWorkflowController.ts` 为 `494` 行，`AiAuditPage.tsx` 为 `94` 行；关键 API 编排已集中在 controller。
 
 二次分析：
 
@@ -202,20 +203,21 @@ rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|
 已完成：
 
 1. 新增 `frontend/src/app/useWorkflowController.ts`，承载阶段状态、会话状态、结构确认、规则运行、修复 preview、主动标记治理、生成、下载 URL、忙碌状态和错误处理。
-2. `frontend/src/app/App.tsx` 从 `543` 行降到 `127` 行，只保留工作台 shell、阶段 tab、页面切换和 props 组装。
+2. `frontend/src/app/App.tsx` 从 `543` 行降到 `137` 行，只保留工作台 shell、阶段 tab、页面切换和 props 组装。
 3. 关键 workflow endpoint 已集中到 controller hook：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`、`generate` 和 `validate`。
-4. 页面组件仍只消费 props，不直接调用 `api/client.ts`；FastAPI 后端接口与 `paper-formater` 引擎能力未改变。
+4. `frontend/src/pages/AiAuditPage.tsx` 已承载独立 AI 审计阶段，展示 AI 规则 readiness 和 AI evidence audit 摘要。
+5. 页面组件仍只消费 props，不直接调用 `api/client.ts`；FastAPI 后端接口与 `paper-formater` 引擎能力未改变。
 
 验证：
 
 ```bash
 cd web/frontend
 npm run build
-wc -l src/app/App.tsx src/app/useWorkflowController.ts
-rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController|export default function App" src/app -n
+wc -l src/app/App.tsx src/app/useWorkflowController.ts src/pages/AiAuditPage.tsx
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController|stage === \"ai\"|AI 审计|export default function App" src/app src/pages -n
 ```
 
-结果：React/Vite 生产构建通过；`App.tsx` 为 `127` 行，`useWorkflowController.ts` 为 `493` 行；静态检查确认关键 endpoint 已迁入 controller hook。本轮未启动 dev server，也未运行 FastAPI HTTP smoke。
+结果：React/Vite 生产构建通过；`App.tsx` 为 `137` 行，`useWorkflowController.ts` 为 `494` 行，`AiAuditPage.tsx` 为 `94` 行；静态检查确认关键 endpoint 已迁入 controller hook，AI 审计阶段可渲染。本轮未启动 dev server，也未运行 FastAPI HTTP smoke。
 
 ## 2026-05-05 规则页拆分计划
 
@@ -607,7 +609,7 @@ POST /api/sessions/{session_id}/structure-confirmations/export-revision-marks
 前端页面拆分后的跨页编排已从 App shell 下沉到 controller hook：
 
 1. `frontend/src/app/useWorkflowController.ts` 负责上传、解析加载、结构确认、规则运行、修复预览、AI evidence audit、主动标记候选流、生成和下载 URL 等 workflow 状态与 action。
-2. `frontend/src/app/App.tsx` 只负责应用外壳、阶段 tabs 和页面 props 组装，当前为 `127` 行。
+2. `frontend/src/app/App.tsx` 只负责应用外壳、阶段 tabs 和页面 props 组装，当前为 `137` 行。
 3. 页面与组件仍保持展示/用户输入边界，不解释 `paper-formater` 的结构解析、格式规则、修复 DSL、AI 候选或模板填充细节。
 4. 关键后端调用仍集中在 controller：`structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge`。
 5. 本轮未修改 FastAPI 路由或 `paper-formater` 引擎接口。

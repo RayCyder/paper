@@ -75,6 +75,7 @@ frontend/
     app/
       App.tsx             # 顶层 shell、路由/阶段切换
     pages/
+      AiAuditPage.tsx
       UploadPage.tsx
       StructurePage.tsx
       RulesPage.tsx
@@ -168,7 +169,8 @@ frontend/
 10. `src/pages/MarksPage.tsx` 承载主动标记表单、候选摘要和候选晋级工具栏。
 11. `src/components/marks/` 承载规则/修复候选列表、patch skipped 详情、晋级计划、合并包和验收门摘要。
 12. `src/pages/GeneratePage.tsx` 承载生成结果、下载入口和生成 JSON 摘要。
-13. 本轮拆分后 `src/app/App.tsx` 为 `543` 行；后续重点是考虑 workflow action/state 下沉。
+13. `src/pages/AiAuditPage.tsx` 承载 AI 规则判定 readiness、AI evidence packet、目标定位和应用车道摘要。
+14. 本轮拆分后 `src/app/App.tsx` 为 `137` 行；后续重点是把 controller 内部 action 继续按结构、规则、修复、标记和生成拆组。
 
 workflow controller 拆分计划：
 
@@ -189,10 +191,25 @@ rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|
 workflow controller 拆分结果：
 
 1. `src/app/useWorkflowController.ts` 已落地，集中承载工作台 state、derived state、API action、错误处理、忙碌状态和 preview 选择。
-2. `src/app/App.tsx` 已收敛为 `127` 行，只做 shell 与页面 props 组装，不再直接导入 `api/client.ts` 或 `buildStructureDecision`。
+2. `src/app/App.tsx` 已收敛为 `137` 行，只做 shell 与页面 props 组装，不再直接导入 `api/client.ts` 或 `buildStructureDecision`。
 3. `structure-confirmations`、`fixes/apply-preview-and-rerun`、`user-marks/gate-merge` 等关键 endpoint 已迁入 controller hook。
-4. 页面组件继续保持展示和用户动作边界，未改变后端 API、规则报告、修复 DSL、AI 候选或模板生成语义。
-5. `npm run build` 通过；未运行浏览器端真实后端联调。
+4. `src/pages/AiAuditPage.tsx` 已落地，作为 `ai` 阶段展示 AI 规则就绪与 AI evidence audit 摘要。
+5. 页面组件继续保持展示和用户动作边界，未改变后端 API、规则报告、修复 DSL、AI 候选或模板生成语义。
+6. `npm run build` 通过；未运行浏览器端真实后端联调。
+
+AI 审计页计划：
+
+1. 新增 `src/pages/AiAuditPage.tsx`，把 AI 规则 readiness 与 AI evidence audit 放到独立阶段展示。
+2. `Stage` 增加 `ai`，controller 在 AI 规则审计或修复证据审计完成后跳转到 AI 审计页。
+3. 页面只展示后端和 `paper-formater` 的审计产物，不调用 provider、不解释规则、不生成修复内容。
+4. 保持 `/api/rules/ai-readiness` 与 `/api/sessions/{session_id}/ai/evidence-audit` 路径不变。
+
+AI 审计页结果：
+
+1. `src/pages/AiAuditPage.tsx` 已落地。
+2. `src/app/useWorkflowController.ts` 已加入 `ai` 阶段，并在 AI 审计 action 成功后切换到该阶段。
+3. `src/app/App.tsx` 已接入 AI 审计页，页面仍只通过 props 接收 controller 状态与动作。
+4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
 生成页拆分计划：
 
@@ -872,20 +889,21 @@ npm run build
 前端工作台已把跨页状态和 API 编排从 App shell 中拆出：
 
 1. `src/app/useWorkflowController.ts` 承载 workflow state、derived state、错误处理、忙碌状态和全部后端 API action。
-2. `src/app/App.tsx` 只负责 topbar、阶段 tabs、错误提示和页面 props 组装，当前为 `127` 行。
-3. `src/pages/*` 继续只表达页面交互；结构、规则、修复、标记和生成页面都不直接解释 DOCX、规则 DSL 或 OOXML。
-4. `src/api/client.ts` 仍只表达 HTTP 请求契约；`src/types/workflow.ts` 仍只表达后端响应和视图模型。
-5. 关键执行路径 `structure-confirmations`、`fixes/apply-preview-and-rerun` 和 `user-marks/gate-merge` 均保留在 controller hook 中。
+2. `src/app/App.tsx` 只负责 topbar、阶段 tabs、错误提示和页面 props 组装，当前为 `137` 行。
+3. `src/pages/AiAuditPage.tsx` 承载独立 AI 审计阶段，展示 AI 规则 readiness 与 AI evidence audit 摘要。
+4. `src/pages/*` 继续只表达页面交互；结构、规则、AI 审计、修复、标记和生成页面都不直接解释 DOCX、规则 DSL 或 OOXML。
+5. `src/api/client.ts` 仍只表达 HTTP 请求契约；`src/types/workflow.ts` 仍只表达后端响应和视图模型。
+6. 关键执行路径 `structure-confirmations`、`fixes/apply-preview-and-rerun` 和 `user-marks/gate-merge` 均保留在 controller hook 中。
 
 补充验证：
 
 ```bash
 npm run build
-wc -l src/app/App.tsx src/app/useWorkflowController.ts
-rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController|export const stages" src/app -n
+wc -l src/app/App.tsx src/app/useWorkflowController.ts src/pages/AiAuditPage.tsx
+rg "structure-confirmations|fixes/apply-preview-and-rerun|user-marks/gate-merge|export function useWorkflowController|export const stages|stage === \"ai\"|AI 审计" src/app src/pages -n
 ```
 
-结果：TypeScript 与 Vite build 通过；`src/app/App.tsx` 为 `127` 行，`src/app/useWorkflowController.ts` 为 `493` 行。
+结果：TypeScript 与 Vite build 通过；`src/app/App.tsx` 为 `137` 行，`src/app/useWorkflowController.ts` 为 `494` 行，`src/pages/AiAuditPage.tsx` 为 `94` 行。
 
 ## AI 审计页
 
