@@ -282,6 +282,30 @@ def apply_structure_confirmation(session_id: str) -> dict[str, Any]:
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
+@app.post("/api/sessions/{session_id}/structure-confirmations/export-revision-marks")
+def export_structure_revision_marks(session_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session = _get_session(session_id)
+    payload = payload or {}
+    confirmation_meta = session.get("structure_confirmation") or {}
+    result = service.export_structure_revision_marks(
+        results_dir=Path(session["artifacts_dir"]),
+        confirmation_path=Path(payload.get("confirmation_path") or confirmation_meta["confirmation_path"])
+        if payload.get("confirmation_path") or confirmation_meta.get("confirmation_path")
+        else None,
+        created_by=payload.get("created_by") or "web-user",
+    )
+    session["status"] = result["status"]
+    session["structure_revision_marks"] = result
+    session["user_mark_candidates"] = {
+        "candidate_store_path": str(Path(session["artifacts_dir"]) / "user-mark-candidates.json"),
+        "candidate_markdown_path": str(Path(session["artifacts_dir"]) / "user-mark-candidates.md"),
+        "summary": result.get("summary") or {},
+    }
+    _save_session(session)
+    task = _save_task("export_structure_revision_marks", result)
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
 @app.post("/api/sessions/{session_id}/rules/run")
 def run_rules(session_id: str) -> dict[str, Any]:
     session = _get_session(session_id)

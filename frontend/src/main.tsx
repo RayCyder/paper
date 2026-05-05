@@ -286,6 +286,20 @@ type StructureApplicationPayload = {
   chapter_map_overrides?: Record<string, string>;
 };
 
+type StructureRevisionMarksPayload = {
+  status?: string;
+  report_path?: string;
+  markdown_path?: string;
+  summary?: {
+    revision_decision_count?: number;
+    created_count?: number;
+    skipped_count?: number;
+  };
+  blockers?: Array<string>;
+  created_marks?: Array<Record<string, unknown>>;
+  skipped_decisions?: Array<Record<string, unknown>>;
+};
+
 const stages: Array<{ id: Stage; label: string }> = [
   { id: "upload", label: "上传" },
   { id: "structure", label: "结构" },
@@ -303,6 +317,7 @@ function App() {
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
   const [structureConfirmation, setStructureConfirmation] = useState<StructureConfirmationPayload | null>(null);
   const [structureApplication, setStructureApplication] = useState<StructureApplicationPayload | null>(null);
+  const [structureRevisionMarks, setStructureRevisionMarks] = useState<StructureRevisionMarksPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
@@ -405,6 +420,20 @@ function App() {
       if (applied.result.gate_status === "ready") {
         setStage("rules");
       }
+    }
+  }
+
+  async function exportStructureRevisionMarks() {
+    if (!session) return;
+    const exported = await run(() =>
+      apiPost<ApiResult<StructureRevisionMarksPayload>>(
+        `/api/sessions/${session.session_id}/structure-confirmations/export-revision-marks`
+      )
+    );
+    if (exported) {
+      setStructureRevisionMarks(exported.result);
+      await loadUserMarks();
+      setStage("structure");
     }
   }
 
@@ -671,10 +700,12 @@ function App() {
             onReload={() => loadStructure()}
             onConfirm={confirmStructure}
             onApplyConfirmation={applyStructureConfirmation}
+            onExportRevisionMarks={exportStructureRevisionMarks}
             onDraftMark={draftRuleUserMark}
             decisions={structureDecisions}
             confirmation={structureConfirmation}
             application={structureApplication}
+            revisionMarks={structureRevisionMarks}
             onDecisionChange={updateStructureDecision}
             onAcceptAll={acceptAllStructureReviewItems}
           />
@@ -1086,10 +1117,12 @@ function StructurePanel({
   onReload,
   onConfirm,
   onApplyConfirmation,
+  onExportRevisionMarks,
   onDraftMark,
   decisions,
   confirmation,
   application,
+  revisionMarks,
   onDecisionChange,
   onAcceptAll
 }: {
@@ -1098,10 +1131,12 @@ function StructurePanel({
   onReload: () => void;
   onConfirm: () => void;
   onApplyConfirmation: () => void;
+  onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   decisions: Record<string, StructureDecision>;
   confirmation: StructureConfirmationPayload | null;
   application: StructureApplicationPayload | null;
+  revisionMarks: StructureRevisionMarksPayload | null;
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
   onAcceptAll: (items: StructureReviewItem[]) => void;
 }) {
@@ -1135,6 +1170,13 @@ function StructurePanel({
             disabled={!canConfirm || confirmation?.gate_status !== "ready"}
           >
             应用确认层
+          </button>
+          <button
+            type="button"
+            onClick={onExportRevisionMarks}
+            disabled={!canConfirm || !confirmation || needsRevisionCount === 0}
+          >
+            退修转标记
           </button>
         </div>
       </div>
@@ -1227,6 +1269,20 @@ function StructurePanel({
               blockers: application.blockers,
               content_map_overrides: application.content_map_overrides,
               chapter_map_overrides: application.chapter_map_overrides
+            }}
+          />
+        </div>
+      )}
+      {revisionMarks && (
+        <div className="split">
+          <SummaryCard title="退修标记摘要" value={revisionMarks.summary} />
+          <SummaryCard
+            title="退修标记结果"
+            value={{
+              status: revisionMarks.status,
+              blockers: revisionMarks.blockers,
+              created_marks: revisionMarks.created_marks,
+              skipped_decisions: revisionMarks.skipped_decisions
             }}
           />
         </div>
