@@ -1999,7 +1999,8 @@ function buildStructureNode(
   const number = firstText(value.number);
   const role = firstText(value.role);
   const title = firstText(value.title, value.text, value.name, role);
-  const label = number ? `${labelPrefix} ${number}` : role || labelPrefix;
+  const roleLabel = displayRoleLabel(role);
+  const label = number ? `${labelPrefix} ${number}` : roleLabel || labelPrefix;
   return {
     node_id: `chapter_map:${path}`,
     source: "chapter_map",
@@ -2206,6 +2207,21 @@ function formatStructureHeading(node: PaperStructureNode) {
 
 function normalizeHeadingText(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function displayRoleLabel(role: string) {
+  const labels: Record<string, string> = {
+    cover: "封面",
+    originality_commitment: "独创性承诺",
+    copyright_authorization: "版权使用授权书",
+    abstract_zh: "中文摘要",
+    abstract_en: "英文摘要",
+    toc: "目录",
+    references: "参考文献",
+    acknowledgements: "致谢",
+    appendix: "附录"
+  };
+  return labels[role] ?? role;
 }
 
 function fullStructureText(value: Record<string, unknown>) {
