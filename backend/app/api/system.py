@@ -25,6 +25,11 @@ def get_fix_definition_validation() -> dict[str, Any]:
     return formatter_service.validate_fix_definition()
 
 
+@router.get("/fix-definition/catalog")
+def get_fix_definition_catalog() -> dict[str, Any]:
+    return formatter_service.get_fix_definition_catalog()
+
+
 @router.get("/rules/ai-readiness")
 def get_ai_rule_readiness() -> dict[str, Any]:
     task, result = run_tracked_task(

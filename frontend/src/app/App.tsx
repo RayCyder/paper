@@ -97,12 +97,14 @@ export default function App() {
         )}
         {workflow.stage === "fixes" && (
           <FixesPage
+            catalog={workflow.fixDefinitionCatalog}
             queue={workflow.fixQueue}
             preview={workflow.fixPreview}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             selectedPreviewIds={workflow.selectedPreviewIds}
             repairRerun={workflow.repairRerun}
             onPreview={workflow.previewFixes}
+            onReloadCatalog={workflow.loadFixDefinitionCatalog}
             onAiPreview={workflow.previewAiFixes}
             onAuditAiEvidence={workflow.auditAiEvidence}
             onApplyPreview={workflow.applyPreviewFixes}

@@ -78,6 +78,45 @@ export type FixPreviewPayload = {
   };
 };
 
+export type FixDefinitionCatalogItem = {
+  id?: string;
+  format_rule_id?: string;
+  node_id?: string;
+  field?: string;
+  strategy?: string;
+  risk?: string;
+  deterministic?: boolean;
+  auto_apply?: boolean;
+  requires_human_approval?: boolean;
+  uses_ai?: boolean;
+  operation_type?: string;
+  operation_param_keys?: Array<string>;
+  input_evidence?: Array<string>;
+  audit_fields?: Array<string>;
+  notes?: Array<string>;
+};
+
+export type FixDefinitionCatalogPayload = {
+  artifact?: string;
+  definition_id?: string;
+  version?: string;
+  purpose?: string;
+  summary?: {
+    rule_count?: number;
+    format_rule_count?: number;
+    deterministic_count?: number;
+    auto_apply_count?: number;
+    ai_fix_candidate_count?: number;
+    human_approval_required_count?: number;
+    risk_counts?: Record<string, unknown>;
+    operation_type_counts?: Record<string, unknown>;
+    strategy_counts?: Record<string, unknown>;
+    definition_valid?: boolean;
+    validation_issue_count?: number;
+  };
+  items?: Array<FixDefinitionCatalogItem>;
+};
+
 export type RepairRerunPayload = {
   application?: Record<string, unknown>;
   generation?: Record<string, unknown>;

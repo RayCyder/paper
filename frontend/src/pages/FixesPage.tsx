@@ -1,18 +1,21 @@
 import { Metric, SummaryCard } from "../components/common";
 import type {
   AiEvidenceAuditPayload,
+  FixDefinitionCatalogPayload,
   FixPreviewPayload,
   FixQueuePayload,
   RepairRerunPayload
 } from "../types/workflow";
 
 export function FixesPage({
+  catalog,
   queue,
   preview,
   aiEvidenceAudit,
   selectedPreviewIds,
   repairRerun,
   onPreview,
+  onReloadCatalog,
   onAiPreview,
   onAuditAiEvidence,
   onApplyPreview,
@@ -20,12 +23,14 @@ export function FixesPage({
   onGenerate,
   canGenerate
 }: {
+  catalog: FixDefinitionCatalogPayload | null;
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
   selectedPreviewIds: string[];
   repairRerun: RepairRerunPayload | null;
   onPreview: () => void;
+  onReloadCatalog: () => void;
   onAiPreview: () => void;
   onAuditAiEvidence: () => void;
   onApplyPreview: () => void;
@@ -33,6 +38,7 @@ export function FixesPage({
   onGenerate: () => void;
   canGenerate: boolean;
 }) {
+  const catalogSummary = catalog?.summary ?? {};
   const summary = preview?.result?.summary ?? {};
   const auditSummary = aiEvidenceAudit?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
@@ -43,6 +49,7 @@ export function FixesPage({
       <div className="panelHeader">
         <h2>修复审批</h2>
         <div className="actions">
+          <button type="button" onClick={onReloadCatalog}>刷新修复库</button>
           <button type="button" onClick={onPreview} disabled={!queue}>预览 DSL 修复</button>
           <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
           <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
@@ -52,6 +59,21 @@ export function FixesPage({
           <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
         </div>
       </div>
+      <div className="metrics">
+        <Metric label="修复规则" value={catalogSummary.rule_count} />
+        <Metric label="覆盖规则" value={catalogSummary.format_rule_count} />
+        <Metric label="定义有效" value={catalogSummary.definition_valid} />
+        <Metric label="自动应用" value={catalogSummary.auto_apply_count} />
+        <Metric label="AI 候选" value={catalogSummary.ai_fix_candidate_count} />
+        <Metric label="需确认" value={catalogSummary.human_approval_required_count} />
+      </div>
+      {catalog && (
+        <div className="split">
+          <SummaryCard title="修复库风险" value={catalogSummary.risk_counts} />
+          <SummaryCard title="操作类型" value={catalogSummary.operation_type_counts} />
+          <SummaryCard title="策略分布" value={catalogSummary.strategy_counts} />
+        </div>
+      )}
       <div className="metrics">
         <Metric label="队列" value={queue?.queue.queue_count} />
         <Metric label="待 AI" value={queue?.queue.pending_ai_suggestion_count} />
@@ -63,6 +85,18 @@ export function FixesPage({
         <Metric label="定义有效" value={summary.definition_valid} />
         <Metric label="已选择" value={selectedCount} />
         <Metric label="复跑状态" value={repairRerun?.comparison?.status} />
+      </div>
+      <div className="table">
+        {(catalog?.items ?? []).slice(0, 12).map((item) => (
+          <div className="row" key={String(item.id)}>
+            <span>{String(item.id ?? "")}</span>
+            <span>{String(item.format_rule_id ?? "")}</span>
+            <span>{String(item.operation_type ?? "")}</span>
+            <span>{String(item.risk ?? "")}</span>
+            <span>{item.auto_apply ? "自动" : "审批"}</span>
+            <span>{item.uses_ai ? "AI" : "规则"}</span>
+          </div>
+        ))}
       </div>
       {aiEvidenceAudit && (
         <div className="split">

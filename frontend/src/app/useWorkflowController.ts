@@ -31,6 +31,7 @@ import type {
   CandidatePromotionPlanPayload,
   CandidateReviewPackagePayload,
   DocumentRecord,
+  FixDefinitionCatalogPayload,
   FixPreviewPayload,
   FixQueuePayload,
   PreviewPayload,
@@ -75,6 +76,7 @@ export function useWorkflowController() {
   const [structureRevisionMarks, setStructureRevisionMarks] = useState<StructureRevisionMarksPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
+  const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
   const [fixQueue, setFixQueue] = useState<FixQueuePayload | null>(null);
   const [fixPreview, setFixPreview] = useState<FixPreviewPayload | null>(null);
   const [aiEvidenceAudit, setAiEvidenceAudit] = useState<AiEvidenceAuditPayload | null>(null);
@@ -171,6 +173,24 @@ export function useWorkflowController() {
   }, [lastTaskId, lastTask?.status, session?.session_id]);
 
   const isTaskPolling = isTaskActive(lastTask);
+
+  useEffect(() => {
+    void loadFixDefinitionCatalog({ silent: true });
+  }, []);
+
+  async function loadFixDefinitionCatalog(options: { silent?: boolean } = {}) {
+    if (options.silent) {
+      try {
+        const catalog = await apiGet<FixDefinitionCatalogPayload>("/api/fix-definition/catalog");
+        setFixDefinitionCatalog(catalog);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    const catalog = await run(() => apiGet<FixDefinitionCatalogPayload>("/api/fix-definition/catalog"));
+    if (catalog) setFixDefinitionCatalog(catalog);
+  }
 
   async function upload(file: File) {
     const body = new FormData();
@@ -579,6 +599,7 @@ export function useWorkflowController() {
     exportStructureRevisionMarks,
     exportUserMarkDrafts,
     exportUserMarkReviewPackage,
+    fixDefinitionCatalog,
     fixPreview,
     fixQueue,
     gateUserMarkMergeAcceptance,
@@ -589,6 +610,7 @@ export function useWorkflowController() {
     taskHistory,
     isTaskPolling,
     loadStructure,
+    loadFixDefinitionCatalog,
     loadTask,
     loadTaskHistory,
     loadUserMarks,
