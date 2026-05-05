@@ -1380,3 +1380,26 @@ npm run build
 
 1. 前端无需新增封面规则或修复逻辑；规则报告和修复复跑结果继续由后端 API 返回。
 2. 当前已由 HTTP smoke 验证修复复跑清零，前端下一步应补真实浏览器工作台交互 smoke。
+
+## 2026-05-05 规则页任务运行态与 AI 错误提示
+
+问题：
+
+1. 点击“运行规则”后，按钮只在提交请求期间短暂显示 `规则检查中`；后台 `run_rules` 任务仍在执行时，按钮已经恢复。
+2. 线上报告显示 AI 规则被尝试执行，但 DeepSeek API key 未配置，错误只埋在原始 JSON 中，用户容易误判为 AI 没有运行。
+
+实现：
+
+1. `useWorkflowController` 新增 `isRulesTaskRunning` 与 `isAiRuleReadinessTaskRunning`，从 `lastTask` 和 `taskHistory` 判断 `queued/running` 的任务。
+2. `RulesPage` 使用上述状态控制按钮文案和禁用态。
+3. `lib/rules.ts` 新增 `summarizeAiRuntimeWarnings()`，从规则报告里的 `ai_review.results[].error` 聚合 AI provider 错误。
+4. 规则页在 AI 不可用时展示黄色提示，直接显示如 `missing DEEPSEEK_API_KEY` 的原因。
+
+验证：
+
+```bash
+npm run build
+rg "isRulesTaskRunning|isAiRuleReadinessTaskRunning|summarizeAiRuntimeWarnings|warningNotice" src -n
+```
+
+结果：TypeScript 与 Vite build 通过；静态检查确认规则任务状态和 AI 错误提示已接入。

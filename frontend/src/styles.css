@@ -506,6 +506,13 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.warningNotice {
+  margin: 12px 0;
+  border-color: #d8b45f;
+  background: #fff9e8;
+  color: #745015;
+}
+
 .table {
   display: grid;
   background: #ffffff;

@@ -189,6 +189,10 @@ function isTaskActive(task: TaskRecord | null): boolean {
   return task?.status === "queued" || task?.status === "running";
 }
 
+function isActiveTaskKind(task: TaskRecord | null, kind: string): boolean {
+  return isTaskActive(task) && task?.kind === kind;
+}
+
 export function useWorkflowController() {
   const cachedWorkflow = useMemo(() => readWorkflowCache(), []);
   const [stage, setStage] = useState<Stage>(cachedWorkflow.stage ?? "upload");
@@ -363,6 +367,10 @@ export function useWorkflowController() {
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   const isTaskPolling = isTaskActive(lastTask);
+  const hasActiveTaskKind = (kind: string) =>
+    isActiveTaskKind(lastTask, kind) || taskHistory.some((task) => task.task_id !== lastTask?.task_id && isActiveTaskKind(task, kind));
+  const isRulesTaskRunning = hasActiveTaskKind("run_rules");
+  const isAiRuleReadinessTaskRunning = hasActiveTaskKind("audit_ai_rule_readiness");
 
   useEffect(() => {
     if (restoringWorkflow.current) return;
@@ -1118,6 +1126,8 @@ export function useWorkflowController() {
     lastTaskId,
     taskHistory,
     isTaskPolling,
+    isRulesTaskRunning,
+    isAiRuleReadinessTaskRunning,
     uploadNotice,
     loadStructure,
     loadDocumentSessions,

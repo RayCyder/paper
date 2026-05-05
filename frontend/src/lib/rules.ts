@@ -35,10 +35,43 @@ export type RuleIssueGroup = {
   items: RuleIssue[];
 };
 
+export type AiRuntimeWarning = {
+  blockedCount: number;
+  attemptedRuleCount: number;
+  providerErrors: string[];
+};
+
 export function blockedCount(counts: Record<string, unknown>) {
   return Object.entries(counts)
     .filter(([key]) => key.startsWith("blocked_"))
     .reduce((total, [, value]) => total + Number(value || 0), 0);
+}
+
+export function summarizeAiRuntimeWarnings(report: RuleReportPayload | null): AiRuntimeWarning | null {
+  const errors = new Set<string>();
+  let attemptedRuleCount = 0;
+  let blockedCountValue = 0;
+
+  for (const studentReport of report?.reports ?? []) {
+    for (const result of (studentReport.rule_results as Array<Record<string, unknown>> | undefined) ?? []) {
+      const status = String(result.status ?? "");
+      if (status === "blocked_by_ai_unavailable") blockedCountValue += 1;
+      const aiReview = isRecord(result.ai_review) ? result.ai_review : null;
+      if (!aiReview || aiReview.used !== true) continue;
+      attemptedRuleCount += 1;
+      for (const providerResult of asRecordList(aiReview.results)) {
+        const error = String(providerResult.error ?? "").trim();
+        if (error) errors.add(error);
+      }
+    }
+  }
+
+  if (!blockedCountValue && errors.size === 0) return null;
+  return {
+    blockedCount: blockedCountValue,
+    attemptedRuleCount,
+    providerErrors: Array.from(errors).sort()
+  };
 }
 
 export function extractRuleIssues(report: RuleReportPayload | null): RuleIssue[] {

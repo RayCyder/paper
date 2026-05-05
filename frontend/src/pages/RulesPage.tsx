@@ -7,6 +7,7 @@ import {
   blockedCount,
   extractRuleIssues,
   groupRuleIssuesByWorkflow,
+  summarizeAiRuntimeWarnings,
   type RuleIssue
 } from "../lib/rules";
 import { buildPaperStructureTree } from "../lib/structure";
@@ -31,7 +32,9 @@ export function RulesPage({
   onFixes,
   onDraftMark,
   canRun,
-  busy
+  busy,
+  rulesRunning,
+  aiRuleReadinessRunning
 }: {
   catalog: FormatRuleCatalogPayload | null;
   report: RuleReportPayload | null;
@@ -45,11 +48,14 @@ export function RulesPage({
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
   busy: boolean;
+  rulesRunning: boolean;
+  aiRuleReadinessRunning: boolean;
 }) {
   const [selectedIssueId, setSelectedIssueId] = useState("");
   const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
   const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(ruleIssues), [ruleIssues]);
+  const aiRuntimeWarning = useMemo(() => summarizeAiRuntimeWarnings(report), [report]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const readinessByRuleId = useMemo(() => {
     return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));
@@ -68,9 +74,11 @@ export function RulesPage({
         <h2>规则报告</h2>
         <div className="actions">
           <button type="button" onClick={onReloadCatalog}>刷新规则库</button>
-          <button type="button" onClick={onAuditAiRuleReadiness}>AI 规则审计</button>
-          <button type="button" onClick={onRun} disabled={!canRun || busy}>
-            {busy ? "规则检查中" : "运行规则"}
+          <button type="button" onClick={onAuditAiRuleReadiness} disabled={busy || aiRuleReadinessRunning}>
+            {aiRuleReadinessRunning ? "AI 审计中" : "AI 规则审计"}
+          </button>
+          <button type="button" onClick={onRun} disabled={!canRun || busy || rulesRunning}>
+            {rulesRunning ? "规则检查中" : "运行规则"}
           </button>
           <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
         </div>
@@ -82,6 +90,13 @@ export function RulesPage({
         <Metric label="阻断" value={blockedCount(counts)} />
         <Metric label="不适用" value={counts.not_applicable_no_target} />
       </div>
+      {aiRuntimeWarning && (
+        <div className="notice warningNotice">
+          AI 规则已尝试执行 {aiRuntimeWarning.attemptedRuleCount} 项，
+          {aiRuntimeWarning.blockedCount > 0 ? `其中 ${aiRuntimeWarning.blockedCount} 项因 AI 不可用被阻断。` : "但 provider 返回错误。"}
+          {aiRuntimeWarning.providerErrors.length > 0 && `错误：${aiRuntimeWarning.providerErrors.join("；")}`}
+        </div>
+      )}
       <AiRuleReadinessSummary readiness={aiRuleReadiness} />
       {ruleIssues.length > 0 && (
         <RuleReportDrilldown

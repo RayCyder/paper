@@ -2134,3 +2134,33 @@ preview/download: download_ready=true, docx bytes=1931096
 1. Web HTTP 层的确定性修复复跑链路现在能把陈亮新样本的源失败规则全部清零，且没有生成新增失败。
 2. 封面样式问题已在 `paper-formater` 的模板生成和规则取证层解决；Web 继续只负责上传、任务、确认、预览和下载。
 3. 下一步仍是浏览器工作台 smoke，覆盖前端实际点击“选择 preview -> 应用修复并复查”的交互路径。
+
+## 2026-05-05 规则页运行态与 AI 可用性提示
+
+线上反馈：规则页点击“运行规则”后没有持续展示运行中状态，并且看起来 AI 规则没有执行。排查部署地址：
+
+```text
+https://oslua.com:20014/?document_id=39da9241bf6f3fec&token=...&session_id=4286c023-bed2-4863-a3f0-e47c104dc177
+```
+
+诊断结果：
+
+1. `run_rules` 任务实际已创建并完成，任务后端为 `thread`。
+2. 前端按钮只依赖全局 `busy`，而 `busy` 只覆盖提交 HTTP 请求的短时间；任务提交成功后，后台任务仍在跑，但按钮已经恢复“运行规则”。
+3. 该 session 的规则报告显示 AI 规则确实被尝试执行：`ai_review_counts.used=5`。
+4. 部署环境 `/api/health` 显示 `deepseek_api_key_configured=false`，规则报告中的 provider 错误为 `missing DEEPSEEK_API_KEY`，因此 `abstract_zh_en.ai.semantic_consistency` 被 `blocked_by_ai_unavailable` 阻断。
+
+修复：
+
+1. 规则页现在使用 task 状态派生 `rulesRunning`，只要最近任务或任务时间线中存在 `run_rules` 的 `queued/running`，按钮就显示“规则检查中”并禁用。
+2. `AI 规则审计` 按钮同样使用 `audit_ai_rule_readiness` 任务状态显示“AI 审计中”。
+3. 规则页从报告中的 `ai_review` 聚合 provider 错误；若 AI 被尝试但不可用，会显示黄色提示，例如 `missing DEEPSEEK_API_KEY`。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+```
+
+结果：TypeScript 与 Vite build 通过。

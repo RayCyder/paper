@@ -95,6 +95,8 @@ export default function App() {
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
             busy={workflow.busy}
+            rulesRunning={workflow.isRulesTaskRunning}
+            aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
           />
         )}
         {workflow.stage === "ai" && (
