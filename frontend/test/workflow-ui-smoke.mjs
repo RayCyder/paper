@@ -12,6 +12,7 @@ const files = {
   structurePage: read("src/pages/StructurePage.tsx"),
   structureReviewList: read("src/components/structure/StructureReviewList.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
+  ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
@@ -129,6 +130,32 @@ const checks = [
       assertIncludes(files.rulesPage, "AiRuleReadinessSummary");
       assertIncludes(files.rulesPage, "逐项修复交给修复处理页");
       assertOrder(files.rulesPage, "诊断与高级操作", "<AiRuleReadinessSummary readiness={aiRuleReadiness} />");
+    }
+  },
+  {
+    name: "rule catalog stays read-only and scannable",
+    run: () => {
+      assertIncludes(files.ruleCatalogPage, "辅助工作区的只读目录");
+      assertIncludes(files.ruleCatalogPage, "规则库页面边界");
+      assertIncludes(files.ruleCatalogPage, "本页只做");
+      assertIncludes(files.ruleCatalogPage, "本页不做");
+      assertIncludes(files.ruleCatalogPage, "不检查当前论文");
+      assertIncludes(files.ruleCatalogPage, "不生成修复队列");
+      assertIncludes(files.ruleCatalogPage, "不写入正式规则库");
+      assertIncludes(files.ruleCatalogPage, "规则库目录分布");
+      assertIncludes(files.ruleCatalogPage, "分类目录");
+      assertIncludes(files.ruleCatalogPage, "执行方式");
+      assertIncludes(files.ruleCatalogPage, "AI 使用方式");
+      assertIncludes(files.ruleCatalogPage, "AI 就绪状态");
+      assertIncludes(files.ruleCatalogPage, "规则条目只读目录");
+      assertIncludes(files.ruleCatalogPage, "ruleCatalogCards");
+      assertIncludes(files.ruleCatalogPage, "repairCoverageLabel");
+      assertIncludes(files.ruleCatalogPage, "返回规则检查");
+      if (files.ruleCatalogPage.includes("运行规则") || files.ruleCatalogPage.includes("生成待修复任务")) {
+        throw new Error("rule catalog page contains current-paper workflow actions");
+      }
+      assertIncludes(files.readme, "规则库只读页目录化体验");
+      assertIncludes(files.readme, "规则库页只展示正式格式规则库");
     }
   },
   {
