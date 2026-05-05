@@ -459,6 +459,30 @@ button.selectedAction {
   margin-top: 4px;
 }
 
+.paperTocBlock {
+  color: #26394d;
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0 0 14px;
+}
+
+.paperTocLines {
+  display: grid;
+  gap: 4px;
+}
+
+.paperTocLine {
+  border-bottom: 1px dotted #b8c4cf;
+  padding: 2px 0 3px;
+}
+
+.paperTocTitleLine {
+  color: #172b3d;
+  font-weight: 650;
+  padding: 2px 0 6px;
+  text-align: center;
+}
+
 .paperBlockMeta {
   color: #607286;
   display: block;

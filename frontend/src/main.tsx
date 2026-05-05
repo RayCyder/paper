@@ -1492,6 +1492,21 @@ function PaperMarkdownBlock({ item }: { item: PaperContentItem }) {
       </div>
     );
   }
+  const tocLines = tocLinesFromContentItem(item);
+  if (tocLines.length > 0) {
+    return (
+      <div className="paperBlock paperTocBlock" data-block-index={item.block_index}>
+        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "toc"}</span>
+        <div className="paperTocLines">
+          {tocLines.map((line, index) => (
+            <div className={index === 0 && isTocTitleLine(line) ? "paperTocTitleLine" : "paperTocLine"} key={`${item.path}:toc:${index}`}>
+              {line}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   const listBlock = listBlockFromContentItem(item);
   if (listBlock) {
     const ListTag = listBlock.ordered ? "ol" : "ul";
@@ -2242,6 +2257,57 @@ function displayRoleLabel(role: string) {
 
 function fullStructureText(value: Record<string, unknown>) {
   return firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
+}
+
+function isTocLikeContent(item: PaperContentItem) {
+  const role = String(item.role ?? "").toLowerCase();
+  const kind = String(item.kind ?? "").toLowerCase();
+  const evidence = firstText(item.raw.evidence).toLowerCase();
+  return role === "toc" || role === "toc_entries" || kind === "toc" || evidence.includes("region_hint=toc");
+}
+
+function tocLinesFromContentItem(item: PaperContentItem) {
+  if (!isTocLikeContent(item)) return [];
+  const explicitLines = item.paragraphTexts.length > 1 ? item.paragraphTexts : [];
+  const sourceLines = explicitLines.length ? explicitLines : splitCompressedTocText(item.text || fullStructureText(item.raw));
+  return sourceLines.map((line) => normalizeTocLine(line)).filter(Boolean);
+}
+
+function splitCompressedTocText(text: string) {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (trimmed.includes("\n")) return trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const normalized = trimmed.replace(/\s+/g, " ");
+  return insertTocSectionBreaks(normalized
+    .replace(/^(目\s*录|目录)\s*/, "$1\n")
+    .replace(/(?=第[一二三四五六七八九十\d]+章\s*)/g, "\n")
+    .replace(/(?=参考文献|致谢|附录)/g, "\n"))
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function insertTocSectionBreaks(text: string) {
+  let output = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const previous = text[index - 1] ?? "";
+    const current = text[index];
+    const rest = text.slice(index);
+    const isSectionStart = /^[1-9](?:\.\d+){1,3}\s+/.test(rest);
+    if (isSectionStart && previous !== "." && output && !output.endsWith("\n")) {
+      output += "\n";
+    }
+    output += current;
+  }
+  return output;
+}
+
+function normalizeTocLine(line: string) {
+  return line.replace(/^目\s*录$/, "目录").trim();
+}
+
+function isTocTitleLine(line: string) {
+  return /^目\s*录$|^目录$/.test(line.trim());
 }
 
 function paragraphTextsFromContentItem(value: Record<string, unknown>) {
