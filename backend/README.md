@@ -1508,6 +1508,49 @@ PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workfl
   --timeout 240
 ```
 
+## 完整工作流 Smoke 结果
+
+`scripts/smoke_full_workflow.py` 已落地并通过真实样本验证。脚本默认关闭 AI：
+
+```text
+PAPER_WEB_TASK_BACKEND=inline
+PAPER_WEB_AI_ENABLED=0
+```
+
+这保证 smoke 只验证确定性后端编排，不因 provider 网络或密钥状态失败。
+
+验证命令：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-full-smoke-pycache python3 -m py_compile $(find app scripts -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for base in [Path('app'), Path('scripts')]:
+    for path in sorted(base.rglob('*.py')):
+        ast.parse(path.read_text(encoding='utf-8'))
+print('ast ok')
+PY
+python3 scripts/smoke_full_workflow.py --timeout 1
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' --timeout 240
+```
+
+结果：
+
+1. 后端 app/scripts 编译通过，AST 解析通过。
+2. 系统 `python3` 缺少 `fastapi/starlette/python-multipart` 时退出码为 `2`，依赖提示清晰。
+3. conda `base` 完整 smoke 成功，parse/rules/generate/validate task 均为 `completed`。
+4. 规则报告返回 `16` 个 issue：结构阻断 `1`，可规则修复 `15`。
+5. 修复 DSL preview 返回 `fix_plan_preview_ready`，但 `preview_count=0`。
+6. 生成稿验收返回 `valid_count=1`、`invalid_count=0`、`caption_bound_count=32`、`missing_media_relationship_count=0`。
+7. 预览返回 `download_ready=true`，下载 endpoint 返回 Word content type 和非空 DOCX。
+
+后端结论：
+
+1. 当前 HTTP API 已能承载完整确定性链路。
+2. 修复库覆盖不足应在 `paper-formater/docs/fix-rule-definition.md` 中补，不应在 FastAPI 中硬编码修复。
+3. 下一步 smoke 应分两条：浏览器交互 smoke 与 AI provider smoke。
+
 ## 规则问题视图 API
 
 规则报告接口现在返回引擎层问题视图：

@@ -1835,3 +1835,34 @@ PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workfl
 ```
 
 该 smoke 成功后，Web 的最小验收范围从“能展示规则报告”扩展为“能生成可预览、可下载的修复前生成稿”。逐项修复应用、AI 修复建议和浏览器端交互 smoke 仍是后续增量。
+
+## 2026-05-05 完整工作流 Smoke 结果
+
+已完成：
+
+1. 新增 `backend/scripts/smoke_full_workflow.py`。
+2. 脚本通过 FastAPI `TestClient` 调用 HTTP API，覆盖上传、解析任务、结构读取、规则任务、规则报告、修复 DSL preview、生成任务、验收任务、在线预览和下载。
+3. 脚本默认 `PAPER_WEB_TASK_BACKEND=inline` 与 `PAPER_WEB_AI_ENABLED=0`，用于确定性离线验收，不触发 AI provider。
+4. 系统 `python3` 缺依赖时按设计以退出码 `2` 提示 `fastapi/starlette/python-multipart` 缺失。
+5. conda `base` 环境使用真实样本跑通完整链路。
+
+真实 smoke 摘要：
+
+```text
+sample: out/陈亮新/陈亮新-毕业设计说明书(4).docx
+parse/rules/generate/validate: completed
+structure: 287 content items, 6 chapters
+rule report: 16 issues, 1 structural blocker, 15 rule-fixable
+fix preview: fix_plan_preview_ready, preview_count=0
+generation: generated_count=1, blocked_count=0
+validation: valid_count=1, invalid_count=0
+generated metrics: 28 drawings, 11 tables, 32 captions, 32 bound captions
+preview/download: download_ready=true, docx bytes=1931096
+```
+
+分析：
+
+1. Web 的最小确定性产品闭环已经从规则报告扩展到可预览、可下载的生成稿。
+2. `preview_count=0` 暴露的是修复库覆盖不足，而不是 Web 编排失败；正式修复 DSL 需要继续按高频问题补齐。
+3. AI provider 验证应拆成单独 smoke，避免外部网络或密钥状态影响确定性回归。
+4. 下一步最有价值的是浏览器工作台 smoke 和修复 DSL 覆盖扩展。

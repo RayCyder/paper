@@ -248,6 +248,13 @@ npm run build
 rg "fix-definition/execution-audit|FixExecutionAudit|执行能力|execution_lane_counts|unsupported_count" src -n
 ```
 
+完整工作流 smoke 对前端的影响：
+
+1. 后端 `scripts/smoke_full_workflow.py` 已证明 HTTP 层可以从上传走到生成稿预览和下载。
+2. 前端当前仍只通过 `npm run build` 做编译验收，尚未用浏览器自动化验证用户操作流。
+3. 下一步前端 smoke 应覆盖：选择样本、等待解析任务、查看结构页、运行规则、查看规则 drilldown、进入生成页、刷新预览、点击下载。
+4. 浏览器 smoke 只验证 React 与 FastAPI 的交互，不直接读取 `.data`、不调用 `paper-formater` service。
+
 workflow controller 拆分计划：
 
 1. 新增 `src/app/useWorkflowController.ts`，承载当前 App shell 中的 workflow state、derived state、API action、错误处理和忙碌状态。
