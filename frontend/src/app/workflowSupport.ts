@@ -42,11 +42,11 @@ export const stages: Array<StageDefinition> = [
   {
     id: "fixes",
     label: "修复审批",
-    group: "main",
-    order: 4,
-    description: "预览规则修复和 AI 建议，逐项选择可应用内容。",
-    goal: "只应用用户确认过的修复，并复跑生成与规则检查。",
-    nextAction: "审批 preview 后应用并复跑，再进入生成预览。"
+    group: "support",
+    order: 2,
+    description: "保留为修复诊断入口，主修复流程已并入规则检查。",
+    goal: "排查修复 preview、AI 证据和执行车道，不作为主流程步骤。",
+    nextAction: "普通修复确认回到规则检查页完成。"
   },
   {
     id: "generate",
@@ -70,7 +70,7 @@ export const stages: Array<StageDefinition> = [
     id: "ruleCatalog",
     label: "规则库",
     group: "support",
-    order: 2,
+    order: 3,
     description: "只读查看格式规则库摘要、分类和执行策略。",
     goal: "辅助排查规则定义，不打断论文检查主流程。",
     nextAction: "查看完规则定义后返回规则检查页处理论文问题。"
@@ -79,7 +79,7 @@ export const stages: Array<StageDefinition> = [
     id: "marks",
     label: "主动标记",
     group: "support",
-    order: 3,
+    order: 4,
     description: "把人工发现的问题转成候选规则和候选修复。",
     goal: "沉淀规则库或修复库未覆盖的问题，不直接修改正式库。",
     nextAction: "生成候选并通过回放、patch 预览和验收门治理。"

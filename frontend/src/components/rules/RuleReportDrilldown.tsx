@@ -12,6 +12,10 @@ export function RuleReportDrilldown({
   highlightedBlocks,
   onSelectIssue,
   onFixes,
+  fixPreviews,
+  selectedPreviewIds,
+  onPreviewFixes,
+  onTogglePreview,
   onDraftMark,
   reportReady
 }: {
@@ -23,6 +27,10 @@ export function RuleReportDrilldown({
   highlightedBlocks: Set<number>;
   onSelectIssue: (issue: RuleIssue) => void;
   onFixes: () => void;
+  fixPreviews: Array<Record<string, unknown>>;
+  selectedPreviewIds: string[];
+  onPreviewFixes: () => void;
+  onTogglePreview: (previewId: string) => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   reportReady: boolean;
 }) {
@@ -73,23 +81,58 @@ export function RuleReportDrilldown({
               <strong>{group.label}</strong>
               <span>{group.items.length} 项</span>
             </div>
-            {group.items.slice(0, 40).map((issue) => (
-              <button
-                className={selectedIssue?.issue_id === issue.issue_id ? "ruleIssueCard active" : "ruleIssueCard"}
-                key={issue.issue_id}
-                type="button"
-                onClick={() => selectIssue(issue)}
-              >
-                <span className="issueMeta">
-                  {issue.severity} · {issue.fixability} · {issue.locator_quality}
-                </span>
-                <strong>{issue.title}</strong>
-                <span className="issueLocation">{issue.location}</span>
-                <span className="issueExpectation">期望：{issue.expected}</span>
-                <span className="issueActual">当前：{issue.actual}</span>
-                <span className="issueExcerpt">{issue.original_excerpt}</span>
-              </button>
-            ))}
+            {group.items.slice(0, 40).map((issue) => {
+              const repair = matchIssueRepair(issue, fixPreviews);
+              const selected = repair.previewId ? selectedPreviewIds.includes(repair.previewId) : false;
+              return (
+                <article
+                  className={selectedIssue?.issue_id === issue.issue_id ? "ruleIssueCard active" : "ruleIssueCard"}
+                  key={issue.issue_id}
+                  onClick={() => selectIssue(issue)}
+                >
+                  <span className="issueMeta">
+                    {issue.severity} · {issue.fixability} · {issue.locator_quality}
+                  </span>
+                  <strong>{issue.title}</strong>
+                  <span className="issueLocation">{issue.location}</span>
+                  <span className="issueExpectation">期望：{issue.expected}</span>
+                  <span className="issueActual">当前：{issue.actual}</span>
+                  <span className="issueExcerpt">{issue.original_excerpt}</span>
+                  <div className="issueRepairControls">
+                    {repair.previewId && repair.repairable ? (
+                      <>
+                        <span>修复后：{repair.after || "-"}</span>
+                        <button
+                          type="button"
+                          className={selected ? "selectedAction" : ""}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onTogglePreview(repair.previewId);
+                          }}
+                        >
+                          {selected ? "已采用" : "采用此修复"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span>{repair.reason}</span>
+                        <button
+                          type="button"
+                          disabled={!reportReady}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (fixPreviews.length > 0) return;
+                            if (reportReady) onPreviewFixes();
+                          }}
+                        >
+                          {fixPreviews.length > 0 ? "不可自动修复" : "生成修复预览"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         ))}
         <div className="selectedIssueDetail">
@@ -140,6 +183,39 @@ export function RuleReportDrilldown({
       </section>
     </div>
   );
+}
+
+function matchIssueRepair(issue: RuleIssue, previews: Array<Record<string, unknown>>) {
+  const blockIndexes = new Set(issue.block_indexes.map((item) => String(item)));
+  const byBlock = previews.find((item) => {
+    const ruleId = readString(item.format_rule_id ?? item.rule_id);
+    const blockIndex = readString(item.block_index ?? item.field);
+    return ruleId === String(issue.rule_id ?? "") && blockIndex && blockIndexes.has(blockIndex);
+  });
+  const byRule = previews.find((item) => readString(item.format_rule_id ?? item.rule_id) === String(issue.rule_id ?? ""));
+  const preview = byBlock ?? byRule;
+  if (!preview) {
+    return {
+      previewId: "",
+      repairable: false,
+      after: "",
+      reason: "尚未生成该问题的修复预览"
+    };
+  }
+  const status = readString(preview.status);
+  return {
+    previewId: readString(preview.preview_id),
+    repairable: status === "preview_ready" && Boolean(readString(preview.preview_id)),
+    after: readString(preview.after),
+    reason: status === "preview_ready" ? "缺少可采用的 preview id" : readString(preview.reason) || status || "不可自动修复"
+  };
+}
+
+function readString(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return JSON.stringify(value);
 }
 
 function RuleExcerptFallback({ issue }: { issue: RuleIssue | null }) {

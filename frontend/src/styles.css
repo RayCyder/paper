@@ -1332,6 +1332,7 @@ button.selectedAction {
   border: 0;
   border-bottom: 1px solid #e7edf2;
   border-radius: 0;
+  cursor: pointer;
   display: grid;
   gap: 5px;
   justify-content: stretch;
@@ -1364,6 +1365,37 @@ button.selectedAction {
 .issueMeta {
   color: #607286;
   font-size: 12px;
+}
+
+.issueRepairControls {
+  align-items: center;
+  border-top: 1px solid #eef2f5;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 5px;
+  padding-top: 8px;
+}
+
+.issueRepairControls span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.issueRepairControls button {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 4px 8px;
+}
+
+.ruleRepairActions {
+  justify-content: flex-start;
+}
+
+.actionHint {
+  align-self: center;
+  color: #607286;
+  font-size: 13px;
 }
 
 .issueLocation {
@@ -1463,6 +1495,11 @@ button.selectedAction {
   .structureReaderLayout,
   .ruleReportLayout {
     grid-template-columns: 1fr;
+  }
+
+  .issueRepairControls {
+    align-items: stretch;
+    display: grid;
   }
 
   .paperTree,

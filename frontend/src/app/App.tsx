@@ -132,12 +132,22 @@ export default function App() {
             structure={workflow.structure}
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
+            fixQueue={workflow.fixQueue}
+            fixPreview={workflow.fixPreview}
+            selectedPreviewIds={workflow.selectedPreviewIds}
+            repairRerun={workflow.repairRerun}
             onRun={workflow.runRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onFixes={workflow.proposeFixes}
+            onPreviewFixes={workflow.previewFixes}
+            onAiPreviewFixes={workflow.previewAiFixes}
+            onApplyPreviewFixes={workflow.applyPreviewFixes}
+            onTogglePreview={workflow.togglePreview}
+            onSkipFixes={() => workflow.setStage("generate")}
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
+            canUseSession={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
@@ -212,8 +222,11 @@ export default function App() {
           <GeneratePage
             generated={workflow.generated}
             preview={workflow.preview}
+            ruleReport={workflow.ruleReport}
+            fixPreview={workflow.fixPreview}
             downloadUrl={workflow.downloadUrl}
             canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
+            onGenerate={workflow.generate}
             onPreview={workflow.loadPreview}
             canPreview={workflow.canUseSession}
           />

@@ -13,7 +13,10 @@ import { buildPaperStructureTree } from "../lib/structure";
 import type {
   AiEvidenceAuditPayload,
   AiRuleReadinessPayload,
+  FixPreviewPayload,
+  FixQueuePayload,
   FormatRuleCatalogPayload,
+  RepairRerunPayload,
   RuleReportPayload,
   StructurePayload,
   UserMarkDraft
@@ -25,12 +28,22 @@ export function RulesPage({
   structure,
   aiRuleReadiness,
   aiEvidenceAudit,
+  fixQueue,
+  fixPreview,
+  selectedPreviewIds,
+  repairRerun,
   onRun,
   onAuditAiRuleReadiness,
   onOpenCatalog,
   onFixes,
+  onPreviewFixes,
+  onAiPreviewFixes,
+  onApplyPreviewFixes,
+  onTogglePreview,
+  onSkipFixes,
   onDraftMark,
   canRun,
+  canUseSession,
   busy,
   rulesRunning,
   aiRuleReadinessRunning
@@ -40,12 +53,22 @@ export function RulesPage({
   structure: StructurePayload | null;
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
+  fixQueue: FixQueuePayload | null;
+  fixPreview: FixPreviewPayload | null;
+  selectedPreviewIds: string[];
+  repairRerun: RepairRerunPayload | null;
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
   onFixes: () => void;
+  onPreviewFixes: () => void;
+  onAiPreviewFixes: () => void;
+  onApplyPreviewFixes: () => void;
+  onTogglePreview: (previewId: string) => void;
+  onSkipFixes: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
+  canUseSession: boolean;
   busy: boolean;
   rulesRunning: boolean;
   aiRuleReadinessRunning: boolean;
@@ -66,6 +89,9 @@ export function RulesPage({
   const selectedRule = selectedRuleId ? readinessByRuleId.get(selectedRuleId) ?? null : null;
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
+  const fixPreviews = fixPreview?.result?.previews ?? [];
+  const repairableCount = fixPreviews.filter((item) => item.status === "preview_ready").length;
+  const selectedFixCount = selectedPreviewIds.length;
 
   return (
     <div className="panel">
@@ -83,6 +109,7 @@ export function RulesPage({
             {rulesRunning ? "规则检查中" : "运行规则"}
           </button>
           <button type="button" onClick={onFixes} disabled={!report}>生成待修复任务</button>
+          <button type="button" onClick={onSkipFixes} disabled={!canUseSession}>跳过修复，进入生成</button>
         </div>
       </div>
       {catalog && (
@@ -95,6 +122,18 @@ export function RulesPage({
         <Metric label="失败" value={counts.failed} />
         <Metric label="阻断" value={blockedCount(counts)} />
         <Metric label="不适用" value={counts.not_applicable_no_target} />
+        <Metric label="可修复" value={repairableCount || "-"} />
+        <Metric label="已采用修复" value={selectedFixCount || "-"} />
+      </div>
+      <div className="actions ruleRepairActions">
+        <button type="button" onClick={onPreviewFixes} disabled={!fixQueue}>生成修复预览</button>
+        <button type="button" onClick={onAiPreviewFixes} disabled={!fixQueue}>预览 AI 建议</button>
+        <button type="button" onClick={onApplyPreviewFixes} disabled={selectedFixCount === 0}>
+          应用已确认修复并复跑
+        </button>
+        {Boolean(repairRerun?.comparison?.status) && (
+          <span className="actionHint">复跑：{String(repairRerun?.comparison?.status)}</span>
+        )}
       </div>
       {aiRuntimeWarning && (
         <div className="notice warningNotice">
@@ -114,6 +153,10 @@ export function RulesPage({
           highlightedBlocks={highlightedBlocks}
           onSelectIssue={(issue: RuleIssue) => setSelectedIssueId(issue.issue_id)}
           onFixes={onFixes}
+          fixPreviews={fixPreviews}
+          selectedPreviewIds={selectedPreviewIds}
+          onPreviewFixes={onPreviewFixes}
+          onTogglePreview={onTogglePreview}
           onDraftMark={onDraftMark}
           reportReady={Boolean(report)}
         />

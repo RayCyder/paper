@@ -657,7 +657,7 @@ export function useWorkflowController() {
       await rememberTask(proposed.task_id);
       const loadedQueue = await loadFixQueue(session.session_id);
       if (loadedQueue) {
-        setStage("fixes");
+        setStage("rules");
       }
     }
   }
@@ -778,7 +778,7 @@ export function useWorkflowController() {
           setGenerated(rerun as Record<string, unknown>);
           await loadPreview();
         }
-        setStage("fixes");
+        setStage("rules");
       }
     } finally {
       runningActions.current.delete("apply_preview_fixes_and_rerun");
