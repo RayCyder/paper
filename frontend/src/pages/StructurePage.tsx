@@ -166,29 +166,6 @@ export function StructurePage({
           onDraftMark={onDraftMark}
         />
       </div>
-      {confirmation && (
-        <div className="split">
-          <SummaryCard title="确认摘要" value={confirmation.summary} />
-          <SummaryCard
-            title="确认阻断"
-            value={{ blockers: confirmation.blockers, uncovered_review_items: confirmation.uncovered_review_items?.slice(0, 10) }}
-          />
-        </div>
-      )}
-      {application && (
-        <div className="split">
-          <SummaryCard title="派生摘要" value={application.summary} />
-          <SummaryCard
-            title="派生产物"
-            value={{
-              gate_status: application.gate_status,
-              blockers: application.blockers,
-              content_map_overrides: application.content_map_overrides,
-              chapter_map_overrides: application.chapter_map_overrides
-            }}
-          />
-        </div>
-      )}
       {revisionMarks && (
         <div className="split">
           <SummaryCard title="退修标记摘要" value={revisionMarks.summary} />

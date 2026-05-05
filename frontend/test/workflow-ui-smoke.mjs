@@ -139,6 +139,11 @@ const checks = [
       if (files.structurePage.includes("StructureReviewList") || files.structurePage.includes("待复核解析项")) {
         throw new Error("structure page still renders the review-item list");
       }
+      for (const removedSummary of ["确认摘要", "确认阻断", "派生摘要", "派生产物"]) {
+        if (files.structurePage.includes(removedSummary)) {
+          throw new Error(`structure page still renders bottom summary: ${removedSummary}`);
+        }
+      }
     }
   },
   {
