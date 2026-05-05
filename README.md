@@ -1866,3 +1866,34 @@ preview/download: download_ready=true, docx bytes=1931096
 2. `preview_count=0` 暴露的是修复库覆盖不足，而不是 Web 编排失败；正式修复 DSL 需要继续按高频问题补齐。
 3. AI provider 验证应拆成单独 smoke，避免外部网络或密钥状态影响确定性回归。
 4. 下一步最有价值的是浏览器工作台 smoke 和修复 DSL 覆盖扩展。
+
+## 2026-05-05 续表题注修复 Preview 复测结果
+
+`paper-formater` 已新增正式修复 DSL：`fix.table_caption.normalize_continued_caption_text`。Web 仓库未新增规则或修复逻辑，只通过既有 FastAPI service 重新消费引擎能力。
+
+复测命令：
+
+```bash
+cd web/backend
+PAPER_WEB_TASK_BACKEND=inline conda run -n base python scripts/smoke_full_workflow.py \
+  --docx '../../out/陈亮新/陈亮新-毕业设计说明书(4).docx' \
+  --timeout 240
+```
+
+结果摘要：
+
+```text
+parse/rules/generate/validate: completed
+structure: 287 content items, 6 chapters
+rule report: 16 issues, 1 structural blocker, 15 rule-fixable
+fix preview: fix_plan_preview_ready, preview_count=2, preview_ready=2
+generation: generated_count=1, blocked_count=0
+validation: valid_count=1, invalid_count=0
+preview/download: download_ready=true, docx bytes=1931096
+```
+
+分析：
+
+1. Web 现在能通过正式修复 DSL 展示陈亮新样本的两个续表题注 `preview_ready` 项。
+2. FastAPI/React 边界保持不变；Web 仍不解释续表规则，也不在路由或组件中硬编码修复。
+3. 本次 smoke 仍未自动批准并复跑修复后生成稿；下一步应补浏览器或 HTTP 层的“选择 preview -> 应用修复 -> 生成 -> 验收”回归。
