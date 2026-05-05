@@ -299,7 +299,8 @@ const checks = [
       assertIncludes(files.generationStatusCards, "在线预览暂时隐藏");
       assertIncludes(files.generationStatusCards, "暂不展示");
       assertIncludes(files.generatePage, "已自动解决");
-      assertIncludes(files.generatedIssueTable, "定位信息");
+      assertNotIncludes(files.generatedIssueTable, "定位信息");
+      assertNotIncludes(files.generatedIssueTable, "规则</span>");
       assertIncludes(files.generatedIssueTable, "问题对象（含章节）");
       assertIncludes(files.generatedIssueTable, "selectedIssueRow");
       assertIncludes(files.generatedIssueTable, "onSelectRow");
@@ -366,6 +367,12 @@ function read(path) {
 function assertIncludes(content, expected) {
   if (!content.includes(expected)) {
     throw new Error(`missing expected text: ${expected}`);
+  }
+}
+
+function assertNotIncludes(content, unexpected) {
+  if (content.includes(unexpected)) {
+    throw new Error(`unexpected text present: ${unexpected}`);
   }
 }
 

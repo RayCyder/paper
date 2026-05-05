@@ -19,8 +19,6 @@ export function GeneratedIssueTable({
     <div className="table">
       <div className="row generateRiskRow tableHeader">
         <span>状态</span>
-        <span>定位信息</span>
-        <span>规则</span>
         <span>问题对象（含章节）</span>
         <span>说明</span>
       </div>
@@ -40,8 +38,6 @@ export function GeneratedIssueTable({
           }}
         >
           <span>{item.status}</span>
-          <span>{item.location}</span>
-          <span>{item.ruleId}</span>
           <span>{item.target}</span>
           <span>{item.description}</span>
         </div>
