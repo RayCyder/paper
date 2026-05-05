@@ -1249,3 +1249,51 @@ rg "tasks\\?limit=12|has_result|有结果|TaskHistoryPayload" src -n
 2. 格式规则分析：规则报告仍由 `/rule-report` 展示；时间线只区分任务成功、失败、运行阶段和是否存在结果。
 3. 模板生成与内容填充：生成和验收任务可在时间线追踪，完整结果仍通过单任务详情、预览和下载入口获取。
 4. Web 框架分离：任务摘要是 Web 编排层视图，没有把规则、修复 DSL 或 DOCX 产物复制到前端时间线。
+
+## 2026-05-05 规则 API 路由拆分计划
+
+当前 `web/backend` 已经拆成 documents、sessions、fixes、user_marks、tasks 和 system，但规则相关 endpoint 仍分散在两个位置：会话级 `/api/sessions/{session_id}/rules/run` 与 `/rule-report` 在 `sessions.py`，全局 `/api/rules/catalog` 与 `/ai-readiness` 在 `system.py`。这会让后续规则库治理、AI 判定策略和规则报告页继续跨模块扩展。
+
+本轮目标：
+
+1. 新增 `backend/app/api/rules.py`，集中承载规则 catalog、AI readiness、会话规则运行和会话规则报告。
+2. 保持现有 HTTP 路径不变，前端不修改 endpoint。
+3. `sessions.py` 只保留会话结构、生成、验收、预览和下载编排。
+4. `system.py` 收敛为 health、修复定义 validation 和修复定义 catalog。
+5. 路由仍只调用 `PaperFormatterService` 和任务 runner，不解释格式规则 JSON、不复制 AI readiness 逻辑、不读取 DOCX OOXML。
+
+验证计划：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-rules-router-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+rules = Path('app/api/rules.py').read_text()
+sessions = Path('app/api/sessions.py').read_text()
+system = Path('app/api/system.py').read_text()
+assert '"/rules/catalog"' in rules
+assert '"/rules/ai-readiness"' in rules
+assert '"/{session_id}/rules/run"' in rules
+assert '"/{session_id}/rule-report"' in rules
+assert 'run_rules' not in sessions
+assert 'ai-readiness' not in system
+print('rules router split static ok')
+PY
+cd ../frontend
+npm run build
+```
+
+二次分析关注点：
+
+1. 论文结构解析：规则运行仍消费确认后的结构覆盖，不改变结构解析产物。
+2. 格式规则分析：规则 API 形成独立路由边界，便于后续添加规则库回放、规则候选晋级和 AI 判定策略。
+3. 模板生成与内容填充：生成与预览仍留在 session 路由，规则路由不触发 DOCX 生成。
+4. Web 框架分离：FastAPI 路由边界更接近前端页面边界，规则页不再依赖 system/sessions 内部混合职责。

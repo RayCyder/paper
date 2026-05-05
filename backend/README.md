@@ -1140,3 +1140,39 @@ PY
 ```
 
 结果：后端编译、AST 解析和静态契约检查通过；当前环境仍未运行 FastAPI HTTP smoke。
+
+## 规则 API 路由拆分计划
+
+目标结构中已经预留 `app/api/rules.py`，但实际实现仍把规则领域动作分散在 `sessions.py` 和 `system.py`。本轮先补齐路由边界，不改变前端调用路径和响应结构：
+
+1. `app/api/rules.py` 承载 `GET /api/rules/catalog`、`GET /api/rules/ai-readiness`、`POST /api/sessions/{session_id}/rules/run` 和 `GET /api/sessions/{session_id}/rule-report`。
+2. `app/api/sessions.py` 移除规则运行与规则报告函数，只保留结构确认、生成、验收、预览和下载。
+3. `app/api/system.py` 不再承载规则 catalog 或 AI readiness，继续保留 health、修复定义 validation 和修复定义 catalog。
+4. `app/main.py` 注册 `rules.router`，HTTP endpoint 路径保持兼容。
+5. 新路由继续只调用 `formatter_service`、`run_tracked_task` 和 session artifact 读写，不解释规则定义或 OOXML。
+
+验证使用：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-rules-router-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+python3 - <<'PY'
+from pathlib import Path
+rules = Path('app/api/rules.py').read_text()
+sessions = Path('app/api/sessions.py').read_text()
+system = Path('app/api/system.py').read_text()
+assert '"/rules/catalog"' in rules
+assert '"/rules/ai-readiness"' in rules
+assert '"/{session_id}/rules/run"' in rules
+assert '"/{session_id}/rule-report"' in rules
+assert 'run_rules' not in sessions
+assert 'ai-readiness' not in system
+print('rules router split static ok')
+PY
+```
