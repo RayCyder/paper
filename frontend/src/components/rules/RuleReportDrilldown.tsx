@@ -68,9 +68,9 @@ export function RuleReportDrilldown({
           <button type="button" onClick={onFixes} disabled={!reportReady}>生成修复队列</button>
         </div>
         {issueGroups.map((group) => (
-          <div className="issueGroup" key={group.severity}>
+          <div className="issueGroup" key={group.label}>
             <div className="issueGroupHeader">
-              <strong>{group.severity}</strong>
+              <strong>{group.label}</strong>
               <span>{group.items.length} 项</span>
             </div>
             {group.items.slice(0, 40).map((issue) => (
@@ -80,9 +80,13 @@ export function RuleReportDrilldown({
                 type="button"
                 onClick={() => selectIssue(issue)}
               >
-                <span className="issueMeta">{String(issue.status ?? "")} · {String(issue.level ?? "")}</span>
-                <strong>{String(issue.rule_id ?? "")}</strong>
-                <span>{issue.location}</span>
+                <span className="issueMeta">
+                  {issue.severity} · {issue.fixability} · {issue.locator_quality}
+                </span>
+                <strong>{issue.title}</strong>
+                <span className="issueLocation">{issue.location}</span>
+                <span className="issueExpectation">期望：{issue.expected}</span>
+                <span className="issueActual">当前：{issue.actual}</span>
                 <span className="issueExcerpt">{issue.original_excerpt}</span>
               </button>
             ))}
@@ -104,14 +108,30 @@ export function RuleReportDrilldown({
           </div>
           {selectedIssue ? (
             <div className="issueDetailGrid">
+              <span>问题</span>
+              <strong>{selectedIssue.title}</strong>
               <span>位置</span>
               <strong>{selectedIssue.location}</strong>
+              <span>期望</span>
+              <p>{selectedIssue.expected}</p>
+              <span>当前</span>
+              <p>{selectedIssue.actual}</p>
+              <span>证据</span>
+              <p>{selectedIssue.evidence}</p>
               <span>原因</span>
               <p>{selectedIssue.reason}</p>
               <span>建议动作</span>
               <p>{selectedIssue.suggested_action}</p>
               <span>AI/修复</span>
-              <p>{selectedRule ? `${selectedRule.readiness ?? "未审计"} · ${selectedRule.ai_usage ?? "none"}` : "未运行 AI 规则审计"}</p>
+              <p>
+                {selectedIssue.fixability} ·{" "}
+                {selectedRule ? `${selectedRule.readiness ?? "未审计"} · ${selectedRule.ai_usage ?? "none"}` : "未运行 AI 规则审计"}
+              </p>
+              <span>原始规则</span>
+              <details className="issueRawDetail">
+                <summary>{String(selectedIssue.rule_id ?? "未命名规则")}</summary>
+                <p>{selectedIssue.raw_failure || String(selectedIssue.rule_description ?? "")}</p>
+              </details>
             </div>
           ) : (
             <div className="emptyState">运行规则后显示可读检查报告。</div>

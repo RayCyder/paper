@@ -6,7 +6,7 @@ import { RuleReportDrilldown } from "../components/rules/RuleReportDrilldown";
 import {
   blockedCount,
   extractRuleIssues,
-  groupRuleIssuesBySeverity,
+  groupRuleIssuesByWorkflow,
   type RuleIssue
 } from "../lib/rules";
 import { buildPaperStructureTree } from "../lib/structure";
@@ -49,7 +49,7 @@ export function RulesPage({
   const [selectedIssueId, setSelectedIssueId] = useState("");
   const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
-  const issueGroups = useMemo(() => groupRuleIssuesBySeverity(ruleIssues), [ruleIssues]);
+  const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(ruleIssues), [ruleIssues]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const readinessByRuleId = useMemo(() => {
     return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));

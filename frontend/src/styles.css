@@ -1037,6 +1037,26 @@ button.selectedAction {
   font-size: 12px;
 }
 
+.issueLocation {
+  color: #4a5d70;
+  font-size: 12px;
+}
+
+.issueExpectation,
+.issueActual {
+  color: #1f2933;
+  display: -webkit-box;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.issueActual {
+  color: #8a3c10;
+}
+
 .issueExcerpt {
   color: #3d5063;
   display: -webkit-box;
@@ -1074,6 +1094,17 @@ button.selectedAction {
   line-height: 1.5;
   margin: 0;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.issueRawDetail {
+  min-width: 0;
+}
+
+.issueRawDetail summary {
+  color: #18324a;
+  cursor: pointer;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 
