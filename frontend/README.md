@@ -557,6 +557,22 @@ workflow controller 拆分结果：
 5. 页面组件继续保持展示和用户动作边界，未改变后端 API、规则报告、修复 DSL、AI 候选或模板生成语义。
 6. `npm run build` 通过；未运行浏览器端真实后端联调。
 
+主流程导航优化计划：
+
+1. 当前顶部阶段导航同时展示上传、结构、规则、AI 审计、修复、标记和生成，主流程与支撑流程混在同一层级；这会让操作人员误以为 AI 审计和主动标记是每篇论文都必须执行的步骤。
+2. 本轮前端改造只调整工作台 shell 与导航信息架构，不改变页面组件、API 路径、后端 schema、规则报告、修复 DSL 或模板生成语义。
+3. `src/app/workflowSupport.ts` 中的阶段元数据扩展为 `group/order/description/goal/nextAction`，把上传、结构、规则、修复、生成标记为主流程，把 AI 审计和主动标记标记为支撑流程。
+4. `src/app/App.tsx` 顶部导航拆成“主流程”和“辅助工作区”两组，并在当前页面上方展示阶段目标、完成条件和建议下一步，降低页面之间互相干扰。
+5. 主流程按钮继续使用现有 `stage` 切换，不引入路由库，不新增依赖，不改变 `useWorkflowController` 的状态来源。
+6. 支撑流程入口保持可见，但视觉权重降低；AI 审计用于质量门禁，主动标记用于规则/修复候选治理，不再和主流程步骤并列。
+
+验证计划：
+
+```bash
+npm run build
+rg "stageGuide|主流程|辅助工作区|nextAction|StageDefinition" src -n
+```
+
 AI 审计页计划：
 
 1. 新增 `src/pages/AiAuditPage.tsx`，把 AI 规则 readiness 与 AI evidence audit 放到独立阶段展示。
