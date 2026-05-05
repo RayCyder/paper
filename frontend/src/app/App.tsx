@@ -3,6 +3,7 @@ import { TaskStatusPanel } from "../components/tasks/TaskStatusPanel";
 import { FixesPage } from "../pages/FixesPage";
 import { GeneratePage } from "../pages/GeneratePage";
 import { MarksPage } from "../pages/MarksPage";
+import { RuleCatalogPage } from "../pages/RuleCatalogPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
@@ -132,14 +133,21 @@ export default function App() {
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             onRun={workflow.runRules}
-            onReloadCatalog={workflow.loadFormatRuleCatalog}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
+            onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onFixes={workflow.proposeFixes}
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
+          />
+        )}
+        {workflow.stage === "ruleCatalog" && (
+          <RuleCatalogPage
+            catalog={workflow.formatRuleCatalog}
+            onReload={workflow.loadFormatRuleCatalog}
+            onBack={() => workflow.setStage("rules")}
           />
         )}
         {workflow.stage === "ai" && (

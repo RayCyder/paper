@@ -1079,6 +1079,10 @@ button.selectedAction {
   grid-template-columns: minmax(90px, 120px) minmax(150px, 220px) minmax(70px, 100px) minmax(180px, 1fr) minmax(160px, 1fr) minmax(90px, 120px);
 }
 
+.ruleCatalogRow {
+  grid-template-columns: minmax(130px, 180px) minmax(90px, 130px) minmax(70px, 90px) minmax(120px, 170px) minmax(100px, 140px) minmax(260px, 1fr);
+}
+
 .checkCell {
   display: flex;
   gap: 8px;
@@ -1388,6 +1392,10 @@ button.selectedAction {
   }
 
   .structureReviewRow {
+    grid-template-columns: 1fr;
+  }
+
+  .ruleCatalogRow {
     grid-template-columns: 1fr;
   }
 }

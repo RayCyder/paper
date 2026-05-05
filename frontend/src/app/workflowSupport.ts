@@ -35,7 +35,7 @@ export const stages: Array<StageDefinition> = [
     label: "规则检查",
     group: "main",
     order: 3,
-    description: "读取正式规则库并展示当前论文的问题报告。",
+    description: "聚焦当前论文的问题报告和处理路径。",
     goal: "区分格式不合格、结构阻断、AI 配置问题和人工处理项。",
     nextAction: "根据报告生成待修复任务，或把未覆盖问题提交为候选。"
   },
@@ -67,10 +67,19 @@ export const stages: Array<StageDefinition> = [
     nextAction: "处理缺失证据、provider 配置或 schema 问题后返回主流程。"
   },
   {
+    id: "ruleCatalog",
+    label: "规则库",
+    group: "support",
+    order: 2,
+    description: "只读查看格式规则库摘要、分类和执行策略。",
+    goal: "辅助排查规则定义，不打断论文检查主流程。",
+    nextAction: "查看完规则定义后返回规则检查页处理论文问题。"
+  },
+  {
     id: "marks",
     label: "主动标记",
     group: "support",
-    order: 2,
+    order: 3,
     description: "把人工发现的问题转成候选规则和候选修复。",
     goal: "沉淀规则库或修复库未覆盖的问题，不直接修改正式库。",
     nextAction: "生成候选并通过回放、patch 预览和验收门治理。"

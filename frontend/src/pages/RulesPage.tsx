@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { JsonPreview, Metric } from "../components/common";
 import { AiRuleReadinessSummary } from "../components/rules/AiRuleReadinessSummary";
-import { RuleCatalogSummary } from "../components/rules/RuleCatalogSummary";
 import { RuleReportDrilldown } from "../components/rules/RuleReportDrilldown";
 import {
   blockedCount,
@@ -27,8 +26,8 @@ export function RulesPage({
   aiRuleReadiness,
   aiEvidenceAudit,
   onRun,
-  onReloadCatalog,
   onAuditAiRuleReadiness,
+  onOpenCatalog,
   onFixes,
   onDraftMark,
   canRun,
@@ -42,8 +41,8 @@ export function RulesPage({
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
   onRun: () => void;
-  onReloadCatalog: () => void;
   onAuditAiRuleReadiness: () => void;
+  onOpenCatalog: () => void;
   onFixes: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
@@ -71,19 +70,26 @@ export function RulesPage({
   return (
     <div className="panel">
       <div className="panelHeader">
-        <h2>规则报告</h2>
+        <div>
+          <h2>论文检查报告</h2>
+          <p className="panelLead">这里处理当前论文的问题；格式规则库仅作为只读参考。</p>
+        </div>
         <div className="actions">
-          <button type="button" onClick={onReloadCatalog}>刷新规则库</button>
+          <button type="button" onClick={onOpenCatalog}>查看规则库</button>
           <button type="button" onClick={onAuditAiRuleReadiness} disabled={busy || aiRuleReadinessRunning}>
-            {aiRuleReadinessRunning ? "AI 审计中" : "AI 规则审计"}
+            {aiRuleReadinessRunning ? "AI 配置检查中" : "检查 AI 规则配置"}
           </button>
           <button type="button" onClick={onRun} disabled={!canRun || busy || rulesRunning}>
             {rulesRunning ? "规则检查中" : "运行规则"}
           </button>
-          <button type="button" onClick={onFixes} disabled={!report}>生成修复队列</button>
+          <button type="button" onClick={onFixes} disabled={!report}>生成待修复任务</button>
         </div>
       </div>
-      <RuleCatalogSummary catalog={catalog} />
+      {catalog && (
+        <div className="notice">
+          已加载 {catalog.summary?.rule_count ?? catalog.rule_count ?? "-"} 条格式规则。规则库详情已移到只读页面，当前页聚焦论文检查结果。
+        </div>
+      )}
       <div className="metrics">
         <Metric label="通过" value={counts.passed} />
         <Metric label="失败" value={counts.failed} />
