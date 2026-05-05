@@ -239,13 +239,20 @@ export function useWorkflowController() {
     }
   }
 
-  async function confirmStructure() {
+  async function confirmStructure(itemsToAccept: StructureReviewItem[] = []) {
     if (!session) return;
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToAccept) {
+      if (!mergedDecisions[item.review_id]) {
+        mergedDecisions[item.review_id] = buildStructureDecision(item, "accepted");
+      }
+    }
+    setStructureDecisions(mergedDecisions);
     const confirmed = await run(() =>
       apiPost<ApiResult<Record<string, unknown>>, StructureConfirmationRequest>(
         `/api/sessions/${session.session_id}/structure-confirmations`,
         {
-          decisions: Object.values(structureDecisions),
+          decisions: Object.values(mergedDecisions),
           notes: "confirmed in web workspace"
         }
       )

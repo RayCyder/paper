@@ -213,11 +213,27 @@ export function structureNodeToReviewItem(node: PaperStructureNode): StructureRe
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
   const serviceItems = structure.structure_confirmation?.result?.review_items;
-  if (serviceItems?.length) return serviceItems.map(normalizeServiceReviewItem).slice(0, 80);
+  if (serviceItems?.length) return serviceItems.map(normalizeServiceReviewItem);
   const items: StructureReviewItem[] = [];
   collectReviewItems(structure.content_map, "content_map", "content_map", items);
   collectReviewItems(structure.chapter_map, "chapter_map", "chapter_map", items);
-  return dedupeReviewItems(items).slice(0, 80);
+  return dedupeReviewItems(items);
+}
+
+export function allStructureConfirmableItems(structure: StructurePayload | null): StructureReviewItem[] {
+  const reviewItems = extractStructureReviewItems(structure);
+  const treeItems: StructureReviewItem[] = [];
+  for (const node of buildPaperStructureTree(structure)) {
+    collectStructureTreeReviewItems(node, treeItems);
+  }
+  return dedupeReviewItems([...reviewItems, ...treeItems]);
+}
+
+function collectStructureTreeReviewItems(node: PaperStructureNode, items: StructureReviewItem[]) {
+  items.push(structureNodeToReviewItem(node));
+  for (const child of node.children) {
+    collectStructureTreeReviewItems(child, items);
+  }
 }
 
 function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewItem {

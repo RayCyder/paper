@@ -3,7 +3,7 @@ import { JsonPreview, Metric, SummaryCard } from "../components/common";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
 import { StructureReviewList } from "../components/structure/StructureReviewList";
 import { StructureTree } from "../components/structure/StructureTree";
-import { buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
+import { allStructureConfirmableItems, buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
 import type {
   StructureApplicationPayload,
   StructureConfirmationPayload,
@@ -32,7 +32,7 @@ export function StructurePage({
   structure: StructurePayload | null;
   canConfirm: boolean;
   onReload: () => void;
-  onConfirm: () => void;
+  onConfirm: (items: StructureReviewItem[]) => void;
   onApplyConfirmation: () => void;
   onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
@@ -46,6 +46,7 @@ export function StructurePage({
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
   const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
+  const allConfirmableItems = useMemo(() => allStructureConfirmableItems(structure), [structure]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const [activeNodeId, setActiveNodeId] = useState("");
   const treeNodeRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -73,10 +74,10 @@ export function StructurePage({
         <h2>结构确认</h2>
         <div className="actions">
           <button type="button" onClick={onReload} disabled={!canConfirm}>刷新</button>
-          <button type="button" onClick={() => onAcceptAll(reviewItems)} disabled={!canConfirm || reviewItems.length === 0}>
+          <button type="button" onClick={() => onAcceptAll(allConfirmableItems)} disabled={!canConfirm || allConfirmableItems.length === 0}>
             全部接受
           </button>
-          <button type="button" onClick={onConfirm} disabled={!canConfirm}>确认结构</button>
+          <button type="button" onClick={() => onConfirm(allConfirmableItems)} disabled={!canConfirm}>确认结构</button>
           <button
             type="button"
             onClick={onApplyConfirmation}
@@ -99,6 +100,7 @@ export function StructurePage({
         <Metric label="章节数" value={chapterSummary.chapter_count} />
         <Metric label="章节复核" value={chapterSummary.needs_review_count} />
         <Metric label="已接受" value={acceptedCount} />
+        <Metric label="可确认" value={allConfirmableItems.length} />
         <Metric label="标题确认" value={confirmedSeparatorCount} />
         <Metric label="需退修" value={needsRevisionCount} />
         <Metric label="确认门" value={confirmation?.gate_status} />
