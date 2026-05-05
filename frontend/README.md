@@ -232,6 +232,21 @@ AI 审计页结果：
 3. `src/app/App.tsx` 已接入 AI 审计页，页面仍只通过 props 接收 controller 状态与动作。
 4. `npm run build` 通过；未运行浏览器端真实后端联调。
 
+解析任务轮询结果：
+
+1. 上传 DOCX 后，前端不再假设 `/api/documents/{document_id}/parse` 已同步产出结构 artifact。
+2. `useWorkflowController` 会记录 `parse_document` 的 `task_id`，进入结构页并展示任务状态面板。
+3. 当最近任务为 `parse_document` 且状态变为 `completed` 时，controller 自动调用 `loadStructure()` 读取结构解析产物。
+4. 如果当前 task backend 是 `inline` 且解析已经完成，上传流程仍会立即加载结构，保持调试体验。
+5. 结构页和任务面板只展示后端 session/task 状态，不解释 `content-map`、`chapter-map`、格式规则或修复 DSL。
+
+验证使用：
+
+```bash
+npm run build
+rg "parse_document|loadStructure|isTaskActive|/api/tasks" src/app src/components -n
+```
+
 任务状态面板计划：
 
 1. 新增 `src/components/tasks/TaskStatusPanel.tsx`，只读展示最近任务的流程动作、用户可读结果、更新时间和错误摘要。

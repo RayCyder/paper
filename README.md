@@ -1517,3 +1517,42 @@ npm run build
 cd ..
 rg "submit_tracked_task|parse_queued|parse_failed|parse_document|loadStructure" backend/app frontend/src -n
 ```
+
+## 2026-05-05 解析任务异步线程框架结果
+
+已完成：
+
+1. `POST /api/documents/{document_id}/parse` 已从 `run_tracked_task` 迁入 `submit_tracked_task`。
+2. 后端提交解析任务前会先写入最小 session：`document_id`、`session_id`、`parse_queued`、预期 `artifacts_dir` 和 `student`。
+3. 后台解析线程启动后把 session 标记为 `parse_running`，完成后补齐 `parse`、`artifacts_dir`、`student` 和最终解析 status。
+4. 解析失败会写入 task `failed`，同时把 session 标记为 `parse_failed`。
+5. `GET /api/sessions/{session_id}/structure` 在解析产物未完成时返回 `409 parse task has not completed`，避免前端读取半成品 artifact。
+6. 前端上传后进入结构页并显示任务状态；只有 `parse_document` task completed 后才自动读取结构。
+
+验证：
+
+```bash
+cd web/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-parse-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+cd ../frontend
+npm run build
+cd ..
+rg "submit_tracked_task|parse_queued|parse_failed|parse_document|loadStructure|parse task has not completed" backend/app frontend/src -n
+```
+
+结果：后端 Python 编译通过，AST 解析通过；前端 React/Vite 生产构建通过；静态检查确认解析任务入队、session 状态、结构读取阻断和前端完成后加载结构的联动存在。未运行 live FastAPI/browser DOCX 上传 smoke。
+
+二次分析：
+
+1. 论文结构解析：结构解析现在具备 `queued/running/completed/failed` 可审计状态，但结构事实仍完全来自 `paper-formater` 的 `content-map/chapter-map` 等产物。
+2. 格式规则分析：规则检查必须等待解析任务完成；未完成解析会被结构 API 阻断，不会误读为空规则报告。
+3. 模板生成与内容填充：生成链路未改变，仍依赖确认后的结构和批准后的修复派生产物；本轮只让生成前的解析基础状态可追踪。
+4. Web 框架分离：FastAPI 只负责 session/task 编排，React 只负责任务轮询与页面切换，不解释 DOCX、规则或修复 DSL。
+5. 剩余风险：后台执行仍是本进程线程池，不适合生产级任务恢复；下一步应把结构确认、生成和验收也迁入 `submit_tracked_task`，再替换为持久队列后端。

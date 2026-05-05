@@ -1337,3 +1337,47 @@ rg "submit_tracked_task|ThreadTaskExecutionBackend|PAPER_WEB_TASK_BACKEND|rules_
 ```
 
 结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
+
+## 解析任务异步任务框架
+
+上传后的论文解析已接入与规则检查相同的任务执行后端。
+
+实现边界：
+
+1. `POST /api/documents/{document_id}/parse` 提交 `parse_document` 任务后立即返回 `{session_id, task_id, result}`。
+2. 返回的 `result` 是任务接受态，包含 `status`、`task_id`、`execution` 和 `progress`，不是完整解析产物。
+3. 提交任务前先创建最小 session，状态为 `parse_queued`，使 `/api/sessions/{session_id}/tasks` 能在解析完成前读取时间线。
+4. 任务启动后 session 状态变为 `parse_running`；成功后写入完整 `parse` 元数据；失败后写入 `parse_failed`。
+5. `GET /api/sessions/{session_id}/structure` 如果发现 `content_map_path` 或 `chapter_map_path` 尚不存在，会返回 `409 parse task has not completed`。
+6. 解析仍只调用 `formatter_service.parse_document()`，后端不解析 DOCX、不构造论文结构、不执行格式规则。
+
+解析接口返回示例：
+
+```json
+{
+  "session_id": "session-id",
+  "task_id": "task-id",
+  "result": {
+    "status": "queued",
+    "task_id": "task-id",
+    "execution": {"mode": "thread"},
+    "progress": {"phase": "parse_document"}
+  }
+}
+```
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-web-async-parse-pycache python3 -m py_compile $(find app -name '*.py' -print)
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in sorted(Path('app').rglob('*.py')):
+    ast.parse(path.read_text())
+print('ast ok')
+PY
+rg "submit_tracked_task|parse_queued|parse_failed|parse task has not completed" app -n
+```
+
+结果：后端编译和 AST 解析通过。未运行 `TestClient` 或 uvicorn smoke。
