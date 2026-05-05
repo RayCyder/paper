@@ -61,6 +61,7 @@ export default function App() {
             documentShareUrl={workflow.documentShareUrl}
             sessionShareUrl={workflow.sessionShareUrl}
             activeSessionId={workflow.session?.session_id}
+            uploadNotice={workflow.uploadNotice}
           />
         )}
         {workflow.stage === "structure" && (

@@ -150,6 +150,22 @@ function workflowShareUrl(documentId?: string, sessionId?: string): string {
   return url.toString();
 }
 
+async function sha256File(file: File): Promise<string> {
+  const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function findExistingDocument(documentId: string, sha256: string): Promise<DocumentRecord | null> {
+  try {
+    const document = await apiGet<DocumentRecord>(`/api/documents/${documentId}`);
+    return document.sha256 === sha256 ? document : null;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeStructureConfirmation(
   value: StructurePayload["structure_confirmation"]
 ): StructureConfirmationPayload | null {
@@ -200,6 +216,7 @@ export function useWorkflowController() {
   const [taskHistory, setTaskHistory] = useState<TaskRecord[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
   const validatedGenerationTaskId = useRef("");
   const restoringWorkflow = useRef(true);
@@ -527,19 +544,32 @@ export function useWorkflowController() {
   }
 
   async function upload(file: File) {
-    const body = new FormData();
-    body.append("file", file);
-    const uploaded = await run(() => apiPost<DocumentRecord>("/api/documents", body));
-    if (uploaded) {
+    setUploadNotice("");
+    const uploadResult = await run(async () => {
+      const digest = await sha256File(file);
+      const documentId = digest.slice(0, 16);
+      const existing = await findExistingDocument(documentId, digest);
+      if (existing) {
+        return { document: existing, duplicate: true };
+      }
+      const body = new FormData();
+      body.append("file", file);
+      const document = await apiPost<DocumentRecord>("/api/documents", body);
+      return { document, duplicate: false };
+    });
+    if (uploadResult) {
+      const uploaded = uploadResult.document;
       setDocumentRecord(uploaded);
       clearSessionArtifacts();
       await loadDocumentSessions(uploaded.document_id);
+      setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已直接进入该论文的解析历史。" : "");
       setStage("upload");
     }
   }
 
   async function startParse() {
     if (!documentRecord?.document_id) return;
+    setUploadNotice("");
     clearSessionArtifacts();
     const parsed = await run(() =>
       apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${documentRecord.document_id}/parse`)
@@ -1068,6 +1098,7 @@ export function useWorkflowController() {
     lastTaskId,
     taskHistory,
     isTaskPolling,
+    uploadNotice,
     loadStructure,
     loadDocumentSessions,
     loadFormatRuleCatalog,

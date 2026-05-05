@@ -43,6 +43,8 @@ upload -> document history -> parse task -> structure review -> structure confir
 2. `session_id` 是某一次解析流程入口；同一个 `document_id` 下可以有多次解析、规则检查、修复和生成历史。
 3. 论文链接使用 `?document_id=...` 恢复论文和解析历史；解析流程链接使用 `?document_id=...&session_id=...` 恢复某一次流程。
 4. `task_id` 仍只表示后台任务，不作为用户侧论文入口。
+5. 前端上传前会先用浏览器 WebCrypto 计算 SHA-256，预查同名 `document_id`；如果完整 hash 一致，则跳过 multipart 上传并直接进入历史列表。
+6. 后端上传接口仍会重新计算 SHA-256，作为最终去重和可信记录边界。
 
 用户主动标记问题走候选治理流：
 
@@ -95,6 +97,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 22. 会话级 AI 审计恢复接口已落地，刷新页面后可从 session artifact 恢复 AI evidence audit 与 AI lane audit。
 23. 论文级解析历史已接入：上传后停留在论文页，列出该 `document_id` 下全部解析流程，用户可选择历史流程或发起新的解析。
 24. 前端已支持论文链接和解析流程链接恢复；跨机器访问同一后端时，可通过 `document_id/session_id` URL 参数进入对应历史或流程。
+25. 前端上传预检已接入：重复文件在发送上传请求前即可发现，并直接进入已有论文历史列表。
 
 尚未落地：
 
@@ -140,6 +143,27 @@ npm run build
 1. `document_id` 保持内容哈希语义，适合把重复上传导向同一论文历史。
 2. `session_id` 保持流程语义，适合承载结构确认、规则检查、修复、生成和下载状态。
 3. 后续如需外部分享，应增加登录或 share token，否则知道 ID 的访问者可以读取同一后端上的论文内容。
+
+## 2026-05-05 重复上传预检结果
+
+已完成：
+
+1. 前端上传前使用 `crypto.subtle.digest("SHA-256", file.arrayBuffer())` 计算文件 hash。
+2. 前端用 `sha256.slice(0, 16)` 得到候选 `document_id`，先请求 `GET /api/documents/{document_id}`。
+3. 如果后端存在论文记录且完整 `sha256` 一致，前端跳过 `POST /api/documents`，直接加载 `GET /api/documents/{document_id}/sessions`。
+4. 页面显示重复文件提示，用户仍可在历史列表中选择旧流程或点击“发起解析”创建新流程。
+5. 后端上传接口不变，继续作为可信 hash 计算和去重兜底。
+
+验证：
+
+```bash
+cd web/frontend
+npm run build
+cd ..
+git diff --check
+```
+
+结果：前端 TypeScript/Vite 生产构建通过；diff 空白检查通过。未运行真实浏览器大文件上传预检 smoke。
 
 ## 2026-05-05 AI 审计恢复结果
 

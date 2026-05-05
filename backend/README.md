@@ -84,6 +84,12 @@ FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发
 5. 高风险写 endpoint 必须使用 Pydantic schema，不能接收裸 `dict` 后直接写 session。
 6. AI endpoint 只保存 evidence、provider、输出、风险和用户确认，不把 AI 输出直接应用到正式结果。
 
+上传去重边界：
+
+1. 前端可以用 WebCrypto 预先计算 SHA-256，并用 `GET /api/documents/{document_id}` 提前发现重复文件。
+2. 后端不能信任客户端 hash；`POST /api/documents` 仍必须读取上传内容并重新计算 SHA-256。
+3. 预检只用于节省重复上传流量和改善交互，不能替代后端校验。
+
 后端下一步拆分目标：
 
 1. 把当前文件系统 storage 接口抽成可替换 repository，为数据库/对象存储迁移留出边界。

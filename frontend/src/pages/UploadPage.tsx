@@ -9,7 +9,8 @@ export function UploadPage({
   sessions,
   documentShareUrl,
   sessionShareUrl,
-  activeSessionId
+  activeSessionId,
+  uploadNotice
 }: {
   onUpload: (file: File) => void;
   onStartParse: () => void;
@@ -20,6 +21,7 @@ export function UploadPage({
   documentShareUrl: string;
   sessionShareUrl: string;
   activeSessionId?: string;
+  uploadNotice: string;
 }) {
   return (
     <div className="panel">
@@ -42,6 +44,7 @@ export function UploadPage({
           }}
         />
       </div>
+      {uploadNotice && <div className="notice">{uploadNotice}</div>}
       {documentRecord && (
         <dl className="meta">
           <dt>文件</dt>

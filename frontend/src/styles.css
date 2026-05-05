@@ -496,6 +496,16 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.notice {
+  max-width: 1180px;
+  border: 1px solid #8fb7a1;
+  background: #f3fbf6;
+  color: #1f5f38;
+  border-radius: 6px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+
 .table {
   display: grid;
   background: #ffffff;
