@@ -38,34 +38,87 @@ export function PaperMarkdownPreview({
   aiReviews?: Record<string, StructureAiReviewPayload>;
   loadingActions?: Record<string, boolean>;
 }) {
+  const outlineItems = buildPaperOutline(nodes);
+
+  function jumpToNode(nodeId: string) {
+    onSelectNode(nodeId);
+    window.setTimeout(() => {
+      nodeRefs.current[nodeId]?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 0);
+  }
+
   return (
     <section className="paperMarkdownPane">
       <div className="sectionHeader">
         <h3>{title}</h3>
         {headerActions ? <div className="paperTitleActions">{headerActions}</div> : <span>只读 · 可选择文本</span>}
       </div>
-      <article className="paperMarkdown">
-        {nodes.length > 0 ? (
-          nodes.map((node) => (
-            <PaperMarkdownNode
-              key={node.node_id}
-              node={node}
-              activeNodeId={activeNodeId}
-              activeBlockIndexes={activeBlockIndexes}
-              nodeRefs={nodeRefs}
-              blockRefs={blockRefs}
-              onSelectNode={onSelectNode}
-              onAiReview={onAiReview}
-              aiReviews={aiReviews}
-              loadingActions={loadingActions}
-            />
-          ))
-        ) : (
-          <div className="emptyState">上传并解析后显示整篇论文。</div>
-        )}
-      </article>
+      <div className="paperReaderLayout">
+        <nav className="paperOutlineNav" aria-label="论文内容导航">
+          <div className="paperOutlineHeader">
+            <strong>内容导航</strong>
+            <span>默认三级标题</span>
+          </div>
+          {outlineItems.length > 0 ? (
+            <ol>
+              {outlineItems.map((item) => (
+                <li key={item.nodeId} className={`outlineLevel${item.level} ${activeNodeId === item.nodeId ? "active" : ""}`}>
+                  <button type="button" onClick={() => jumpToNode(item.nodeId)} title={item.title}>
+                    {item.title}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>暂无标题导航</p>
+          )}
+        </nav>
+        <article className="paperMarkdown">
+          {nodes.length > 0 ? (
+            nodes.map((node) => (
+              <PaperMarkdownNode
+                key={node.node_id}
+                node={node}
+                activeNodeId={activeNodeId}
+                activeBlockIndexes={activeBlockIndexes}
+                nodeRefs={nodeRefs}
+                blockRefs={blockRefs}
+                onSelectNode={onSelectNode}
+                onAiReview={onAiReview}
+                aiReviews={aiReviews}
+                loadingActions={loadingActions}
+              />
+            ))
+          ) : (
+            <div className="emptyState">上传并解析后显示整篇论文。</div>
+          )}
+        </article>
+      </div>
     </section>
   );
+}
+
+type PaperOutlineItem = {
+  nodeId: string;
+  title: string;
+  level: number;
+};
+
+function buildPaperOutline(nodes: PaperStructureNode[], maxLevel = 3): PaperOutlineItem[] {
+  const items: PaperOutlineItem[] = [];
+  function walk(node: PaperStructureNode) {
+    const level = Math.min(node.level + 1, 3);
+    if (level <= maxLevel) {
+      items.push({
+        nodeId: node.node_id,
+        title: formatStructureHeading(node),
+        level
+      });
+    }
+    node.children.forEach(walk);
+  }
+  nodes.forEach(walk);
+  return items;
 }
 
 function PaperMarkdownNode({

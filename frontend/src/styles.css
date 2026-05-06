@@ -2055,6 +2055,88 @@ button.selectedAction {
   min-width: 0;
 }
 
+.paperReaderLayout {
+  align-items: start;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  min-width: 0;
+}
+
+.paperOutlineNav {
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  display: grid;
+  gap: 8px;
+  max-height: 72vh;
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  position: sticky;
+  top: 12px;
+}
+
+.paperOutlineHeader {
+  border-bottom: 1px solid #e7edf2;
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.paperOutlineHeader strong {
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.paperOutlineHeader span,
+.paperOutlineNav p {
+  color: #607286;
+  font-size: 12px;
+  margin: 0;
+}
+
+.paperOutlineNav ol {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.paperOutlineNav li {
+  min-width: 0;
+}
+
+.paperOutlineNav button {
+  background: transparent;
+  border-color: transparent;
+  color: #314a63;
+  justify-content: flex-start;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+  padding: 5px 7px;
+  text-align: left;
+  width: 100%;
+}
+
+.paperOutlineNav li.active button,
+.paperOutlineNav button:hover {
+  background: #edf5fb;
+  border-color: #c5d5ea;
+  color: #18324a;
+}
+
+.paperOutlineNav .outlineLevel2 button {
+  padding-left: 18px;
+}
+
+.paperOutlineNav .outlineLevel3 button {
+  color: #42576b;
+  font-size: 12px;
+  padding-left: 30px;
+}
+
 .paperMarkdown {
   max-height: 72vh;
   overflow: auto;
@@ -3037,8 +3119,14 @@ button.selectedAction {
   .generatedIssueLocatorLayout,
   .structureOverview,
   .structureReaderLayout,
+  .paperReaderLayout,
   .ruleReportLayout {
     grid-template-columns: 1fr;
+  }
+
+  .paperOutlineNav {
+    max-height: 220px;
+    position: static;
   }
 
   .taskError {

@@ -100,6 +100,24 @@ const checks = [
     }
   },
   {
+    name: "paper preview has default three-level outline navigation",
+    run: () => {
+      assertIncludes(files.paperPreview, "buildPaperOutline");
+      assertIncludes(files.paperPreview, "maxLevel = 3");
+      assertIncludes(files.paperPreview, "内容导航");
+      assertIncludes(files.paperPreview, "默认三级标题");
+      assertIncludes(files.paperPreview, "paperReaderLayout");
+      assertIncludes(files.paperPreview, "paperOutlineNav");
+      assertIncludes(files.paperPreview, "outlineLevel");
+      assertIncludes(files.paperPreview, "scrollIntoView");
+      assertIncludes(files.styles, ".paperReaderLayout");
+      assertIncludes(files.styles, ".paperOutlineNav");
+      assertIncludes(files.styles, ".outlineLevel2");
+      assertIncludes(files.styles, ".outlineLevel3");
+      assertIncludes(files.styles, "max-height: 220px");
+    }
+  },
+  {
     name: "repair page is content-first with preview/download below",
     run: () => {
       assertIncludes(files.fixesPage, "论文修复");
