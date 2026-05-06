@@ -183,12 +183,35 @@ def _comparison_summary(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _ai_lane_summary(audit: dict[str, Any]) -> dict[str, Any]:
+    summary = audit.get("summary") or {}
+    lanes = audit.get("lanes") or []
+    return {
+        "status": audit.get("status"),
+        "lane_count": len(lanes),
+        "summary_lane_count": summary.get("lane_count"),
+        "lane_status_counts": summary.get("lane_status_counts") or {},
+        "lane_risk_counts": summary.get("lane_risk_counts") or {},
+        "lanes": [
+            {
+                "lane": lane.get("lane"),
+                "status": lane.get("status"),
+                "risk": lane.get("risk"),
+                "gate": lane.get("gate"),
+            }
+            for lane in lanes
+            if isinstance(lane, dict)
+        ],
+    }
+
+
 def run_smoke(
     docx_path: Path,
     *,
     timeout_seconds: float,
     poll_seconds: float,
     apply_preview_ready: bool = False,
+    audit_ai_lanes: bool = False,
 ) -> dict[str, Any]:
     _check_dependencies()
 
@@ -273,6 +296,33 @@ def run_smoke(
             raise RuntimeError("rule report response missing reports list")
         if not isinstance(issue_view, dict):
             raise RuntimeError("rule report response missing issue_view object")
+
+        ai_lane_task: dict[str, Any] | None = None
+        ai_lane_audit: dict[str, Any] | None = None
+        if audit_ai_lanes:
+            ai_lane_accepted = _json_response(
+                client.post(f"/api/sessions/{session_id}/ai/lane-audit", params=_token_params(str(share_token))),
+                label="audit AI lanes",
+            )
+            ai_lane_task = _wait_task(
+                client,
+                _require_task_id(ai_lane_accepted, label="audit AI lanes"),
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+            )
+            ai_lane_result = _task_result(ai_lane_task, label="audit AI lanes")
+            if not ai_lane_result.get("lanes"):
+                raise RuntimeError(f"AI lane audit task returned no lanes: {ai_lane_result}")
+            restored_audits = _json_response(
+                client.get(f"/api/sessions/{session_id}/ai-audits", params=_token_params(str(share_token))),
+                label="restore AI audits",
+            )
+            ai_lane_audit = restored_audits.get("ai_lane_audit")
+            if not isinstance(ai_lane_audit, dict) or not ai_lane_audit.get("lanes"):
+                raise RuntimeError(f"restored AI audits missing ai_lane_audit.lanes: {restored_audits}")
+            if len(ai_lane_audit.get("lanes") or []) != len(ai_lane_result.get("lanes") or []):
+                raise RuntimeError("restored AI lane audit lane count does not match task result")
 
         preview_accepted = _json_response(
             client.post(f"/api/sessions/{session_id}/fixes/preview", params=_token_params(str(share_token))),
@@ -419,6 +469,9 @@ def run_smoke(
                 "byte_count": len(download.content),
             },
         }
+        if ai_lane_audit is not None:
+            summary["ai_lane_task_status"] = (ai_lane_task or {}).get("status")
+            summary["ai_lane_audit"] = _ai_lane_summary(ai_lane_audit)
         if fix_rerun_result is not None:
             summary["fix_rerun_task_status"] = (fix_rerun_task or {}).get("status")
             summary["fix_rerun"] = {
@@ -443,6 +496,11 @@ def main() -> int:
         action="store_true",
         help="Approve all DSL preview_ready fixes, then run apply -> generate -> validate -> generated-format compare.",
     )
+    parser.add_argument(
+        "--audit-ai-lanes",
+        action="store_true",
+        help="Run the session AI lane audit after rules and verify token-based audit restoration.",
+    )
     args = parser.parse_args()
 
     summary = run_smoke(
@@ -450,6 +508,7 @@ def main() -> int:
         timeout_seconds=args.timeout,
         poll_seconds=args.poll,
         apply_preview_ready=args.apply_preview_ready,
+        audit_ai_lanes=args.audit_ai_lanes,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
