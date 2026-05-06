@@ -258,6 +258,17 @@ backend/scripts/setup_backend.sh --check
 
 结果：workflow smoke 14 项通过，React/Vite 生产构建通过，后端契约测试 2 项通过，后端部署脚本 check-only 通过。
 
+### 2026-05-07 模板生成就绪契约计划
+
+本轮继续补 Web 主流程的生成下载边界：后端已经能展示模板契约摘要，但生成按钮真正需要的是“确认结构 + 批准修复 + 生成后验收”的就绪契约。该契约仍由 `../paper-formater` 产出，FastAPI 只透传摘要。
+
+执行计划：
+
+1. 在 `../paper-formater` 增加 `template-generation-readiness-contract`。
+2. `paper/backend` 把契约纳入 `/api/engine-contract`，只暴露计数、门禁和边界，不暴露本地路径。
+3. 后端契约测试固定生成就绪门禁：确认结构、批准修复、生成后规则对比、预览下载边界和 AI 不直连生成器。
+4. 本轮不新增前端页面；React 继续消费统一的 engine contract。
+
 ### 2026-05-06 顶部任务甘特图需求分析
 
 用户反馈前端页面顶部的任务进度状态应采用甘特图方式展示。当前 `TaskStatusPanel` 展示的是“当前/最近任务 + 进度事实 + 历史任务列表”，适合读最新状态，但不适合判断任务先后、耗时、卡点和多任务重叠。
