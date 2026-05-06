@@ -198,6 +198,17 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "不生成修复队列");
       assertIncludes(files.ruleCatalogPage, "不写入正式规则库");
       assertIncludes(files.ruleCatalogPage, "规则库目录分布");
+      assertIncludes(files.ruleCatalogPage, "引擎契约健康检查");
+      assertIncludes(files.ruleCatalogPage, "只读展示后端汇总的模板、格式规则、修复 DSL 和执行器状态");
+      assertIncludes(files.ruleCatalogPage, "刷新引擎契约");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.template_exists");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.format_rules_valid");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_definition_valid");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_execution_supported");
+      assertIncludes(files.controller, "loadEngineContract");
+      assertIncludes(files.controller, 'apiGet<EngineContractPayload>("/api/engine-contract")');
+      assertIncludes(files.app, "engineContract={workflow.engineContract}");
+      assertIncludes(files.app, "onReloadEngineContract={workflow.loadEngineContract}");
       assertIncludes(files.ruleCatalogPage, "分类目录");
       assertIncludes(files.ruleCatalogPage, "执行方式");
       assertIncludes(files.ruleCatalogPage, "AI 使用方式");

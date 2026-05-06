@@ -46,6 +46,7 @@ import type {
   CandidateReviewPackagePayload,
   DocumentRecord,
   DocumentSessionsPayload,
+  EngineContractPayload,
   FixDefinitionCatalogPayload,
   FixExecutionAuditPayload,
   FixPreviewPayload,
@@ -101,6 +102,7 @@ export function useWorkflowController() {
   const [structureApplication, setStructureApplication] = useState<StructureApplicationPayload | null>(null);
   const [structureRevisionMarks, setStructureRevisionMarks] = useState<StructureRevisionMarksPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
+  const [engineContract, setEngineContract] = useState<EngineContractPayload | null>(null);
   const [formatRuleCatalog, setFormatRuleCatalog] = useState<FormatRuleCatalogPayload | null>(null);
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
@@ -305,6 +307,7 @@ export function useWorkflowController() {
   }, [stage, documentRecord, session, lastTaskId]);
 
   useEffect(() => {
+    void loadEngineContract({ silent: true });
     void loadFormatRuleCatalog({ silent: true });
     void loadFixDefinitionCatalog({ silent: true });
     void loadFixExecutionAudit({ silent: true });
@@ -442,6 +445,20 @@ export function useWorkflowController() {
     }
     const catalog = await run(() => apiGet<FormatRuleCatalogPayload>("/api/rules/catalog"));
     if (catalog) setFormatRuleCatalog(catalog);
+  }
+
+  async function loadEngineContract(options: { silent?: boolean } = {}) {
+    if (options.silent) {
+      try {
+        const contract = await apiGet<EngineContractPayload>("/api/engine-contract");
+        setEngineContract(contract);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    const contract = await run(() => apiGet<EngineContractPayload>("/api/engine-contract"));
+    if (contract) setEngineContract(contract);
   }
 
   async function loadFixDefinitionCatalog(options: { silent?: boolean } = {}) {
@@ -1035,6 +1052,7 @@ export function useWorkflowController() {
     downloadUrl,
     draftRuleUserMark,
     error,
+    engineContract,
     exportStructureRevisionMarks,
     exportUserMarkDrafts,
     exportUserMarkReviewPackage,
@@ -1055,6 +1073,7 @@ export function useWorkflowController() {
     uploadNotice,
     loadStructure,
     loadDocumentSessions,
+    loadEngineContract,
     loadFormatRuleCatalog,
     loadFixDefinitionCatalog,
     loadFixExecutionAudit,

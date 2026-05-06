@@ -2016,6 +2016,12 @@ button.selectedAction {
   margin-bottom: 18px;
 }
 
+.engineContractPanel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
 .catalogDistribution {
   display: grid;
   gap: 10px;

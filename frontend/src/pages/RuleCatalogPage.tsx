@@ -1,12 +1,16 @@
 import { JsonPreview, Metric } from "../components/common";
-import type { FormatRuleCatalogItem, FormatRuleCatalogPayload } from "../types/workflow";
+import type { EngineContractPayload, FormatRuleCatalogItem, FormatRuleCatalogPayload } from "../types/workflow";
 
 export function RuleCatalogPage({
+  engineContract,
   catalog,
+  onReloadEngineContract,
   onReload,
   onBack
 }: {
+  engineContract: EngineContractPayload | null;
   catalog: FormatRuleCatalogPayload | null;
+  onReloadEngineContract: () => void;
   onReload: () => void;
   onBack: () => void;
 }) {
@@ -22,6 +26,7 @@ export function RuleCatalogPage({
         </div>
         <div className="actions">
           <button type="button" onClick={onBack}>返回规则检查</button>
+          <button type="button" onClick={onReloadEngineContract}>刷新引擎契约</button>
           <button type="button" onClick={onReload}>刷新规则库</button>
         </div>
       </div>
@@ -38,6 +43,40 @@ export function RuleCatalogPage({
         <div>
           <span>完成后</span>
           <strong>返回规则检查页运行当前论文报告，或进入主动标记治理候选。</strong>
+        </div>
+      </section>
+
+      <section className="engineContractPanel" aria-label="引擎契约健康检查">
+        <div className="sectionHeader compactHeader">
+          <div>
+            <h3>引擎契约健康检查</h3>
+            <p>只读展示后端汇总的模板、格式规则、修复 DSL 和执行器状态；本页不解释规则定义。</p>
+          </div>
+          <span className={`statusPill ${engineContract?.status === "ok" ? "ok" : "blocked"}`}>
+            {engineContract?.status === "ok" ? "可用" : "待检查"}
+          </span>
+        </div>
+        <div className="catalogOverview">
+          <div className="subpanel">
+            <h3>前置条件</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="模板" value={checkLabel(engineContract?.checks?.template_exists)} />
+              <Metric label="格式规则" value={checkLabel(engineContract?.checks?.format_rules_valid)} />
+              <Metric label="修复 DSL" value={checkLabel(engineContract?.checks?.fix_definition_valid)} />
+              <Metric label="修复执行器" value={checkLabel(engineContract?.checks?.fix_execution_supported)} />
+            </div>
+          </div>
+          <div className="subpanel">
+            <h3>规则与修复摘要</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="规则数" value={engineContract?.format_rules?.rule_count} />
+              <Metric label="规则问题" value={engineContract?.format_rules?.validation?.issue_count} />
+              <Metric label="修复方案" value={engineContract?.fix_catalog?.rule_count} />
+              <Metric label="不支持修复" value={engineContract?.fix_execution?.unsupported_count} />
+            </div>
+          </div>
+          <CatalogDistribution title="修复风险分布" items={catalogEntries(engineContract?.fix_catalog?.risk_counts)} />
+          <CatalogDistribution title="修复执行车道" items={catalogEntries(engineContract?.fix_execution?.execution_lane_counts)} />
         </div>
       </section>
 
@@ -131,6 +170,12 @@ function CatalogDistribution({ title, items }: { title: string; items: Array<[st
 
 function catalogEntries(counts: Record<string, unknown> | undefined): Array<[string, unknown]> {
   return Object.entries(counts ?? {}).sort((left, right) => Number(right[1] ?? 0) - Number(left[1] ?? 0));
+}
+
+function checkLabel(value: boolean | undefined): string {
+  if (value === true) return "通过";
+  if (value === false) return "失败";
+  return "-";
 }
 
 function executionLabel(item: FormatRuleCatalogItem): string {

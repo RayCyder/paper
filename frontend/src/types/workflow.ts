@@ -154,6 +154,55 @@ export type FormatRuleCatalogPayload = {
   items?: Array<FormatRuleCatalogItem>;
 };
 
+export type EngineContractPayload = {
+  status?: string;
+  engine?: string;
+  checks?: {
+    template_exists?: boolean;
+    format_rules_valid?: boolean;
+    fix_definition_valid?: boolean;
+    fix_catalog_valid?: boolean;
+    fix_execution_supported?: boolean;
+  };
+  template?: {
+    exists?: boolean;
+  };
+  format_rules?: {
+    rule_count?: number;
+    validation?: {
+      valid?: boolean;
+      issue_count?: number;
+      severity_counts?: Record<string, unknown>;
+    };
+    category_counts?: Record<string, unknown>;
+    execution_policy_counts?: Record<string, unknown>;
+    ai_usage_counts?: Record<string, unknown>;
+  };
+  fix_definition?: {
+    rule_count?: number;
+    validation?: {
+      valid?: boolean;
+      issue_count?: number;
+      severity_counts?: Record<string, unknown>;
+    };
+    operation_type_counts?: Record<string, unknown>;
+  };
+  fix_catalog?: {
+    definition_valid?: boolean;
+    rule_count?: number;
+    deterministic_count?: number;
+    ai_fix_candidate_count?: number;
+    human_approval_required_count?: number;
+    risk_counts?: Record<string, unknown>;
+  };
+  fix_execution?: {
+    definition_valid?: boolean;
+    supported_count?: number;
+    unsupported_count?: number;
+    execution_lane_counts?: Record<string, unknown>;
+  };
+};
+
 export type FixQueuePayload = {
   queue: {
     queue_count?: number;

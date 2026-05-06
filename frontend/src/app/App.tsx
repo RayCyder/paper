@@ -181,7 +181,9 @@ export default function App() {
         )}
         {workflow.stage === "ruleCatalog" && (
           <RuleCatalogPage
+            engineContract={workflow.engineContract}
             catalog={workflow.formatRuleCatalog}
+            onReloadEngineContract={workflow.loadEngineContract}
             onReload={workflow.loadFormatRuleCatalog}
             onBack={() => workflow.setStage("rules")}
           />
