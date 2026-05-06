@@ -3737,3 +3737,29 @@ npm run smoke:workflow
 3. 校验审计任务完成后，`GET /api/sessions/{session_id}/ai-audits` 能按 token 恢复 `lanes`。
 4. 在 smoke 摘要中输出 AI lane status、lane count 和风险分布，便于部署报告一眼看到 AI 分层状态。
 5. 保持 FastAPI 只负责编排和恢复，不解释 lane 的 gate、approval、risk 或 next_action。
+
+## 2026-05-06 AI 车道全流程 Smoke 结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 新增 `--audit-ai-lanes`。
+2. 完整 smoke 在规则检查后触发 `audit_ai_lanes` task，并通过 session token 恢复 `ai_lane_audit.lanes`。
+3. smoke 摘要现在输出 AI lane task 状态、lane count、状态分布、风险分布和每条 lane 的 gate。
+4. 本轮没有改前端页面、正式规则、修复 DSL 或 `paper-formater` 引擎代码。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --audit-ai-lanes --timeout 300 --poll 0.5
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：完整 smoke 使用 `../paper-formater/广州科技职业技术大学.docx` 回退样本通过；解析 117 个内容块、2 个章节，规则报告 19 个问题，修复 preview 3 项，生成和校验均完成，下载 DOCX 返回 953244 字节。AI lane audit 返回 4 条 lane，整体状态 `needs_review`，状态分布为 `active=2`、`needs_review=1`、`ready=1`，风险分布为 `low=2`、`medium=2`。后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+二次分析：
+
+1. 这次补齐的是部署级 smoke，而不是 AI 内容质量评估；它证明同一论文 session 能串起引擎 lane audit、任务持久化和 token 恢复。
+2. `template_fill_repair` 为 `needs_review` 是符合预期的边界：AI 内容修复仍必须走 preview、用户确认和后置复查。
+3. 后续可以把 `--audit-ai-lanes --apply-preview-ready` 组合成更重的 nightly smoke，同时覆盖 AI 分层、修复应用、生成后规则对比和下载。

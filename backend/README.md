@@ -2253,3 +2253,29 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 读取 `GET /api/sessions/{session_id}/ai-audits`，断言 `ai_lane_audit.lanes` 非空。
 4. smoke 摘要输出 lane 总数、状态分布、风险分布和 task 状态。
 5. 该 smoke 不调用 AI provider、不解释规则 DSL、不修改生成链路，只验证 FastAPI 编排层与引擎产物恢复。
+
+## 2026-05-06 AI 车道全流程 Smoke 结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 新增 `--audit-ai-lanes`。
+2. 参数开启时，smoke 在规则报告读取后运行 `POST /api/sessions/{session_id}/ai/lane-audit`。
+3. smoke 等待 `audit_ai_lanes` task 完成，再读取 `GET /api/sessions/{session_id}/ai-audits`，确认恢复的 lane 数与 task result 一致。
+4. 摘要新增 `ai_lane_task_status` 和 `ai_lane_audit`，用于部署报告展示。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --audit-ai-lanes --timeout 300 --poll 0.5
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：full workflow smoke 通过，AI lane audit 任务完成并恢复 4 条 lane；后端 8 项测试通过；部署脚本 check-only 通过。
+
+结果分析：
+
+1. FastAPI 仍只负责触发任务、保存 artifact 元数据和按 token 恢复产物。
+2. lane 的 `status`、`risk`、`gate` 和 `next_action` 仍由 `paper-formater` 输出，后端 smoke 只断言可恢复性。
+3. 该 smoke 可作为后续 nightly 的基础分支，继续叠加 `--apply-preview-ready` 覆盖修复复跑。
