@@ -4037,3 +4037,24 @@ npm run build
 结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
 
 二次分析：前端这次只消费后端恢复出来的事件列表。缺少阶段事件的任务不会被前端补阶段，后续如果需要更细粒度，应继续在后端 action 或 `paper-formater` callback 源头补事实。
+
+### 2026-05-07 任务看板 hook 与 token 恢复修复结果
+
+本轮修复线上控制台暴露的两个前端恢复问题：
+
+1. `TaskStatusPanel` 的 `phaseRows` hook 原本位于 early return 之后，任务历史空/非空切换时会触发 React `Rendered fewer hooks than expected`。
+2. 已将 `phaseRows` 的 `useMemo` 移到所有条件返回之前，保证每次渲染 hook 顺序固定。
+3. `restoreCachedWorkflow()` 在 URL 缺少 token 但本地缓存存在 `documentRecord.share_token` 时，会先把 token 写回共享 URL，再恢复 document/session。
+4. workflow smoke 增加两个防回归检查：阶段甘特图 hook 必须早于 `return null`，缓存 token 必须早于 `restoreDocument()` 恢复。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
+
+二次分析：403 本身来自后端 token 保护，是正确的安全边界；问题在于前端从缓存恢复时没有先恢复 token。hook 崩溃则是纯 React 渲染规则问题，与 403 不是同一个根因，但两者在刷新恢复场景中会一起出现。

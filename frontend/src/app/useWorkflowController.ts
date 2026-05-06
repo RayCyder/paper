@@ -349,6 +349,13 @@ export function useWorkflowController() {
     const cachedMatchesUrl =
       (!shared.documentId || cached.documentRecord?.document_id === shared.documentId) &&
       (!shared.sessionId || cached.session?.session_id === shared.sessionId);
+    if (!shared.token && cachedMatchesUrl && cached.documentRecord?.share_token) {
+      writeSharedWorkflowLocation(
+        shared.documentId || cached.documentRecord.document_id,
+        shared.sessionId || cached.session?.session_id,
+        cached.documentRecord.share_token
+      );
+    }
     if (!shared.documentId && !shared.sessionId) {
       if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
       if (cached.session) setSession(cached.session);

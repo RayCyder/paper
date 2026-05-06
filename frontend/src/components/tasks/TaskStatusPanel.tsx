@@ -12,7 +12,6 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
   const [selectedGanttTaskId, setSelectedGanttTaskId] = useState("");
   const taskFeed = mergeTasks(task, history);
   const ganttRows = useMemo(() => buildTaskGanttRows(taskFeed, Date.now()), [taskFeed]);
-  if (!taskId && history.length === 0) return null;
   const activeTask = taskFeed.find(isTaskActive);
   const currentTask = activeTask ?? task ?? taskFeed[0] ?? null;
   const selectedGanttTask = taskFeed.find((item) => item.task_id === selectedGanttTaskId) ?? null;
@@ -21,6 +20,7 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
+  if (!taskId && history.length === 0) return null;
 
   return (
     <section className="taskStatus" aria-label="工作流任务状态">

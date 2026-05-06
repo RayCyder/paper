@@ -36,6 +36,7 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "progress_events");
       assertIncludes(files.taskStatusPanel, "buildPhaseGanttRows");
       assertIncludes(files.taskStatusPanel, "selectedGanttTaskId");
+      assertOrder(files.taskStatusPanel, "const phaseRows = useMemo", "return null");
       assertIncludes(files.styles, ".taskGantt");
       assertIncludes(files.styles, ".taskPhaseGantt");
       assertIncludes(files.readme, "顶部任务甘特图/任务看板保持全局不变");
@@ -64,6 +65,8 @@ const checks = [
       assertIncludes(files.uploadPage, "新建检查报告");
       assertIncludes(files.uploadPage, "报告交接");
       assertIncludes(files.uploadPage, "检查报告");
+      assertIncludes(files.controller, "cached.documentRecord?.share_token");
+      assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId)");
       assertIncludes(files.controller, 'setStage("rules")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "rules" })');
     }
