@@ -488,6 +488,31 @@ git diff --check
 
 结果：前端 workflow smoke 16 项通过，Vite build 通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
 
+### 2026-05-06 结构页运行中状态修正结果
+
+用户反馈解析任务运行中时，结构解析页顶部状态仍显示“等待上传并解析论文”。原因是顶部 `structureStatusText()` 只根据是否已有 `structure` 判断，没有接入当前 `parse_document` 任务。
+
+已完成：
+
+1. `StructurePage` 先计算最新 `parse_document` 任务和 `parseTaskStatus`，再生成顶部状态。
+2. 当结构尚未加载但解析任务存在时，顶部“当前状态”优先显示 `parseTaskStatus.title`，例如“解析任务排队中”“解析任务仍在运行”“解析任务失败”或“解析已完成，结构尚未加载”。
+3. Workflow smoke 增加源码契约检查，防止顶部状态再次绕过解析任务状态。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：前端 workflow smoke 16 项通过，Vite build 通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。

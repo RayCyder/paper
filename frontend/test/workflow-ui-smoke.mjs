@@ -182,6 +182,7 @@ const checks = [
       assertIncludes(files.structurePage, "提交结构确认");
       assertIncludes(files.structurePage, "structureOverview");
       assertIncludes(files.structurePage, "论文阅读区和结构树");
+      assertIncludes(files.structurePage, "parseTaskStatus?.title");
       assertIncludes(files.structurePage, "解析任务状态");
       assertIncludes(files.structurePage, "latestTaskByKind(\"parse_document\"");
       assertIncludes(files.structurePage, "解析任务仍在运行");

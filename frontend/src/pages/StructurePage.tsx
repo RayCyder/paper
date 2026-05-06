@@ -71,15 +71,16 @@ export function StructurePage({
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
     : 0;
+  const parseTask = latestTaskByKind("parse_document", lastTask, taskHistory);
+  const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
   const statusText = structureStatusText({
     structure,
+    parseTaskStatus,
     reviewItemsCount: reviewItems.length,
     needsRevisionCount,
     gateStatus: String(confirmation?.gate_status ?? ""),
     applicationStatus: String(application?.gate_status ?? "")
   });
-  const parseTask = latestTaskByKind("parse_document", lastTask, taskHistory);
-  const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
 
   function focusTreeNode(nodeId: string) {
     setActiveNodeId(nodeId);
@@ -432,17 +433,20 @@ function toMetricNumber(value: unknown): number {
 
 function structureStatusText({
   structure,
+  parseTaskStatus,
   reviewItemsCount,
   needsRevisionCount,
   gateStatus,
   applicationStatus
 }: {
   structure: StructurePayload | null;
+  parseTaskStatus: ReturnType<typeof buildParseTaskStatus>;
   reviewItemsCount: number;
   needsRevisionCount: number;
   gateStatus: string;
   applicationStatus: string;
 }) {
+  if (!structure && parseTaskStatus?.title) return parseTaskStatus.title;
   if (!structure) return "等待上传并解析论文";
   if (applicationStatus === "ready" || applicationStatus === "applied") return "确认结果已应用";
   if (needsRevisionCount > 0) return `有 ${needsRevisionCount} 个退修项待处理`;
