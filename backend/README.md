@@ -3059,3 +3059,23 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 2. 阶段 facts 只包含审计状态、规则数量、执行引擎分布、AI 使用分布、就绪分布和 issue/warning 分布。
 3. 不在 task 事件里保存本地绝对路径、密钥、完整规则定义或 prompt。
 4. 后端契约测试覆盖 endpoint 返回和 `GET /api/tasks/{task_id}?include_result=true` 恢复。
+
+### 2026-05-07 AI 规则就绪审计阶段事件结果
+
+已完成：
+
+1. `app/api/rules.py` 增加 `_phase()` 与 `_ai_rule_readiness_facts()`，`get_ai_rule_readiness()` 改为可接收 `task_id` 的 tracked action。
+2. `audit_ai_rule_readiness` 写入 `ai_rule_readiness_inputs_ready`、`ai_rule_readiness_engine_running`、`ai_rule_readiness_engine_done`、`ai_rule_readiness_audit_persisted` 和 `ai_rule_readiness_ready`。
+3. 阶段 facts 只包含规则治理摘要与产物存在性布尔值，不包含本地绝对路径、密钥、完整规则定义或 prompt。
+4. `backend/test/test_task_timeline_contract.py` 新增 `test_ai_rule_readiness_exposes_audit_stage_events`，覆盖 endpoint 返回、task 恢复和敏感字段缺失。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：8 项 task timeline 契约测试通过。
+
+结果分析：规则就绪审计现在和解析、规则检查、修复复跑、生成、用户标记治理、AI 修复建议一样，能在 task timeline 中恢复内部阶段。该接口仍是全局规则库治理诊断，不替代 `/sessions/{session_id}/rules/run` 的单篇论文规则检查。

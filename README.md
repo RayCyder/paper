@@ -4983,3 +4983,23 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 不记录本地绝对 artifact 路径、密钥、完整规则定义或 AI prompt；该审计不调用 provider。
 4. 新增后端 task timeline 契约测试，固定 `/api/rules/ai-readiness` 的阶段事件可恢复。
 5. 完成后同步 `paper-formater/readme.md`，说明规则就绪语义继续由引擎契约维护，FastAPI 只记录审计阶段事实。
+
+### 2026-05-07 AI 规则就绪审计阶段事件结果
+
+已完成：
+
+1. `/api/rules/ai-readiness` 现在写入输入准备、引擎审计运行、引擎审计完成、审计产物持久化和 ready 阶段事件。
+2. 阶段事件携带 `rule_count`、`engine_counts`、`ai_usage_counts`、`readiness_counts`、`issue_counts`、`warning_counts` 和审计状态。
+3. 审计产物阶段只记录 `has_audit` 与 `has_markdown`，不把本地 artifact 绝对路径写入 `progress_events`。
+4. `backend/test/test_task_timeline_contract.py` 增加 AI 规则就绪审计 timeline 契约测试，固定 `/api/tasks/{task_id}` 可恢复这些阶段事实。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：8 项 task timeline 契约测试通过。
+
+二次分析：这次补的是全局规则库治理任务的可观测性，不是单篇论文规则检查，也不是 AI provider 调用。规则 AI 就绪语义仍由 `paper-formater` 的 `ai-rule-readiness-contract` 和写入式 audit 维护；Web 后端只把审计阶段和摘要事实持久化给任务看板。

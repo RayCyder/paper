@@ -6,6 +6,74 @@ from uuid import uuid4
 
 
 class BackendTaskTimelineContractTests(unittest.TestCase):
+    def test_ai_rule_readiness_exposes_audit_stage_events(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.core.config import TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import read_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        result_payload = {
+            "status": "ai_rule_readiness_ready",
+            "audit_path": "/tmp/ai-rule-readiness-audit.json",
+            "audit_markdown_path": "/tmp/ai-rule-readiness-audit.md",
+            "summary": {
+                "overall_status": "ready_with_warnings",
+                "rule_count": 4,
+                "engine_counts": {"deterministic": 2, "ai_assisted": 1, "ai_primary": 1},
+                "ai_usage_counts": {"none": 2, "review": 1, "judge": 1},
+                "readiness_counts": {"ready_for_deterministic_check": 2, "ready_for_ai_primary_judgement": 1},
+                "issue_counts": {},
+                "warning_counts": {"ai_rule_missing_post_checks": 1},
+            },
+            "rules": [],
+            "report": {"overall_status": "ready_with_warnings"},
+        }
+
+        client = TestClient(app)
+        try:
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(rules.formatter_service, "audit_ai_rule_readiness", return_value=result_payload),
+            ):
+                response = client.get("/api/rules/ai-readiness")
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["result"]["summary"]["rule_count"], 4)
+
+            task_id = response.json()["task_id"]
+            task_response = client.get(f"/api/tasks/{task_id}")
+            self.assertEqual(task_response.status_code, 200, task_response.text)
+            task = task_response.json()
+            phases = [event["phase"] for event in task["progress_events"]]
+            self.assertIn("ai_rule_readiness_inputs_ready", phases)
+            self.assertIn("ai_rule_readiness_engine_running", phases)
+            self.assertIn("ai_rule_readiness_engine_done", phases)
+            self.assertIn("ai_rule_readiness_audit_persisted", phases)
+            self.assertIn("ai_rule_readiness_ready", phases)
+            ready_event = task["progress_events"][-1]
+            self.assertEqual(ready_event["rule_count"], 4)
+            self.assertEqual(ready_event["engine_counts"]["ai_primary"], 1)
+            self.assertEqual(ready_event["warning_counts"]["ai_rule_missing_post_checks"], 1)
+            persisted_event = next(
+                event for event in task["progress_events"] if event["phase"] == "ai_rule_readiness_audit_persisted"
+            )
+            self.assertTrue(persisted_event["has_audit"])
+            self.assertNotIn("audit_path", persisted_event)
+            self.assertNotIn("deepseek_api_key", ready_event)
+            self.assertEqual(task["result"]["summary"]["overall_status"], "ready_with_warnings")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("artifact") == "format-rule-definition":
+                    task_path.unlink(missing_ok=True)
+
     def test_session_task_timeline_requires_token_and_hides_result_by_default(self) -> None:
         try:
             from fastapi.testclient import TestClient

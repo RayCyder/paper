@@ -15,6 +15,25 @@ from app.storage.filesystem import get_authorized_session, get_session, read_jso
 router = APIRouter(prefix="/api", tags=["rules"])
 
 
+def _phase(task_id: str, phase: str, **facts: Any) -> None:
+    progress = {"phase": phase}
+    progress.update({key: value for key, value in facts.items() if value is not None})
+    update_task_progress(task_id, progress)
+
+
+def _ai_rule_readiness_facts(result: dict[str, Any]) -> dict[str, Any]:
+    summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    return {
+        "status": result.get("status"),
+        "rule_count": summary.get("rule_count"),
+        "engine_counts": summary.get("engine_counts"),
+        "ai_usage_counts": summary.get("ai_usage_counts"),
+        "readiness_counts": summary.get("readiness_counts"),
+        "issue_counts": summary.get("issue_counts"),
+        "warning_counts": summary.get("warning_counts"),
+    }
+
+
 @router.get("/rules/catalog")
 def get_format_rule_catalog() -> dict[str, Any]:
     return formatter_service.get_format_rule_catalog()
@@ -22,9 +41,23 @@ def get_format_rule_catalog() -> dict[str, Any]:
 
 @router.get("/rules/ai-readiness")
 def get_ai_rule_readiness() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
+        _phase(task_id, "ai_rule_readiness_inputs_ready", artifact="format-rule-definition")
+        _phase(task_id, "ai_rule_readiness_engine_running")
+        result = formatter_service.audit_ai_rule_readiness(output_dir=DATA_ROOT / "rule-audits")
+        _phase(task_id, "ai_rule_readiness_engine_done", **_ai_rule_readiness_facts(result))
+        _phase(
+            task_id,
+            "ai_rule_readiness_audit_persisted",
+            has_audit=bool(result.get("audit_path")),
+            has_markdown=bool(result.get("audit_markdown_path")),
+        )
+        _phase(task_id, "ai_rule_readiness_ready", **_ai_rule_readiness_facts(result))
+        return result
+
     task, result = run_tracked_task(
         "audit_ai_rule_readiness",
-        lambda: formatter_service.audit_ai_rule_readiness(output_dir=DATA_ROOT / "rule-audits"),
+        action,
         context={"scope": "global", "artifact": "format-rule-definition"},
         phase="audit_ai_rule_readiness",
     )
