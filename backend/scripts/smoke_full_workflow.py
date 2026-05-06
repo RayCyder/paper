@@ -47,7 +47,18 @@ def _default_docx() -> Path:
         return thesis_candidates[0]
     if candidates:
         return candidates[0]
-    raise SystemExit("No .docx sample found under workspace out/*/*.docx")
+    formatter_root = workspace / "paper-formater"
+    fallback_candidates = [
+        formatter_root / "广州科技职业技术大学.docx",
+        formatter_root / "人大学院毕业设计（创作）说明书通用模板202602(4).docx",
+        formatter_root / "人大学院毕业设计（创作）说明书通用模板.docx",
+    ]
+    for candidate in fallback_candidates:
+        if candidate.exists():
+            return candidate
+    raise SystemExit(
+        "No .docx sample found under workspace out/*/*.docx or paper-formater template fallbacks"
+    )
 
 
 def _json_response(response: Any, *, label: str) -> dict[str, Any]:
