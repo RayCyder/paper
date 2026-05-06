@@ -270,6 +270,34 @@ PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test
 4. 该 smoke 不依赖真实 DOCX，不替代 full workflow smoke；它只保护刷新/分享链接后的后端状态恢复契约。
 5. 完成后运行 `python3 -m unittest discover -s backend/test`、新增 smoke、`backend/scripts/setup_backend.sh --check`，并把结果写回 README。
 
+### 2026-05-06 后端会话恢复 Smoke 结果
+
+本轮已完成轻量 HTTP smoke：
+
+1. 新增 `backend/scripts/smoke_session_restore.py`。
+2. smoke 使用 TestClient 构造最小 document/session/task/artifact，覆盖 session 恢复、任务时间线恢复和 AI audit 恢复。
+3. 无 token 访问 `GET /api/sessions/{session_id}`、`GET /api/sessions/{session_id}/tasks`、`GET /api/sessions/{session_id}/ai-audits` 均被拒绝。
+4. 带 token 恢复时，`fix_post_check_plan`、AI evidence audit、AI lane audit 和 `include_result=true` 的任务结果均可读取。
+5. 该改动不改变 FastAPI endpoint schema，不改变 React 页面，也不改变 `../paper-formater` 引擎规则、修复 DSL、模板生成或 AI 审计能力。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_session_restore.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：session restore smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过；diff 空白检查通过。系统 `python3` 缺少 FastAPI，直接运行时会被 smoke 依赖检查拦截，因此后端 HTTP 验证按 README 约定使用 conda `base`。
+
+二次分析：
+
+1. 这次补的是刷新和分享链接恢复风险，不替代真实 DOCX 全流程 smoke。
+2. 修复后置复跑计划仍由 `paper-formater` 修复 DSL 应用产物提供，后端只持久化和透传。
+3. AI evidence/lane audit 仍由引擎生成，Web 后端只做 token 鉴权、artifact 读取和恢复。
+
 ### 2026-05-06 后端任务时间线契约记录
 
 本轮继续补 Web 编排层的可验证边界，不改前端页面和 `../paper-formater` 引擎：

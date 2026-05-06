@@ -148,6 +148,27 @@ backend/scripts/setup_backend.sh --check
 4. smoke 放在 `backend/scripts`，测试仍保留在 `backend/test`。
 5. 完成后运行后端测试和 `scripts/setup_backend.sh --check`。
 
+### 2026-05-06 会话恢复 Smoke 结果
+
+已新增 `scripts/smoke_session_restore.py`，用于保护刷新、分享链接和任务面板恢复的后端契约：
+
+1. smoke 构造最小 document/session/task/artifact，不依赖真实 DOCX 或 AI provider。
+2. 覆盖 session summary、task timeline、task timeline `include_result=true` 和 session AI audits。
+3. 默认任务时间线继续隐藏 result，只暴露 `has_result`；前端需要恢复复跑结果时必须显式请求 `include_result=true`。
+4. `fix_post_check_plan` 从 session 恢复，任务 result 中的 `application.post_check_plan` 也能恢复。
+5. AI evidence audit 和 AI lane audit 从 engine artifact 路径读取，后端不解释规则或修复 DSL。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_session_restore.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：session restore smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过。系统 `python3` 没有安装 FastAPI，后端 HTTP smoke 应使用 conda `base` 环境运行。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：
