@@ -258,6 +258,44 @@ backend/scripts/setup_backend.sh --check
 
 结果：workflow smoke 14 项通过，React/Vite 生产构建通过，后端契约测试 2 项通过，后端部署脚本 check-only 通过。
 
+### 2026-05-06 修复 DSL 执行契约 Web 展示计划
+
+本轮 sibling `../paper-formater` 新增 `fix-dsl-execution-contract`，用于说明纯文档修复方案如何从 Markdown 编译、校验、预览、审批、应用并形成后置复跑计划。Web 仓库的任务是透传和展示该契约，而不是解释 Markdown 表格或重写修复执行器。
+
+执行计划：
+
+1. 后端 `/api/engine-contract` 增加 `fix_dsl_contract` 摘要，只暴露状态、审批策略分布、post-check 分布和执行车道分布。
+2. 后端契约测试固定该摘要，防止 Web 继续只展示修复计数而丢失执行边界。
+3. 前端规则库辅助页增加“修复 DSL 执行契约”只读面板和分布图。
+4. Workflow smoke 固定页面文案，防止前端回退为自行解释规则或修复文档。
+
+### 2026-05-06 修复 DSL 执行契约 Web 展示结果
+
+已完成：
+
+1. `backend/app/api/system.py` 汇总 `formatter_service.get_fix_dsl_execution_contract()`。
+2. `/api/engine-contract` 新增 `fix_dsl_contract`，包含 `status`、`auto_apply_after_preview_count`、`ai_approval_required_count`、`human_approval_required_count`、`approval_policy_counts`、`post_check_counts` 和 `approval_gates`。
+3. `backend/test/test_engine_contract.py` 固定契约 ID、ready 状态、AI 审批数和缺失 post-check 为 0。
+4. `frontend/src/pages/RuleCatalogPage.tsx` 展示修复 DSL 执行契约、修复审批门禁和修复后置复查。
+5. `frontend/test/workflow-ui-smoke.mjs` 固定只读展示边界。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+cd frontend && npm run smoke:workflow && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试通过；前端 workflow smoke 16 项通过；Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：
+
+1. Web 现在能展示“纯文档修复方案如何被专用引擎执行”的产品边界，用户不需要到引擎仓库翻 DSL 才能理解审批与复跑来源。
+2. FastAPI 仍只调用 `formatter_service`，React 仍只展示摘要；Markdown 编译、修复语义、preview/apply 和 post-check 计划仍归 `paper-formater`。
+3. 下一步更适合把该契约接入修复处理页的诊断区，而不是把修复库编辑能力放进主流程页面。
+
 二次分析：
 
 1. 前端展示的复跑范围完全来自引擎 DSL 应用产物和后端 session，不反推格式规则。

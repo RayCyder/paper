@@ -139,6 +139,24 @@ backend/scripts/setup_backend.sh --check
 
 结果：部署脚本 check-only 通过，后端可正常导入 FastAPI app 和运行依赖。
 
+### 2026-05-06 修复 DSL 执行契约透传
+
+本轮 sibling `paper-formater` 新增 `fix-dsl-execution-contract`，后端把它纳入 `/api/engine-contract` 汇总：
+
+1. 后端只调用 `formatter_service.get_fix_dsl_execution_contract()`，不读取 `docs/fix-rule-definition.md`。
+2. API 只返回摘要、审批策略分布、post-check 分布和执行车道分布，不暴露本地路径。
+3. 契约测试固定 AI 修复必须有审批门禁，修复定义缺失 post-check 不能被视为 ready。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：engine contract 后端测试通过；部署脚本 check-only 通过。
+
 ### 2026-05-06 AI provider 解析进度 Smoke
 
 本轮扩展 `scripts/smoke_parse_progress.py`：

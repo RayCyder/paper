@@ -256,6 +256,19 @@ export type EngineContractPayload = {
     unsupported_count?: number;
     execution_lane_counts?: Record<string, unknown>;
   };
+  fix_dsl_contract?: {
+    definition_id?: string;
+    version?: string;
+    status?: string;
+    rule_count?: number;
+    auto_apply_after_preview_count?: number;
+    ai_approval_required_count?: number;
+    human_approval_required_count?: number;
+    approval_policy_counts?: Record<string, unknown>;
+    post_check_counts?: Record<string, unknown>;
+    execution_lane_counts?: Record<string, unknown>;
+    approval_gates?: Record<string, unknown>;
+  };
 };
 
 export type FixQueuePayload = {

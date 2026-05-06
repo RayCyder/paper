@@ -29,6 +29,7 @@ def build_engine_contract() -> dict[str, Any]:
     fix_validation = formatter_service.validate_fix_definition()
     fix_catalog = formatter_service.get_fix_definition_catalog()
     fix_audit = formatter_service.audit_fix_execution()
+    fix_dsl_contract = formatter_service.get_fix_dsl_execution_contract()
 
     format_summary = format_catalog.get("summary") or {}
     structure_summary = structure_contract.get("summary") or {}
@@ -39,6 +40,7 @@ def build_engine_contract() -> dict[str, Any]:
     fix_validation_summary = _validation_summary(fix_validation)
     fix_catalog_summary = fix_catalog.get("summary") or {}
     fix_audit_summary = fix_audit.get("summary") or {}
+    fix_dsl_summary = fix_dsl_contract.get("summary") or {}
 
     checks = {
         "template_exists": DEFAULT_TEMPLATE_DOCX.exists(),
@@ -134,6 +136,19 @@ def build_engine_contract() -> dict[str, Any]:
             "supported_count": fix_audit_summary.get("supported_count"),
             "unsupported_count": fix_audit_summary.get("unsupported_count"),
             "execution_lane_counts": fix_audit_summary.get("execution_lane_counts") or {},
+        },
+        "fix_dsl_contract": {
+            "definition_id": fix_dsl_contract.get("definition_id"),
+            "version": fix_dsl_contract.get("version"),
+            "status": fix_dsl_contract.get("status"),
+            "rule_count": fix_dsl_summary.get("rule_count"),
+            "auto_apply_after_preview_count": fix_dsl_summary.get("auto_apply_after_preview_count"),
+            "ai_approval_required_count": fix_dsl_summary.get("ai_approval_required_count"),
+            "human_approval_required_count": fix_dsl_summary.get("human_approval_required_count"),
+            "approval_policy_counts": fix_dsl_summary.get("approval_policy_counts") or {},
+            "post_check_counts": fix_dsl_summary.get("post_check_counts") or {},
+            "execution_lane_counts": fix_dsl_summary.get("execution_lane_counts") or {},
+            "approval_gates": fix_dsl_contract.get("approval_gates") or {},
         },
     }
 

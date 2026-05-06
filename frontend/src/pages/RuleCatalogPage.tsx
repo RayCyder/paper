@@ -92,6 +92,15 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>修复 DSL 执行契约</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="状态" value={engineContract?.fix_dsl_contract?.status} />
+              <Metric label="预览后应用" value={engineContract?.fix_dsl_contract?.auto_apply_after_preview_count} />
+              <Metric label="AI 审批" value={engineContract?.fix_dsl_contract?.ai_approval_required_count} />
+              <Metric label="人工审批" value={engineContract?.fix_dsl_contract?.human_approval_required_count} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>结构解析契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="结构产物" value={engineContract?.structure?.artifact_count} />
@@ -129,6 +138,8 @@ export function RuleCatalogPage({
           </div>
           <CatalogDistribution title="修复风险分布" items={catalogEntries(engineContract?.fix_catalog?.risk_counts)} />
           <CatalogDistribution title="修复执行车道" items={catalogEntries(engineContract?.fix_execution?.execution_lane_counts)} />
+          <CatalogDistribution title="修复审批门禁" items={catalogEntries(engineContract?.fix_dsl_contract?.approval_policy_counts)} />
+          <CatalogDistribution title="修复后置复查" items={catalogEntries(engineContract?.fix_dsl_contract?.post_check_counts)} />
           <CatalogDistribution title="规则判定车道" items={catalogEntries(engineContract?.format_rules?.analysis_lane_counts)} />
           <CatalogDistribution title="规则修复意图" items={catalogEntries(engineContract?.format_rules?.fix_intent_lane_counts)} />
           <CatalogDistribution title="结构产物阶段" items={catalogEntries(engineContract?.structure?.artifact_phase_counts)} />

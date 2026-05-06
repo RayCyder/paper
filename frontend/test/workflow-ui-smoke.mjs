@@ -311,6 +311,10 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.format_rules_valid");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_definition_valid");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_execution_supported");
+      assertIncludes(files.ruleCatalogPage, "修复 DSL 执行契约");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.fix_dsl_contract?.status");
+      assertIncludes(files.ruleCatalogPage, "修复审批门禁");
+      assertIncludes(files.ruleCatalogPage, "修复后置复查");
       assertIncludes(files.controller, "loadEngineContract");
       assertIncludes(files.controller, 'apiGet<EngineContractPayload>("/api/engine-contract")');
       assertIncludes(files.app, "engineContract={workflow.engineContract}");
