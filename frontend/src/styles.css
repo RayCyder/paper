@@ -1215,6 +1215,63 @@ button.selectedAction {
   background: #1d4f7a;
 }
 
+.parseTaskStatus {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.2fr) minmax(260px, 0.8fr);
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.parseTaskStatus.running {
+  border-color: #9cc7e8;
+  background: #f5fbff;
+}
+
+.parseTaskStatus.attention {
+  border-color: #f0c36d;
+  background: #fffaf0;
+}
+
+.parseTaskStatus.failed {
+  border-color: #e19494;
+  background: #fff6f6;
+}
+
+.parseTaskStatus strong {
+  display: block;
+  margin-top: 4px;
+  color: #172b3d;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+.parseTaskStatus p {
+  margin: 6px 0 0;
+  color: #607286;
+  font-size: 13px;
+}
+
+.parseTaskFacts {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  color: #42576b;
+  font-size: 12px;
+}
+
+.parseTaskError {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff0f0;
+  color: #8c2f39 !important;
+  font-weight: 700;
+}
+
 .structureMetrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

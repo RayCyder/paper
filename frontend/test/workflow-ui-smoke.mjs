@@ -178,6 +178,18 @@ const checks = [
       assertIncludes(files.structurePage, "提交结构确认");
       assertIncludes(files.structurePage, "structureOverview");
       assertIncludes(files.structurePage, "论文阅读区和结构树");
+      assertIncludes(files.structurePage, "解析任务状态");
+      assertIncludes(files.structurePage, "latestTaskByKind(\"parse_document\"");
+      assertIncludes(files.structurePage, "解析任务仍在运行");
+      assertIncludes(files.structurePage, "解析任务失败");
+      assertIncludes(files.structurePage, "最后更新");
+      assertIncludes(files.structurePage, "autoRefresh");
+      assertIncludes(files.app, "lastTask={workflow.lastTask}");
+      assertIncludes(files.app, "taskHistory={workflow.taskHistory}");
+      assertIncludes(files.app, "autoRefresh={workflow.isTaskPolling}");
+      assertIncludes(files.styles, ".parseTaskStatus");
+      assertIncludes(files.styles, ".parseTaskStatus.failed");
+      assertIncludes(files.styles, ".parseTaskFacts");
       assertIncludes(files.app, "先审阅论文阅读区和结构树，再提交结构确认");
       if (files.structurePage.includes("StructureReviewList") || files.structurePage.includes("待复核解析项")) {
         throw new Error("structure page still renders the review-item list");

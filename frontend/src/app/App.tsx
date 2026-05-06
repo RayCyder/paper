@@ -158,6 +158,9 @@ export default function App() {
             confirmation={workflow.structureConfirmation}
             application={workflow.structureApplication}
             revisionMarks={workflow.structureRevisionMarks}
+            lastTask={workflow.lastTask}
+            taskHistory={workflow.taskHistory}
+            autoRefresh={workflow.isTaskPolling}
             onDecisionChange={workflow.updateStructureDecision}
             onAcceptAll={workflow.acceptAllStructureReviewItems}
             loadingActions={workflow.loadingActions}
