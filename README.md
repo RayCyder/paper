@@ -3575,3 +3575,31 @@ git diff --check
 结果：后端 6 项测试通过；部署脚本 check-only 通过；diff 空白检查通过。
 
 二次分析：这次补的是 Web 编排恢复契约，不是完整 DOCX 端到端回放。后续仍应在可用真实样本时运行 `backend/scripts/smoke_full_workflow.py --apply-preview-ready`，覆盖上传、解析、规则、修复、生成、验收和下载闭环。
+
+## 2026-05-06 引擎契约健康检查
+
+本轮完成 Web 后端到 `paper-formater` 的只读契约健康检查，目标是让部署检查覆盖规则、修复和模板前置条件，而不是只验证 FastAPI import。
+
+已完成：
+
+1. `paper/backend/app/api/system.py` 新增 `GET /api/engine-contract`。
+2. `paper/backend/scripts/setup_backend.sh --check` 新增引擎契约校验，当前输出 `engine contract: ok`。
+3. `paper/backend/test/test_engine_contract.py` 覆盖接口状态、规则/修复有效性、unsupported 修复数和路径不泄露。
+4. sibling `paper-formater` 不改引擎代码，只继续作为规则 catalog、修复 DSL 和执行审计的来源。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+
+cd ../paper-formater
+PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test_fix_definition_markdown_contract.py tests/test_fix_dsl.py
+git diff --check
+```
+
+结果：后端 7 项测试通过；后端部署脚本 check-only 通过；引擎规则契约和修复 DSL 相关 6 项测试通过；diff 空白检查通过。
+
+结果分析：这次强化的是 Web 与引擎之间的部署边界。规则是否通过、修复如何执行、模板如何填充仍在 `paper-formater`；Web 后端只负责把引擎契约汇总成可部署、可诊断的状态。

@@ -2157,3 +2157,29 @@ git diff --check
 3. `scripts/setup_backend.sh --check` 调用同一套服务层能力，发现规则契约无效、修复 DSL 无效或 unsupported 修复执行器时直接失败。
 4. 在 `backend/test` 增加契约测试，确认接口输出的是摘要和状态，而不是泄露任意服务端文件内容。
 5. 验证后更新 `paper/README.md`、`backend/README.md` 和 sibling `paper-formater/readme.md` 的执行记录。
+
+## 2026-05-06 引擎契约健康检查结果
+
+已完成：
+
+1. 新增 `GET /api/engine-contract`，返回 `status`、`checks`、模板存在性、格式规则摘要、修复 DSL 摘要、修复 catalog 摘要和修复执行审计摘要。
+2. `scripts/setup_backend.sh --check` 现在会调用 `build_engine_contract()`，规则契约无效、修复 DSL 无效、模板缺失或存在 unsupported 修复执行器时直接失败。
+3. 新增 `backend/test/test_engine_contract.py`，确认接口返回摘要状态，不泄露 `/Volumes/...` 或 `docs/*.json` 路径。
+4. 本轮没有修改论文解析、规则执行、修复 DSL、AI provider、模板生成或前端页面。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：后端 7 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
+结果分析：
+
+1. 后端部署准入现在能覆盖规则设计、修复方案设计和生成模板存在性三类关键前置条件。
+2. FastAPI 仍只调用 `formatter_service` 公开方法，没有在路由里解释格式规则或修复 DSL。
+3. 剩余缺口是前端尚未展示该健康检查；后续可放到辅助工作区的系统诊断页。
