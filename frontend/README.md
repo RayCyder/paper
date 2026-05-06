@@ -3477,3 +3477,24 @@ npm run build
 结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
 
 二次分析：该改动不改变解析任务后端逻辑，只把已有 task timeline 信息放到用户正在看的结构页主体。后续如果要更细的百分比，应在后端 `parse_document` 执行过程中写入分阶段 progress，而不是由前端猜测。
+
+### 2026-05-06 结构解析长时间无更新提示
+
+针对实际链接 `session_id=a1384360-454a-43bc-bc6d-b3966b272dec` 排查后确认：该会话 `parse_document` 任务仍记录为 `running`，但长时间没有更新，且结构产物未生成。这种状态容易被误读成“正常解析中”。
+
+已完成：
+
+1. 结构页对 `queued` / `running` 任务增加 5 分钟无更新时间判断。
+2. 超过阈值后显示“解析任务长时间无更新”或“解析任务排队过久”。
+3. 提示文案明确说明可能是后端线程停止、服务重启或解析卡住，不再当成正常短暂等待。
+4. Workflow smoke 固定该提示逻辑。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 与 React/Vite build 通过。

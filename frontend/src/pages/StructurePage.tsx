@@ -255,6 +255,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
 
   const phase = progressLabel(String(task.progress?.phase ?? task.kind ?? ""));
   const updatedAt = formatTaskTime(task.updated_at ?? task.completed_at ?? task.created_at ?? "");
+  const staleMinutes = activeTaskStaleMinutes(task);
   const taskId = shortTaskId(task.task_id);
   if (task.status === "failed") {
     return {
@@ -268,6 +269,16 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
     };
   }
   if (task.status === "queued") {
+    if (staleMinutes >= 5) {
+      return {
+        tone: "attention",
+        title: "解析任务排队过久",
+        detail: `任务 ${staleMinutes} 分钟没有更新，可能后台任务队列没有继续执行；可以返回上传页重新发起解析。`,
+        phase,
+        updatedAt,
+        taskId
+      };
+    }
     return {
       tone: "running",
       title: "解析任务排队中",
@@ -278,6 +289,16 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
     };
   }
   if (task.status === "running") {
+    if (staleMinutes >= 5) {
+      return {
+        tone: "attention",
+        title: "解析任务长时间无更新",
+        detail: `任务 ${staleMinutes} 分钟没有心跳，可能后端线程已停止、服务重启或解析卡住；这不是正常短暂等待。`,
+        phase,
+        updatedAt,
+        taskId
+      };
+    }
     return {
       tone: "running",
       title: "解析任务仍在运行",
@@ -298,6 +319,14 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
     };
   }
   return null;
+}
+
+function activeTaskStaleMinutes(task: TaskRecord) {
+  if (task.status !== "queued" && task.status !== "running") return 0;
+  const value = task.updated_at ?? task.created_at ?? "";
+  const updated = new Date(value).getTime();
+  if (Number.isNaN(updated)) return 0;
+  return Math.max(0, Math.floor((Date.now() - updated) / 60000));
 }
 
 function progressLabel(value: string) {

@@ -181,6 +181,9 @@ const checks = [
       assertIncludes(files.structurePage, "解析任务状态");
       assertIncludes(files.structurePage, "latestTaskByKind(\"parse_document\"");
       assertIncludes(files.structurePage, "解析任务仍在运行");
+      assertIncludes(files.structurePage, "解析任务长时间无更新");
+      assertIncludes(files.structurePage, "activeTaskStaleMinutes");
+      assertIncludes(files.structurePage, "这不是正常短暂等待");
       assertIncludes(files.structurePage, "解析任务失败");
       assertIncludes(files.structurePage, "最后更新");
       assertIncludes(files.structurePage, "autoRefresh");
