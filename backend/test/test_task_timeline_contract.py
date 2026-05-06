@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 from shutil import rmtree
 from uuid import uuid4
 
@@ -83,6 +84,93 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             task_response = client.get(f"/api/tasks/{task['task_id']}", params={"token": token})
             self.assertEqual(task_response.status_code, 200, task_response.text)
             self.assertEqual(task_response.json()["result"]["status"], "rules_ready")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_active_task_times_out_and_updates_session_status(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import complete_task, create_task
+            from app.storage.filesystem import now_iso, read_json, task_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"timeout-doc-{uuid4().hex[:8]}"
+        session_id = f"timeout-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        stale_time = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "timeout.docx",
+                    "sha256": "5" * 64,
+                    "path": str(document_dir / "timeout.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_running",
+                    "student": "timeout",
+                    "created_at": now_iso(),
+                    "updated_at": stale_time,
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": None,
+                },
+            )
+            task = create_task(
+                "parse_document",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="parse_document",
+            )
+            task.update(
+                {
+                    "status": "running",
+                    "created_at": stale_time,
+                    "updated_at": stale_time,
+                    "execution": {"mode": "thread", "timeout_seconds": 1},
+                }
+            )
+            write_json(task_record_path(task["task_id"]), task)
+
+            client = TestClient(app)
+            task_response = client.get(f"/api/tasks/{task['task_id']}", params={"token": token})
+            self.assertEqual(task_response.status_code, 200, task_response.text)
+            timed_out_task = task_response.json()
+            self.assertEqual(timed_out_task["status"], "failed")
+            self.assertEqual(timed_out_task["error"]["type"], "TaskTimeoutError")
+            self.assertEqual(timed_out_task["progress"]["phase"], "task_timeout")
+
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["status"], "parse_timeout")
+
+            completion_attempt = complete_task(task["task_id"], {"status": "parsed"})
+            self.assertEqual(completion_attempt["status"], "failed")
+            self.assertIsNone(completion_attempt.get("result"))
+
+            timeline = client.get(f"/api/sessions/{session_id}/tasks", params={"token": token})
+            self.assertEqual(timeline.status_code, 200, timeline.text)
+            self.assertEqual(timeline.json()["tasks"][0]["error"]["type"], "TaskTimeoutError")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

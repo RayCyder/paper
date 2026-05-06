@@ -57,8 +57,9 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
 8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-v4-pro`。
 9. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
-10. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
-11. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+10. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
+11. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
+12. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
 
 配置原则：
 
@@ -2407,3 +2408,39 @@ backend/scripts/setup_backend.sh --check
 结果：后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 结果分析：该接口现在同时暴露规则、修复、模板和 AI 能力四类健康摘要。FastAPI 仍是编排层，不能因为有 `ai_capability` 摘要就在路由里决定语义规则是否通过或修复是否可自动应用。
+
+### 2026-05-06 异步任务超时机制计划
+
+用户反馈结构解析异步任务异常后会停在 `running`，导致流程无法判断失败并继续流转。本轮把超时机制补到后端任务层，而不是只靠前端提示。
+
+执行计划：
+
+1. 新增 `PAPER_WEB_TASK_TIMEOUT_SECONDS`，默认 10 分钟。
+2. 单任务读取 `/api/tasks/{task_id}` 和会话任务线 `/api/sessions/{session_id}/tasks` 都执行超时回收。
+3. `queued` / `running` 任务超过阈值后落库为 `failed`，错误类型为 `TaskTimeoutError`。
+4. parse 任务超时后 session 状态更新为 `parse_timeout`，让上传/结构页和历史流程能明确展示失败状态。
+5. 如果后台线程迟到返回，不能覆盖已经落库的 timeout failure。
+
+### 2026-05-06 异步任务超时机制结果
+
+已完成：
+
+1. `app/core/config.py` 新增 `TASK_TIMEOUT_SECONDS`。
+2. `app/services/tasks.py` 新增 `expire_task_if_timed_out()`，并在任务摘要、会话任务线和任务提交返回处调用。
+3. `app/api/tasks.py` 读取单任务时也会触发超时回收。
+4. 超时任务写入 `progress.phase=task_timeout`，并保留 `timed_out_after_seconds`。
+5. `backend/test/test_task_timeline_contract.py` 新增超时契约测试，覆盖 task failed、session `parse_timeout` 和迟到完成不能覆盖 timeout。
+
+验证：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-backend-timeout-pycache python3 -m py_compile backend/app/services/tasks.py backend/app/api/tasks.py backend/app/core/config.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：任务时间线 3 项测试通过；后端 9 项测试通过；后端任务相关文件语法检查通过；部署脚本 check-only 通过。
+
+结果分析：该机制不强行杀死已经卡住的 Python 线程，但会把用户可见的任务状态推进到明确失败，避免 session 永远停在 `parse_running`。本轮已用该逻辑回收用户给出的卡住 session，状态从 `parse_running` 转为 `parse_timeout`。后续如果接 RabbitMQ/Celery，可在 broker 层补真正的 worker cancel 或 lease 超时。

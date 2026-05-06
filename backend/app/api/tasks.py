@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from app.services.tasks import expire_task_if_timed_out
 from app.storage.filesystem import get_document, get_session, read_json, task_record_path, verify_session_share_token
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -17,4 +18,4 @@ def get_task(task_id: str, token: str | None = None) -> dict[str, Any]:
         verify_session_share_token(get_session(str(context["session_id"])), token)
     elif context.get("document_id") or context.get("paper_id"):
         get_document(str(context.get("document_id") or context["paper_id"]), token=token)
-    return task
+    return expire_task_if_timed_out(task)
