@@ -5073,3 +5073,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：9 项 task timeline 契约测试通过。
 
 二次分析：后端现在能区分三种状态：正常 running、deadline timeout failed、worker lease expired interrupted。当前仍没有外部 broker 或持久化 action registry，因此 interrupted task 的自动续跑能力还停留在控制面；后续若接独立 worker，需要把可序列化任务 payload 与 claim/reclaim 循环补齐。
+
+### 2026-05-07 任务 dispatch payload 计划
+
+本轮继续推进后端 worker 化的下一步。当前 task 已有 heartbeat/lease、claim/reclaim 和 interrupted 状态，但异步任务的执行输入仍只存在于当前进程的 Python callable 中；这意味着独立 worker 或 broker 只能看到 task id，无法从持久化记录恢复“应该执行哪个动作、针对哪个 session/document”。
+
+执行计划：
+
+1. 为 `submit_tracked_task` 创建可序列化的 dispatch 元数据，记录 schema、action、kind、context、payload 和 message id。
+2. 在 `.data/task_messages/{task_id}.json` 写入 broker-ready 消息文件，先作为文件型 broker 边界，不引入 RabbitMQ。
+3. claim、complete、fail 和 lease interrupted 时同步更新 dispatch/message 状态，便于任务看板和后续 worker 审计判断消息生命周期。
+4. dispatch payload 只保存 session/document id、action 名称和轻量参数，不保存 share token、密钥、完整 prompt 或本地绝对 artifact 路径。
+5. 新增后端契约测试，固定 task summary、单 task 查询、message 文件和 interrupted 恢复中的 dispatch 状态。

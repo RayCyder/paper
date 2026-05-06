@@ -3144,3 +3144,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：9 项 task timeline 契约测试通过。
 
 结果分析：该实现补齐的是文件型 task 控制面的 claim/reclaim 事实，不改变结构解析、规则检查、修复 DSL、AI 建议或模板生成语义。由于当前 task action 仍是进程内 callable，lease interrupted 后只能表达“可恢复”，还不能跨进程自动重放 action；真正 worker 化需要后续补可序列化任务 payload 或 broker 消息。
+
+### 2026-05-07 任务 dispatch payload 计划
+
+本轮补 worker/broker 的持久化输入边界。当前 `submit_tracked_task` 已能创建 queued task、claim lease 和恢复 interrupted 状态，但 action 仍是进程内 callable；独立 worker 无法仅靠 task JSON 判断要执行哪个 Web 编排动作。
+
+执行计划：
+
+1. `submit_tracked_task` 为异步任务写入 `dispatch` 元数据，固定 `paper_web_task_dispatch.v1` schema。
+2. 同步写入 `.data/task_messages/{task_id}.json` 文件消息，内容只包含 task id、kind、action、context、payload 和状态。
+3. claim/complete/fail/interrupted 更新 task 和 message 的 dispatch 状态，形成可审计生命周期。
+4. 默认 payload 来自已脱敏的 task context，后续具体路由可按需传入更窄的 action 参数。
+5. 契约测试覆盖 message 文件、timeline 恢复、敏感字段缺失和 lease interrupted 状态。
