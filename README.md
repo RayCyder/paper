@@ -4971,3 +4971,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：后端 task timeline 契约测试 7 项通过。
 
 二次分析：这次补齐的是 AI 修复建议任务的可观测性。前端阶段甘特图可以判断耗时发生在 evidence/task、provider、preview 还是 session 保存阶段；是否采纳 AI 修复仍由人工确认和 `paper-formater` 修复 DSL/AI 审计闭环决定。
+
+### 2026-05-07 AI 规则就绪审计阶段事件计划
+
+本轮继续补“AI 规则生成/规则治理”相关的任务可观测性。当前 `/api/rules/ai-readiness` 会触发规则就绪审计并返回 task，但 task timeline 仍只有开始和结束，无法区分加载规则定义、审计 AI 规则契约、写入审计产物和审计完成。
+
+执行计划：
+
+1. 在 `paper/backend/app/api/rules.py` 为 `audit_ai_rule_readiness` 写入阶段级 `progress_events`。
+2. 阶段事件只记录规则数量、执行引擎分布、AI 使用分布、就绪分布、issue/warning 分布和审计状态。
+3. 不记录本地绝对 artifact 路径、密钥、完整规则定义或 AI prompt；该审计不调用 provider。
+4. 新增后端 task timeline 契约测试，固定 `/api/rules/ai-readiness` 的阶段事件可恢复。
+5. 完成后同步 `paper-formater/readme.md`，说明规则就绪语义继续由引擎契约维护，FastAPI 只记录审计阶段事实。

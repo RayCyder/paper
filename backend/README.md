@@ -3048,3 +3048,14 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：7 项 task timeline 契约测试通过。
 
 结果分析：后端现在能恢复 AI 修复建议任务的内部阶段，但仍只做编排与持久化；AI 建议内容、修复 preview 和审批门禁继续由 `paper-formater` 引擎维护。
+
+### 2026-05-07 AI 规则就绪审计阶段事件计划
+
+本轮补 `/api/rules/ai-readiness` 的阶段级进度事件。该接口用于规则库治理和 AI 规则交付门禁诊断，不针对单篇论文运行规则，也不调用 AI provider；后端只需要把审计阶段和摘要事实写入 task timeline。
+
+执行计划：
+
+1. `audit_ai_rule_readiness` 记录输入准备、引擎审计运行、审计产物持久化和审计 ready 阶段。
+2. 阶段 facts 只包含审计状态、规则数量、执行引擎分布、AI 使用分布、就绪分布和 issue/warning 分布。
+3. 不在 task 事件里保存本地绝对路径、密钥、完整规则定义或 prompt。
+4. 后端契约测试覆盖 endpoint 返回和 `GET /api/tasks/{task_id}?include_result=true` 恢复。
