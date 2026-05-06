@@ -318,6 +318,16 @@ backend/scripts/setup_backend.sh --check
 2. 测试没有触碰候选 patch 的语义解释，避免把 `paper-formater` 的规则治理职责搬到 Web。
 3. 剩余缺口是真实样本 HTTP smoke：需要用实际规则报告问题创建标记，再跑候选草案回放和验收门。
 
+### 2026-05-06 主动标记真实报告 HTTP Smoke 计划
+
+本轮把主动标记治理从 mocked 契约测试推进到真实规则报告 HTTP smoke：
+
+1. 新增 `scripts/smoke_user_mark_governance.py`。
+2. 脚本上传真实 `.docx`，触发解析和规则检查，再从 `/api/sessions/{session_id}/rule-report` 的 `issue_view` 选取一个问题生成用户标记。
+3. 用户标记候选由 `paper-formater` 引擎生成；后端只通过 HTTP endpoint 复用候选 ID 进行审核、导出、回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+4. 验证 session 恢复字段和 `include_result=true` 的 task timeline，确认治理结果可在刷新或分享链接后恢复。
+5. 脚本不调用外部 AI provider，不修改正式 `format-rule-definition.json` 或 `fix-rule-definition.md`。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：

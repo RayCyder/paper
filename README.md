@@ -541,6 +541,19 @@ git diff --check
 2. 删除重复的阶段说明后，顶部主流程导航成为唯一的主流程跳转控件，减少上传、结构、规则、修复、生成之间的说明噪音。
 3. 该改动不改变 FastAPI API、任务 schema、`paper-formater` 结构解析、规则检查、修复 DSL 或模板生成逻辑。
 
+### 2026-05-06 主动标记真实报告 HTTP Smoke 计划
+
+本轮继续补用户主动标记治理流的真实 HTTP 验证。此前后端已有 mocked 契约测试，能固定 token、session 和 task timeline；但还缺从真实 DOCX 解析、真实规则报告问题出发，创建用户标记并跑候选治理阶段的可重复 smoke。
+
+执行计划：
+
+1. 新增 `backend/scripts/smoke_user_mark_governance.py`，默认样本选择沿用全流程 smoke 的“学生论文优先、模板 DOCX 回退”策略。
+2. 通过 FastAPI TestClient 完成上传、解析、规则检查和规则报告读取，从 `issue_view` 中选取一个真实问题作为用户主动标记目标。
+3. 创建用户标记后，使用引擎返回的候选 ID 逐项接受规则候选和修复候选。
+4. 继续调用导出草案、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+5. smoke 只验证 Web 编排、session 恢复和任务时间线，不在 FastAPI 中解释候选规则、修复 DSL 或 AI 输出。
+6. 完成后运行新增 smoke、后端测试、前端 smoke/build 和 `backend/scripts/setup_backend.sh --check`。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。
