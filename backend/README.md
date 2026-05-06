@@ -104,6 +104,23 @@ python3 -m unittest discover -s test
 
 结果：通过。当前覆盖的是仓库边界和引擎适配入口契约，后续再继续补 service 和 HTTP smoke。
 
+### 2026-05-06 引擎修复 DSL 契约验证
+
+本轮 sibling `paper-formater` 把修复方案文档 DSL 的审批策略和复跑检查显式化为 `approval_policy` 与 `post_checks`。后端本轮不改 endpoint，保持编排层边界：
+
+1. 路由不解析 Markdown 修复表格。
+2. `formatter_service` 后续消费引擎 catalog/audit 中的审批策略和复跑检查。
+3. 修复后复跑任务应由后端 task flow 编排，但复跑项来源必须是引擎 DSL，不写死在 API 层。
+
+验证：
+
+```bash
+cd paper
+backend/scripts/setup_backend.sh --check
+```
+
+结果：部署脚本 check-only 通过，后端可正常导入 FastAPI app 和运行依赖。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：

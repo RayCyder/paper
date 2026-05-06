@@ -133,6 +133,23 @@ Web 改造先依赖引擎层稳定，而不是先堆页面。优先顺序固定�
 
 结果：三组验证通过；前端 workflow smoke 14 项通过。当前仍未执行真实浏览器截图 smoke 和后端 HTTP 联调 smoke。
 
+### 2026-05-06 修复 DSL 契约同步记录
+
+本轮 Web 仓库未修改 API 或前端页面，只同步记录 sibling 引擎仓库的修复方案契约变化：
+
+1. `../paper-formater` 的纯文档修复 DSL 已新增 `approval_policy` 与 `post_checks`。
+2. FastAPI 后端仍只负责调用引擎 API 和保存审批记录，不在路由中推断修复审批策略或复跑规则。
+3. 后续后端编排可以从 catalog/audit 读取这两个字段，把修复后复跑任务显式排入 task flow。
+
+验证：
+
+```bash
+cd paper
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端部署脚本 check-only 通过，FastAPI、Uvicorn、multipart 和 `app.main` 均可导入。
+
 ## 当前进展
 
 已落地：
