@@ -424,6 +424,14 @@ const checks = [
       assertIncludes(files.generatePage, "GeneratedIssueTable");
       assertIncludes(files.generatePage, "PaperMarkdownPreview");
       assertIncludes(files.generatePage, "buildPaperStructureTree");
+      assertIncludes(files.generatePage, "TemplateGenerationContractPanel");
+      assertIncludes(files.generatePage, "模板生成契约");
+      assertIncludes(files.generatePage, "engineContract?.template");
+      assertIncludes(files.generatePage, "template?.gate_policy_counts");
+      assertIncludes(files.generatePage, "template?.fill_lane_counts");
+      assertIncludes(files.generatePage, "aiCapability?.template_fill_lane_counts");
+      assertIncludes(files.generatePage, "生成页不解释模板规则或直接修改 DOCX");
+      assertIncludes(files.app, "engineContract={workflow.engineContract}");
       assertIncludes(files.generatePage, "generatedIssueLocatorLayout");
       assertIncludes(files.generatePage, "论文内容辅助定位");
       assertIncludes(files.generatePage, "左侧选择问题，右侧查看论文内容和高亮块");
@@ -453,6 +461,8 @@ const checks = [
       assertIncludes(files.generationLib, "章节：未定位");
       assertIncludes(files.styles, ".generatedIssueLocatorLayout");
       assertIncludes(files.styles, ".generatedPaperLocator");
+      assertIncludes(files.styles, ".templateContractGrid");
+      assertIncludes(files.styles, ".contractDistribution");
       assertIncludes(files.generationLib, "readFailureDetails");
       assertIncludes(files.generationLib, "humanRole");
       assertIncludes(files.generationLib, "需要回到结构解析确认定位");

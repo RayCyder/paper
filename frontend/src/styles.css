@@ -1426,6 +1426,61 @@ button.selectedAction {
   line-height: 1.5;
 }
 
+.templateGenerationContract {
+  display: grid;
+  gap: 14px;
+}
+
+.templateContractGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.contractMetric,
+.contractDistribution {
+  min-width: 0;
+  border: 1px solid #d9e2ea;
+  border-radius: 6px;
+  background: #fbfdff;
+  padding: 12px;
+}
+
+.contractMetric span,
+.contractDistribution span {
+  color: #66788a;
+  font-size: 12px;
+}
+
+.contractMetric strong {
+  display: block;
+  margin-top: 5px;
+  color: #162c3d;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.contractDistribution {
+  display: grid;
+  gap: 8px;
+}
+
+.contractDistribution h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.contractDistribution p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.contractDistribution strong {
+  color: #18324a;
+}
+
 .previewHeader {
   display: flex;
   justify-content: space-between;
@@ -2730,6 +2785,7 @@ button.selectedAction {
   .ruleCatalogCards,
   .ruleCatalogCard dl,
   .generateStatusGrid,
+  .templateContractGrid,
   .generatedIssueLocatorLayout,
   .structureOverview,
   .structureReaderLayout,

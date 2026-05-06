@@ -4077,3 +4077,35 @@ backend/scripts/setup_backend.sh --check
 结果：后端 10 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：Web 现在能在同一个引擎契约页展示结构解析、格式规则、修复 DSL、模板填充和 AI 能力。结构契约仍是设计目录，不能代替单篇论文的结构确认；规则检查、修复 preview 和模板生成仍必须消费确认后的结构派生产物。
+
+### 2026-05-06 生成页模板契约展示计划
+
+当前后端已经把 `template-fill-contract` 透传到 `/api/engine-contract`，规则库辅助页也能看到模板摘要。但生成下载页作为“根据解析结构生成模板并填充内容”的最终操作面，还没有把生成门禁和填充车道放到用户当前上下文里。
+
+执行计划：
+
+1. 生成页只读消费已有 `engineContract`，不新增后端 API。
+2. 展示模板生成门禁、模板填充车道和 AI 填充就绪分布。
+3. 明确生成页不解释模板规则、不操作 OOXML、不替代结构确认、修复审批或生成后规则对比。
+4. 更新 frontend workflow smoke，固定该展示边界。
+
+### 2026-05-06 生成页模板契约展示结果
+
+已完成：
+
+1. `App.tsx` 将 `workflow.engineContract` 传入生成页。
+2. `GeneratePage` 新增“模板生成契约”只读区域，展示封面字段、签名槽位、保留对象、AI 填充修复、生成门禁和填充车道。
+3. 样式增加响应式契约网格，移动宽度下改为单列。
+4. Workflow smoke 固定生成页必须保留模板契约面板，并继续声明不解释模板规则或直接修改 DOCX。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
+
+二次分析：这次把后端已经透传的模板契约从规则库辅助页带到生成下载页，但仍没有把模板规则解释权放到 React。生成是否可交付仍以结构确认、修复批准、生成后验证、预览和下载状态为准。

@@ -272,6 +272,7 @@ export default function App() {
         )}
         {workflow.stage === "generate" && (
           <GeneratePage
+            engineContract={workflow.engineContract}
             generated={workflow.generated}
             preview={workflow.preview}
             structure={workflow.structure}
