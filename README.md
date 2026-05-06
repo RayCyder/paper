@@ -4676,3 +4676,19 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke 16 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：本轮只调整结构页交互层，不改 FastAPI 结构确认、应用确认和退修转标记接口。确认与应用仍是两个后端门禁动作；前端只是把“接受全部”和“提交确认”合并为一个可理解的主操作。
+
+### 2026-05-07 worker 异步调度通信方案记录
+
+为避免 FastAPI `--reload` 热重启中断长任务，后续应新增独立 worker 模式。Web 与 worker 不直接共享线程或进程内对象，而是通过“任务记录 + 队列 + 共享 artifacts”通信。
+
+方案要点：
+
+1. FastAPI 只负责鉴权、创建或复用 task、写入 `queued` 状态，并把 `task_id` 投递到队列。
+2. worker 独立进程消费 `task_id`，读取 task/session/document，获取 session/document lock，执行 `paper-formater`，并持续写入 progress、heartbeat、result 和 session 状态。
+3. 前端仍只访问 FastAPI，通过 `GET /api/tasks/{task_id}` 和 session task timeline 查询状态；不直接访问 worker。
+4. 本地开发保留两个进程：`uvicorn app.main:app --reload --port 8000` 和 `python -m app.worker`。Web 热重启不影响 worker。
+5. 第一阶段可沿用文件型 task/session/artifacts，加一个 worker 轮询/claim 机制；中期迁移到 Redis/RQ 或 Celery + SQLite/PostgreSQL。
+6. 任务通信接口应收敛为 `submit_task`、`claim_task`、`heartbeat_task`、`update_task_progress`、`complete_task`、`fail_task`、`requeue_interrupted_tasks`。
+7. 任务可靠性依赖 `idempotency_key`、worker heartbeat、lock lease/TTL 和 checkpoint/resume；线程内 timeout 与 lockfile 只作为本地开发兜底。
+
+下一步实现顺序：先抽象 task backend 为 `inline/thread/worker` 三种模式，再实现文件型 worker claim + heartbeat，最后引入 Redis/DB 队列与锁租约。

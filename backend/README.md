@@ -2882,3 +2882,19 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：7 项后端解析/任务测试通过；部署脚本 check-only 通过。
+
+### 2026-05-07 worker 模式通信方案记录
+
+后端后续新增 worker 模式时，FastAPI 与 worker 通过持久化任务记录和队列通信，不通过 Web 进程内线程通信。
+
+设计边界：
+
+1. API 接口只提交任务：校验 token，创建/复用 task，写 `queued`，投递 `task_id`。
+2. worker 只消费任务：claim task，刷新 heartbeat，执行 formatter，写 progress/result/error。
+3. 前端只轮询 API：`GET /api/tasks/{task_id}` 与 `/api/sessions/{session_id}/tasks` 是唯一状态读取入口。
+4. artifacts、documents、sessions 是共享数据面；队列和 task store 是控制面。
+5. 本地第一阶段可用文件型 task store + worker 扫描/claim；生产化优先 Redis/RQ 或 Celery + DB task store。
+6. 热重启恢复依赖 `heartbeat_at`：`queued` 重新入队，`running` 且 heartbeat 过期标记 interrupted 或按 checkpoint resume。
+7. 幂等依赖 `idempotency_key`，同 session/document 的 active 长任务应返回已有 task，避免重复写同一 artifacts_dir。
+
+最小实现清单：`submit_task()`、`claim_task(worker_id)`、`heartbeat_task()`、`complete_task()`、`fail_task()`、`requeue_interrupted_tasks()`，并新增 `python -m app.worker` 启动入口。
