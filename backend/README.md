@@ -2016,3 +2016,28 @@ backend/scripts/setup_backend.sh --check
 2. 保持默认 timeline 不返回完整 result，只暴露 `has_result`，避免列表接口默认变重。
 3. 不改 FastAPI API schema、不改 `paper-formater` 引擎、不解释修复 DSL，只守住 Web 编排层对引擎产物的持久化与恢复。
 4. 完成后运行后端测试和部署脚本，并把结果分析写回 README。
+
+## 2026-05-06 后置复跑计划任务时间线契约结果
+
+本轮在 `backend/test/test_task_timeline_contract.py` 增加 `test_fix_rerun_timeline_can_restore_post_check_plan_with_result`，覆盖修复复跑任务完成后的两条恢复路径：
+
+1. `GET /api/sessions/{session_id}/tasks` 默认只返回任务摘要、`has_result=true`，不暴露完整 result。
+2. `GET /api/sessions/{session_id}/tasks?include_result=true` 可恢复 `apply_preview_fixes_and_rerun` 的 `result.application.post_check_plan`。
+3. `GET /api/sessions/{session_id}` 仍可恢复 `session.fix_post_check_plan`。
+
+验证：
+
+```bash
+cd paper
+conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：conda `base` 下 6 项后端测试通过；后端部署脚本 check-only 通过；diff 空白检查通过。
+
+二次分析：
+
+1. 后置复跑计划现在同时具备 session 恢复契约和任务 timeline result 恢复契约。
+2. 默认任务列表继续保持轻量，只有显式请求 `include_result=true` 时才返回完整引擎应用产物。
+3. 该测试仍不替代真实 DOCX 端到端 smoke；它守住的是 FastAPI 编排层对引擎 `post_check_plan` 的持久化和授权读取边界。

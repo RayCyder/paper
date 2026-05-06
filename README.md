@@ -3422,3 +3422,27 @@ backend/scripts/setup_backend.sh --check
 1. AI evidence/lane audit 的正式判断仍来自 `paper-formater` 产物，Web 只负责授权读取和恢复展示。
 2. AI readiness 当前仍是全局规则库审计，不绑定单个 session；后续如果要恢复展示，应设计独立的 latest/read-only audit endpoint，而不是把全局规则状态塞进论文 session。
 3. 下一步更有价值的是浏览器 smoke，覆盖刷新/分享链接后 AI 审计页能恢复 evidence 与 lane audit。
+
+## 2026-05-06 后置复跑计划任务恢复契约
+
+本轮继续补 Web 后端契约测试，不改 `paper-formater` 引擎、React 页面、规则定义或修复 DSL。
+
+已完成：
+
+1. `paper/backend/test/test_task_timeline_contract.py` 增加修复复跑任务 timeline 测试。
+2. 默认任务列表继续隐藏完整 result，只暴露 `has_result`。
+3. 显式 `include_result=true` 时可恢复 `apply_preview_fixes_and_rerun` 的 `application.post_check_plan`。
+4. session 摘要仍可恢复 `fix_post_check_plan`，与任务 result 路径形成双保险。
+
+验证：
+
+```bash
+cd paper
+conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：后端 6 项测试通过；部署脚本 check-only 通过；diff 空白检查通过。
+
+二次分析：这次补的是 Web 编排恢复契约，不是完整 DOCX 端到端回放。后续仍应在可用真实样本时运行 `backend/scripts/smoke_full_workflow.py --apply-preview-ready`，覆盖上传、解析、规则、修复、生成、验收和下载闭环。
