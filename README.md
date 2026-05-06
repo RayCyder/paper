@@ -4940,3 +4940,14 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：主动标记治理契约测试 1 项通过；`git diff --check` 通过。
 
 二次分析：这次补的是治理工作流的可观测性，不改变候选规则、候选修复或验收门语义。前端已有阶段级甘特图会直接展示这些事件；如果后续真实 AI 规则生成耗时，需要继续在引擎 callback 或更细的后端 action 源头补 provider/prompt 事实。
+
+### 2026-05-07 AI 修复建议阶段事件计划
+
+本轮继续补顶部阶段甘特图的数据源。上一轮已经覆盖规则检查、修复复跑、生成、生成稿复查和用户主动标记治理；仍缺少 `fixes/ai-preview` 这类 AI 修复建议任务的 provider/prompt 边界。
+
+执行计划：
+
+1. 在后端 `preview_ai_suggestion_fixes` action 内拆出任务输入准备、AI 修复任务构造、provider 调用、建议结果、preview 和 session 持久化阶段。
+2. 阶段事件只记录 provider 列表、prompt 类型、timeout、任务数量、建议数量和状态，不保存密钥、全文 prompt 或本地自由路径。
+3. 新增后端契约测试，固定 `preview_ai_suggestion_fixes` 的 `progress_events` 可从 task timeline 恢复。
+4. 不改 `paper-formater` AI 修复语义；FastAPI 仍只调用 `PaperFormatterService` 并保存引擎产物摘要。

@@ -3016,3 +3016,14 @@ git diff --check
 结果：测试通过；空白检查通过。
 
 结果分析：后端现在能把用户主动标记治理链路的内部阶段恢复给前端任务看板，但仍不在路由层解释候选 patch、修复 DSL 或 AI 输出。正式规则库和修复库晋级仍必须经过 `paper-formater` 的候选治理命令和验收门。
+
+### 2026-05-07 AI 修复建议阶段事件计划
+
+本轮补 `fixes/ai-preview` 的阶段级进度事件。该任务会先构造 AI 修复任务，再调用 provider 生成建议，最后生成可审阅 preview；当前 task timeline 只能看到开始/结束，无法判断耗时发生在 evidence、provider、preview 还是 session 保存阶段。
+
+执行计划：
+
+1. `preview_ai_suggestion_fixes` 写入输入准备、AI repair task 准备、provider 调用、建议生成完成、preview 生成、session 持久化和 ready 阶段。
+2. provider 阶段记录 `providers`、`prompt_type=ai_repair_suggestion`、`timeout` 和 `use_ai`，不记录密钥、完整 prompt 或 provider 响应正文。
+3. 建议与 preview 阶段只记录 task/suggestion/preview 数量和状态，用于前端阶段甘特图定位耗时。
+4. 新增后端 timeline 契约测试，确保 `include_result=true` 与普通 timeline 都能恢复这些阶段事件。
