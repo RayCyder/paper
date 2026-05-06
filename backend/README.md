@@ -3452,3 +3452,15 @@ backend/scripts/setup_backend.sh --check
 结果：解析契约测试 6 项通过；后端全量测试 34 项通过；部署脚本 check-only 通过。
 
 结果分析：解析任务现在和 `run_rules` 一样可以由文件 worker 重放并写 session。worker dispatch 仍不携带 token、DOCX 路径、artifact 路径或 prompt；权限边界留在 API 入口和任务查询接口。
+
+### 2026-05-07 修复复跑 worker action 计划
+
+目标：把 `apply_preview_fixes_and_rerun` 迁移成可由文件 worker 重放的 session 绑定 action，同时保持修复 DSL、生成和生成稿规则对比仍由 `paper-formater` 提供。
+
+实施点：
+
+1. 新增 `APPLY_PREVIEW_AND_RERUN_ACTION` 与共享执行函数，API submit 和 worker dispatch 共用。
+2. API 保存本次 `approved_preview_ids`、`approve_all_preview_ready` 和生成选项到 session，dispatch payload 仅保存 `session_id`。
+3. 共享执行函数使用 `session_task_lock(session_id, "fix-rerun-runtime")`，从 session 读取 `fix_preview`、`artifacts_dir` 和结构修正覆盖。
+4. 继续写入现有 `fix_apply_preview_*`、`fix_generate_document_*`、`fix_validate_document_*` 和 `fix_compare_generated_rules_*` 阶段事件。
+5. 测试覆盖 worker 文件 message 路径、session 写回、失败状态和 dispatch 脱敏。

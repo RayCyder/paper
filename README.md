@@ -5384,3 +5384,15 @@ backend/scripts/setup_backend.sh --check
 结果：解析聚焦测试 6 项通过；后端全量测试 34 项通过；语法检查通过；部署脚本 check-only 通过，engine contract ok。
 
 二次分析：解析、规则检查和 AI 规则就绪审计现在都具备文件 worker action 路径。当前仍未迁移修复复跑和生成复查；下一步应继续复用共享 handler、session lock、脱敏 dispatch 和失败恢复结构。
+
+### 2026-05-07 修复复跑 worker action 计划
+
+本轮继续迁移会写 session 的长任务，选择 `apply_preview_fixes_and_rerun`。目标不是改变修复 DSL、模板生成或生成稿复查语义，而是让“应用修复 -> 生成 -> 验证 -> 规则对比”可以通过文件 worker 重放。
+
+执行计划：
+
+1. 将 endpoint 内部 action 抽成共享 handler，API 与 worker 共用同一套阶段事件和 session 写回。
+2. API 入口继续负责 token 校验，并把本次复跑请求保存到 session；worker dispatch payload 仅保存 `session_id`。
+3. handler 在 `fix-rerun-runtime` session lock 内读取 `artifacts_dir`、`fix_preview`、结构修正覆盖和复跑请求，不信任 dispatch 中的路径字段。
+4. 成功时保存 `fix_dsl_application`、`fix_post_check_plan`、`generation`、`validation` 和 `generated_rule_comparison`；失败时保存 `fix_rerun_failed`。
+5. 增加后端契约测试，覆盖 worker claim、result 恢复、post-check plan、阶段事件、dispatch 脱敏和失败恢复。
