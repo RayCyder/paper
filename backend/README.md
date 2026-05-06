@@ -3244,3 +3244,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：13 项 task timeline 契约测试通过。
 
 结果分析：文件 worker 控制面现在有了最小的 pull-and-execute 单步能力。当前还没有常驻循环、周期 heartbeat 或业务 action 注册表，因此生产执行仍继续使用现有 inline/thread 路径；后续 worker 化应先把 `run_task_worker_once()` 包装成可停止的 loop，再逐步迁移解析、规则检查、修复复跑和生成复查。
+
+### 2026-05-07 文件 worker loop 计划
+
+本轮在后端任务服务层补文件型 worker 的可停止循环。目标是让未来独立 worker 进程可以复用同一套 message -> claim -> registry handler -> complete/fail 控制面，而不是在进程外重写调度逻辑。
+
+执行计划：
+
+1. `app/services/tasks.py` 新增 `run_task_worker_loop()`，循环调用 `run_task_worker_once()`。
+2. loop 参数包含 `worker_id`、`limit_per_tick`、`idle_sleep_seconds`、`max_ticks` 和 `stop_event`。
+3. 返回汇总包含 tick 数、processed/failed/skipped/interrupted 计数和最后几轮 tick 结果。
+4. 空闲轮次只 sleep，不创建任务、不改写业务 session；停止由 `max_ticks` 或 `stop_event` 控制。
+5. 在 `backend/test/test_task_timeline_contract.py` 增加契约测试，覆盖多轮处理、空闲退出和失败统计。

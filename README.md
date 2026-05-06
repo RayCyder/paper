@@ -5174,3 +5174,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：13 项 task timeline 契约测试通过。
 
 二次分析：后端现在具备文件型 worker 的单次可执行闭环：message -> claim -> registry handler -> complete/fail。它仍不是常驻 worker，也没有把解析、规则检查、修复复跑等业务 action 注册为可重放 handler；下一步应补 worker loop/heartbeat，再挑选长任务逐步迁移。
+
+### 2026-05-07 文件 worker loop 计划
+
+本轮继续完善 Web 后端 worker 控制面，把上一轮的单次 `run_task_worker_once()` 包装成可停止的循环能力，但仍不迁移具体论文解析、规则检查、修复复跑或生成复查业务 action。
+
+执行计划：
+
+1. 在 `paper/backend/app/services/tasks.py` 增加文件 worker loop，按固定间隔调用单次 worker tick。
+2. loop 每轮记录 tick 汇总、空闲轮次、处理数量和失败数量，便于后续后台进程或 CLI 调用时观测。
+3. 支持 `max_ticks`、`idle_sleep_seconds` 和 `stop_event`，测试与未来进程托管都能可控停止。
+4. 保持所有执行仍通过 action registry，不根据 message 字符串动态导入业务代码。
+5. 新增后端契约测试，固定多轮扫描、空闲停止、失败统计和 worker id 透传。
