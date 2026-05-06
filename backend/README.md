@@ -3179,3 +3179,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：10 项 task timeline 契约测试通过。
 
 结果分析：后端现在有了独立 worker 可读取的任务消息边界，但 action registry 仍未实现，因此现有 inline/thread 执行仍依赖进程内 callable。下一步若继续 worker 化，应补 `action -> handler` registry、文件消息 claim 循环和周期 heartbeat。
+
+### 2026-05-07 任务 action registry 计划
+
+本轮补文件型 worker 执行前的分发契约。上一轮已经把 task dispatch message 持久化到 `.data/task_messages/{task_id}.json`，但 message 里的 `action` 还只是字符串，缺少后端统一注册和解析入口。
+
+执行计划：
+
+1. 在 `app/services/tasks.py` 增加轻量 action registry，记录 action 名称与可调用 handler。
+2. dispatch 创建时标记 `handler_status`，让 task timeline、message 文件和 worker 调度都能看到 action 是否已注册。
+3. 提供 `resolve_task_dispatch_handler()`，后续 worker 可通过 message 或 task dispatch 解析 handler；未注册 action 抛出明确错误，不隐式调用任意 Python 名称。
+4. 当前 inline/thread backend 保持兼容 callable，不要求路由一次性重构。
+5. 在 `backend/test/test_task_timeline_contract.py` 增加契约测试，覆盖注册、解析、未注册阻断和敏感字段脱敏。
