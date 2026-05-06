@@ -4725,6 +4725,17 @@ backend/scripts/setup_backend.sh --check
 
 下一步实现顺序：先抽象 task backend 为 `inline/thread/worker` 三种模式，再实现文件型 worker claim + heartbeat，最后引入 Redis/DB 队列与锁租约。
 
+### 2026-05-07 后端阶段级进度恢复计划
+
+本轮优先补齐任务内部阶段事实的持久化：后端 task 记录将保留 `progress_events` 事件列表，解决刷新、分享链接恢复或历史任务查看时只能看到最后一个 `progress.phase` 的问题。
+
+范围边界：
+
+1. 源头仍是 `paper-formater` 的 `progress_callback` 阶段事实。
+2. FastAPI 只负责持久化、鉴权和查询透传，不解释解析或规则语义。
+3. React/Vite 本轮不改 UI；后续全局任务看板可直接读取阶段事件绘制任务内甘特图。
+4. 验证重点放在后端 timeline、单 task 查询和超时恢复契约。
+
 ### 2026-05-07 结构确认两步交互澄清结果
 
 本轮修复结构解析页中“提交确认”和“应用确认”容易混淆的问题。

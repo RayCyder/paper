@@ -2913,3 +2913,15 @@ backend/scripts/setup_backend.sh --check
 7. 幂等依赖 `idempotency_key`，同 session/document 的 active 长任务应返回已有 task，避免重复写同一 artifacts_dir。
 
 最小实现清单：`submit_task()`、`claim_task(worker_id)`、`heartbeat_task()`、`complete_task()`、`fail_task()`、`requeue_interrupted_tasks()`，并新增 `python -m app.worker` 启动入口。
+
+### 2026-05-07 阶段级 progress events 计划
+
+本轮继续补后端任务恢复契约：当前 task 只稳定暴露最后一次 `progress`，全局甘特图只能展示任务级时间，无法恢复解析、规则检查、内容修复、规则修复、格式修复、生成复查等任务内部阶段。
+
+执行计划：
+
+1. 在 `backend/app/services/tasks.py` 为 task JSON 增加 `progress_events`，每次 `update_task_progress()` 追加带时间戳的阶段快照。
+2. `summarize_task()`、`list_session_tasks()` 和 `GET /api/tasks/{task_id}` 继续默认隐藏大 result，但保留 `progress_events`，支持刷新后恢复阶段事实。
+3. 超时任务也写入 `task_timeout` 事件，避免只更新最终 `progress`。
+4. 后端单测固定默认 timeline、单 task 查询、`include_result=true` 都能恢复阶段事件。
+5. 本轮不改前端 UI，不改引擎回调语义；后续前端阶段级甘特图直接消费该字段。
