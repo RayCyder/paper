@@ -1979,3 +1979,29 @@ backend/scripts/setup_backend.sh --check
 结果：脚本语法编译通过；conda `base` 下后端 3 项测试通过；后端部署脚本 check-only 通过。当前 `/Volumes/Apple/code/tools/out` 下没有可用 `.docx` 样本，因此未执行真实上传 smoke。
 
 该 smoke 不替代完整 DOCX 生成与下载闭环，完整路径仍使用 `backend/scripts/smoke_full_workflow.py`。
+
+## 2026-05-06 AI 审计恢复契约
+
+本轮新增后端 HTTP 契约测试，覆盖 `GET /api/sessions/{session_id}/ai-audits` 的授权和恢复行为：
+
+1. 无 token 读取 session AI 审计结果返回 `403`。
+2. 有 token 时，后端按 session 中保存的 `audit_path` 读取引擎产物，并返回 evidence audit 与 lane audit。
+3. lane audit 透传 `lanes`，前端可以恢复展示 AI 能力分层，不需要重新运行审计。
+4. 测试不解释规则定义、不调用 AI provider、不修改 `paper-formater`，只验证 FastAPI 编排和 artifact 恢复边界。
+
+验证：
+
+```bash
+cd paper/backend
+conda run -n base python -m unittest discover -v -s test
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：conda `base` 下 5 项后端测试通过；部署脚本 check-only 通过。默认系统 Python 缺 FastAPI 时相关 HTTP 契约测试会跳过，后端准入以 conda `base` 与部署脚本为准。
+
+结果分析：
+
+1. AI evidence audit 和 AI lane audit 已具备 session 恢复测试。
+2. AI readiness 当前是全局规则库审计，不应被误建模为论文 session 内状态；后续若需要恢复最近一次 readiness，应新增全局只读恢复接口。

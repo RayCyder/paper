@@ -3390,3 +3390,35 @@ backend/scripts/setup_backend.sh --check
 结果：脚本语法编译通过；conda `base` 下后端 3 项测试通过；后端部署脚本 check-only 通过。当前 `/Volumes/Apple/code/tools/out` 下没有可用 `.docx` 样本，因此未执行真实上传 smoke。
 
 二次分析：该 smoke 仍只覆盖上传到规则检查的轻量路径；完整生成、下载和修复复跑继续由 `backend/scripts/smoke_full_workflow.py` 覆盖。
+
+## 2026-05-06 AI 审计恢复契约
+
+本轮补后端契约测试，守住 AI evidence audit 与 AI lane audit 的 session 恢复边界。改动只发生在 `paper/backend/test`，不改 FastAPI API、React 页面、`paper-formater` 引擎、规则定义或修复 DSL。
+
+已完成：
+
+1. 新增 `backend/test/test_ai_audit_restore_contract.py`。
+2. 验证 `GET /api/sessions/{session_id}/ai-audits` 无 token 返回 `403`。
+3. 验证有 token 时后端能从 session 中记录的引擎产物路径恢复 evidence audit、lane audit、summary、report 和 markdown 路径。
+4. 验证 lane audit 恢复时透传 `lanes`，供前端 AI 审计页刷新/分享恢复展示。
+
+验证：
+
+```bash
+cd paper/backend
+conda run -n base python -m unittest discover -v -s test
+
+cd ../frontend
+npm run smoke:workflow
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：conda `base` 下后端 5 项测试通过；前端 workflow smoke 15 项通过；后端部署脚本 check-only 通过。系统默认 `python3` 未安装 FastAPI 时仍会跳过 HTTP 契约测试，这是当前环境边界。
+
+二次分析：
+
+1. AI evidence/lane audit 的正式判断仍来自 `paper-formater` 产物，Web 只负责授权读取和恢复展示。
+2. AI readiness 当前仍是全局规则库审计，不绑定单个 session；后续如果要恢复展示，应设计独立的 latest/read-only audit endpoint，而不是把全局规则状态塞进论文 session。
+3. 下一步更有价值的是浏览器 smoke，覆盖刷新/分享链接后 AI 审计页能恢复 evidence 与 lane audit。
