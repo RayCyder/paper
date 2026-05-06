@@ -4381,3 +4381,29 @@ backend/scripts/setup_backend.sh --check
 2. 前端 `EngineContractPayload` 类型同步这些字段。
 3. 规则库页和生成下载页展示模板交付摘要，继续只读消费后端契约。
 4. 后端契约测试和前端 workflow smoke 固定：Web 不解释模板 DOCX、不执行 OOXML 修改、不绕过结构确认、修复审批和生成后对比。
+
+### 2026-05-06 模板交付契约 Web 透传结果
+
+已完成：
+
+1. `/api/engine-contract` 的 `template` 摘要新增生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界计数。
+2. `EngineContractPayload.template` 同步新增这些字段。
+3. 规则库页模板摘要新增交付门禁和输出产物计数。
+4. 生成下载页“模板生成契约”新增生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界。
+5. Web 仍只读展示后端引擎契约，不解释模板 DOCX、不直接操作 OOXML。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：后端 10 项测试通过；workflow smoke 16 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+二次分析：这次补的是模板生成交付边界的 Web 可见性。当前论文是否能下载仍由生成任务、DOCX 验收、生成后格式对比和 session 状态决定；React 只显示引擎摘要，FastAPI 只透传计数。

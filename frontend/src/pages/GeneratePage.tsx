@@ -191,6 +191,30 @@ function TemplateGenerationContractPanel({ engineContract }: { engineContract: E
           <span>AI 填充修复</span>
           <strong>{metricValue(aiCapability?.ai_template_fill_lane_count)}</strong>
         </div>
+        <div className="contractMetric">
+          <span>生成输入</span>
+          <strong>{metricValue(template?.required_generation_input_count)}</strong>
+        </div>
+        <div className="contractMetric">
+          <span>填充对象</span>
+          <strong>{metricValue(template?.fill_object_count)}</strong>
+        </div>
+        <div className="contractMetric">
+          <span>输出产物</span>
+          <strong>{metricValue(template?.output_artifact_count)}</strong>
+        </div>
+        <div className="contractMetric">
+          <span>交付门禁</span>
+          <strong>{metricValue(template?.delivery_gate_count)}</strong>
+        </div>
+        <div className="contractMetric">
+          <span>预览下载边界</span>
+          <strong>{metricValue(template?.preview_download_boundary_count)}</strong>
+        </div>
+        <div className="contractMetric">
+          <span>AI 修复边界</span>
+          <strong>{metricValue(template?.ai_repair_boundary_count)}</strong>
+        </div>
         <ContractDistribution title="模板生成门禁" items={contractEntries(template?.gate_policy_counts)} />
         <ContractDistribution title="模板填充车道" items={contractEntries(template?.fill_lane_counts)} />
         <ContractDistribution title="AI 填充就绪" items={contractEntries(aiCapability?.template_fill_lane_counts)} />

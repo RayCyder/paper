@@ -277,6 +277,8 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "AI 能力契约");
       assertIncludes(files.ruleCatalogPage, "engineContract?.template?.fixed_cover_field_count");
       assertIncludes(files.ruleCatalogPage, "engineContract?.template?.required_signature_slot_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.template?.delivery_gate_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.template?.output_artifact_count");
       assertIncludes(files.ruleCatalogPage, "engineContract?.ai_capability?.structure_lane_count");
       assertIncludes(files.ruleCatalogPage, "engineContract?.ai_capability?.ai_primary_rule_count");
       assertIncludes(files.ruleCatalogPage, "模板填充车道");
@@ -432,6 +434,12 @@ const checks = [
       assertIncludes(files.generatePage, "TemplateGenerationContractPanel");
       assertIncludes(files.generatePage, "模板生成契约");
       assertIncludes(files.generatePage, "engineContract?.template");
+      assertIncludes(files.generatePage, "template?.required_generation_input_count");
+      assertIncludes(files.generatePage, "template?.fill_object_count");
+      assertIncludes(files.generatePage, "template?.output_artifact_count");
+      assertIncludes(files.generatePage, "template?.delivery_gate_count");
+      assertIncludes(files.generatePage, "template?.preview_download_boundary_count");
+      assertIncludes(files.generatePage, "template?.ai_repair_boundary_count");
       assertIncludes(files.generatePage, "template?.gate_policy_counts");
       assertIncludes(files.generatePage, "template?.fill_lane_counts");
       assertIncludes(files.generatePage, "aiCapability?.template_fill_lane_counts");

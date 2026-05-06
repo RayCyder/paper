@@ -3771,3 +3771,28 @@ backend/scripts/setup_backend.sh --check
 2. 规则库页继续展示只读目录摘要。
 3. 生成页“模板生成契约”补充交付摘要，帮助用户理解下载前仍需要结构确认、修复审批和生成后对比。
 4. Workflow smoke 固定展示边界，前端不解释模板规则、不直接修改 DOCX。
+
+### 2026-05-06 模板交付契约展示结果
+
+已完成：
+
+1. `EngineContractPayload.template` 新增模板交付计数字段。
+2. 规则库页模板填充契约摘要新增交付门禁和输出产物。
+3. 生成页模板生成契约面板新增生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界。
+4. Workflow smoke 固定这些字段仍来自 `engineContract.template`，不回到页面内解释模板规则。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：生成页现在能展示“输入事实、填充对象、产物、门禁、预览下载和 AI 修复”的完整交付摘要。它仍不决定当前论文是否合格，下载前风险以生成后规则对比和后端状态为准。

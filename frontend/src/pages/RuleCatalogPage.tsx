@@ -116,6 +116,8 @@ export function RuleCatalogPage({
               <Metric label="签名槽位" value={engineContract?.template?.required_signature_slot_count} />
               <Metric label="保留对象" value={engineContract?.template?.preserved_native_object_count} />
               <Metric label="构建步骤" value={engineContract?.template?.construction_step_count} />
+              <Metric label="交付门禁" value={engineContract?.template?.delivery_gate_count} />
+              <Metric label="输出产物" value={engineContract?.template?.output_artifact_count} />
             </div>
           </div>
           <div className="subpanel">

@@ -2644,3 +2644,24 @@ backend/scripts/setup_backend.sh --check
 1. `/api/engine-contract` 的 `template` 摘要增加生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界计数。
 2. `backend/test/test_engine_contract.py` 固定这些字段和不暴露本地路径的约束。
 3. 后端仍由任务流执行生成、验收、预览和下载，交付结论以引擎产物和 session 状态为准。
+
+### 2026-05-06 模板交付契约透传结果
+
+已完成：
+
+1. `/api/engine-contract` 的 `template` 摘要新增 6 个交付计数字段。
+2. 后端契约测试固定生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界。
+3. 响应继续只返回摘要，不暴露 `delivery_contract` 明细、本地路径或 docs 源文件路径。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：engine contract 单测通过；后端 10 项测试通过；后端部署脚本 check-only 通过。
+
+结果分析：后端现在能把模板生成交付边界纳入健康检查，但仍没有把模板规则解释权放进路由层。上传、解析、修复、生成、预览和下载仍由 task/session 编排，交付风险仍看引擎生成后验收产物。

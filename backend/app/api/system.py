@@ -77,6 +77,12 @@ def build_engine_contract() -> dict[str, Any]:
             "construction_step_count": template_summary.get("construction_step_count"),
             "fill_lane_counts": template_summary.get("fill_lane_counts") or {},
             "gate_policy_counts": template_summary.get("gate_policy_counts") or {},
+            "required_generation_input_count": template_summary.get("required_generation_input_count"),
+            "fill_object_count": template_summary.get("fill_object_count"),
+            "output_artifact_count": template_summary.get("output_artifact_count"),
+            "delivery_gate_count": template_summary.get("delivery_gate_count"),
+            "preview_download_boundary_count": template_summary.get("preview_download_boundary_count"),
+            "ai_repair_boundary_count": template_summary.get("ai_repair_boundary_count"),
         },
         "format_rules": {
             "definition_id": format_catalog.get("definition_id"),

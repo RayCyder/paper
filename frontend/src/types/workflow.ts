@@ -192,6 +192,12 @@ export type EngineContractPayload = {
     construction_step_count?: number;
     fill_lane_counts?: Record<string, unknown>;
     gate_policy_counts?: Record<string, unknown>;
+    required_generation_input_count?: number;
+    fill_object_count?: number;
+    output_artifact_count?: number;
+    delivery_gate_count?: number;
+    preview_download_boundary_count?: number;
+    ai_repair_boundary_count?: number;
   };
   format_rules?: {
     rule_count?: number;
