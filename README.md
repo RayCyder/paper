@@ -4533,3 +4533,20 @@ backend/scripts/setup_backend.sh --check
 结果：7 项 parse/task 测试通过；后端部署脚本 check-only 通过。
 
 二次分析：当前运行期 lock 可覆盖 Python 异常、超时异常和正常返回；如果整个进程被 kill，`finally` 不会执行，此时依赖 stale lock 清理。真正强保证仍需要进程级 worker/supervisor 或 Redis/数据库锁租约。
+
+### 2026-05-06 下一轮未解决风险记录
+
+本轮已补同 session resume、执行层 timeout、提交去重锁和运行期 lock，但仍保留以下风险，下一轮优先处理：
+
+1. **全局 AI 缓存未实现**：当前只复用同 session 的 `prose-span-map.json` 检查点。新建 session 后仍会重新请求 AI。下一轮应设计 `doc_sha256 + prompt_type + prompt_hash + model/provider` 缓存。
+2. **线程无法强杀**：当前是合作式 deadline。正在阻塞的单次 HTTP/CLI 调用只能等 provider timeout 返回。若要强保证，需要独立进程 worker 或队列 worker，并由 supervisor kill process。
+3. **lockfile 不是内核文件锁**：当前锁是 `O_CREAT|O_EXCL` 原子 lock 文件，不是 `flock/fcntl`。单机本地文件存储可用；多实例或不可靠共享文件系统应改 Redis/数据库锁。
+4. **stale lock 仍是兜底策略**：进程被 `kill -9`、机器掉电时 `finally` 不会执行，runtime lock 会残留到 stale 清理。下一轮应加 lock lease/heartbeat，或者迁移到支持 TTL 的 Redis 锁。
+5. **parse lock 只覆盖 resume**：新建 `/api/documents/{document_id}/parse` 仍总是创建新 session。若同一文档重复点击“开始解析”，仍可能并发跑多个 session。下一轮需要 document 级 parse 去重策略。
+6. **checkpoint 只覆盖 prose-span**：`content_block_review`、`chapter_skeleton_review`、规则 AI 和修复 AI 还没有统一缓存/续跑。
+7. **artifact 写入缺少跨进程事务**：`prose-span-map.json` 是增量写，但没有版本化事务日志。多进程异常交错时仍可能需要人工检查 artifact 完整性。
+8. **前端未展示 deduplicated/reused 细节**：后端已经返回 `deduplicated`、`ai_provider_call_skipped` 和 `reused_container_count`，但 UI 还没有清晰展示“已复用多少 AI 调用”。
+9. **缺真实长文档 resume smoke**：当前主要是 mocked HTTP 单测和静态 smoke。下一轮应补真实 DOCX 的中断/续跑 smoke，验证已完成容器确实不再请求 AI。
+10. **任务系统仍是文件型实现**：当前 JSON task/session 适合本地开发。生产化应评估 SQLite/PostgreSQL + worker queue，减少文件扫描、锁和恢复复杂度。
+
+下一轮建议顺序：先做 document/session 级任务幂等与 Redis/DB 锁方案评审，再做全局 AI cache，最后补真实 DOCX resume smoke。

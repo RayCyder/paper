@@ -2756,6 +2756,22 @@ backend/scripts/setup_backend.sh --check
 
 结果：7 项后端解析/任务测试通过；部署脚本 check-only 通过。
 
+### 2026-05-06 后端下一轮风险记录
+
+当前后端仍有以下风险需要下一轮处理：
+
+1. 当前 `session_task_lock()` 是原子 lock 文件，不是 `flock/fcntl`。多实例部署建议改 Redis `SET NX EX`、数据库事务锁或唯一约束。
+2. runtime lock 依赖 `finally` 清理；进程强杀时只能靠 stale lock。应增加 heartbeat/lease，或迁移到 TTL 锁。
+3. `ThreadTaskExecutionBackend` 仍是线程执行，无法硬杀阻塞调用。真正强终止需要独立 worker process。
+4. `/api/documents/{document_id}/parse` 没有 document 级去重，重复新建 session 仍可能并发解析同一文档。
+5. task 查询仍扫描 `TASKS_DIR/*.json`，任务多后性能和一致性都会变差。
+6. active task 判定依赖 JSON 状态，若 task 文件损坏或缺失，需要更强的恢复审计。
+7. resume dedupe 只保护 `parse_document`，规则、生成、修复复跑等长任务也需要同类幂等策略。
+8. 后端没有暴露 dedupe/reuse 的完整 UI 友好摘要，前端只能从 progress facts 读取零散字段。
+9. 缺真实 DOCX 的并发 resume smoke，当前覆盖的是 mocked formatter。
+
+下一轮后端重点：任务幂等模型、锁租约、独立 worker 方案、document 级 parse 去重。
+
 ### 2026-05-06 parse runtime lock 生命周期绑定结果
 
 本轮把 parse resume 的运行期文件锁绑定到 worker action 生命周期。
