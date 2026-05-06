@@ -211,12 +211,30 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                 params={"token": token, "include_result": "true", "limit": 20},
             )
             self.assertEqual(timeline_with_result.status_code, 200, timeline_with_result.text)
+            tasks_by_kind = {task["kind"]: task for task in timeline_with_result.json()["tasks"]}
+            create_phases = [event["phase"] for event in tasks_by_kind["create_user_mark"]["progress_events"]]
+            self.assertIn("user_mark_candidate_inputs_ready", create_phases)
+            self.assertIn("user_mark_candidate_engine_running", create_phases)
+            self.assertIn("user_mark_candidates_ready", create_phases)
+
+            export_phases = [
+                event["phase"]
+                for event in tasks_by_kind["export_user_mark_candidate_drafts"]["progress_events"]
+            ]
+            self.assertIn("user_mark_draft_export_running", export_phases)
+            self.assertIn("user_mark_draft_export_done", export_phases)
+            export_done = tasks_by_kind["export_user_mark_candidate_drafts"]["progress_events"][-1]
+            self.assertEqual(export_done["rule_draft_count"], 1)
+
             gate_tasks = [
                 task
                 for task in timeline_with_result.json()["tasks"]
                 if task["kind"] == "gate_user_mark_merge_acceptance"
             ]
             self.assertEqual(gate_tasks[0]["result"]["status"], "candidate_merge_acceptance_ready")
+            gate_phases = [event["phase"] for event in gate_tasks[0]["progress_events"]]
+            self.assertIn("user_mark_merge_acceptance_running", gate_phases)
+            self.assertIn("user_mark_merge_acceptance_done", gate_phases)
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

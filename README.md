@@ -4919,3 +4919,24 @@ backend/scripts/setup_backend.sh --check
 3. 补后端契约测试，固定 `create_user_mark` 与 `gate_user_mark_merge_acceptance` 等治理任务可通过 task timeline 恢复阶段事件。
 4. 前端本轮不改 UI；顶部阶段级甘特图会直接消费新增事件。
 5. 结果完成后同步 `paper-formater/readme.md`，说明引擎仍是主动标记候选治理的语义来源。
+
+### 2026-05-07 主动标记治理阶段事件结果
+
+已完成：
+
+1. `create_user_mark` 写入候选输入准备、引擎候选生成、候选摘要返回、session 持久化和候选就绪事件。
+2. `review_user_mark_candidate` 写入审核输入准备、引擎审核更新、审核摘要返回、session 持久化和审核就绪事件。
+3. 草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门都写入 running/done 阶段事件。
+4. 阶段事件只携带状态、候选数量、草案数量和依赖产物是否存在，不携带本地 artifact 绝对路径。
+5. `backend/test/test_user_mark_governance_contract.py` 固定主动标记治理任务的 `progress_events` 可从 task timeline 恢复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+```
+
+结果：主动标记治理契约测试 1 项通过；`git diff --check` 通过。
+
+二次分析：这次补的是治理工作流的可观测性，不改变候选规则、候选修复或验收门语义。前端已有阶段级甘特图会直接展示这些事件；如果后续真实 AI 规则生成耗时，需要继续在引擎 callback 或更细的后端 action 源头补 provider/prompt 事实。

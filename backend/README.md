@@ -2995,3 +2995,24 @@ backend/scripts/setup_backend.sh --check
 3. 草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门分别记录 running/done 阶段。
 4. 阶段事件不携带本地 artifact 绝对路径，不在后端解释候选规则或修复方案语义。
 5. 后端契约测试扩展 task timeline 断言，确保刷新或分享链接恢复后仍能看到治理任务内部阶段。
+
+### 2026-05-07 主动标记治理阶段事件结果
+
+已完成：
+
+1. `app/api/user_marks.py` 增加统一 `_phase()` 辅助函数，治理 action 通过 `update_task_progress()` 写入阶段事件。
+2. 候选创建与候选审核写入输入准备、引擎运行、引擎完成、session 持久化和 ready 阶段。
+3. 草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门写入 running/done 阶段。
+4. `test_user_mark_governance_contract.py` 现在断言 `create_user_mark`、`export_user_mark_candidate_drafts` 和 `gate_user_mark_merge_acceptance` 的阶段事件。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+git diff --check
+```
+
+结果：测试通过；空白检查通过。
+
+结果分析：后端现在能把用户主动标记治理链路的内部阶段恢复给前端任务看板，但仍不在路由层解释候选 patch、修复 DSL 或 AI 输出。正式规则库和修复库晋级仍必须经过 `paper-formater` 的候选治理命令和验收门。
