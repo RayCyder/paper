@@ -94,6 +94,106 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_fix_rerun_timeline_can_restore_post_check_plan_with_result(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import complete_task, create_task
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"timeline-fix-doc-{uuid4().hex[:8]}"
+        session_id = f"timeline-fix-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        post_check_plan = {
+            "status": "ready",
+            "students": ["timeline-student"],
+            "rule_checks": ["table_caption.sequence"],
+            "audit_checks": ["generated-format-comparison"],
+        }
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "timeline-fix.docx",
+                    "sha256": "4" * 64,
+                    "path": str(document_dir / "timeline-fix.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_ready",
+                    "student": "timeline-student",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {},
+                    "fix_post_check_plan": post_check_plan,
+                },
+            )
+            task = create_task(
+                "apply_preview_fixes_and_rerun",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="apply_preview_fixes_and_rerun",
+            )
+            complete_task(
+                task["task_id"],
+                {
+                    "application": {
+                        "status": "fix_plan_applied",
+                        "post_check_plan": post_check_plan,
+                    },
+                    "generation": {"status": "generated"},
+                    "validation": {"status": "validated"},
+                    "comparison": {"status": "generated_rules_ready"},
+                },
+            )
+
+            client = TestClient(app)
+            timeline = client.get(f"/api/sessions/{session_id}/tasks", params={"token": token})
+            self.assertEqual(timeline.status_code, 200, timeline.text)
+            task_summary = timeline.json()["tasks"][0]
+            self.assertEqual(task_summary["kind"], "apply_preview_fixes_and_rerun")
+            self.assertTrue(task_summary["has_result"])
+            self.assertNotIn("result", task_summary)
+
+            timeline_with_result = client.get(
+                f"/api/sessions/{session_id}/tasks",
+                params={"token": token, "include_result": "true"},
+            )
+            self.assertEqual(timeline_with_result.status_code, 200, timeline_with_result.text)
+            restored_task = timeline_with_result.json()["tasks"][0]
+            self.assertEqual(
+                restored_task["result"]["application"]["post_check_plan"],
+                post_check_plan,
+            )
+
+            restored_session = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(restored_session.status_code, 200, restored_session.text)
+            self.assertEqual(restored_session.json()["session"]["fix_post_check_plan"], post_check_plan)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()
