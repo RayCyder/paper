@@ -33,6 +33,7 @@ def create_task(
 ) -> dict[str, Any]:
     now = now_iso()
     timeout_seconds = TASK_TIMEOUT_SECONDS
+    initial_progress = {"phase": phase or kind}
     task = {
         "task_id": str(uuid4()),
         "kind": kind,
@@ -47,7 +48,8 @@ def create_task(
             "deadline_at": _deadline_at(timeout_seconds) if status == "running" else None,
             "timeout_enforced_by": "worker_deadline",
         },
-        "progress": {"phase": phase or kind},
+        "progress": initial_progress,
+        "progress_events": [_progress_event(initial_progress, at=now)],
         "result": None,
         "error": None,
     }
@@ -129,6 +131,7 @@ def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, An
     current.update(progress)
     task["progress"] = current
     task["updated_at"] = now_iso()
+    _append_progress_event(task, current, at=task["updated_at"])
     write_json(task_record_path(task_id), task)
     return task
 
@@ -178,6 +181,7 @@ def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
     progress["timed_out_after_seconds"] = timeout_seconds
     progress["timeout_enforced_by"] = "worker_deadline"
     task["progress"] = progress
+    _append_progress_event(task, progress, at=now)
     write_json(task_record_path(task_id), task)
     _mark_session_timeout(task)
     return task
@@ -201,6 +205,7 @@ def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dic
             "context",
             "execution",
             "progress",
+            "progress_events",
             "error",
         )
     }
@@ -385,6 +390,7 @@ def submit_tracked_task(
             "task_id": current["task_id"],
             "execution": current.get("execution"),
             "progress": current.get("progress"),
+            "progress_events": current.get("progress_events") or [],
         },
     )
 
@@ -395,8 +401,32 @@ def accepted_task_payload(task: dict[str, Any], *, deduplicated: bool = False) -
         "task_id": task["task_id"],
         "execution": task.get("execution"),
         "progress": task.get("progress"),
+        "progress_events": task.get("progress_events") or [],
         "deduplicated": deduplicated,
     }
+
+
+def _progress_event(progress: dict[str, Any], *, at: str) -> dict[str, Any]:
+    event = dict(progress)
+    event["at"] = at
+    return event
+
+
+def _append_progress_event(task: dict[str, Any], progress: dict[str, Any], *, at: str) -> None:
+    events = task.get("progress_events")
+    if not isinstance(events, list):
+        events = []
+    event = _progress_event(progress, at=at)
+    if events and isinstance(events[-1], dict):
+        previous = dict(events[-1])
+        previous.pop("at", None)
+        comparable = dict(event)
+        comparable.pop("at", None)
+        if previous == comparable:
+            task["progress_events"] = events
+            return
+    events.append(event)
+    task["progress_events"] = events
 
 
 def _deadline_at(timeout_seconds: int) -> str | None:

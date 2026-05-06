@@ -4736,6 +4736,30 @@ backend/scripts/setup_backend.sh --check
 3. React/Vite 本轮不改 UI；后续全局任务看板可直接读取阶段事件绘制任务内甘特图。
 4. 验证重点放在后端 timeline、单 task 查询和超时恢复契约。
 
+### 2026-05-07 后端阶段级进度恢复结果
+
+本轮完成 `progress_events` 后端契约：
+
+1. 新建任务、进度回调和任务超时都会持久化阶段事件。
+2. session task timeline 默认返回阶段事件，但继续隐藏大体积 `result`。
+3. `include_result=true` 与单 task 查询保留同一阶段事件列表，支持历史报告和分享链接恢复。
+4. 去重返回的 active task payload 同步包含 `progress_events`，避免继续解析时前端只能看到最后阶段。
+
+验证结果：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+npm run smoke:workflow --prefix frontend
+npm run smoke:mobile-layout --prefix frontend
+npm run build --prefix frontend
+backend/scripts/setup_backend.sh --check
+```
+
+结果：10 项聚焦后端 task/parse 契约测试通过；17 项后端全量测试通过；前端 workflow smoke 9 项、移动布局 smoke 5 项和 React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
+
+二次分析：这一步为顶部任务看板的“任务内阶段甘特图”提供后端事实源。Web 仍只透传和展示，解析结构、规则判定、修复方案和模板填充的业务语义继续留在 `paper-formater`。
+
 ### 2026-05-07 结构确认两步交互澄清结果
 
 本轮修复结构解析页中“提交确认”和“应用确认”容易混淆的问题。

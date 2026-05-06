@@ -2925,3 +2925,28 @@ backend/scripts/setup_backend.sh --check
 3. 超时任务也写入 `task_timeout` 事件，避免只更新最终 `progress`。
 4. 后端单测固定默认 timeline、单 task 查询、`include_result=true` 都能恢复阶段事件。
 5. 本轮不改前端 UI，不改引擎回调语义；后续前端阶段级甘特图直接消费该字段。
+
+### 2026-05-07 阶段级 progress events 结果
+
+已完成：
+
+1. `create_task()` 初始化 `progress_events`，保留任务创建时的阶段事件。
+2. `update_task_progress()` 每次合并当前 `progress` 后追加带 `at` 时间戳的阶段快照，并避免完全重复事件连续写入。
+3. `_mark_task_timeout()` 在最终 `progress` 外追加 `task_timeout` 事件。
+4. `summarize_task()`、`submit_tracked_task()` 和 `accepted_task_payload()` 均返回 `progress_events`，刷新、分享链接和去重返回都能恢复阶段事实。
+5. `backend/test/test_task_timeline_contract.py` 固定 timeline 默认响应、`include_result=true` 响应、单 task 查询和超时任务的阶段事件。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：10 项聚焦后端 task/parse 契约测试通过；17 项后端全量测试通过；前端 workflow smoke 9 项、移动布局 smoke 5 项和 React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
+
+二次分析：这次只补任务状态持久化面，不改变 `paper-formater` 的进度回调语义，也不要求前端现在立刻改 UI。后续顶部全局任务看板可以从 `progress_events` 直接绘制任务内阶段级甘特图；如果某个长任务还没有细分回调，应在对应后端 action 或引擎 callback 源头补事件，而不是让前端猜阶段。
