@@ -123,7 +123,7 @@ export function StructurePage({
             loading={loadingActions["structure.confirm"]}
             loadingLabel="提交中"
           >
-            接受全部并生成确认记录
+            确认无误
           </LoadingButton>
           <LoadingButton
             type="button"
@@ -132,7 +132,7 @@ export function StructurePage({
             loading={loadingActions["structure.apply"]}
             loadingLabel="应用中"
           >
-            应用确认并进入规则检查
+            下一步
           </LoadingButton>
         </div>
       </div>
