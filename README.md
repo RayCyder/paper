@@ -5210,3 +5210,15 @@ backend/scripts/setup_backend.sh --check
 结果：task timeline 契约测试 14 项通过；后端全量测试 26 项通过；`tasks.py` 语法检查通过；后端部署脚本 check-only 通过，engine contract ok。
 
 二次分析：后端现在具备可停止的文件 worker 循环，但还没有独立进程入口、业务 action 注册表或长任务迁移。下一步应先补 worker 启动脚本或管理入口，再选择解析、规则检查、修复复跑和生成复查这些长任务逐步注册为可重放 handler。
+
+### 2026-05-07 文件 worker 启动入口计划
+
+本轮继续完善 Web 后端 worker 控制面。当前已有 dispatch message、action registry、单次 tick 和可停止 loop，但还没有一个可直接由部署脚本、进程管理器或开发者手动调用的启动入口。
+
+执行计划：
+
+1. 在 `paper/backend/scripts` 增加文件 worker 启动脚本，复用 `app.services.tasks.run_task_worker_loop()`。
+2. 脚本支持单次扫描、有限 tick 和常驻模式；常驻模式必须能被 SIGINT/SIGTERM 停止。
+3. 参数暴露 `worker_id`、每轮 limit、空闲 sleep、保留 tick 数和 JSON 输出，便于后续 systemd/supervisor 接入。
+4. 本轮不迁移具体解析、规则检查、修复复跑或生成复查 action，仍只补 worker 管理入口。
+5. 新增后端测试固定 CLI 参数到 loop 参数的映射，避免脚本绕开 action registry 或自己解释 task message。

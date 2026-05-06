@@ -3281,3 +3281,15 @@ backend/scripts/setup_backend.sh --check
 结果：task timeline 契约测试 14 项通过；后端全量测试 26 项通过；`tasks.py` 语法检查通过；后端部署脚本 check-only 通过，engine contract ok。
 
 结果分析：文件 worker 控制面现在从单次 tick 扩展为可停止 loop，已可作为后续后台进程、CLI 或管理命令的执行内核。它仍未迁移任何具体业务 action；解析、规则检查、修复复跑和生成复查需要在明确 payload 与幂等边界后逐个接入。
+
+### 2026-05-07 文件 worker 启动入口计划
+
+目标：为已有 `run_task_worker_loop()` 增加后端脚本入口，让文件型 worker 可以由开发命令或进程管理器启动，同时继续把所有执行限制在 action registry 中。
+
+实施点：
+
+1. 新增 `backend/scripts/run_task_worker.py`。
+2. 支持 `--once`、`--max-ticks` 和 `--forever` 三种运行方式；`--forever` 使用 stop event 响应 SIGINT/SIGTERM。
+3. 支持 `--worker-id`、`--limit`、`--idle-sleep`、`--keep-last-ticks` 和 `--json`。
+4. 输出 loop/tick 汇总，不输出 share token、prompt、密钥或本地 artifact 路径。
+5. 新增 `backend/test` 覆盖脚本参数解析和 loop 调用边界。
