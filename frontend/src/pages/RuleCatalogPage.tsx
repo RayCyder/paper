@@ -118,6 +118,15 @@ export function RuleCatalogPage({
               <Metric label="AI 填充修复" value={engineContract?.ai_capability?.ai_template_fill_lane_count} />
             </div>
           </div>
+          <div className="subpanel">
+            <h3>AI 规则入库门禁</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="状态" value={engineContract?.ai_rule_readiness?.status} />
+              <Metric label="规则数" value={engineContract?.ai_rule_readiness?.rule_count} />
+              <Metric label="设计问题" value={sumCatalogCounts(engineContract?.ai_rule_readiness?.issue_counts)} />
+              <Metric label="治理告警" value={sumCatalogCounts(engineContract?.ai_rule_readiness?.warning_counts)} />
+            </div>
+          </div>
           <CatalogDistribution title="修复风险分布" items={catalogEntries(engineContract?.fix_catalog?.risk_counts)} />
           <CatalogDistribution title="修复执行车道" items={catalogEntries(engineContract?.fix_execution?.execution_lane_counts)} />
           <CatalogDistribution title="规则判定车道" items={catalogEntries(engineContract?.format_rules?.analysis_lane_counts)} />
@@ -126,6 +135,8 @@ export function RuleCatalogPage({
           <CatalogDistribution title="AI 能力判定车道" items={catalogEntries(engineContract?.ai_capability?.analysis_lane_counts)} />
           <CatalogDistribution title="AI 能力使用方式" items={catalogEntries(engineContract?.ai_capability?.ai_usage_counts)} />
           <CatalogDistribution title="AI 能力就绪状态" items={catalogEntries(engineContract?.ai_capability?.readiness_counts)} />
+          <CatalogDistribution title="AI 规则执行引擎" items={catalogEntries(engineContract?.ai_rule_readiness?.engine_counts)} />
+          <CatalogDistribution title="AI 规则治理告警" items={catalogEntries(engineContract?.ai_rule_readiness?.warning_counts)} />
           <CatalogDistribution title="模板填充车道" items={catalogEntries(engineContract?.template?.fill_lane_counts)} />
           <CatalogDistribution title="模板生成门禁" items={catalogEntries(engineContract?.template?.gate_policy_counts)} />
         </div>
@@ -230,6 +241,10 @@ function checkLabel(value: boolean | undefined): string {
   if (value === true) return "通过";
   if (value === false) return "失败";
   return "-";
+}
+
+function sumCatalogCounts(counts: Record<string, unknown> | undefined): number {
+  return Object.values(counts ?? {}).reduce<number>((total, value) => total + Number(value ?? 0), 0);
 }
 
 function executionLabel(item: FormatRuleCatalogItem): string {

@@ -221,6 +221,18 @@ export type EngineContractPayload = {
     readiness_counts?: Record<string, unknown>;
     template_fill_lane_counts?: Record<string, unknown>;
   };
+  ai_rule_readiness?: {
+    definition_id?: string;
+    version?: string;
+    status?: string;
+    rule_count?: number;
+    engine_counts?: Record<string, unknown>;
+    ai_usage_counts?: Record<string, unknown>;
+    readiness_counts?: Record<string, unknown>;
+    issue_counts?: Record<string, unknown>;
+    warning_counts?: Record<string, unknown>;
+    gates?: Record<string, unknown>;
+  };
   fix_definition?: {
     rule_count?: number;
     validation?: {

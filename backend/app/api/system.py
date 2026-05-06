@@ -25,6 +25,7 @@ def build_engine_contract() -> dict[str, Any]:
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
     ai_contract = formatter_service.get_ai_capability_contract()
+    ai_rule_readiness = formatter_service.get_ai_rule_readiness_contract()
     fix_validation = formatter_service.validate_fix_definition()
     fix_catalog = formatter_service.get_fix_definition_catalog()
     fix_audit = formatter_service.audit_fix_execution()
@@ -33,6 +34,7 @@ def build_engine_contract() -> dict[str, Any]:
     structure_summary = structure_contract.get("summary") or {}
     template_summary = template_catalog.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
+    ai_rule_summary = ai_rule_readiness.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
     fix_validation_summary = _validation_summary(fix_validation)
     fix_catalog_summary = fix_catalog.get("summary") or {}
@@ -99,6 +101,18 @@ def build_engine_contract() -> dict[str, Any]:
             "ai_usage_counts": ai_summary.get("ai_usage_counts") or {},
             "readiness_counts": ai_summary.get("readiness_counts") or {},
             "template_fill_lane_counts": ai_summary.get("template_fill_lane_counts") or {},
+        },
+        "ai_rule_readiness": {
+            "definition_id": ai_rule_readiness.get("definition_id"),
+            "version": ai_rule_readiness.get("version"),
+            "status": ai_rule_readiness.get("status"),
+            "rule_count": ai_rule_summary.get("rule_count"),
+            "engine_counts": ai_rule_summary.get("engine_counts") or {},
+            "ai_usage_counts": ai_rule_summary.get("ai_usage_counts") or {},
+            "readiness_counts": ai_rule_summary.get("readiness_counts") or {},
+            "issue_counts": ai_rule_summary.get("issue_counts") or {},
+            "warning_counts": ai_rule_summary.get("warning_counts") or {},
+            "gates": ai_rule_readiness.get("gates") or {},
         },
         "fix_definition": {
             "definition_id": fix_validation.get("definition_id"),

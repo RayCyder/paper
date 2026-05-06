@@ -3622,3 +3622,29 @@ npm run build
 结果：workflow smoke 16 项通过；React/Vite build 通过。
 
 二次分析：生成页现在能解释“为什么生成依赖结构确认、修复批准和生成后复查”，但不执行任何模板规则。真实生成质量仍由后端任务、`paper-formater` 生成器、生成后规则对比和受控下载闭环保证。
+
+### 2026-05-06 AI 规则入库门禁展示结果
+
+本轮把后端 `/api/engine-contract` 的 `ai_rule_readiness` 摘要展示到规则库辅助页，用于说明格式规则判定中 AI 与传统规则的分层边界。
+
+已完成：
+
+1. `EngineContractPayload` 新增 `ai_rule_readiness` 类型。
+2. `RuleCatalogPage` 新增“AI 规则入库门禁”，展示状态、规则数、设计问题和治理告警。
+3. 规则库页新增“AI 规则执行引擎”和“AI 规则治理告警”分布。
+4. Workflow smoke 固定该区域仍属于规则库只读目录，不运行当前论文、不生成修复队列、不写规则库。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：前端现在能让用户看到“传统规则、AI 辅助、AI 主判定、人工判定”的规则治理状态，但不会根据这些摘要自行判定当前论文是否通过。当前论文结论仍来自规则报告和修复/生成闭环。

@@ -301,6 +301,13 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "engineContract?.template?.gate_policy_counts");
       assertIncludes(files.ruleCatalogPage, "engineContract?.ai_capability?.analysis_lane_counts");
       assertIncludes(files.ruleCatalogPage, "engineContract?.ai_capability?.ai_usage_counts");
+      assertIncludes(files.ruleCatalogPage, "AI 规则入库门禁");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.ai_rule_readiness?.status");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.ai_rule_readiness?.rule_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.ai_rule_readiness?.issue_counts");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.ai_rule_readiness?.warning_counts");
+      assertIncludes(files.ruleCatalogPage, "AI 规则执行引擎");
+      assertIncludes(files.ruleCatalogPage, "AI 规则治理告警");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.format_rules_valid");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_definition_valid");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_execution_supported");

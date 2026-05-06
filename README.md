@@ -4109,3 +4109,28 @@ npm run build
 结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
 
 二次分析：这次把后端已经透传的模板契约从规则库辅助页带到生成下载页，但仍没有把模板规则解释权放到 React。生成是否可交付仍以结构确认、修复批准、生成后验证、预览和下载状态为准。
+
+### 2026-05-06 AI 规则入库门禁可见化结果
+
+本轮接入 sibling `../paper-formater` 新增的 `ai-rule-readiness-contract`，用于补足“哪些规则适合传统匹配、哪些规则需要 AI 判定、AI 判定失败时如何阻断”的 Web 诊断视图。
+
+已完成：
+
+1. 后端 `/api/engine-contract` 新增 `ai_rule_readiness` 摘要，透传状态、规则数、执行引擎分布、AI 使用分布、就绪分布、issue/warning 分布和门禁说明。
+2. 后端契约测试固定 AI 主判定规则、确定性规则和 `block delivery` 门禁。
+3. 前端规则库辅助页新增“AI 规则入库门禁”，展示设计问题、治理告警和 AI 规则执行引擎分布。
+4. Workflow smoke 固定该页面仍是只读目录，不运行当前论文检查，不生成修复队列，不写规则库。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+cd frontend && npm run smoke:workflow && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 10 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：这次只增强规则库辅助页的诊断能力。正式规则含义、AI 契约和修复策略仍来自 `paper-formater`；FastAPI 只透传摘要，React 只展示，不在页面里解释或改写规则。

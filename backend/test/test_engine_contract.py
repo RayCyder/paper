@@ -58,6 +58,13 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertGreater(payload["ai_capability"]["ai_template_fill_lane_count"], 0)
         self.assertGreater(payload["ai_capability"]["analysis_lane_counts"]["deterministic_rule_check"], 0)
         self.assertGreater(payload["ai_capability"]["analysis_lane_counts"]["ai_primary_judgement"], 0)
+        self.assertEqual(payload["ai_rule_readiness"]["definition_id"], "ai-rule-readiness-contract")
+        self.assertIn(payload["ai_rule_readiness"]["status"], {"ready", "ready_with_warnings"})
+        self.assertGreater(payload["ai_rule_readiness"]["rule_count"], 0)
+        self.assertGreater(payload["ai_rule_readiness"]["engine_counts"]["deterministic"], 0)
+        self.assertGreater(payload["ai_rule_readiness"]["engine_counts"]["ai_primary"], 0)
+        self.assertIn("ai_primary", payload["ai_rule_readiness"]["gates"])
+        self.assertIn("block delivery", payload["ai_rule_readiness"]["gates"]["ai_primary"])
 
         serialized = json.dumps(payload, ensure_ascii=False)
         self.assertNotIn("/Volumes/", serialized)

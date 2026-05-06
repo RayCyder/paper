@@ -2557,3 +2557,27 @@ backend/scripts/setup_backend.sh --check
 结果：引擎契约单测通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 结果分析：结构解析的设计边界已纳入后端健康检查。FastAPI 仍只做编排和摘要透传，单篇论文是否可继续进入规则检查，仍以结构确认、确认应用和引擎规则报告为准。
+
+### 2026-05-06 AI 规则入库门禁透传结果
+
+本轮接入 sibling `paper-formater` 的 `ai-rule-readiness-contract`，把规则判定中 deterministic、ai_assisted、ai_primary 和 human_required 的交付门禁纳入后端健康检查。
+
+已完成：
+
+1. `/api/engine-contract` 新增 `ai_rule_readiness` 摘要。
+2. 摘要包含规则数、执行引擎分布、AI 使用分布、就绪分布、issue/warning 分布和门禁说明。
+3. `backend/test/test_engine_contract.py` 固定 AI 主判定、确定性规则和 `block delivery` 门禁字段。
+4. 后端仍不运行 AI provider，不读取当前论文，不写 `ai-rule-readiness-audit.json`；写入式审计仍由 `/api/rules/ai-readiness` 任务负责。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎契约单测通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+结果分析：该摘要适合健康检查和规则库只读页，不适合替代当前论文的规则运行结果。AI 主判定规则在 AI 不可用时仍应由规则执行报告阻断交付，而不是由路由层自行降级。
