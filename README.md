@@ -4951,3 +4951,23 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 2. 阶段事件只记录 provider 列表、prompt 类型、timeout、任务数量、建议数量和状态，不保存密钥、全文 prompt 或本地自由路径。
 3. 新增后端契约测试，固定 `preview_ai_suggestion_fixes` 的 `progress_events` 可从 task timeline 恢复。
 4. 不改 `paper-formater` AI 修复语义；FastAPI 仍只调用 `PaperFormatterService` 并保存引擎产物摘要。
+
+### 2026-05-07 AI 修复建议阶段事件结果
+
+已完成：
+
+1. `preview_ai_suggestion_fixes` 写入输入准备、AI repair task 构造/复用、provider 调用、建议生成、preview 生成、session 持久化和 ready 阶段。
+2. provider 阶段只记录 `use_ai`、`providers`、`prompt_type=ai_repair_suggestion` 和 `timeout`，不落密钥、完整 prompt 或响应正文。
+3. 建议和 preview 阶段记录 `suggestion_count`、`preview_count`、`status_counts` 等轻量事实，供顶部阶段甘特图恢复。
+4. `backend/test/test_task_timeline_contract.py` 新增 AI 修复建议 timeline 契约测试，固定 `progress_events` 与 `include_result=true` 恢复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：后端 task timeline 契约测试 7 项通过。
+
+二次分析：这次补齐的是 AI 修复建议任务的可观测性。前端阶段甘特图可以判断耗时发生在 evidence/task、provider、preview 还是 session 保存阶段；是否采纳 AI 修复仍由人工确认和 `paper-formater` 修复 DSL/AI 审计闭环决定。

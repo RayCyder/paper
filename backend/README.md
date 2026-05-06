@@ -3027,3 +3027,24 @@ git diff --check
 2. provider 阶段记录 `providers`、`prompt_type=ai_repair_suggestion`、`timeout` 和 `use_ai`，不记录密钥、完整 prompt 或 provider 响应正文。
 3. 建议与 preview 阶段只记录 task/suggestion/preview 数量和状态，用于前端阶段甘特图定位耗时。
 4. 新增后端 timeline 契约测试，确保 `include_result=true` 与普通 timeline 都能恢复这些阶段事件。
+
+### 2026-05-07 AI 修复建议阶段事件结果
+
+已完成：
+
+1. `app/api/fixes.py` 增加 `_phase()`、`_summary()` 和 `_ai_option_facts()`，用于写入安全的阶段事实。
+2. `fixes/ai-preview` 在没有现成 `tasks_path` 时先调用 `formatter_service.propose_fixes()` 写出 AI repair task，并记录 task 数量。
+3. provider 调用前写入 `ai_repair_provider_call_start`，只包含 provider 列表、`prompt_type=ai_repair_suggestion`、`timeout` 和 `use_ai`。
+4. 建议生成、preview 生成、session 持久化和 ready 阶段都写入 `progress_events`，并保留建议/preview 数量和状态分布。
+5. `backend/test/test_task_timeline_contract.py` 新增 `test_ai_repair_preview_exposes_provider_stage_events`，固定 timeline 可恢复 provider/prompt 边界且不泄露密钥字段。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：7 项 task timeline 契约测试通过。
+
+结果分析：后端现在能恢复 AI 修复建议任务的内部阶段，但仍只做编排与持久化；AI 建议内容、修复 preview 和审批门禁继续由 `paper-formater` 引擎维护。

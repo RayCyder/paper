@@ -35,6 +35,25 @@ from app.storage.filesystem import (
 router = APIRouter(prefix="/api/sessions", tags=["fixes"])
 
 
+def _phase(task_id: str, phase: str, **facts: Any) -> None:
+    progress = {"phase": phase}
+    progress.update({key: value for key, value in facts.items() if value is not None})
+    update_task_progress(task_id, progress)
+
+
+def _summary(result: dict[str, Any]) -> dict[str, Any]:
+    return result.get("summary") if isinstance(result.get("summary"), dict) else {}
+
+
+def _ai_option_facts(options: Any) -> dict[str, Any]:
+    return {
+        "use_ai": bool(getattr(options, "use_ai", False)),
+        "providers": list(getattr(options, "providers", ()) or []),
+        "prompt_type": "ai_repair_suggestion",
+        "timeout": getattr(options, "timeout", None),
+    }
+
+
 @router.post("/{session_id}/fixes/propose")
 def propose_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
@@ -166,21 +185,63 @@ def preview_ai_suggestion_fixes(
         else None
     )
 
-    def action() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
+        _phase(task_id, "ai_repair_preview_inputs_ready", has_existing_tasks=bool(tasks_path))
+        if tasks_path is None:
+            _phase(task_id, "ai_repair_tasks_running")
+            tasks = formatter_service.propose_fixes(results_dir=Path(session["artifacts_dir"]))
+            tasks_path_for_run: Path | None = Path(tasks["tasks_path"]) if tasks.get("tasks_path") else None
+            session["fix_tasks"] = tasks
+            _phase(
+                task_id,
+                "ai_repair_tasks_done",
+                status=tasks.get("status"),
+                task_count=_summary(tasks).get("task_count"),
+                skipped_non_ai_failure_count=_summary(tasks).get("skipped_non_ai_failure_count"),
+            )
+        else:
+            tasks_path_for_run = tasks_path
+            _phase(task_id, "ai_repair_tasks_reused", has_tasks_path=True)
+
+        ai_options = default_ai_options()
+        _phase(task_id, "ai_repair_provider_call_start", **_ai_option_facts(ai_options))
         suggestions = formatter_service.build_repair_suggestions(
             results_dir=Path(session["artifacts_dir"]),
-            tasks_path=tasks_path,
-            ai_options=default_ai_options(),
+            tasks_path=tasks_path_for_run,
+            ai_options=ai_options,
         )
+        _phase(
+            task_id,
+            "ai_repair_suggestions_done",
+            status=suggestions.get("status"),
+            suggestion_count=_summary(suggestions).get("suggestion_count"),
+            status_counts=_summary(suggestions).get("status_counts"),
+        )
+        _phase(task_id, "ai_repair_preview_running")
         result = formatter_service.preview_ai_suggestions(
             results_dir=Path(session["artifacts_dir"]),
             suggestions_path=Path(suggestions["suggestions_path"]),
-            tasks_path=tasks_path,
+            tasks_path=tasks_path_for_run,
+        )
+        _phase(
+            task_id,
+            "ai_repair_preview_done",
+            status=result.get("status"),
+            preview_count=_summary(result).get("preview_count"),
+            status_counts=_summary(result).get("status_counts"),
         )
         session["status"] = result["status"]
         session["ai_suggestions"] = suggestions
         session["fix_preview"] = result
+        _phase(task_id, "ai_repair_preview_session_persisting")
         save_session(session)
+        _phase(
+            task_id,
+            "ai_repair_preview_ready",
+            status=result.get("status"),
+            suggestion_count=_summary(suggestions).get("suggestion_count"),
+            preview_count=_summary(result).get("preview_count"),
+        )
         return result
 
     task, result = run_tracked_task(

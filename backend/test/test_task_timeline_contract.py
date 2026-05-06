@@ -472,6 +472,111 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_ai_repair_preview_exposes_provider_stage_events(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from paper_formater import AiOptions
+
+            from app.api import fixes
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"timeline-ai-fix-doc-{uuid4().hex[:8]}"
+        session_id = f"timeline-ai-fix-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "timeline-ai-fix.docx",
+                    "sha256": "6" * 64,
+                    "path": str(document_dir / "timeline-ai-fix.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "rules_ready",
+                    "student": "timeline-student",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                },
+            )
+
+            task_payload = {
+                "status": "fix_tasks_ready",
+                "tasks_path": str(artifacts_dir / "ai-repair-tasks.json"),
+                "summary": {"task_count": 2, "skipped_non_ai_failure_count": 1},
+            }
+            suggestions_payload = {
+                "status": "repair_suggestions_ready",
+                "suggestions_path": str(artifacts_dir / "ai-repair-suggestions.json"),
+                "summary": {"suggestion_count": 2, "status_counts": {"suggested": 1, "ai_unavailable": 1}},
+            }
+            preview_payload = {
+                "status": "ai_suggestion_preview_ready",
+                "preview_path": str(artifacts_dir / "fix-plan-ai-preview.json"),
+                "summary": {"preview_count": 2, "status_counts": {"blocked": 1, "preview_ready": 1}},
+            }
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(fixes, "default_ai_options", return_value=AiOptions(use_ai=True, providers=("codex-cli",), timeout=20)),
+                patch.object(fixes.formatter_service, "propose_fixes", return_value=task_payload),
+                patch.object(fixes.formatter_service, "build_repair_suggestions", return_value=suggestions_payload),
+                patch.object(fixes.formatter_service, "preview_ai_suggestions", return_value=preview_payload),
+            ):
+                response = client.post(f"/api/sessions/{session_id}/fixes/ai-preview", params={"token": token}, json={})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["result"]["status"], "ai_suggestion_preview_ready")
+
+            timeline = client.get(
+                f"/api/sessions/{session_id}/tasks",
+                params={"token": token, "include_result": "true"},
+            )
+            self.assertEqual(timeline.status_code, 200, timeline.text)
+            task = next(item for item in timeline.json()["tasks"] if item["kind"] == "preview_ai_suggestion_fixes")
+            phases = [event["phase"] for event in task["progress_events"]]
+            self.assertIn("ai_repair_tasks_running", phases)
+            self.assertIn("ai_repair_provider_call_start", phases)
+            self.assertIn("ai_repair_suggestions_done", phases)
+            self.assertIn("ai_repair_preview_ready", phases)
+            provider_event = next(event for event in task["progress_events"] if event["phase"] == "ai_repair_provider_call_start")
+            self.assertEqual(provider_event["providers"], ["codex-cli"])
+            self.assertEqual(provider_event["prompt_type"], "ai_repair_suggestion")
+            self.assertEqual(provider_event["timeout"], 20)
+            self.assertNotIn("deepseek_api_key", provider_event)
+            ready_event = task["progress_events"][-1]
+            self.assertEqual(ready_event["suggestion_count"], 2)
+            self.assertEqual(ready_event["preview_count"], 2)
+            self.assertEqual(task["result"]["summary"]["preview_count"], 2)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()
