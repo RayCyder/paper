@@ -465,6 +465,29 @@ git diff --check
 2. 该展示仍是折叠诊断信息，不改变主流程的预览、采用、复跑和生成按钮。
 3. FastAPI 与 React 仍只消费 `paper-formater` 暴露的契约摘要，修复 DSL 的编译、校验、preview/apply 和 post-check 仍归引擎执行。
 
+### 2026-05-06 结构页 UI 简化结果
+
+根据用户反馈，本轮只做前端 UI 减法：
+
+1. `StructurePage` 删除底部“原始结构 JSON”折叠区，结构页只保留解析状态、结构阅读区、结构树和退修标记摘要。
+2. `App` 删除主流程底部交接导航，不再展示“上一步 / 当前步骤 / 下一步 / 交接条件”。
+3. Workflow smoke 改为防回归检查，确保结构页不再渲染原始结构 JSON，App shell 不再渲染底部主流程交接条。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：前端 workflow smoke 16 项通过，Vite build 通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。

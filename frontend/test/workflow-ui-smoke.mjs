@@ -115,21 +115,12 @@ const checks = [
           throw new Error(`removed top workflow widget returned: ${removedWidget}`);
         }
       }
-      assertIncludes(files.app, "WorkflowHandoff");
-      assertIncludes(files.app, 'className="workflowHandoff"');
-      assertIncludes(files.app, "主流程交接");
-      assertIncludes(files.app, "上一步");
-      assertIncludes(files.app, "下一步");
-      assertIncludes(files.app, "buildHandoffReadiness");
-      assertIncludes(files.app, "交接条件");
-      assertIncludes(files.app, "需要运行规则");
-      assertIncludes(files.app, "可进入修复处理");
-      assertIncludes(files.app, "可下载 DOCX");
-      assertIncludes(files.app, "handoffReadiness");
-      assertIncludes(files.app, 'tone: "ready"');
-      assertIncludes(files.app, 'tone: "waiting"');
-      assertIncludes(files.app, 'tone: "attention"');
-      assertIncludes(files.readme, "主流程入口条件前置");
+      for (const removedHandoff of ["WorkflowHandoff", "workflowHandoff", "主流程交接", "handoffReadiness", "buildHandoffReadiness"]) {
+        if (files.app.includes(removedHandoff)) {
+          throw new Error(`bottom workflow handoff returned: ${removedHandoff}`);
+        }
+      }
+      assertIncludes(files.readme, "结构页 UI 简化");
     }
   },
   {
@@ -216,7 +207,7 @@ const checks = [
       assertIncludes(files.styles, ".parseTaskStatus");
       assertIncludes(files.styles, ".parseTaskStatus.failed");
       assertIncludes(files.styles, ".parseTaskFacts");
-      assertIncludes(files.app, "先审阅论文阅读区和结构树，再提交结构确认");
+      assertIncludes(files.structurePage, "先审阅论文阅读区和结构树，再确认结构是否可用于规则检查和生成下载");
       if (files.structurePage.includes("StructureReviewList") || files.structurePage.includes("待复核解析项")) {
         throw new Error("structure page still renders the review-item list");
       }
@@ -224,6 +215,9 @@ const checks = [
         if (files.structurePage.includes(removedSummary)) {
           throw new Error(`structure page still renders bottom summary: ${removedSummary}`);
         }
+      }
+      if (files.structurePage.includes("原始结构 JSON") || files.structurePage.includes("<JsonPreview value={structure?.chapter_map")) {
+        throw new Error("structure page still renders raw structure JSON");
       }
     }
   },

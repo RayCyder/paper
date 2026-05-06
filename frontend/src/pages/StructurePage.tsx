@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { JsonPreview, LoadingButton, Metric, SummaryCard } from "../components/common";
+import { LoadingButton, Metric, SummaryCard } from "../components/common";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
 import { StructureTree } from "../components/structure/StructureTree";
 import { allStructureConfirmableItems, buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
@@ -233,10 +233,6 @@ export function StructurePage({
           />
         </div>
       )}
-      <details className="rawStructure">
-        <summary>原始结构 JSON</summary>
-        <JsonPreview value={structure?.chapter_map ?? {}} />
-      </details>
     </div>
   );
 }
