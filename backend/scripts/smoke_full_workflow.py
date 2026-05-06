@@ -158,6 +158,16 @@ def _application_summary(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _post_check_plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": plan.get("status"),
+        "student_count": len(plan.get("students") or []),
+        "rule_check_count": len(plan.get("rule_checks") or []),
+        "audit_check_count": len(plan.get("audit_checks") or []),
+        "skipped_source_count": len(plan.get("skipped_sources") or []),
+    }
+
+
 def _comparison_summary(result: dict[str, Any]) -> dict[str, Any]:
     summary = result.get("summary") or {}
     return {
@@ -274,6 +284,7 @@ def run_smoke(
 
         fix_rerun_task: dict[str, Any] | None = None
         fix_rerun_result: dict[str, Any] | None = None
+        restored_post_check_plan: dict[str, Any] | None = None
         if apply_preview_ready:
             preview_summary = preview_result.get("summary") or {}
             preview_ready_count = int((preview_summary.get("status_counts") or {}).get("preview_ready") or 0)
@@ -298,6 +309,36 @@ def run_smoke(
             application_summary = _application_summary(fix_rerun_result.get("application") or {})
             if int(application_summary.get("application_count") or 0) <= 0:
                 raise RuntimeError(f"repair rerun did not apply any fixes: {application_summary}")
+            application_plan = (fix_rerun_result.get("application") or {}).get("post_check_plan")
+            if not isinstance(application_plan, dict) or not application_plan.get("status"):
+                raise RuntimeError(f"repair rerun result missing application.post_check_plan: {fix_rerun_result}")
+            restored_session = _json_response(
+                client.get(f"/api/sessions/{session_id}", params=_token_params(str(share_token))),
+                label="restore session after repair rerun",
+            )
+            session_plan = ((restored_session.get("session") or {}).get("fix_post_check_plan") or {})
+            if session_plan != application_plan:
+                raise RuntimeError(
+                    "session.fix_post_check_plan does not match application.post_check_plan after repair rerun"
+                )
+            timeline = _json_response(
+                client.get(
+                    f"/api/sessions/{session_id}/tasks",
+                    params={**_token_params(str(share_token)), "include_result": "true"},
+                ),
+                label="restore repair rerun task result",
+            )
+            rerun_task_id = (fix_rerun_task or {}).get("task_id")
+            restored_task = next(
+                (item for item in timeline.get("tasks") or [] if item.get("task_id") == rerun_task_id),
+                None,
+            )
+            if not isinstance(restored_task, dict):
+                raise RuntimeError(f"task timeline did not include repair rerun task {rerun_task_id}: {timeline}")
+            restored_plan = ((restored_task.get("result") or {}).get("application") or {}).get("post_check_plan")
+            if restored_plan != application_plan:
+                raise RuntimeError("task timeline did not restore application.post_check_plan after repair rerun")
+            restored_post_check_plan = application_plan
             generation_task = {"status": "completed"}
             validation_task = {"status": "completed"}
             generation_result = fix_rerun_result.get("generation") or {}
@@ -382,6 +423,7 @@ def run_smoke(
             summary["fix_rerun_task_status"] = (fix_rerun_task or {}).get("status")
             summary["fix_rerun"] = {
                 "application": _application_summary(fix_rerun_result.get("application") or {}),
+                "post_check_plan": _post_check_plan_summary(restored_post_check_plan or {}),
                 "generation": _generation_summary(fix_rerun_result.get("generation") or {}),
                 "validation": _validation_summary(fix_rerun_result.get("validation") or {}),
                 "comparison": _comparison_summary(fix_rerun_result.get("comparison") or {}),
