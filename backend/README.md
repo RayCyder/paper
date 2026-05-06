@@ -2319,3 +2319,29 @@ git diff --check
 1. FastAPI 仍只负责任务编排、artifact 持久化和 token 恢复，不解释 AI lane 语义。
 2. AI lane audit 可作为规则检查后的一次审计产物，被后续修复和生成流程稳定复用。
 3. 后续如果要重新计算修复后的 AI lane 风险，应新增显式复跑任务，而不是让下载或预览隐式触发。
+
+### 2026-05-06 修复后 AI 车道显式复跑结果
+
+本轮继续只改后端 smoke，不改正式 API。`scripts/smoke_full_workflow.py` 新增 `--rerun-ai-lanes-after-repair`，用于验证修复复跑、生成、验收、预览和下载之后，AI lane audit 的重新计算必须由显式任务触发。
+
+已完成：
+
+1. 抽出 `_run_ai_lane_audit()`，统一初次审计和复跑审计的任务等待、session 恢复和 lane 数量断言。
+2. `--rerun-ai-lanes-after-repair` 在命令行阶段要求同时启用 `--audit-ai-lanes` 与 `--apply-preview-ready`。
+3. full workflow 摘要新增 `ai_lane_rerun_task_status` 与 `ai_lane_rerun_audit`。
+4. 显式复跑继续调用现有 `POST /api/sessions/{session_id}/ai/lane-audit`，FastAPI 不解释 lane 的风险或 gate。
+
+验证：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-rerun-smoke-pycache python -m py_compile backend/scripts/smoke_full_workflow.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --audit-ai-lanes --apply-preview-ready --rerun-ai-lanes-after-repair --timeout 300 --poll 0.5
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：语法检查通过；组合 full workflow smoke 通过；后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。显式复跑后仍恢复 4 条 AI lane，整体状态 `needs_review`。
+
+二次分析：该分支把“AI 车道是否需要复跑”留给任务编排和用户动作，而不是让预览、下载或 session restore 偷偷改变审计结论。后续产品化时，前端应把它放在 AI 审计辅助工作区。

@@ -205,6 +205,41 @@ def _ai_lane_summary(audit: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _run_ai_lane_audit(
+    client: Any,
+    session_id: str,
+    *,
+    token: str,
+    timeout_seconds: float,
+    poll_seconds: float,
+    label: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    accepted = _json_response(
+        client.post(f"/api/sessions/{session_id}/ai/lane-audit", params=_token_params(token)),
+        label=label,
+    )
+    task = _wait_task(
+        client,
+        _require_task_id(accepted, label=label),
+        token=token,
+        timeout_seconds=timeout_seconds,
+        poll_seconds=poll_seconds,
+    )
+    result = _task_result(task, label=label)
+    if not result.get("lanes"):
+        raise RuntimeError(f"{label} task returned no lanes: {result}")
+    restored_audits = _json_response(
+        client.get(f"/api/sessions/{session_id}/ai-audits", params=_token_params(token)),
+        label=f"restore {label}",
+    )
+    audit = restored_audits.get("ai_lane_audit")
+    if not isinstance(audit, dict) or not audit.get("lanes"):
+        raise RuntimeError(f"restored AI audits missing ai_lane_audit.lanes after {label}: {restored_audits}")
+    if len(audit.get("lanes") or []) != len(result.get("lanes") or []):
+        raise RuntimeError(f"restored AI lane audit lane count does not match {label} task result")
+    return task, audit
+
+
 def run_smoke(
     docx_path: Path,
     *,
@@ -212,8 +247,13 @@ def run_smoke(
     poll_seconds: float,
     apply_preview_ready: bool = False,
     audit_ai_lanes: bool = False,
+    rerun_ai_lanes_after_repair: bool = False,
 ) -> dict[str, Any]:
     _check_dependencies()
+    if rerun_ai_lanes_after_repair and not audit_ai_lanes:
+        raise RuntimeError("--rerun-ai-lanes-after-repair requires --audit-ai-lanes")
+    if rerun_ai_lanes_after_repair and not apply_preview_ready:
+        raise RuntimeError("--rerun-ai-lanes-after-repair requires --apply-preview-ready")
 
     backend_root = _backend_root()
     sys.path.insert(0, str(backend_root))
@@ -300,29 +340,14 @@ def run_smoke(
         ai_lane_task: dict[str, Any] | None = None
         ai_lane_audit: dict[str, Any] | None = None
         if audit_ai_lanes:
-            ai_lane_accepted = _json_response(
-                client.post(f"/api/sessions/{session_id}/ai/lane-audit", params=_token_params(str(share_token))),
-                label="audit AI lanes",
-            )
-            ai_lane_task = _wait_task(
+            ai_lane_task, ai_lane_audit = _run_ai_lane_audit(
                 client,
-                _require_task_id(ai_lane_accepted, label="audit AI lanes"),
+                session_id,
                 token=str(share_token),
                 timeout_seconds=timeout_seconds,
                 poll_seconds=poll_seconds,
+                label="audit AI lanes",
             )
-            ai_lane_result = _task_result(ai_lane_task, label="audit AI lanes")
-            if not ai_lane_result.get("lanes"):
-                raise RuntimeError(f"AI lane audit task returned no lanes: {ai_lane_result}")
-            restored_audits = _json_response(
-                client.get(f"/api/sessions/{session_id}/ai-audits", params=_token_params(str(share_token))),
-                label="restore AI audits",
-            )
-            ai_lane_audit = restored_audits.get("ai_lane_audit")
-            if not isinstance(ai_lane_audit, dict) or not ai_lane_audit.get("lanes"):
-                raise RuntimeError(f"restored AI audits missing ai_lane_audit.lanes: {restored_audits}")
-            if len(ai_lane_audit.get("lanes") or []) != len(ai_lane_result.get("lanes") or []):
-                raise RuntimeError("restored AI lane audit lane count does not match task result")
 
         preview_accepted = _json_response(
             client.post(f"/api/sessions/{session_id}/fixes/preview", params=_token_params(str(share_token))),
@@ -441,6 +466,8 @@ def run_smoke(
             raise RuntimeError("download returned empty body")
 
         final_ai_lane_audit: dict[str, Any] | None = None
+        rerun_ai_lane_task: dict[str, Any] | None = None
+        rerun_ai_lane_audit: dict[str, Any] | None = None
         if ai_lane_audit is not None:
             final_restored_audits = _json_response(
                 client.get(f"/api/sessions/{session_id}/ai-audits", params=_token_params(str(share_token))),
@@ -453,6 +480,19 @@ def run_smoke(
                 )
             if len(final_ai_lane_audit.get("lanes") or []) != len(ai_lane_audit.get("lanes") or []):
                 raise RuntimeError("final restored AI lane audit lane count changed after full workflow")
+
+        if rerun_ai_lanes_after_repair:
+            rerun_ai_lane_task, rerun_ai_lane_audit = _run_ai_lane_audit(
+                client,
+                session_id,
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                label="rerun AI lanes after repair",
+            )
+            expected_lanes = (final_ai_lane_audit or ai_lane_audit or {}).get("lanes") or []
+            if len(rerun_ai_lane_audit.get("lanes") or []) != len(expected_lanes):
+                raise RuntimeError("rerun AI lane audit lane count changed after explicit post-repair rerun")
 
         summary = {
             "sample": str(docx_path),
@@ -487,6 +527,9 @@ def run_smoke(
             summary["ai_lane_task_status"] = (ai_lane_task or {}).get("status")
             summary["ai_lane_audit"] = _ai_lane_summary(ai_lane_audit)
             summary["ai_lane_final_audit"] = _ai_lane_summary(final_ai_lane_audit or {})
+        if rerun_ai_lane_audit is not None:
+            summary["ai_lane_rerun_task_status"] = (rerun_ai_lane_task or {}).get("status")
+            summary["ai_lane_rerun_audit"] = _ai_lane_summary(rerun_ai_lane_audit)
         if fix_rerun_result is not None:
             summary["fix_rerun_task_status"] = (fix_rerun_task or {}).get("status")
             summary["fix_rerun"] = {
@@ -516,7 +559,19 @@ def main() -> int:
         action="store_true",
         help="Run the session AI lane audit after rules and verify token-based audit restoration.",
     )
+    parser.add_argument(
+        "--rerun-ai-lanes-after-repair",
+        action="store_true",
+        help=(
+            "Explicitly rerun AI lane audit after approved repair rerun and download. "
+            "Requires --audit-ai-lanes and --apply-preview-ready."
+        ),
+    )
     args = parser.parse_args()
+    if args.rerun_ai_lanes_after_repair and not args.audit_ai_lanes:
+        parser.error("--rerun-ai-lanes-after-repair requires --audit-ai-lanes")
+    if args.rerun_ai_lanes_after_repair and not args.apply_preview_ready:
+        parser.error("--rerun-ai-lanes-after-repair requires --apply-preview-ready")
 
     summary = run_smoke(
         args.docx or _default_docx(),
@@ -524,6 +579,7 @@ def main() -> int:
         poll_seconds=args.poll,
         apply_preview_ready=args.apply_preview_ready,
         audit_ai_lanes=args.audit_ai_lanes,
+        rerun_ai_lanes_after_repair=args.rerun_ai_lanes_after_repair,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0

@@ -3803,3 +3803,41 @@ git diff --check
 1. 这轮证明 AI lane audit 是 session artifact，可跨修复复跑和生成下载链路恢复，不需要重新运行 AI 审计。
 2. `template_fill_repair` 仍为 `needs_review`，符合当前设计：内容理解型修复必须经过 preview、用户确认和后置复查。
 3. 当前组合 smoke 使用模板 DOCX 回退样本，真实学生论文样本的批量差异仍应放到后续样本回放或 nightly smoke。
+
+### 2026-05-06 修复后 AI 车道显式复跑 Smoke 计划
+
+上一轮已证明 AI lane audit 可跨修复复跑和生成下载恢复，但还没有验证“修复后重新评估 AI 车道风险”必须是显式任务。本轮继续保持 Web 编排层边界，不新增业务 API，只扩展后端 full workflow smoke：
+
+1. `smoke_full_workflow.py` 新增 `--rerun-ai-lanes-after-repair` 参数。
+2. 该参数必须与 `--audit-ai-lanes --apply-preview-ready` 同时使用，避免误把 AI 车道复跑变成默认流程。
+3. 完成解析、规则、AI lane audit、修复 preview、批准修复、生成、验收、预览和下载后，再显式调用一次 `POST /api/sessions/{session_id}/ai/lane-audit`。
+4. 校验复跑后的 `ai_lane_audit.lanes` 仍能通过 token 从 session artifact 恢复。
+5. 不调用外部 AI provider，不解释规则 DSL，不改变正式规则库、修复库或前端页面。
+
+### 2026-05-06 修复后 AI 车道显式复跑 Smoke 结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 抽出 `_run_ai_lane_audit()`，初次审计和显式复跑共用同一套任务、恢复和 lane 数量断言。
+2. 新增 `--rerun-ai-lanes-after-repair`，并在 argparse 阶段要求同时传入 `--audit-ai-lanes` 和 `--apply-preview-ready`。
+3. smoke 摘要新增 `ai_lane_rerun_task_status` 和 `ai_lane_rerun_audit`。
+4. 组合 smoke 在下载完成后显式复跑 AI lane audit，首次、最终恢复和复跑均为 4 条 lane。
+
+验证：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-ai-rerun-smoke-pycache python -m py_compile backend/scripts/smoke_full_workflow.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --audit-ai-lanes --apply-preview-ready --rerun-ai-lanes-after-repair --timeout 300 --poll 0.5
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：脚本语法检查通过；组合 full workflow smoke 通过；后端 8 项测试通过；部署脚本 check-only 通过。回退样本仍为 `../paper-formater/广州科技职业技术大学.docx`；修复后 AI lane 显式复跑任务完成，状态仍为 `needs_review`，风险分布仍为 `low=2`、`medium=2`。
+
+二次分析：
+
+1. 修复后的 AI 车道重新评估现在是可见、可测、可选择的 smoke 分支，不是预览、下载或 session 恢复的隐式副作用。
+2. 当前模板样本复跑后 `template_fill_repair` 仍需复核，说明确定性 DSL 修复只解决部分格式问题，内容理解型修复仍必须走 AI 建议、用户确认和后置复查。
+3. 后续若要把该能力产品化，应在后端任务流中保留显式“复跑 AI 车道审计”动作，并由前端辅助工作区触发，而不是放入主流程默认按钮。
