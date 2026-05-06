@@ -2444,3 +2444,23 @@ backend/scripts/setup_backend.sh --check
 结果：任务时间线 3 项测试通过；后端 9 项测试通过；后端任务相关文件语法检查通过；部署脚本 check-only 通过。
 
 结果分析：该机制不强行杀死已经卡住的 Python 线程，但会把用户可见的任务状态推进到明确失败，避免 session 永远停在 `parse_running`。本轮已用该逻辑回收用户给出的卡住 session，状态从 `parse_running` 转为 `parse_timeout`。后续如果接 RabbitMQ/Celery，可在 broker 层补真正的 worker cancel 或 lease 超时。
+
+### 2026-05-06 解析阶段级 Progress 持久化结果
+
+本轮接入 sibling `paper-formater` 的 `parse_document(progress_callback=...)`，把解析内部阶段写入 task JSON：
+
+1. `parse_document` task 启动后先写入 `progress.phase=parse_running`。
+2. 引擎阶段会继续更新为 `manifest_ready`、`content_map_running`、`content_map_done`、`chapter_map_running`、`chapter_map_done`。
+3. AI provider 调用前后会写入 `ai_provider_call_start` / `ai_provider_call_end`，并带上 `provider`、`prompt_type`、`timeout`。
+4. task 执行器支持把 `task_id` 注入 action，使路由无需闭包猜测任务 ID。
+5. 任务时间线和单任务查询继续复用同一份 task JSON，前端刷新后可恢复最后阶段。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。后端仍只持久化引擎上报的 progress，不在 API 层推断 content/chapter AI 是否完成。

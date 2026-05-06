@@ -188,6 +188,9 @@ export function StructurePage({
           </div>
           <div className="parseTaskFacts">
             <span>阶段：{parseTaskStatus.phase}</span>
+            {parseTaskStatus.provider && <span>AI provider：{parseTaskStatus.provider}</span>}
+            {parseTaskStatus.promptType && <span>Prompt 类型：{parseTaskStatus.promptType}</span>}
+            {parseTaskStatus.timeout && <span>超时：{parseTaskStatus.timeout} 秒</span>}
             <span>最后更新：{parseTaskStatus.updatedAt}</span>
             <span>任务 ID：{parseTaskStatus.taskId}</span>
           </div>
@@ -254,6 +257,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
   }
 
   const phase = progressLabel(String(task.progress?.phase ?? task.kind ?? ""));
+  const provider = readProgressString(task, "provider");
+  const promptType = readProgressString(task, "prompt_type");
+  const timeout = readProgressString(task, "timeout");
   const updatedAt = formatTaskTime(task.updated_at ?? task.completed_at ?? task.created_at ?? "");
   const staleMinutes = activeTaskStaleMinutes(task);
   const taskId = shortTaskId(task.task_id);
@@ -263,6 +269,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       title: "解析任务失败",
       detail: "后端已经返回失败状态，不是正常等待；请查看错误信息后重新上传或重新解析。",
       phase,
+      provider,
+      promptType,
+      timeout,
       updatedAt,
       taskId,
       error: task.error?.message || "未返回具体错误信息"
@@ -275,6 +284,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
         title: "解析任务排队过久",
         detail: `任务 ${staleMinutes} 分钟没有更新，可能后台任务队列没有继续执行；可以返回上传页重新发起解析。`,
         phase,
+        provider,
+        promptType,
+        timeout,
         updatedAt,
         taskId
       };
@@ -284,6 +296,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       title: "解析任务排队中",
       detail: autoRefresh ? "任务已创建，页面正在自动刷新状态。" : "任务已创建，但当前没有检测到自动刷新；可点击刷新解析或重新进入该会话。",
       phase,
+      provider,
+      promptType,
+      timeout,
       updatedAt,
       taskId
     };
@@ -295,6 +310,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
         title: "解析任务长时间无更新",
         detail: `任务 ${staleMinutes} 分钟没有心跳，可能后端线程已停止、服务重启或解析卡住；这不是正常短暂等待。`,
         phase,
+        provider,
+        promptType,
+        timeout,
         updatedAt,
         taskId
       };
@@ -304,6 +322,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       title: "解析任务仍在运行",
       detail: autoRefresh ? "这是正常异步等待，页面会持续刷新；完成后会自动加载结构结果。" : "任务仍显示运行中，但当前没有检测到自动刷新；可手动刷新解析状态。",
       phase,
+      provider,
+      promptType,
+      timeout,
       updatedAt,
       taskId
     };
@@ -314,6 +335,9 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       title: "解析已完成，结构尚未加载",
       detail: "任务已完成但页面还没有结构数据；点击“刷新解析”重新读取结构结果。",
       phase,
+      provider,
+      promptType,
+      timeout,
       updatedAt,
       taskId
     };
@@ -334,9 +358,24 @@ function progressLabel(value: string) {
     parse_document: "解析 Word 论文",
     parse_queued: "等待解析执行",
     parse_running: "读取 DOCX 并生成结构产物",
+    manifest_ready: "已生成学生清单",
+    content_map_running: "正在解析内容结构",
+    content_map_done: "内容结构解析完成",
+    chapter_map_running: "正在解析章节结构",
+    chapter_map_done: "章节结构解析完成",
+    ai_provider_call_start: "正在调用 AI provider",
+    ai_provider_call_end: "AI provider 调用结束",
+    task_timeout: "任务超时",
+    parse_artifacts_ready: "解析产物已生成",
     parsed: "解析完成"
   };
   return labels[value] ?? (value || "-");
+}
+
+function readProgressString(task: TaskRecord, key: string) {
+  const value = task.progress?.[key];
+  if (value === undefined || value === null || value === "") return "";
+  return String(value);
 }
 
 function taskTime(task: TaskRecord) {

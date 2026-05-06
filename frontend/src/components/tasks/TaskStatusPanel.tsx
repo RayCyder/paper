@@ -286,6 +286,15 @@ function progressLabel(value?: string) {
   if (!value) return "等待任务进度";
   const labels: Record<string, string> = {
     parse_document: "正在解析论文",
+    manifest_ready: "已生成学生清单",
+    content_map_running: "正在解析内容结构",
+    content_map_done: "内容结构解析完成",
+    chapter_map_running: "正在解析章节结构",
+    chapter_map_done: "章节结构解析完成",
+    ai_provider_call_start: "正在调用 AI provider",
+    ai_provider_call_end: "AI provider 调用结束",
+    parse_artifacts_ready: "解析产物已生成",
+    task_timeout: "任务超时",
     confirm_structure: "正在提交结构确认",
     run_rules: "正在检查格式",
     apply_preview_fixes_and_rerun: "正在应用修复并复查",

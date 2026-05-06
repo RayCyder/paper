@@ -1,0 +1,102 @@
+import unittest
+from shutil import rmtree
+from unittest.mock import patch
+from uuid import uuid4
+
+
+class BackendParseProgressContractTests(unittest.TestCase):
+    def test_parse_document_persists_stage_and_ai_provider_progress(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import documents
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"parse-progress-doc-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        docx_path = document_dir / "progress.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            for phase in (
+                "manifest_ready",
+                "content_map_running",
+                "ai_provider_call_start",
+                "ai_provider_call_end",
+                "content_map_done",
+                "chapter_map_running",
+                "chapter_map_done",
+            ):
+                payload = {"phase": phase}
+                if phase.startswith("ai_provider"):
+                    payload.update({"provider": "deepseek-api", "prompt_type": "content_block_review", "timeout": 300})
+                progress_callback(payload)
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "content_map_path": str(results_dir / student / "content-map.json"),
+                "chapter_map_path": str(results_dir / student / "chapter-map.json"),
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        try:
+            docx_path.parent.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "6" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(documents.formatter_service, "parse_document", side_effect=parse_side_effect),
+            ):
+                response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+                task_id = payload["task_id"]
+                session_id = payload["session_id"]
+
+            task = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task["status"], "completed")
+            self.assertEqual(task["progress"]["phase"], "chapter_map_done")
+            self.assertEqual(task["progress"]["provider"], "deepseek-api")
+            self.assertEqual(task["progress"]["prompt_type"], "content_block_review")
+            self.assertEqual(task["progress"]["timeout"], 300)
+
+            session = read_json(SESSIONS_DIR / session_id / "session.json")
+            self.assertEqual(session["status"], "parsed")
+            self.assertEqual(session["parse"]["status"], "parsed")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            for session_path in SESSIONS_DIR.glob("*/session.json"):
+                try:
+                    payload = read_json(session_path)
+                except Exception:
+                    continue
+                if payload.get("document_id") == document_id:
+                    rmtree(session_path.parent, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

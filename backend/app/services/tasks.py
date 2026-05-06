@@ -4,6 +4,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from inspect import signature
 from typing import Any
 from uuid import uuid4
 
@@ -88,6 +89,18 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
             },
         }
     )
+    write_json(task_record_path(task_id), task)
+    return task
+
+
+def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, Any]:
+    task = expire_task_if_timed_out(read_json(task_record_path(task_id)))
+    if task.get("status") not in {"queued", "running"}:
+        return task
+    current = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+    current.update(progress)
+    task["progress"] = current
+    task["updated_at"] = now_iso()
     write_json(task_record_path(task_id), task)
     return task
 
@@ -178,7 +191,7 @@ def run_tracked_task(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     task = create_task(kind, context=context, phase=phase, execution_mode=execution_mode)
     try:
-        result = action()
+        result = _call_task_action(action, task["task_id"])
     except Exception as error:
         fail_task(task["task_id"], error)
         raise
@@ -199,7 +212,7 @@ class TaskExecutionBackend:
     def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
         start_task(task_id)
         try:
-            complete_task(task_id, action())
+            complete_task(task_id, _call_task_action(action, task_id))
         except Exception as error:
             fail_task(task_id, error)
 
@@ -217,7 +230,7 @@ class ThreadTaskExecutionBackend(TaskExecutionBackend):
     def _run(task_id: str, action: Callable[[], dict[str, Any]]) -> None:
         start_task(task_id)
         try:
-            complete_task(task_id, action())
+            complete_task(task_id, _call_task_action(action, task_id))
         except Exception as error:
             fail_task(task_id, error)
 
@@ -237,6 +250,12 @@ def _task_backend() -> TaskExecutionBackend:
     if TASK_BACKEND in {"rabbitmq", "broker"}:
         return BrokerTaskExecutionBackend()
     raise ValueError(f"unsupported task backend: {TASK_BACKEND}")
+
+
+def _call_task_action(action: Callable[..., dict[str, Any]], task_id: str) -> dict[str, Any]:
+    if len(signature(action).parameters) == 0:
+        return action()
+    return action(task_id)
 
 
 _THREAD_BACKEND = ThreadTaskExecutionBackend(max_workers=TASK_THREAD_WORKERS)

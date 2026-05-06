@@ -3498,3 +3498,23 @@ npm run build
 ```
 
 结果：workflow smoke 与 React/Vite build 通过。
+
+### 2026-05-06 结构解析阶段级 Progress 展示结果
+
+本轮接入后端保存的解析阶段级 progress，让结构页和任务面板能直接显示当前卡点：
+
+1. 结构页“解析任务状态”卡片识别 `manifest_ready`、`content_map_running`、`content_map_done`、`chapter_map_running`、`chapter_map_done`。
+2. AI 调用阶段识别 `ai_provider_call_start` 和 `ai_provider_call_end`。
+3. 结构页展示 `AI provider`、`Prompt 类型`、`Timeout`，用于区分 content AI、chapter AI 和本地 DOCX 解析。
+4. 顶部任务面板复用同一套阶段文案，避免结构页和全局任务状态不一致。
+5. Workflow smoke 固定阶段文案和 AI 调用字段。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 通过；React/Vite 生产构建通过。前端仍只展示后端 progress，不自行推断解析阶段。

@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
 from app.services.ai_options import ai_runtime_summary, default_ai_options
 from app.services.formatter import formatter_service
-from app.services.tasks import submit_tracked_task
+from app.services.tasks import submit_tracked_task, update_task_progress
 from app.storage.filesystem import (
     document_record_path,
     ensure_document_share_token,
@@ -97,16 +97,21 @@ def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]
     }
     write_json(session_record_path(session_id), session)
 
-    def action() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
+        def on_progress(progress: dict[str, Any]) -> None:
+            update_task_progress(task_id, progress)
+
         current_session = read_json(session_record_path(session_id))
         current_session["status"] = "parse_running"
         write_json(session_record_path(session_id), current_session)
+        on_progress({"phase": "parse_running"})
         try:
             result = formatter_service.parse_document(
                 docx_path=Path(document["path"]),
                 results_dir=artifacts_dir,
                 student=Path(document["filename"]).stem,
                 ai_options=default_ai_options(),
+                progress_callback=on_progress,
             )
             current_session.update(
                 {

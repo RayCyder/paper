@@ -181,6 +181,11 @@ const checks = [
       assertIncludes(files.structurePage, "解析任务状态");
       assertIncludes(files.structurePage, "latestTaskByKind(\"parse_document\"");
       assertIncludes(files.structurePage, "解析任务仍在运行");
+      assertIncludes(files.structurePage, "content_map_running");
+      assertIncludes(files.structurePage, "chapter_map_running");
+      assertIncludes(files.structurePage, "ai_provider_call_start");
+      assertIncludes(files.structurePage, "Prompt 类型");
+      assertIncludes(files.structurePage, "AI provider");
       assertIncludes(files.structurePage, "解析任务长时间无更新");
       assertIncludes(files.structurePage, "activeTaskStaleMinutes");
       assertIncludes(files.structurePage, "这不是正常短暂等待");
