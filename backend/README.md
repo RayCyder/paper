@@ -3395,3 +3395,25 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 3. 使用 `session_task_lock(session_id, "rules-runtime")` 包住运行和写回，避免重复 worker 同时写同一 session。
 4. dispatch payload 仅保留 `session_id`，并继续由 task 服务层脱敏 token、prompt、key 和路径字段。
 5. 增加后端契约测试，固定 worker claim 后能完成规则检查、保存 session.rules、恢复 result，并在异常时落为 `rules_failed`。
+
+### 2026-05-07 规则检查 worker action 结果
+
+已完成：
+
+1. `RUN_RULES_ACTION = "run_rules"` 已注册为文件 worker action。
+2. `_run_rules_for_session()` 成为 API 与 worker 的共享执行体，规则检查仍通过 `formatter_service.run_rules()` 完成。
+3. 执行体从 session 读取 `artifacts_dir` 和结构修正覆盖，不信任 dispatch 中的路径字段。
+4. API 提交显式 dispatch payload，只包含 `session_id`；task 服务层继续移除 token、prompt、key 和路径字段。
+5. 新增两个后端契约测试：成功路径固定 session.rules/result/progress_events，失败路径固定 task failed 与 session `rules_failed`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+```
+
+结果：task timeline 契约测试 17 项通过；后端全量测试 33 项通过。
+
+结果分析：后端 worker action 现在覆盖了一个真实 session 写回任务。当前仍未把解析、修复复跑和生成复查迁移到 worker；后续迁移时应复用本轮的 pattern：API 负责鉴权和提交，worker 只执行已注册 handler，handler 在 session lock 内幂等写回。

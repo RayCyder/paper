@@ -9,12 +9,21 @@ from app.api.session_utils import structure_chapter_map_overrides, structure_con
 from app.core.config import DATA_ROOT
 from app.services.ai_options import default_ai_options
 from app.services.formatter import formatter_service
-from app.services.tasks import register_task_action, run_tracked_task, submit_tracked_task, update_task_progress
+from app.services.tasks import (
+    accepted_task_payload,
+    find_active_session_task,
+    register_task_action,
+    run_tracked_task,
+    session_task_lock,
+    submit_tracked_task,
+    update_task_progress,
+)
 from app.storage.filesystem import get_authorized_session, get_session, read_json, save_session, task_context_for_session
 
 router = APIRouter(prefix="/api", tags=["rules"])
 
 AUDIT_AI_RULE_READINESS_ACTION = "audit_ai_rule_readiness"
+RUN_RULES_ACTION = "run_rules"
 
 
 def _phase(task_id: str, phase: str, **facts: Any) -> None:
@@ -55,6 +64,49 @@ def handle_ai_rule_readiness_dispatch(dispatch: dict[str, Any], task_id: str) ->
     return _run_ai_rule_readiness_audit(task_id)
 
 
+def _run_rules_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    with session_task_lock(session_id, "rules-runtime", owner=f"task:{task_id}"):
+        current_session = get_session(session_id)
+        try:
+            current_session["status"] = "rules_running"
+            save_session(current_session)
+            update_task_progress(task_id, {"phase": "rules_prepare_inputs"})
+            update_task_progress(task_id, {"phase": "rules_engine_running"})
+            result = formatter_service.run_rules(
+                results_dir=Path(current_session["artifacts_dir"]),
+                content_map_overrides=structure_content_map_overrides(current_session),
+                chapter_map_overrides=structure_chapter_map_overrides(current_session),
+                ai_options=default_ai_options(),
+            )
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "rules_report_persisting",
+                    "status": result.get("status"),
+                    "format_check_batch_path": result.get("format_check_batch_path"),
+                },
+            )
+            current_session = get_session(session_id)
+            current_session["status"] = result["status"]
+            current_session["rules"] = result
+            save_session(current_session)
+            update_task_progress(task_id, {"phase": "rules_report_ready", "status": result.get("status")})
+            return result
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "rules_failed"
+            save_session(failed_session)
+            raise
+
+
+def handle_run_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("run_rules dispatch requires session_id")
+    return _run_rules_for_session(session_id, task_id)
+
+
 @router.get("/rules/catalog")
 def get_format_rule_catalog() -> dict[str, Any]:
     return formatter_service.get_format_rule_catalog()
@@ -76,49 +128,34 @@ def get_ai_rule_readiness() -> dict[str, Any]:
 
 
 register_task_action(AUDIT_AI_RULE_READINESS_ACTION, handle_ai_rule_readiness_dispatch)
+register_task_action(RUN_RULES_ACTION, handle_run_rules_dispatch)
 
 
 @router.post("/sessions/{session_id}/rules/run")
 def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-
-    def action(task_id: str) -> dict[str, Any]:
-        current_session = get_session(session_id)
-        try:
-            update_task_progress(task_id, {"phase": "rules_prepare_inputs"})
-            update_task_progress(task_id, {"phase": "rules_engine_running"})
-            result = formatter_service.run_rules(
-                results_dir=Path(current_session["artifacts_dir"]),
-                content_map_overrides=structure_content_map_overrides(current_session),
-                chapter_map_overrides=structure_chapter_map_overrides(current_session),
-                ai_options=default_ai_options(),
-            )
-            update_task_progress(
-                task_id,
-                {
-                    "phase": "rules_report_persisting",
-                    "status": result.get("status"),
-                    "format_check_batch_path": result.get("format_check_batch_path"),
+    with session_task_lock(session_id, "rules"):
+        active_task = find_active_session_task(session_id, RUN_RULES_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        session["status"] = "rules_running"
+        save_session(session)
+        submitted = submit_tracked_task(
+            RUN_RULES_ACTION,
+            lambda task_id: _run_rules_for_session(session_id, task_id),
+            context=task_context_for_session(session),
+            dispatch={
+                "action": RUN_RULES_ACTION,
+                "payload": {
+                    "session_id": session_id,
                 },
-            )
-            current_session["status"] = result["status"]
-            current_session["rules"] = result
-            save_session(current_session)
-            update_task_progress(task_id, {"phase": "rules_report_ready", "status": result.get("status")})
-            return result
-        except Exception:
-            current_session["status"] = "rules_failed"
-            save_session(current_session)
-            raise
-
-    session["status"] = "rules_running"
-    save_session(session)
-    submitted = submit_tracked_task(
-        "run_rules",
-        action,
-        context=task_context_for_session(session),
-        phase="run_rules",
-    )
+            },
+            phase=RUN_RULES_ACTION,
+        )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
