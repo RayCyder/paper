@@ -1,0 +1,140 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+
+const files = {
+  packageJson: read("package.json"),
+  styles: read("src/styles.css"),
+  taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
+  structurePage: read("src/pages/StructurePage.tsx"),
+  ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
+  fixesPage: read("src/pages/FixesPage.tsx"),
+  marksPage: read("src/pages/MarksPage.tsx"),
+  generatePage: read("src/pages/GeneratePage.tsx"),
+  generatedIssueTable: read("src/components/generation/GeneratedIssueTable.tsx"),
+  readme: read("README.md")
+};
+
+const mobileCss = mediaBlock(files.styles, "@media (max-width: 760px)");
+
+const checks = [
+  {
+    name: "mobile smoke has an npm entry",
+    run: () => {
+      assertIncludes(files.packageJson, '"smoke:mobile-layout": "node test/mobile-layout-smoke.mjs"');
+      assertIncludes(files.readme, "移动布局契约 Smoke");
+    }
+  },
+  {
+    name: "task progress facts wrap on mobile",
+    run: () => {
+      assertIncludes(files.taskStatusPanel, "taskProgressFacts");
+      assertIncludes(files.taskStatusPanel, "content_block_count");
+      assertIncludes(files.taskStatusPanel, "non_body_item_count");
+      assertIncludes(mobileCss, ".taskStatusCurrent");
+      assertIncludes(mobileCss, ".taskStatusMeta");
+      assertIncludes(mobileCss, ".taskError");
+      assertIncludes(mobileCss, "white-space: normal");
+      assertIncludes(files.styles, ".taskProgressFacts div");
+      assertIncludes(files.styles, "overflow-wrap: anywhere");
+    }
+  },
+  {
+    name: "structure and rule contract grids collapse",
+    run: () => {
+      assertIncludes(files.structurePage, "structureReaderLayout");
+      assertIncludes(files.structurePage, "structureOverview");
+      assertIncludes(files.ruleCatalogPage, "ruleCatalogCards");
+      assertIncludes(files.ruleCatalogPage, "catalogBoundary");
+      assertIncludes(files.ruleCatalogPage, "catalogOverview");
+      assertIncludes(mobileCss, ".structureReaderLayout");
+      assertIncludes(mobileCss, ".structureOverview");
+      assertIncludes(mobileCss, ".ruleCatalogCards");
+      assertIncludes(mobileCss, ".catalogBoundary");
+      assertIncludes(mobileCss, ".catalogOverview");
+    }
+  },
+  {
+    name: "fix, governance, and template panels collapse",
+    run: () => {
+      assertIncludes(files.fixesPage, "postCheckGrid");
+      assertIncludes(files.fixesPage, "修复 DSL 执行契约诊断");
+      assertIncludes(files.marksPage, "governanceFlow");
+      assertIncludes(files.generatePage, "templateContractGrid");
+      assertIncludes(files.generatePage, "contractDistribution");
+      assertIncludes(mobileCss, ".postCheckGrid");
+      assertIncludes(mobileCss, ".governanceFlow");
+      assertIncludes(mobileCss, ".templateContractGrid");
+      assertIncludes(mobileCss, ".contractDistribution p");
+      assertIncludes(mobileCss, "flex-direction: column");
+    }
+  },
+  {
+    name: "generated report and raw diagnostics stay scrollable",
+    run: () => {
+      assertIncludes(files.generatePage, "generatedIssueLocatorLayout");
+      assertIncludes(files.generatedIssueTable, "generateRiskRow");
+      assertIncludes(files.generatePage, "生成诊断 JSON");
+      assertIncludes(files.styles, ".table");
+      assertIncludes(files.styles, "overflow: hidden");
+      assertIncludes(files.styles, ".json");
+      assertIncludes(files.styles, "overflow: auto");
+      assertIncludes(mobileCss, ".generatedIssueLocatorLayout");
+      assertIncludes(mobileCss, ".previewHeader");
+    }
+  }
+];
+
+const failures = [];
+for (const check of checks) {
+  try {
+    check.run();
+    console.log(`ok - ${check.name}`);
+  } catch (error) {
+    failures.push(`${check.name}: ${error.message}`);
+    console.error(`not ok - ${check.name}`);
+    console.error(`  ${error.message}`);
+  }
+}
+
+if (failures.length > 0) {
+  console.error(`\n${failures.length} mobile layout smoke check(s) failed.`);
+  process.exit(1);
+}
+
+console.log(`\n${checks.length} mobile layout smoke checks passed.`);
+
+function read(path) {
+  return readFileSync(join(root, path), "utf8");
+}
+
+function mediaBlock(content, marker) {
+  const start = content.indexOf(marker);
+  if (start < 0) {
+    throw new Error(`missing media block: ${marker}`);
+  }
+  let depth = 0;
+  let opened = false;
+  for (let index = start; index < content.length; index += 1) {
+    const char = content[index];
+    if (char === "{") {
+      depth += 1;
+      opened = true;
+    }
+    if (char === "}") {
+      depth -= 1;
+      if (opened && depth === 0) {
+        return content.slice(start, index + 1);
+      }
+    }
+  }
+  throw new Error(`unterminated media block: ${marker}`);
+}
+
+function assertIncludes(content, expected) {
+  if (!content.includes(expected)) {
+    throw new Error(`missing expected text: ${expected}`);
+  }
+}

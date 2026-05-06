@@ -4345,3 +4345,28 @@ backend/scripts/setup_backend.sh --check
 2. 覆盖任务进度 facts、结构阅读区、规则库目录、模板契约、修复后置复跑、治理阶段条、生成问题定位和表格/JSON 容器。
 3. 在 `package.json` 增加独立 `npm run smoke:mobile-layout`，并让 workflow smoke 继续保持纯源码契约。
 4. 验证后更新 `paper/README.md`、`paper/frontend/README.md` 和 sibling `paper-formater/readme.md` 的结果与二次分析。
+
+### 2026-05-06 移动布局契约 Smoke 结果
+
+已完成：
+
+1. `paper/frontend/test/mobile-layout-smoke.mjs` 新增 5 项静态布局契约检查。
+2. `paper/frontend/package.json` 新增 `npm run smoke:mobile-layout`。
+3. 移动宽度 CSS 补齐 `taskStatusCurrent`、`taskStatusMeta`、`taskError`、`previewHeader` 和 `contractDistribution p` 的换行/单列规则。
+4. smoke 覆盖任务进度 facts、结构阅读区、规则库目录、修复后置复跑、治理阶段条、模板契约、生成问题定位和 JSON/表格容器。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:mobile-layout
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：移动布局 smoke 5 项通过；workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+二次分析：这次补的是前端布局契约和窄屏 CSS，不改变上传、解析、规则检查、修复 DSL、AI 治理、模板生成或下载 API。后续真正的浏览器截图 smoke 可以直接复用这些受保护的关键区域。

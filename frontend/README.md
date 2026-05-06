@@ -3735,3 +3735,28 @@ backend/scripts/setup_backend.sh --check
 2. 检查任务进度 facts、结构阅读区、规则库目录、模板契约、修复后置复跑、生成问题定位、治理阶段条和可滚动报告容器。
 3. `package.json` 增加 `smoke:mobile-layout`，与 `smoke:workflow` 和 `smoke:generation` 分离。
 4. 本轮不改 API，不改引擎，不引入 Playwright；后续真实浏览器截图 smoke 可在该契约稳定后补。
+
+### 2026-05-06 移动布局契约 Smoke 结果
+
+已完成：
+
+1. 新增 `test/mobile-layout-smoke.mjs`，直接读取 CSS 和关键 TSX 文件，固定移动布局边界。
+2. 新增 `npm run smoke:mobile-layout`，与 workflow/generation smoke 分离。
+3. `@media (max-width: 760px)` 补齐任务状态、任务错误、预览头部和契约分布行的窄屏换行。
+4. smoke 覆盖任务进度 facts、结构阅读区、规则库目录、后置复跑、治理阶段条、模板契约、生成问题定位、JSON 和表格容器。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:mobile-layout
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：移动布局 smoke 5 项通过；workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：本轮仍属于展示层收束。它保护的是窄屏下关键事实不被挤压或截断，不替代后续真实浏览器截图，也不改变后端任务、规则结论或引擎契约。
