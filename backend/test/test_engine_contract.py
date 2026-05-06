@@ -1,0 +1,40 @@
+import json
+import unittest
+
+
+class BackendEngineContractTests(unittest.TestCase):
+    def test_engine_contract_endpoint_returns_summary_only(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.main import app
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        client = TestClient(app)
+        response = client.get("/api/engine-contract")
+        self.assertEqual(response.status_code, 200, response.text)
+
+        payload = response.json()
+        self.assertEqual(payload["engine"], "paper-formater")
+        self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload["checks"]["template_exists"])
+        self.assertTrue(payload["checks"]["format_rules_valid"])
+        self.assertTrue(payload["checks"]["fix_definition_valid"])
+        self.assertTrue(payload["checks"]["fix_catalog_valid"])
+        self.assertTrue(payload["checks"]["fix_execution_supported"])
+
+        self.assertGreaterEqual(payload["format_rules"]["rule_count"], 1)
+        self.assertEqual(payload["format_rules"]["validation"]["issue_count"], 0)
+        self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
+        self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)
+        self.assertEqual(payload["fix_execution"]["unsupported_count"], 0)
+
+        serialized = json.dumps(payload, ensure_ascii=False)
+        self.assertNotIn("/Volumes/", serialized)
+        self.assertNotIn("docs/format-rule-definition", serialized)
+        self.assertNotIn("docs/fix-rule-definition", serialized)
+
+
+if __name__ == "__main__":
+    unittest.main()

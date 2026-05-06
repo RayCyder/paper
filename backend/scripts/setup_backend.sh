@@ -99,4 +99,7 @@ fi
 echo "Verifying backend imports..."
 conda run -n "${CONDA_ENV}" python -c "import fastapi, uvicorn, multipart; from app.main import app; print('backend setup ok:', fastapi.__version__, uvicorn.__version__, getattr(multipart, '__version__', 'ok'), app.title)"
 
+echo "Verifying paper-formater engine contract..."
+conda run -n "${CONDA_ENV}" python -c "from app.api.system import build_engine_contract; contract = build_engine_contract(); print('engine contract:', contract['status'], contract['checks']); raise SystemExit(0 if contract['status'] == 'ok' else 1)"
+
 echo "Backend setup complete."

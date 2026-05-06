@@ -11,6 +11,75 @@ from app.services.formatter import formatter_service
 router = APIRouter(prefix="/api", tags=["system"])
 
 
+def _validation_summary(validation: dict[str, Any] | None) -> dict[str, Any]:
+    validation = validation or {}
+    return {
+        "valid": bool(validation.get("valid")),
+        "issue_count": int(validation.get("issue_count") or 0),
+        "severity_counts": validation.get("severity_counts") or {},
+    }
+
+
+def build_engine_contract() -> dict[str, Any]:
+    format_catalog = formatter_service.get_format_rule_catalog()
+    fix_validation = formatter_service.validate_fix_definition()
+    fix_catalog = formatter_service.get_fix_definition_catalog()
+    fix_audit = formatter_service.audit_fix_execution()
+
+    format_summary = format_catalog.get("summary") or {}
+    format_validation = _validation_summary(format_catalog.get("validation"))
+    fix_validation_summary = _validation_summary(fix_validation)
+    fix_catalog_summary = fix_catalog.get("summary") or {}
+    fix_audit_summary = fix_audit.get("summary") or {}
+
+    checks = {
+        "template_exists": DEFAULT_TEMPLATE_DOCX.exists(),
+        "format_rules_valid": format_validation["valid"],
+        "fix_definition_valid": fix_validation_summary["valid"],
+        "fix_catalog_valid": bool(fix_catalog_summary.get("definition_valid")),
+        "fix_execution_supported": int(fix_audit_summary.get("unsupported_count") or 0) == 0,
+    }
+
+    return {
+        "status": "ok" if all(checks.values()) else "failed",
+        "engine": "paper-formater",
+        "checks": checks,
+        "template": {
+            "exists": checks["template_exists"],
+        },
+        "format_rules": {
+            "definition_id": format_catalog.get("definition_id"),
+            "version": format_catalog.get("version"),
+            "rule_count": format_summary.get("rule_count") or format_catalog.get("rule_count"),
+            "validation": format_validation,
+            "category_counts": format_summary.get("category_counts") or {},
+            "execution_policy_counts": format_summary.get("execution_policy_counts") or {},
+            "ai_usage_counts": format_summary.get("ai_usage_counts") or {},
+        },
+        "fix_definition": {
+            "definition_id": fix_validation.get("definition_id"),
+            "version": fix_validation.get("version"),
+            "rule_count": fix_validation.get("rule_count"),
+            "validation": fix_validation_summary,
+            "operation_type_counts": fix_validation.get("operation_type_counts") or {},
+        },
+        "fix_catalog": {
+            "definition_valid": bool(fix_catalog_summary.get("definition_valid")),
+            "rule_count": fix_catalog_summary.get("rule_count"),
+            "deterministic_count": fix_catalog_summary.get("deterministic_count"),
+            "ai_fix_candidate_count": fix_catalog_summary.get("ai_fix_candidate_count"),
+            "human_approval_required_count": fix_catalog_summary.get("human_approval_required_count"),
+            "risk_counts": fix_catalog_summary.get("risk_counts") or {},
+        },
+        "fix_execution": {
+            "definition_valid": bool(fix_audit_summary.get("definition_valid")),
+            "supported_count": fix_audit_summary.get("supported_count"),
+            "unsupported_count": fix_audit_summary.get("unsupported_count"),
+            "execution_lane_counts": fix_audit_summary.get("execution_lane_counts") or {},
+        },
+    }
+
+
 @router.get("/health")
 def health() -> dict[str, Any]:
     return {
@@ -19,6 +88,11 @@ def health() -> dict[str, Any]:
         "template_exists": DEFAULT_TEMPLATE_DOCX.exists(),
         "ai": ai_runtime_summary(),
     }
+
+
+@router.get("/engine-contract")
+def get_engine_contract() -> dict[str, Any]:
+    return build_engine_contract()
 
 
 @router.get("/fix-definition/validation")
