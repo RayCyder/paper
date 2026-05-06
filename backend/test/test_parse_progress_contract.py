@@ -114,6 +114,91 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 if payload.get("document_id") == document_id:
                     rmtree(session_path.parent, ignore_errors=True)
 
+    def test_resume_parse_reuses_existing_session(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"resume-doc-{uuid4().hex[:8]}"
+        session_id = f"resume-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        docx_path = document_dir / "resume.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            progress_callback({"phase": "ai_provider_call_skipped", "prompt_type": "prose_span:abstract_en", "resume_reused": True})
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "content_map_path": str(results_dir / student / "content-map.json"),
+                "chapter_map_path": str(results_dir / student / "chapter-map.json"),
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "7" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_timeout",
+                    "student": "resume",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": None,
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(sessions.formatter_service, "parse_document", side_effect=parse_side_effect),
+            ):
+                response = client.post(f"/api/sessions/{session_id}/parse/resume", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+
+            self.assertEqual(payload["session_id"], session_id)
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["status"], "completed")
+            self.assertTrue((task["context"] or {}).get("resumed"))
+            self.assertEqual(task["progress"]["phase"], "ai_provider_call_skipped")
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["status"], "parsed")
+            self.assertEqual(session["parse"]["status"], "parsed")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

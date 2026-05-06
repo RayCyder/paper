@@ -2688,3 +2688,25 @@ backend/scripts/setup_backend.sh --check
 结果：engine contract 单测通过；后端 10 项测试通过；后端部署脚本 check-only 通过。
 
 结果分析：后端现在能把模板生成交付边界纳入健康检查，但仍没有把模板规则解释权放进路由层。上传、解析、修复、生成、预览和下载仍由 task/session 编排，交付风险仍看引擎生成后验收产物。
+
+### 2026-05-06 解析续跑接口结果
+
+本轮为结构解析失败/超时补同 session 续跑接口。
+
+已完成：
+
+1. 新增 `POST /api/sessions/{session_id}/parse/resume`。
+2. 接口复用原 session 的 `artifacts_dir`，不创建新 session。
+3. task context 增加 `resumed=true`。
+4. 已完成解析的 session 会返回 `409 parse task has already completed`。
+5. 单测覆盖 resume 后 session 仍为原 `session_id`，并能写回 `parse` 结果。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端解析进度与续跑接口测试通过；部署脚本 check-only 通过。

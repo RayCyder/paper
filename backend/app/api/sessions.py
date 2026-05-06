@@ -11,14 +11,16 @@ from app.api.session_utils import (
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
-from app.services.ai_options import default_ai_options
+from app.services.ai_options import ai_runtime_summary, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
-from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task
+from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task, update_task_progress
 from app.storage.filesystem import (
+    get_document,
     get_authorized_session,
     get_session,
     latest_generated_docx,
+    now_iso,
     read_json,
     save_session,
     summarize_session,
@@ -98,6 +100,60 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
         "chapter_map": read_json(Path(parse["chapter_map_path"])),
         "structure_confirmation": confirmation,
     }
+
+
+@router.post("/{session_id}/parse/resume")
+def resume_parse_document(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    parse = session.get("parse") or {}
+    if parse.get("content_map_path") and parse.get("chapter_map_path"):
+        raise HTTPException(status_code=409, detail="parse task has already completed")
+    document = get_document(str(session["document_id"]), token=token)
+    artifacts_dir = Path(session["artifacts_dir"])
+
+    def action(task_id: str) -> dict[str, Any]:
+        def on_progress(progress: dict[str, Any]) -> None:
+            update_task_progress(task_id, progress)
+
+        current_session = get_session(session_id)
+        current_session["status"] = "parse_running"
+        current_session["ai_runtime"] = ai_runtime_summary()
+        current_session["updated_at"] = now_iso()
+        save_session(current_session)
+        on_progress({"phase": "parse_running", "resume": True})
+        try:
+            result = formatter_service.parse_document(
+                docx_path=Path(document["path"]),
+                results_dir=artifacts_dir,
+                student=current_session.get("student") or Path(document["filename"]).stem,
+                ai_options=default_ai_options(),
+                progress_callback=on_progress,
+            )
+            current_session.update(
+                {
+                    "status": result["status"],
+                    "artifacts_dir": result["results_dir"],
+                    "student": result["student"],
+                    "parse": result,
+                    "updated_at": now_iso(),
+                }
+            )
+            save_session(current_session)
+            return result
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "parse_failed"
+            failed_session["updated_at"] = now_iso()
+            save_session(failed_session)
+            raise
+
+    submitted = submit_tracked_task(
+        "parse_document",
+        action,
+        context=task_context_for_session(session, resumed=True),
+        phase="parse_document",
+    )
+    return {"session_id": session_id, "parse_run_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/structure-confirmations")

@@ -4430,3 +4430,29 @@ backend/scripts/setup_backend.sh --check
 结果：后端路径/引擎契约测试 5 项通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 二次分析：本地 Web 后端没有 CLI 的相对 docs 问题。若未来独立部署后端，只需配置 `PAPER_WEB_PAPER_FORMATER_ROOT` 或 `PAPER_WEB_PAPER_FORMATER_DOCS_DIR`。
+
+### 2026-05-06 同 session 继续结构解析结果
+
+针对结构解析超时后只能新建 session、导致 AI 重复调用的问题，本轮接入同 session 继续解析。
+
+已完成：
+
+1. 后端新增 `POST /api/sessions/{session_id}/parse/resume`。
+2. 该接口复用原 session 的 `artifacts_dir`，继续调用 `formatter_service.parse_document()`。
+3. 前端结构页在最近解析任务失败且结构未生成时显示“继续解析”按钮。
+4. 继续解析的 task context 标记 `resumed=true`，便于任务时间线区分。
+5. 前端 workflow smoke 固定 `/parse/resume`、`onResumeParse` 和 `structure.resumeParse`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py
+cd frontend && npm run build && node test/workflow-ui-smoke.mjs
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端解析进度与 resume HTTP 测试通过；workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：当前续跑依赖 sibling `paper-formater` 的 `prose-span-map.json` 检查点能力。它解决同 session 失败后的继续解析，不等价于全局 AI 缓存；如果用户重新点“开始解析”生成新 session，仍会按新 session 流程执行。

@@ -616,6 +616,25 @@ export function useWorkflowController() {
     }
   }
 
+  async function resumeParse(sessionId = session?.session_id) {
+    if (!sessionId) return;
+    clearSessionArtifacts();
+    const parsed = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${sessionId}/parse/resume`),
+      {
+        actionId: "structure.resumeParse",
+        label: "正在继续解析"
+      }
+    );
+    if (parsed?.task_id) {
+      setStage("structure");
+      const task = await rememberTask(parsed.task_id, sessionId);
+      if (!isTaskActive(task) && task?.status === "completed") {
+        await loadStructure(sessionId);
+      }
+    }
+  }
+
   async function confirmStructure(itemsToAccept: StructureReviewItem[] = []) {
     if (!session) return;
     const mergedDecisions = { ...structureDecisions };
@@ -1253,6 +1272,7 @@ export function useWorkflowController() {
     proposeFixes,
     repairRerun,
     replayUserMarkDrafts,
+    resumeParse,
     reviewUserMarkCandidate,
     ruleReport,
     runRules,

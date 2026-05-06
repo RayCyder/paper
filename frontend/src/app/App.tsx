@@ -111,6 +111,7 @@ export default function App() {
             structure={workflow.structure}
             canConfirm={workflow.canUseSession}
             onReload={() => workflow.loadStructure()}
+            onResumeParse={workflow.resumeParse}
             onConfirm={workflow.confirmStructure}
             onApplyConfirmation={workflow.applyStructureConfirmation}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}

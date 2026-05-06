@@ -3796,3 +3796,25 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke 16 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：生成页现在能展示“输入事实、填充对象、产物、门禁、预览下载和 AI 修复”的完整交付摘要。它仍不决定当前论文是否合格，下载前风险以生成后规则对比和后端状态为准。
+
+### 2026-05-06 结构解析继续按钮结果
+
+本轮在结构页补同 session 继续解析入口。
+
+已完成：
+
+1. `StructurePage` 新增“继续解析”按钮。
+2. 按钮仅在最近 `parse_document` 任务失败且结构尚未生成时可用。
+3. `useWorkflowController.resumeParse()` 调用 `POST /api/sessions/{session_id}/parse/resume`。
+4. 继续解析沿用当前 session，完成后仍自动尝试加载结构。
+5. workflow smoke 固定按钮、loading action 和 API 路径。
+
+验证：
+
+```bash
+cd paper/frontend
+node test/workflow-ui-smoke.mjs
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite build 通过。

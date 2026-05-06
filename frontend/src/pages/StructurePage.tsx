@@ -18,6 +18,7 @@ export function StructurePage({
   structure,
   canConfirm,
   onReload,
+  onResumeParse,
   onConfirm,
   onApplyConfirmation,
   onExportRevisionMarks,
@@ -36,6 +37,7 @@ export function StructurePage({
   structure: StructurePayload | null;
   canConfirm: boolean;
   onReload: () => void;
+  onResumeParse: () => void;
   onConfirm: (items: StructureReviewItem[]) => void;
   onApplyConfirmation: () => void;
   onExportRevisionMarks: () => void;
@@ -73,6 +75,7 @@ export function StructurePage({
     : 0;
   const parseTask = latestTaskByKind("parse_document", lastTask, taskHistory);
   const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
+  const canResumeParse = Boolean(parseTask && parseTask.kind === "parse_document" && parseTask.status === "failed" && !structure);
   const statusText = structureStatusText({
     structure,
     parseTaskStatus,
@@ -108,6 +111,15 @@ export function StructurePage({
             loadingLabel="刷新中"
           >
             刷新解析
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onResumeParse}
+            disabled={!canResumeParse}
+            loading={loadingActions["structure.resumeParse"]}
+            loadingLabel="继续中"
+          >
+            继续解析
           </LoadingButton>
           <button type="button" onClick={() => onAcceptAll(allConfirmableItems)} disabled={!canConfirm || allConfirmableItems.length === 0}>
             接受全部可确认项

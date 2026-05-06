@@ -174,6 +174,10 @@ const checks = [
       assertIncludes(structureStage, "确认章节和图表归属");
       assertIncludes(files.structurePage, "<h2>结构解析</h2>");
       assertIncludes(files.structurePage, "刷新解析");
+      assertIncludes(files.structurePage, "继续解析");
+      assertIncludes(files.structurePage, "structure.resumeParse");
+      assertIncludes(files.controller, "/parse/resume");
+      assertIncludes(files.app, "onResumeParse={workflow.resumeParse}");
       assertIncludes(files.structurePage, "接受全部可确认项");
       assertIncludes(files.structurePage, "提交结构确认");
       assertIncludes(files.structurePage, "structureOverview");
