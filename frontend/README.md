@@ -3518,3 +3518,26 @@ npm run build
 ```
 
 结果：workflow smoke 通过；React/Vite 生产构建通过。前端仍只展示后端 progress，不自行推断解析阶段。
+
+### 2026-05-06 任务面板 Progress 恢复展示结果
+
+本轮把解析 progress 从结构页主体进一步补到全局任务面板，解决刷新、恢复会话或停留在其他页面时看不到 AI provider 卡点的问题。
+
+已完成：
+
+1. `TaskStatusPanel` 当前任务区域新增 progress facts，展示阶段、AI provider、Prompt 类型、超时和超时阈值。
+2. 历史任务记录展示同一组 progress facts，配合 `/api/sessions/{session_id}/tasks` 默认 timeline 恢复。
+3. 阶段文案继续复用任务面板已有 `progressLabel()`，不增加第二套阶段解释。
+4. Workflow smoke 增加 `taskProgressFacts`、AI provider、Prompt 类型和 timeout 字段检查。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
+
+二次分析：该改动仍属于展示层，不改变任务轮询、后端 timeout、解析规则或 AI 调用。后续真实浏览器 smoke 应检查任务面板在移动宽度下的 chip 换行。

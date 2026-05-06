@@ -3972,3 +3972,29 @@ git diff --check
 结果：后端 8 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；部署脚本 check-only 通过。
 
 二次分析：Web 现在能展示 AI/规则分工，但仍只消费引擎摘要。结构确认、规则报告、修复 preview、用户审批和生成后对比仍是执行闭环，不能被该契约替代。
+
+### 2026-05-06 任务进度恢复展示结果
+
+本轮继续补解析阶段级 progress 的 Web 可见性，重点不是新增后端字段，而是让刷新或分享链接恢复后的任务面板不丢失已有进度证据。
+
+已完成：
+
+1. 顶部任务面板新增“当前任务进度详情”，展示阶段、AI provider、Prompt 类型、超时和超时阈值。
+2. 历史任务记录同步展示同一组 progress 字段，恢复 session timeline 时也能看到解析卡点。
+3. Workflow smoke 固定任务面板必须保留 progress 元数据展示。
+4. 本轮不改 `paper-formater` 进度契约，不在 React 中推断解析阶段，只展示后端 task JSON 中已有字段。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+结果分析：结构页仍负责解释 parse task 的详细状态，顶部任务面板负责跨页面和恢复场景下的最小可诊断信息。这样用户不在结构页时也能判断任务是卡在本地解析、AI provider 调用，还是已经进入超时回收。

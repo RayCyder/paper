@@ -157,7 +157,16 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "历史任务记录");
       assertIncludes(files.taskStatusPanel, "describeWorkflowStep");
       assertIncludes(files.taskStatusPanel, "review_generated_document");
+      assertIncludes(files.taskStatusPanel, "taskProgressFacts");
+      assertIncludes(files.taskStatusPanel, "buildProgressFacts");
+      assertIncludes(files.taskStatusPanel, "当前任务进度详情");
+      assertIncludes(files.taskStatusPanel, "AI provider");
+      assertIncludes(files.taskStatusPanel, "Prompt 类型");
+      assertIncludes(files.taskStatusPanel, "timed_out_after_seconds");
+      assertIncludes(files.taskStatusPanel, "progressFacts.map");
       assertIncludes(files.app, "currentStage={workflow.stage}");
+      assertIncludes(files.styles, ".taskProgressFacts");
+      assertIncludes(files.styles, ".taskTimeline small");
       for (const removedRefreshControl of ["刷新任务", "刷新时间线", "onRefreshHistory", "onRefresh={() => workflow.loadTask()}"]) {
         if (files.taskStatusPanel.includes(removedRefreshControl) || files.app.includes(removedRefreshControl)) {
           throw new Error(`manual task refresh control returned: ${removedRefreshControl}`);

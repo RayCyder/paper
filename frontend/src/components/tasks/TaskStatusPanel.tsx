@@ -54,6 +54,7 @@ export function TaskStatusPanel({ task, taskId, history, currentStage, autoRefre
   const activeTask = taskFeed.find(isTaskActive);
   const currentTask = activeTask ?? task ?? taskFeed[0] ?? null;
   const current = describeTask(currentTask, taskId);
+  const currentProgressFacts = buildProgressFacts(currentTask);
   const workflowItems = workflowSteps.map((step) => describeWorkflowStep(step, taskFeed, currentStage));
 
   return (
@@ -72,6 +73,16 @@ export function TaskStatusPanel({ task, taskId, history, currentStage, autoRefre
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
         </div>
       </div>
+      {currentProgressFacts.length > 0 && (
+        <dl className="taskProgressFacts" aria-label="当前任务进度详情">
+          {currentProgressFacts.map((fact) => (
+            <div key={fact.label}>
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <ol className="workflowProgress" aria-label="主流程执行状态">
         {workflowItems.map((item, index) => (
           <li className={`${item.statusClass} ${item.isCurrentStage ? "currentStageStep" : ""}`} key={item.id}>
@@ -90,11 +101,15 @@ export function TaskStatusPanel({ task, taskId, history, currentStage, autoRefre
           <ol className="taskTimeline" aria-label="会话任务时间线">
             {history.slice(0, 8).map((item) => {
               const display = describeTask(item, item.task_id);
+              const progressFacts = buildProgressFacts(item);
               return (
                 <li key={item.task_id}>
                   <span className={`taskDot ${display.statusClass}`} />
                   <strong>{display.title}</strong>
                   <span>{display.statusText} · {display.summary}</span>
+                  {progressFacts.length > 0 && (
+                    <small>{progressFacts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>
+                  )}
                   <time>{display.updatedAt}</time>
                   {item.error?.message && <em>{item.error.message}</em>}
                 </li>
@@ -305,6 +320,29 @@ function progressLabel(value?: string) {
     validate_document: "正在验收结果"
   };
   return labels[value] ?? value;
+}
+
+function buildProgressFacts(task: TaskRecord | null) {
+  if (!task?.progress) return [];
+  const facts: Array<{ label: string; value: string }> = [];
+  const phase = readProgressString(task, "phase");
+  const provider = readProgressString(task, "provider");
+  const promptType = readProgressString(task, "prompt_type");
+  const timeout = readProgressString(task, "timeout");
+  const timedOutAfter = readProgressString(task, "timed_out_after_seconds");
+  if (phase) facts.push({ label: "阶段", value: progressLabel(phase) });
+  if (provider) facts.push({ label: "AI provider", value: provider });
+  if (promptType) facts.push({ label: "Prompt 类型", value: promptType });
+  if (timeout) facts.push({ label: "超时", value: `${timeout} 秒` });
+  if (timedOutAfter) facts.push({ label: "超时阈值", value: `${timedOutAfter} 秒` });
+  return facts;
+}
+
+function readProgressString(task: TaskRecord, key: string) {
+  const value = task.progress?.[key];
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
 }
 
 function isTaskActive(task: TaskRecord | null) {

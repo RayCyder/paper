@@ -312,6 +312,38 @@ button.clickSpinning:not(:disabled)::before {
   color: #9b2c2c !important;
 }
 
+.taskProgressFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.taskProgressFacts div {
+  min-width: 0;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  background: #ffffff;
+  padding: 4px 9px;
+}
+
+.taskProgressFacts dt,
+.taskProgressFacts dd {
+  min-width: 0;
+  margin: 0;
+  color: #42576b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.taskProgressFacts dt {
+  font-weight: 700;
+}
+
 .taskTimeline {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -455,7 +487,8 @@ button.clickSpinning:not(:disabled)::before {
 
 .taskTimeline span:not(.taskDot),
 .taskTimeline time,
-.taskTimeline em {
+.taskTimeline em,
+.taskTimeline small {
   grid-column: 2;
   min-width: 0;
   color: #607286;
@@ -468,6 +501,10 @@ button.clickSpinning:not(:disabled)::before {
 
 .taskTimeline em {
   color: #9b2c2c;
+}
+
+.taskTimeline small {
+  color: #42576b;
 }
 
 .taskDot {
