@@ -21,6 +21,7 @@ def _validation_summary(validation: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def build_engine_contract() -> dict[str, Any]:
+    structure_contract = formatter_service.get_structure_parse_contract()
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
     ai_contract = formatter_service.get_ai_capability_contract()
@@ -29,6 +30,7 @@ def build_engine_contract() -> dict[str, Any]:
     fix_audit = formatter_service.audit_fix_execution()
 
     format_summary = format_catalog.get("summary") or {}
+    structure_summary = structure_contract.get("summary") or {}
     template_summary = template_catalog.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
@@ -48,6 +50,18 @@ def build_engine_contract() -> dict[str, Any]:
         "status": "ok" if all(checks.values()) else "failed",
         "engine": "paper-formater",
         "checks": checks,
+        "structure": {
+            "definition_id": structure_contract.get("definition_id"),
+            "version": structure_contract.get("version"),
+            "status": structure_contract.get("status"),
+            "artifact_count": structure_summary.get("artifact_count"),
+            "evidence_artifact_count": structure_summary.get("evidence_artifact_count"),
+            "parse_phase_count": structure_summary.get("parse_phase_count"),
+            "ai_progress_phase_count": structure_summary.get("ai_progress_phase_count"),
+            "review_gate_count": structure_summary.get("review_gate_count"),
+            "progress_count_field_count": structure_summary.get("progress_count_field_count"),
+            "artifact_phase_counts": structure_summary.get("artifact_phase_counts") or {},
+        },
         "template": {
             "exists": checks["template_exists"],
             "definition_id": template_catalog.get("definition_id"),

@@ -169,6 +169,18 @@ export type EngineContractPayload = {
     fix_catalog_valid?: boolean;
     fix_execution_supported?: boolean;
   };
+  structure?: {
+    definition_id?: string;
+    version?: string;
+    status?: string;
+    artifact_count?: number;
+    evidence_artifact_count?: number;
+    parse_phase_count?: number;
+    ai_progress_phase_count?: number;
+    review_gate_count?: number;
+    progress_count_field_count?: number;
+    artifact_phase_counts?: Record<string, unknown>;
+  };
   template?: {
     exists?: boolean;
     definition_id?: string;

@@ -3564,3 +3564,29 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：这些计数只用于可观测性。规则是否通过、修复是否可应用、模板是否可生成，仍以规则报告、修复 preview、用户确认和生成后对比为准。
+
+### 2026-05-06 结构解析契约前端展示结果
+
+本轮把后端 `/api/engine-contract` 的 `structure` 摘要展示到规则库辅助页。前端只读展示结构解析契约，不读取引擎 artifact，不判断当前论文结构是否合格。
+
+已完成：
+
+1. `EngineContractPayload` 新增 `structure` 类型。
+2. `RuleCatalogPage` 新增“结构解析契约”，展示结构产物、证据产物、解析阶段和确认门禁。
+3. 规则库页新增“结构产物阶段”分布，用于说明结构解析产物链路。
+4. Workflow smoke 固定结构契约文案和字段，防止后续只展示模板/规则/AI 而漏掉结构主线。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：规则库辅助页现在能解释“解析结构 -> 规则检查 -> 修复方案 -> 模板填充 -> AI 分层”的完整契约链。结构确认页仍负责单篇论文的结构审阅；前端不会用契约摘要替代用户确认。

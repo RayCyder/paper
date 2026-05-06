@@ -4052,3 +4052,28 @@ git diff --check
 结果：引擎 11 项契约测试通过；后端 10 项测试通过；真实 DOCX 解析进度 smoke 通过；前端 workflow smoke 16 项和 Vite build 通过；部署脚本 check-only 通过。真实 smoke 使用 `../paper-formater/广州科技职业技术大学.docx`，最终恢复 `content_block_count=127`、`content_item_count=117`、`chapter_count=2`、`non_body_item_count=13`。
 
 二次分析：对象计数强化的是解析结构的可观测性，不是新的规则结论。下一步更有价值的是把这组计数放进真实浏览器移动宽度 smoke，确认任务面板和结构页的 facts 在窄屏下不会挤压。
+
+### 2026-05-06 结构解析契约可见化结果
+
+本轮接入 sibling `../paper-formater` 新增的 `structure-parse-contract`。该契约补齐三条主线中的第一条：结构解析的证据产物、progress 阶段、对象计数字段、确认门禁和 AI 边界。
+
+已完成：
+
+1. 后端 `/api/engine-contract` 新增 `structure` 摘要，只透传结构契约计数和产物阶段分布。
+2. 后端契约测试固定结构产物数、证据产物数、解析阶段、AI progress 阶段、确认门禁和对象计数字段。
+3. 前端规则库辅助页新增“结构解析契约”，展示结构产物、证据产物、解析阶段和确认门禁。
+4. 前端新增“结构产物阶段”分布，继续只读展示后端摘要，不读取 `content-map` 或 `chapter-map`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+cd frontend && npm run smoke:workflow && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 10 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：Web 现在能在同一个引擎契约页展示结构解析、格式规则、修复 DSL、模板填充和 AI 能力。结构契约仍是设计目录，不能代替单篇论文的结构确认；规则检查、修复 preview 和模板生成仍必须消费确认后的结构派生产物。

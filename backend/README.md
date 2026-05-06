@@ -2533,3 +2533,27 @@ git diff --check
 结果：后端 10 项测试通过；真实 DOCX 解析进度 smoke 通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
 
 二次分析：计数让用户和开发者能判断解析是否真的产出内容块、结构项、章节和图表对象。后端不把这些计数变成规则判定结果，后续规则报告仍必须基于引擎规则检查产物。
+
+### 2026-05-06 结构解析契约透传结果
+
+本轮接入 sibling `paper-formater` 的 `structure-parse-contract`。后端只透传结构契约摘要，不读取样本 DOCX、不解释 `content-map` 或 `chapter-map`，也不在 API 层决定结构是否合格。
+
+已完成：
+
+1. `/api/engine-contract` 新增 `structure` 摘要。
+2. 摘要包含结构产物、证据产物、解析阶段、AI progress 阶段、确认门禁、对象计数字段和产物阶段分布。
+3. `backend/test/test_engine_contract.py` 固定结构契约字段，并继续检查响应不暴露本地路径或正式 docs 路径。
+4. `formatter_service` 仍是后端唯一引擎适配入口。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎契约单测通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+结果分析：结构解析的设计边界已纳入后端健康检查。FastAPI 仍只做编排和摘要透传，单篇论文是否可继续进入规则检查，仍以结构确认、确认应用和引擎规则报告为准。

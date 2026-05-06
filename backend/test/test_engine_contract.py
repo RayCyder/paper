@@ -24,6 +24,16 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertTrue(payload["checks"]["fix_catalog_valid"])
         self.assertTrue(payload["checks"]["fix_execution_supported"])
 
+        self.assertEqual(payload["structure"]["definition_id"], "structure-parse-contract")
+        self.assertEqual(payload["structure"]["status"], "ready")
+        self.assertGreaterEqual(payload["structure"]["artifact_count"], 5)
+        self.assertEqual(payload["structure"]["artifact_count"], payload["structure"]["evidence_artifact_count"])
+        self.assertGreaterEqual(payload["structure"]["parse_phase_count"], 7)
+        self.assertEqual(payload["structure"]["ai_progress_phase_count"], 2)
+        self.assertGreaterEqual(payload["structure"]["review_gate_count"], 3)
+        self.assertGreaterEqual(payload["structure"]["progress_count_field_count"], 6)
+        self.assertEqual(payload["structure"]["artifact_phase_counts"]["content_role_mapping"], 1)
+
         self.assertGreaterEqual(payload["format_rules"]["rule_count"], 1)
         self.assertEqual(payload["format_rules"]["validation"]["issue_count"], 0)
         self.assertEqual(payload["template"]["definition_id"], "template-fill-contract")
@@ -51,6 +61,7 @@ class BackendEngineContractTests(unittest.TestCase):
 
         serialized = json.dumps(payload, ensure_ascii=False)
         self.assertNotIn("/Volumes/", serialized)
+        self.assertNotIn("raw-facts.json", serialized)
         self.assertNotIn("docs/format-rule-definition", serialized)
         self.assertNotIn("docs/fix-rule-definition", serialized)
 

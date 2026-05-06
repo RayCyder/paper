@@ -279,6 +279,13 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "只读展示后端汇总的模板、格式规则、修复 DSL 和执行器状态");
       assertIncludes(files.ruleCatalogPage, "刷新引擎契约");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.template_exists");
+      assertIncludes(files.ruleCatalogPage, "结构解析契约");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.artifact_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.evidence_artifact_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.parse_phase_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.review_gate_count");
+      assertIncludes(files.ruleCatalogPage, "结构产物阶段");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.artifact_phase_counts");
       assertIncludes(files.ruleCatalogPage, "模板填充契约");
       assertIncludes(files.ruleCatalogPage, "AI 能力契约");
       assertIncludes(files.ruleCatalogPage, "engineContract?.template?.fixed_cover_field_count");
