@@ -3615,3 +3615,33 @@ git diff --check
 3. 展示范围限定为模板存在、格式规则契约、修复 DSL、修复目录和修复执行器支持度。
 4. Workflow smoke 增加契约展示检查，防止后续把该部署边界从前端页面移除。
 5. 完成后运行前端 smoke/build、后端测试和 `backend/scripts/setup_backend.sh --check`。
+
+## 2026-05-06 引擎契约前端展示结果
+
+已完成：
+
+1. `paper/frontend` 初始化时静默读取 `/api/engine-contract`。
+2. “格式规则库”辅助页新增“引擎契约健康检查”，展示模板、格式规则契约、修复 DSL、修复 catalog 和修复执行器支持度。
+3. 规则库页新增“刷新引擎契约”按钮，只重新请求后端汇总接口。
+4. Workflow smoke 增加前端契约展示检查，覆盖 controller、页面和 App 传参。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：前端 workflow smoke 15 项通过；React/Vite 生产构建通过；后端 7 项测试通过；后端部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
+二次分析：
+
+1. 该展示属于部署和规则库辅助信息，不属于单篇论文主流程；用户仍需在规则检查页运行当前论文报告。
+2. 前端不解释 `paper-formater/docs` 中的规则 JSON 或修复 Markdown，只消费后端汇总后的只读状态。
+3. 后续更有价值的是把浏览器截图 smoke 补齐，确认规则库页在桌面和移动宽度下仍可扫描。

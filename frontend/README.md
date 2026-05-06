@@ -108,6 +108,27 @@
 3. 用户可手动刷新引擎契约，刷新动作只重新请求后端接口。
 4. Workflow smoke 固定该区域和边界文案。
 
+### 2026-05-06 引擎契约前端展示结果
+
+已完成：
+
+1. `useWorkflowController` 新增 `engineContract` 状态和 `loadEngineContract()`。
+2. `RuleCatalogPage` 新增“引擎契约健康检查”区域，展示模板、格式规则、修复 DSL、修复 catalog 和执行器支持情况。
+3. “刷新引擎契约”与“刷新规则库”分离，避免用户误以为刷新规则库会重新解释当前论文。
+4. Workflow smoke 覆盖 `/api/engine-contract` 调用、页面文案和 App 传参。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 15 项通过；Vite build 通过。
+
+二次分析：这次增强的是辅助工作区的环境可诊断性。页面仍只展示后端汇总状态，不读取引擎内部文档、不执行规则、不生成修复队列。
+
 ## 2026-05-06 本轮执行记录
 
 本轮没有继续增加新页面，而是补齐前端阶段约束：
