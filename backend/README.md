@@ -2145,3 +2145,15 @@ git diff --check
 1. 后置复跑计划现在同时具备 session 恢复契约和任务 timeline result 恢复契约。
 2. 默认任务列表继续保持轻量，只有显式请求 `include_result=true` 时才返回完整引擎应用产物。
 3. 该测试仍不替代真实 DOCX 端到端 smoke；它守住的是 FastAPI 编排层对引擎 `post_check_plan` 的持久化和授权读取边界。
+
+## 2026-05-06 引擎契约健康检查计划
+
+本轮后端继续强化编排层边界：部署检查不应只证明 FastAPI 可以 import，还应证明后端当前连接到的 `paper-formater` 引擎具备可用的规则和修复契约。
+
+执行计划：
+
+1. 新增只读 `GET /api/engine-contract`，汇总模板、格式规则 catalog validation、修复 DSL validation、修复 catalog 和执行审计。
+2. 接口只调用 `formatter_service` 公开方法，不在路由内读取 `paper-formater/docs/*.json` 或解释规则字段。
+3. `scripts/setup_backend.sh --check` 调用同一套服务层能力，发现规则契约无效、修复 DSL 无效或 unsupported 修复执行器时直接失败。
+4. 在 `backend/test` 增加契约测试，确认接口输出的是摘要和状态，而不是泄露任意服务端文件内容。
+5. 验证后更新 `paper/README.md`、`backend/README.md` 和 sibling `paper-formater/readme.md` 的执行记录。
