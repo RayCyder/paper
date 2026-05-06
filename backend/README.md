@@ -2279,3 +2279,15 @@ backend/scripts/setup_backend.sh --check
 1. FastAPI 仍只负责触发任务、保存 artifact 元数据和按 token 恢复产物。
 2. lane 的 `status`、`risk`、`gate` 和 `next_action` 仍由 `paper-formater` 输出，后端 smoke 只断言可恢复性。
 3. 该 smoke 可作为后续 nightly 的基础分支，继续叠加 `--apply-preview-ready` 覆盖修复复跑。
+
+### 2026-05-06 AI 车道与修复复跑组合 Smoke 计划
+
+当前后端已经分别具备 AI lane audit smoke 和 `--apply-preview-ready` 修复复跑 smoke，但还缺少组合路径验证：同一 session 先运行 AI 车道审计，再应用已确认 DSL 修复、生成、验收、预览和下载后，AI lane audit 仍应能通过 token 从 session artifact 中恢复。
+
+执行计划：
+
+1. 扩展 `backend/scripts/smoke_full_workflow.py`，当开启 `--audit-ai-lanes` 时，在完整流程末尾再次读取 `GET /api/sessions/{session_id}/ai-audits`。
+2. 校验最终恢复的 lane 数与规则检查后首次审计结果一致，证明修复复跑和生成链路不会覆盖 AI 审计 artifact。
+3. 与 `--apply-preview-ready` 组合运行，覆盖解析、规则报告、AI lane audit、修复 preview、批准修复、后置复跑计划、生成后对比、预览和下载。
+4. 不调用外部 AI provider，不解释规则 DSL，不改变正式规则库或修复库。
+5. 完成后运行后端测试、后端部署脚本和组合 full workflow smoke，并把结果写回 README。
