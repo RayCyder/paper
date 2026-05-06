@@ -5186,3 +5186,27 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 支持 `max_ticks`、`idle_sleep_seconds` 和 `stop_event`，测试与未来进程托管都能可控停止。
 4. 保持所有执行仍通过 action registry，不根据 message 字符串动态导入业务代码。
 5. 新增后端契约测试，固定多轮扫描、空闲停止、失败统计和 worker id 透传。
+
+### 2026-05-07 文件 worker loop 结果
+
+已完成：
+
+1. `paper/backend/app/services/tasks.py` 新增 `run_task_worker_loop()`，循环复用 `run_task_worker_once()`。
+2. loop 支持 `worker_id`、`limit_per_tick`、`idle_sleep_seconds`、`max_ticks`、`stop_event` 和 `keep_last_ticks`。
+3. 为避免误启动无限循环，调用方必须提供 `max_ticks` 或 `stop_event`。
+4. loop 返回 `tick_count`、`idle_ticks`、`processed_count`、`failed_count`、`skipped_count`、`interrupted_count`、`stop_reason` 和最近 tick 明细。
+5. `backend/test/test_task_timeline_contract.py` 增加 worker loop 契约测试，覆盖多轮处理、空闲 tick、统计汇总和 worker id 透传。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+PYTHONPYCACHEPREFIX=/tmp/paper-worker-loop-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：task timeline 契约测试 14 项通过；后端全量测试 26 项通过；`tasks.py` 语法检查通过；后端部署脚本 check-only 通过，engine contract ok。
+
+二次分析：后端现在具备可停止的文件 worker 循环，但还没有独立进程入口、业务 action 注册表或长任务迁移。下一步应先补 worker 启动脚本或管理入口，再选择解析、规则检查、修复复跑和生成复查这些长任务逐步注册为可重放 handler。

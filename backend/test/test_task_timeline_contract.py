@@ -475,6 +475,74 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_file_worker_loop_runs_multiple_ticks_and_summarizes_counts(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import (
+                create_task,
+                register_task_action,
+                run_task_worker_loop,
+                unregister_task_action,
+            )
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"worker-loop-session-{uuid4().hex[:8]}"
+        action_name = f"worker_loop_action_{uuid4().hex[:8]}"
+        task_ids: list[str] = []
+
+        def worker_handler(dispatch: dict[str, object], task_id: str) -> dict[str, object]:
+            payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+            return {
+                "status": "loop_handled",
+                "task_id": task_id,
+                "sequence": payload.get("sequence"),
+            }
+
+        register_task_action(action_name, worker_handler)
+        try:
+            for sequence in (1, 2):
+                task = create_task(
+                    "worker_loop_dispatch",
+                    context={"session_id": session_id},
+                    dispatch={
+                        "action": action_name,
+                        "payload": {"session_id": session_id, "sequence": sequence},
+                    },
+                    phase="worker_loop_dispatch",
+                    execution_mode="broker",
+                    status="queued",
+                )
+                task_ids.append(task["task_id"])
+
+            loop_result = run_task_worker_loop(
+                worker_id="worker:loop-test",
+                limit_per_tick=1,
+                idle_sleep_seconds=0,
+                max_ticks=3,
+            )
+            self.assertEqual(loop_result["status"], "stopped")
+            self.assertEqual(loop_result["stop_reason"], "max_ticks")
+            self.assertEqual(loop_result["tick_count"], 3)
+            self.assertGreaterEqual(loop_result["idle_ticks"], 1)
+            self.assertEqual(loop_result["processed_count"], 2)
+            self.assertEqual(loop_result["failed_count"], 0)
+            self.assertEqual(loop_result["worker_id"], "worker:loop-test")
+            self.assertLessEqual(len(loop_result["last_ticks"]), 3)
+
+            for task_id in task_ids:
+                task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+                self.assertEqual(task_payload["status"], "completed")
+                self.assertEqual(task_payload["execution"]["worker_id"], "worker:loop-test")
+                self.assertEqual(task_payload["result"]["status"], "loop_handled")
+                self.assertEqual(read_json(task_message_path(task_id))["status"], "completed")
+        finally:
+            unregister_task_action(action_name)
+            for task_id in task_ids:
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+
     def test_active_task_times_out_and_updates_session_status(self) -> None:
         try:
             from fastapi.testclient import TestClient

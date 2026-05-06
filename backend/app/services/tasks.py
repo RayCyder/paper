@@ -128,6 +128,79 @@ def run_task_worker_once(*, worker_id: str | None = None, limit: int = 1) -> dic
     }
 
 
+def run_task_worker_loop(
+    *,
+    worker_id: str | None = None,
+    limit_per_tick: int = 1,
+    idle_sleep_seconds: float = 1.0,
+    max_ticks: int | None = None,
+    stop_event: Any | None = None,
+    keep_last_ticks: int = 20,
+) -> dict[str, Any]:
+    """Run a stoppable file-message worker loop."""
+    if max_ticks is None and stop_event is None:
+        raise ValueError("run_task_worker_loop requires max_ticks or stop_event")
+    if limit_per_tick < 1:
+        raise ValueError("limit_per_tick must be at least 1")
+    if keep_last_ticks < 1:
+        raise ValueError("keep_last_ticks must be at least 1")
+
+    worker = worker_id or _default_worker_id()
+    started_at = now_iso()
+    tick_count = 0
+    idle_ticks = 0
+    processed_count = 0
+    failed_count = 0
+    skipped_count = 0
+    interrupted_count = 0
+    last_ticks: list[dict[str, Any]] = []
+    stop_reason = "max_ticks" if max_ticks == 0 else None
+
+    while stop_reason is None:
+        if stop_event is not None and stop_event.is_set():
+            stop_reason = "stop_event"
+            break
+        if max_ticks is not None and tick_count >= max_ticks:
+            stop_reason = "max_ticks"
+            break
+
+        tick = run_task_worker_once(worker_id=worker, limit=limit_per_tick)
+        tick_count += 1
+        processed = len(tick.get("processed") or [])
+        failed = len(tick.get("failed") or [])
+        skipped = len(tick.get("skipped") or [])
+        interrupted = int(tick.get("interrupted_count") or 0)
+        processed_count += processed
+        failed_count += failed
+        skipped_count += skipped
+        interrupted_count += interrupted
+        if processed == 0 and failed == 0:
+            idle_ticks += 1
+
+        last_ticks.append(tick)
+        if len(last_ticks) > keep_last_ticks:
+            last_ticks = last_ticks[-keep_last_ticks:]
+
+        should_continue = max_ticks is None or tick_count < max_ticks
+        if should_continue and processed == 0 and failed == 0 and idle_sleep_seconds > 0:
+            time.sleep(idle_sleep_seconds)
+
+    return {
+        "status": "stopped",
+        "worker_id": worker,
+        "started_at": started_at,
+        "stopped_at": now_iso(),
+        "stop_reason": stop_reason or "completed",
+        "tick_count": tick_count,
+        "idle_ticks": idle_ticks,
+        "processed_count": processed_count,
+        "failed_count": failed_count,
+        "skipped_count": skipped_count,
+        "interrupted_count": interrupted_count,
+        "last_ticks": last_ticks,
+    }
+
+
 def create_task(
     kind: str,
     *,
