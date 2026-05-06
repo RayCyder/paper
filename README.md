@@ -258,6 +258,18 @@ PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test
 2. Web 只修正展示筛选，避免用户在 AI 审计页处理无需处理的规则。
 3. 下一步更有价值的是补真实 HTTP smoke，确认 AI readiness、AI evidence audit 和 AI lane audit 在 session 恢复后保持一致。
 
+### 2026-05-06 后端会话恢复 Smoke 计划
+
+本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。
+
+执行计划：
+
+1. 新增 `backend/scripts/smoke_session_restore.py`，使用 FastAPI `TestClient` 构造最小 document/session/task/artifact。
+2. 验证无 token 访问 session、task timeline 和 AI audits 会返回 403。
+3. 验证带 token 访问时，`fix_post_check_plan`、AI evidence audit、AI lane audit 和包含 result 的任务时间线可以恢复。
+4. 该 smoke 不依赖真实 DOCX，不替代 full workflow smoke；它只保护刷新/分享链接后的后端状态恢复契约。
+5. 完成后运行 `python3 -m unittest discover -s backend/test`、新增 smoke、`backend/scripts/setup_backend.sh --check`，并把结果写回 README。
+
 ### 2026-05-06 后端任务时间线契约记录
 
 本轮继续补 Web 编排层的可验证边界，不改前端页面和 `../paper-formater` 引擎：

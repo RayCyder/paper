@@ -138,6 +138,16 @@ backend/scripts/setup_backend.sh --check
 
 结果：部署脚本 check-only 通过，后端可正常导入 FastAPI app 和运行依赖。
 
+### 2026-05-06 会话恢复 Smoke 计划
+
+当前后端已有 session 恢复、任务时间线、AI audits 和修复后置复跑计划的端点与契约测试。本轮补一个轻量 HTTP smoke，把这些恢复能力串起来：
+
+1. 通过 TestClient 构造最小论文记录、会话记录、AI audit artifact 和已完成任务，不跑真实 DOCX。
+2. 检查无 token 访问会被拒绝，带 token 才能恢复 session、任务结果和 AI audit 报告。
+3. 检查 `fix_post_check_plan` 从 session 恢复，任务时间线默认隐藏 result，但 `include_result=true` 时可恢复后置复跑计划。
+4. smoke 放在 `backend/scripts`，测试仍保留在 `backend/test`。
+5. 完成后运行后端测试和 `scripts/setup_backend.sh --check`。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：
