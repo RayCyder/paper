@@ -199,6 +199,85 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_resume_parse_returns_existing_active_task(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"resume-dedupe-doc-{uuid4().hex[:8]}"
+        session_id = f"resume-dedupe-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        docx_path = document_dir / "resume-dedupe.docx"
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is not called")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "8" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_running",
+                    "student": "resume-dedupe",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": None,
+                },
+            )
+            active = create_task(
+                "parse_document",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="parse_document",
+                status="queued",
+            )
+
+            client = TestClient(app)
+            with patch.object(sessions.formatter_service, "parse_document") as parse_document:
+                response = client.post(f"/api/sessions/{session_id}/parse/resume", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+
+            parse_document.assert_not_called()
+            self.assertEqual(payload["task_id"], active["task_id"])
+            self.assertTrue(payload["result"]["deduplicated"])
+            task_ids = []
+            for task_path in TASKS_DIR.glob("*.json"):
+                task = read_json(task_path)
+                if (task.get("context") or {}).get("session_id") == session_id and task.get("kind") == "parse_document":
+                    task_ids.append(task["task_id"])
+            self.assertEqual(task_ids, [active["task_id"]])
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

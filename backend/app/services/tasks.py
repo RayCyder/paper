@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
+import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -8,11 +11,15 @@ from inspect import signature
 from typing import Any
 from uuid import uuid4
 
-from app.core.config import TASK_BACKEND, TASK_THREAD_WORKERS, TASKS_DIR, TASK_TIMEOUT_SECONDS
+from app.core.config import SESSIONS_DIR, TASK_BACKEND, TASK_THREAD_WORKERS, TASKS_DIR, TASK_TIMEOUT_SECONDS
 from app.storage.filesystem import now_iso, read_json, session_record_path, task_record_path, write_json
 
 
 class TaskTimeoutError(RuntimeError):
+    pass
+
+
+class TaskLockTimeoutError(RuntimeError):
     pass
 
 
@@ -218,6 +225,52 @@ def list_session_tasks(
     return [summarize_task(task, include_result=include_result) for task in tasks[:limit]]
 
 
+def find_active_session_task(session_id: str, kind: str) -> dict[str, Any] | None:
+    for path in sorted(TASKS_DIR.glob("*.json")):
+        task = expire_task_if_timed_out(read_json(path))
+        context = task.get("context") or {}
+        if context.get("session_id") == session_id and task.get("kind") == kind and task.get("status") in {"queued", "running"}:
+            return summarize_task(task, include_result=True)
+    return None
+
+
+@contextmanager
+def session_task_lock(
+    session_id: str,
+    name: str,
+    *,
+    wait_seconds: float = 5.0,
+    stale_seconds: float = 60.0,
+):
+    lock_path = SESSIONS_DIR / session_id / f".{name}.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + wait_seconds
+    acquired = False
+    while not acquired:
+        try:
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(f"{os.getpid()}\n{now_iso()}\n")
+            acquired = True
+        except FileExistsError:
+            if _is_stale_lock(lock_path, stale_seconds=stale_seconds):
+                try:
+                    lock_path.unlink()
+                except FileNotFoundError:
+                    pass
+                continue
+            if time.monotonic() >= deadline:
+                raise TaskLockTimeoutError(f"could not acquire {name} task lock for session {session_id}")
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        try:
+            lock_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def run_tracked_task(
     kind: str,
     action: Callable[[], dict[str, Any]],
@@ -333,6 +386,16 @@ def submit_tracked_task(
     )
 
 
+def accepted_task_payload(task: dict[str, Any], *, deduplicated: bool = False) -> dict[str, Any]:
+    return {
+        "status": task.get("status"),
+        "task_id": task["task_id"],
+        "execution": task.get("execution"),
+        "progress": task.get("progress"),
+        "deduplicated": deduplicated,
+    }
+
+
 def _deadline_at(timeout_seconds: int) -> str | None:
     if timeout_seconds <= 0:
         return None
@@ -361,6 +424,14 @@ def _deadline_exceeded(task: dict[str, Any]) -> bool:
     if parsed_deadline.tzinfo is None:
         parsed_deadline = parsed_deadline.replace(tzinfo=timezone.utc)
     return datetime.now(timezone.utc) > parsed_deadline
+
+
+def _is_stale_lock(lock_path: Any, *, stale_seconds: float) -> bool:
+    try:
+        age = time.time() - lock_path.stat().st_mtime
+    except FileNotFoundError:
+        return False
+    return age > stale_seconds
 
 
 def _is_timeout_failure(task: dict[str, Any]) -> bool:

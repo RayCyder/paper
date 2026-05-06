@@ -4480,3 +4480,32 @@ backend/scripts/setup_backend.sh --check
 结果：6 项 task timeline/parse progress 测试通过；后端部署脚本 check-only 通过。
 
 二次分析：Python 线程不能被安全强杀，所以当前方案是合作式 deadline。它能保证任务在进度边界、下一次 AI 调用前和完成写入前停止，不再只是前端查询时改状态。若未来需要强隔离终止，应把长任务迁移到独立进程或队列 worker，由 supervisor 按 deadline kill worker process。
+
+### 2026-05-06 同 session parse resume 并发保护结果
+
+针对用户连续点击“继续解析”可能提交多个 resume task、共用同一 `artifacts_dir` 写 `prose-span-map.json` 的问题，本轮增加 session 级 parse 提交锁。
+
+已完成：
+
+1. 新增 `session_task_lock(session_id, "parse")`，使用原子 lock 文件保护短临界区。
+2. 新增 `find_active_session_task(session_id, "parse_document")`，查找同 session 已有 queued/running 解析任务。
+3. `/api/sessions/{session_id}/parse/resume` 在 lock 内先查 active task；若存在，直接返回该 task，不再提交新任务。
+4. 返回 payload 增加 `deduplicated=true`，前端可识别这是重复点击命中的已有任务。
+5. lock 只保护“查找/创建任务”的临界区，不覆盖整个解析过程，避免长时间持锁。
+
+方案分析：
+
+1. 文件锁可行，当前采用原子 lock 文件，适合本地文件型 session/task 存储。
+2. 如果后续改数据库，应使用唯一约束或事务行锁，例如 `(session_id, kind, active=true)` 唯一索引。
+3. 如果后续改 RabbitMQ/Celery，应使用任务幂等 key 或 Redis `SET NX EX` 分布式锁。
+4. 如果部署成多机器共享文件系统，文件锁可靠性取决于底层 FS；那时更推荐 Redis/数据库锁。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：7 项 parse/task 测试通过；后端部署脚本 check-only 通过。

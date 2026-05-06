@@ -14,7 +14,16 @@ from app.schemas.requests import GenerationRequest, StructureConfirmationRequest
 from app.services.ai_options import ai_runtime_summary, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
-from app.services.tasks import TaskTimeoutError, list_session_tasks, run_tracked_task, submit_tracked_task, update_task_progress
+from app.services.tasks import (
+    TaskTimeoutError,
+    accepted_task_payload,
+    find_active_session_task,
+    list_session_tasks,
+    run_tracked_task,
+    session_task_lock,
+    submit_tracked_task,
+    update_task_progress,
+)
 from app.storage.filesystem import (
     get_document,
     get_authorized_session,
@@ -147,12 +156,21 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
             save_session(failed_session)
             raise
 
-    submitted = submit_tracked_task(
-        "parse_document",
-        action,
-        context=task_context_for_session(session, resumed=True),
-        phase="parse_document",
-    )
+    with session_task_lock(session_id, "parse"):
+        active_task = find_active_session_task(session_id, "parse_document")
+        if active_task:
+            return {
+                "session_id": session_id,
+                "parse_run_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        submitted = submit_tracked_task(
+            "parse_document",
+            action,
+            context=task_context_for_session(session, resumed=True),
+            phase="parse_document",
+        )
     return {"session_id": session_id, "parse_run_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 

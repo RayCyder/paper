@@ -2733,3 +2733,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：6 项后端任务/解析测试通过；部署脚本 check-only 通过。
+
+### 2026-05-06 parse resume 提交去重结果
+
+本轮为 `POST /api/sessions/{session_id}/parse/resume` 增加并发保护。
+
+已完成：
+
+1. `backend/app/services/tasks.py` 新增 `session_task_lock()`，使用原子 lock 文件保护同 session 任务提交临界区。
+2. 新增 `find_active_session_task()`，扫描 task JSON 并排除已超时任务。
+3. resume endpoint 在 lock 内发现已有 queued/running `parse_document` 时直接返回原 task。
+4. 返回 `result.deduplicated=true`，表示未创建新 task。
+5. 单测覆盖已有 active parse task 时不会调用 formatter，也不会创建第二个 parse task。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：7 项后端解析/任务测试通过；部署脚本 check-only 通过。
