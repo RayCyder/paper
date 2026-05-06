@@ -14,7 +14,7 @@ from app.schemas.requests import GenerationRequest, StructureConfirmationRequest
 from app.services.ai_options import ai_runtime_summary, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
-from app.services.tasks import list_session_tasks, run_tracked_task, submit_tracked_task, update_task_progress
+from app.services.tasks import TaskTimeoutError, list_session_tasks, run_tracked_task, submit_tracked_task, update_task_progress
 from app.storage.filesystem import (
     get_document,
     get_authorized_session,
@@ -140,9 +140,9 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
             )
             save_session(current_session)
             return result
-        except Exception:
+        except Exception as error:
             failed_session = get_session(session_id)
-            failed_session["status"] = "parse_failed"
+            failed_session["status"] = "parse_timeout" if isinstance(error, TaskTimeoutError) else "parse_failed"
             failed_session["updated_at"] = now_iso()
             save_session(failed_session)
             raise

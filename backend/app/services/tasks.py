@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from inspect import signature
 from typing import Any
 from uuid import uuid4
@@ -25,6 +25,7 @@ def create_task(
     status: str = "running",
 ) -> dict[str, Any]:
     now = now_iso()
+    timeout_seconds = TASK_TIMEOUT_SECONDS
     task = {
         "task_id": str(uuid4()),
         "kind": kind,
@@ -33,7 +34,12 @@ def create_task(
         "updated_at": now,
         "completed_at": None,
         "context": context or {},
-        "execution": {"mode": execution_mode, "timeout_seconds": TASK_TIMEOUT_SECONDS},
+        "execution": {
+            "mode": execution_mode,
+            "timeout_seconds": timeout_seconds,
+            "deadline_at": _deadline_at(timeout_seconds) if status == "running" else None,
+            "timeout_enforced_by": "worker_deadline",
+        },
         "progress": {"phase": phase or kind},
         "result": None,
         "error": None,
@@ -45,10 +51,20 @@ def create_task(
 def start_task(task_id: str) -> dict[str, Any]:
     task = read_json(task_record_path(task_id))
     now = now_iso()
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    timeout_seconds = int(execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
+    execution.update(
+        {
+            "timeout_seconds": timeout_seconds,
+            "deadline_at": _deadline_at(timeout_seconds),
+            "timeout_enforced_by": "worker_deadline",
+        }
+    )
     task.update(
         {
             "status": "running",
             "updated_at": now,
+            "execution": execution,
             "error": None,
         }
     )
@@ -60,6 +76,8 @@ def complete_task(task_id: str, result: dict[str, Any]) -> dict[str, Any]:
     task = read_json(task_record_path(task_id))
     if _is_timeout_failure(task):
         return task
+    if _deadline_exceeded(task):
+        return _mark_task_timeout(task)
     now = now_iso()
     task.update(
         {
@@ -75,6 +93,8 @@ def complete_task(task_id: str, result: dict[str, Any]) -> dict[str, Any]:
 
 
 def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
+    if isinstance(error, TaskTimeoutError):
+        return _mark_task_timeout(read_json(task_record_path(task_id)))
     task = read_json(task_record_path(task_id))
     now = now_iso()
     task.update(
@@ -94,7 +114,8 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
 
 
 def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, Any]:
-    task = expire_task_if_timed_out(read_json(task_record_path(task_id)))
+    task = read_json(task_record_path(task_id))
+    ensure_task_not_timed_out(task_id, task)
     if task.get("status") not in {"queued", "running"}:
         return task
     current = task.get("progress") if isinstance(task.get("progress"), dict) else {}
@@ -105,15 +126,30 @@ def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, An
     return task
 
 
+def ensure_task_not_timed_out(task_id: str, task: dict[str, Any] | None = None) -> None:
+    task = task or read_json(task_record_path(task_id))
+    if task.get("status") not in {"queued", "running"}:
+        return
+    if _deadline_exceeded(task):
+        timed_out = _mark_task_timeout(task)
+        raise TaskTimeoutError((timed_out.get("error") or {}).get("message") or "task timed out")
+
+
 def expire_task_if_timed_out(task: dict[str, Any]) -> dict[str, Any]:
     if task.get("status") not in {"queued", "running"}:
         return task
-    age_seconds = _active_task_age_seconds(task)
-    timeout_seconds = int(((task.get("execution") or {}).get("timeout_seconds")) or TASK_TIMEOUT_SECONDS)
-    if timeout_seconds <= 0 or age_seconds <= timeout_seconds:
+    if not _deadline_exceeded(task):
         return task
 
+    return _mark_task_timeout(task)
+
+
+def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
     task_id = str(task.get("task_id") or "")
+    if _is_timeout_failure(task):
+        return task
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    timeout_seconds = int(execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
     now = now_iso()
     task.update(
         {
@@ -133,6 +169,7 @@ def expire_task_if_timed_out(task: dict[str, Any]) -> dict[str, Any]:
     progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
     progress["phase"] = "task_timeout"
     progress["timed_out_after_seconds"] = timeout_seconds
+    progress["timeout_enforced_by"] = "worker_deadline"
     task["progress"] = progress
     write_json(task_record_path(task_id), task)
     _mark_session_timeout(task)
@@ -212,6 +249,7 @@ class TaskExecutionBackend:
     def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
         start_task(task_id)
         try:
+            ensure_task_not_timed_out(task_id)
             complete_task(task_id, _call_task_action(action, task_id))
         except Exception as error:
             fail_task(task_id, error)
@@ -230,6 +268,7 @@ class ThreadTaskExecutionBackend(TaskExecutionBackend):
     def _run(task_id: str, action: Callable[[], dict[str, Any]]) -> None:
         start_task(task_id)
         try:
+            ensure_task_not_timed_out(task_id)
             complete_task(task_id, _call_task_action(action, task_id))
         except Exception as error:
             fail_task(task_id, error)
@@ -294,15 +333,34 @@ def submit_tracked_task(
     )
 
 
-def _active_task_age_seconds(task: dict[str, Any]) -> int:
-    value = str(task.get("updated_at") or task.get("created_at") or "")
+def _deadline_at(timeout_seconds: int) -> str | None:
+    if timeout_seconds <= 0:
+        return None
+    return (datetime.now(timezone.utc) + timedelta(seconds=timeout_seconds)).isoformat()
+
+
+def _deadline_exceeded(task: dict[str, Any]) -> bool:
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    timeout_seconds = int(execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
+    if timeout_seconds <= 0:
+        return False
+    deadline = str(execution.get("deadline_at") or "")
+    if not deadline:
+        value = str(task.get("created_at") or "")
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return False
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) > parsed + timedelta(seconds=timeout_seconds)
     try:
-        parsed = datetime.fromisoformat(value)
+        parsed_deadline = datetime.fromisoformat(deadline)
     except ValueError:
-        return 0
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return max(0, int((datetime.now(timezone.utc) - parsed).total_seconds()))
+        return False
+    if parsed_deadline.tzinfo is None:
+        parsed_deadline = parsed_deadline.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) > parsed_deadline
 
 
 def _is_timeout_failure(task: dict[str, Any]) -> bool:

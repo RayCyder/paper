@@ -2710,3 +2710,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：后端解析进度与续跑接口测试通过；部署脚本 check-only 通过。
+
+### 2026-05-06 执行层任务超时结果
+
+本轮修正异步任务 timeout 只改状态、不停止执行的问题。
+
+已完成：
+
+1. `create_task/start_task` 写入 `execution.deadline_at`。
+2. `update_task_progress()` 在 worker 内检查 deadline，超时直接抛 `TaskTimeoutError`。
+3. `TaskExecutionBackend` 和 `ThreadTaskExecutionBackend` 在 action 执行前检查 deadline，并通过异常停止后续流程。
+4. `complete_task()` 写 completed 前再次检查 deadline。
+5. `default_ai_options()` 将 AI provider timeout 限制到不超过 task timeout。
+6. 单测证明超时后 action 不会越过 progress boundary 继续执行。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：6 项后端任务/解析测试通过；部署脚本 check-only 通过。

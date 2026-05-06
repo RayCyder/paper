@@ -4456,3 +4456,27 @@ backend/scripts/setup_backend.sh --check
 结果：后端解析进度与 resume HTTP 测试通过；workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：当前续跑依赖 sibling `paper-formater` 的 `prose-span-map.json` 检查点能力。它解决同 session 失败后的继续解析，不等价于全局 AI 缓存；如果用户重新点“开始解析”生成新 session，仍会按新 session 流程执行。
+
+### 2026-05-06 异步任务执行层超时结果
+
+针对原有 timeout 只在轮询时改 task JSON、不能停止后台线程的问题，本轮把超时前移到任务执行层。
+
+已完成：
+
+1. task 启动时写入 `execution.deadline_at` 和 `timeout_enforced_by=worker_deadline`。
+2. `update_task_progress()` 在写进度前检查 deadline，超过后抛 `TaskTimeoutError`。
+3. inline/thread worker 捕获 `TaskTimeoutError` 后将任务标记为失败，并停止执行后续 action 代码。
+4. `complete_task()` 在写 completed 前再次检查 deadline，避免无进度长任务超时后仍 completed。
+5. 默认 AI provider timeout 会被限制到不超过 task timeout，避免单次 provider 调用大于任务上限。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：6 项 task timeline/parse progress 测试通过；后端部署脚本 check-only 通过。
+
+二次分析：Python 线程不能被安全强杀，所以当前方案是合作式 deadline。它能保证任务在进度边界、下一次 AI 调用前和完成写入前停止，不再只是前端查询时改状态。若未来需要强隔离终止，应把长任务迁移到独立进程或队列 worker，由 supervisor 按 deadline kill worker process。

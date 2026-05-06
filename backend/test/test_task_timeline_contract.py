@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 from shutil import rmtree
+from unittest.mock import patch
 from uuid import uuid4
 
 
@@ -181,6 +182,42 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     task_path.unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
+
+    def test_inline_task_timeout_stops_action_at_progress_boundary(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services import tasks
+            from app.storage.filesystem import read_json, task_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        reached_after_timeout = False
+        task_id_holder = ""
+
+        def action(task_id: str) -> dict:
+            nonlocal reached_after_timeout, task_id_holder
+            task_id_holder = task_id
+            task = read_json(task_record_path(task_id))
+            task["execution"]["deadline_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            write_json(task_record_path(task_id), task)
+            tasks.update_task_progress(task_id, {"phase": "after_deadline"})
+            reached_after_timeout = True
+            return {"status": "should_not_complete"}
+
+        try:
+            with patch.object(tasks, "TASK_TIMEOUT_SECONDS", 1):
+                with self.assertRaises(tasks.TaskTimeoutError):
+                    tasks.run_tracked_task("timeout_boundary", action, phase="timeout_boundary")
+
+            task = read_json(TASKS_DIR / f"{task_id_holder}.json")
+            self.assertFalse(reached_after_timeout)
+            self.assertEqual(task["status"], "failed")
+            self.assertEqual(task["error"]["type"], "TaskTimeoutError")
+            self.assertEqual(task["progress"]["phase"], "task_timeout")
+            self.assertEqual(task["progress"]["timeout_enforced_by"], "worker_deadline")
+        finally:
+            if task_id_holder:
+                (TASKS_DIR / f"{task_id_holder}.json").unlink(missing_ok=True)
 
     def test_fix_rerun_timeline_can_restore_post_check_plan_with_result(self) -> None:
         try:
