@@ -3429,3 +3429,26 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 3. API 入口继续校验 document/session token；worker 不携带 token，只执行已由 API 创建的 task。
 4. 解析运行期间持有 `parse-runtime` lock，避免重复 worker 同时写同一 session。
 5. 后端测试覆盖 worker action 注册、真实文件 message 路径、进度事件、session 保存和脱敏边界。
+
+### 2026-05-07 解析 worker action 结果
+
+已完成：
+
+1. `app/services/parse_tasks.py` 新增 `PARSE_DOCUMENT_ACTION`、`run_parse_for_session()` 和 `handle_parse_document_dispatch()`。
+2. 初次解析和 resume 入口都改为提交显式 `parse_document` dispatch，API 继续只负责 token 校验和 task 创建。
+3. worker handler 从 session 读取 `document_id`、`artifacts_dir` 和 student，不信任 dispatch 中的路径字段。
+4. 解析成功保存 `session.parse`、`artifacts_dir`、student 和 status；异常时保存 `parse_timeout` 或 `parse_failed`。
+5. 新增 `test_parse_document_worker_action_writes_session_and_sanitizes_dispatch`，固定 message 脱敏、worker claim、阶段事件和 session 写回。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：解析契约测试 6 项通过；后端全量测试 34 项通过；部署脚本 check-only 通过。
+
+结果分析：解析任务现在和 `run_rules` 一样可以由文件 worker 重放并写 session。worker dispatch 仍不携带 token、DOCX 路径、artifact 路径或 prompt；权限边界留在 API 入口和任务查询接口。

@@ -9,7 +9,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
         try:
             from fastapi.testclient import TestClient
 
-            from app.api import documents
+            from app.services import parse_tasks
             from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
             from app.main import app
             from app.storage.filesystem import now_iso, read_json, write_json
@@ -74,7 +74,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             client = TestClient(app)
             with (
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
-                patch.object(documents.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
             ):
                 response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
                 self.assertEqual(response.status_code, 200, response.text)
@@ -281,6 +281,134 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     continue
                 if (payload.get("context") or {}).get("session_id") == session_id:
                     task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_parse_document_worker_action_writes_session_and_sanitizes_dispatch(self) -> None:
+        try:
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services import parse_tasks
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"parse-worker-doc-{uuid4().hex[:8]}"
+        session_id = f"parse-worker-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        docx_path = document_dir / "parse-worker.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            self.assertFalse(ai_options.use_ai)
+            self.assertEqual(results_dir, artifacts_dir)
+            lock_path = session_dir / ".parse-runtime.lock"
+            self.assertTrue(lock_path.exists())
+            progress_callback(
+                {
+                    "phase": "content_map_done",
+                    "provider": "deepseek-api",
+                    "prompt_type": "content_block_review",
+                    "timeout": 300,
+                    "content_block_count": 9,
+                    "chapter_count": 2,
+                    "non_body_item_count": 1,
+                }
+            )
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "content_map_path": str(results_dir / student / "content-map.json"),
+                "chapter_map_path": str(results_dir / student / "chapter-map.json"),
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "9" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_queued",
+                    "student": "parse-worker",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": None,
+                },
+            )
+            task = create_task(
+                parse_tasks.PARSE_DOCUMENT_ACTION,
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id, "share_token": token},
+                dispatch={
+                    "action": parse_tasks.PARSE_DOCUMENT_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "share_token": token,
+                        "docx_path": str(docx_path),
+                        "artifacts_dir": str(artifacts_dir),
+                        "prompt": "private prompt",
+                    },
+                },
+                phase=parse_tasks.PARSE_DOCUMENT_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            self.assertIn(parse_tasks.PARSE_DOCUMENT_ACTION, registered_task_actions())
+            queued_message = read_json(task_message_path(task_id))
+            self.assertEqual(queued_message["handler_status"], "registered")
+            self.assertEqual(queued_message["payload"]["session_id"], session_id)
+            self.assertNotIn("share_token", str(queued_message))
+            self.assertNotIn("private prompt", str(queued_message))
+            self.assertNotIn(str(docx_path), str(queued_message))
+            self.assertNotIn(str(artifacts_dir), str(queued_message))
+
+            with patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect):
+                worker_result = run_task_worker_once(worker_id="worker:parse-test", limit=10)
+
+            processed_ids = {item["task_id"] for item in worker_result["processed"]}
+            self.assertIn(task_id, processed_ids)
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "completed")
+            self.assertEqual(task_payload["execution"]["worker_id"], "worker:parse-test")
+            self.assertEqual(task_payload["result"]["status"], "parsed")
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("task_claimed", phases)
+            self.assertIn("parse_running", phases)
+            self.assertIn("content_map_done", phases)
+            content_event = next(event for event in task_payload["progress_events"] if event["phase"] == "content_map_done")
+            self.assertEqual(content_event["provider"], "deepseek-api")
+            self.assertEqual(content_event["prompt_type"], "content_block_review")
+            self.assertEqual(content_event["content_block_count"], 9)
+
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "parsed")
+            self.assertEqual(saved_session["parse"]["status"], "parsed")
+            completed_message = read_json(task_message_path(task_id))
+            self.assertEqual(completed_message["status"], "completed")
+            self.assertNotIn("share_token", str(completed_message))
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 

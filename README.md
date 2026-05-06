@@ -5359,3 +5359,28 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 3. 共享 handler 在 `parse-runtime` session lock 内读取已授权 session/document 记录、写入 `parse_running`、保存结构解析结果，并在异常时标记 `parse_timeout` 或 `parse_failed`。
 4. 保留已有结构解析进度事实，包括 named phases、AI provider/prompt/timeout 和对象计数。
 5. 增加后端契约测试，覆盖文件 worker 执行、session 写回、result 恢复、阶段事件和 dispatch 脱敏。
+
+### 2026-05-07 解析 worker action 结果
+
+已完成：
+
+1. 新增 `backend/app/services/parse_tasks.py`，集中承载 `parse_document` 共享执行体和 worker dispatch handler。
+2. 初次解析 `/api/documents/{document_id}/parse` 和恢复解析 `/api/sessions/{session_id}/parse/resume` 现在复用 `run_parse_for_session()`。
+3. `parse_document` 已注册为文件 worker action；dispatch payload 只保存 `session_id` 和可选 `resume` 标记。
+4. 解析执行在 `parse-runtime` session lock 内运行，成功写回 `session.parse`，失败写回 `parse_timeout` 或 `parse_failed`。
+5. 结构解析进度事件继续保留 `parse_running`、AI provider/prompt/timeout 和对象计数事实。
+6. `backend/test/test_parse_progress_contract.py` 新增 worker action 契约，覆盖 worker id、session 写回、result 恢复、阶段事件和脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-parse-worker-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/parse_tasks.py backend/app/api/documents.py backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：解析聚焦测试 6 项通过；后端全量测试 34 项通过；语法检查通过；部署脚本 check-only 通过，engine contract ok。
+
+二次分析：解析、规则检查和 AI 规则就绪审计现在都具备文件 worker action 路径。当前仍未迁移修复复跑和生成复查；下一步应继续复用共享 handler、session lock、脱敏 dispatch 和失败恢复结构。

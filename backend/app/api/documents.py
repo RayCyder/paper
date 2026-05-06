@@ -8,9 +8,9 @@ from uuid import uuid4
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
-from app.services.ai_options import ai_runtime_summary, default_parse_ai_options
-from app.services.formatter import formatter_service
-from app.services.tasks import TaskTimeoutError, submit_tracked_task, update_task_progress
+from app.services.ai_options import ai_runtime_summary
+from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_session
+from app.services.tasks import submit_tracked_task
 from app.storage.filesystem import (
     document_record_path,
     ensure_document_share_token,
@@ -97,43 +97,16 @@ def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]
     }
     write_json(session_record_path(session_id), session)
 
-    def action(task_id: str) -> dict[str, Any]:
-        def on_progress(progress: dict[str, Any]) -> None:
-            update_task_progress(task_id, progress)
-
-        current_session = read_json(session_record_path(session_id))
-        current_session["status"] = "parse_running"
-        write_json(session_record_path(session_id), current_session)
-        on_progress({"phase": "parse_running"})
-        try:
-            result = formatter_service.parse_document(
-                docx_path=Path(document["path"]),
-                results_dir=artifacts_dir,
-                student=Path(document["filename"]).stem,
-                ai_options=default_parse_ai_options(),
-                progress_callback=on_progress,
-            )
-            current_session.update(
-                {
-                    "status": result["status"],
-                    "artifacts_dir": result["results_dir"],
-                    "student": result["student"],
-                    "parse": result,
-                    "updated_at": now_iso(),
-                }
-            )
-            write_json(session_record_path(session_id), current_session)
-            return result
-        except Exception as error:
-            current_session["status"] = "parse_timeout" if isinstance(error, TaskTimeoutError) else "parse_failed"
-            current_session["updated_at"] = now_iso()
-            write_json(session_record_path(session_id), current_session)
-            raise
-
     submitted = submit_tracked_task(
-        "parse_document",
-        action,
+        PARSE_DOCUMENT_ACTION,
+        lambda task_id: run_parse_for_session(session_id, task_id),
         context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+        dispatch={
+            "action": PARSE_DOCUMENT_ACTION,
+            "payload": {
+                "session_id": session_id,
+            },
+        },
         phase="parse_document",
     )
     return {

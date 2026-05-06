@@ -9,13 +9,13 @@ from fastapi.responses import FileResponse
 from app.api.session_utils import (
     current_content_map_overrides,
 )
-from app.core.config import DEFAULT_TEMPLATE_DOCX, TASK_TIMEOUT_SECONDS
+from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import GenerationRequest, StructureAiReviewRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
-from app.services.ai_options import ai_runtime_summary, default_ai_options, default_parse_ai_options
+from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
+from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_session
 from app.services.preview import build_session_preview
 from app.services.tasks import (
-    TaskTimeoutError,
     accepted_task_payload,
     find_active_session_task,
     list_session_tasks,
@@ -117,50 +117,7 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
     parse = session.get("parse") or {}
     if parse.get("content_map_path") and parse.get("chapter_map_path"):
         raise HTTPException(status_code=409, detail="parse task has already completed")
-    document = get_document(str(session["document_id"]), token=token)
-    artifacts_dir = Path(session["artifacts_dir"])
-
-    def action(task_id: str) -> dict[str, Any]:
-        def on_progress(progress: dict[str, Any]) -> None:
-            update_task_progress(task_id, progress)
-
-        with session_task_lock(
-            session_id,
-            "parse-runtime",
-            owner=f"task:{task_id}",
-            stale_seconds=max(float(TASK_TIMEOUT_SECONDS + 60), 60.0),
-        ):
-            current_session = get_session(session_id)
-            current_session["status"] = "parse_running"
-            current_session["ai_runtime"] = ai_runtime_summary()
-            current_session["updated_at"] = now_iso()
-            save_session(current_session)
-            on_progress({"phase": "parse_running", "resume": True})
-            try:
-                result = formatter_service.parse_document(
-                    docx_path=Path(document["path"]),
-                    results_dir=artifacts_dir,
-                    student=current_session.get("student") or Path(document["filename"]).stem,
-                    ai_options=default_parse_ai_options(),
-                    progress_callback=on_progress,
-                )
-                current_session.update(
-                    {
-                        "status": result["status"],
-                        "artifacts_dir": result["results_dir"],
-                        "student": result["student"],
-                        "parse": result,
-                        "updated_at": now_iso(),
-                    }
-                )
-                save_session(current_session)
-                return result
-            except Exception as error:
-                failed_session = get_session(session_id)
-                failed_session["status"] = "parse_timeout" if isinstance(error, TaskTimeoutError) else "parse_failed"
-                failed_session["updated_at"] = now_iso()
-                save_session(failed_session)
-                raise
+    get_document(str(session["document_id"]), token=token)
 
     with session_task_lock(session_id, "parse"):
         active_task = find_active_session_task(session_id, "parse_document")
@@ -172,9 +129,16 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
                 "result": accepted_task_payload(active_task, deduplicated=True),
             }
         submitted = submit_tracked_task(
-            "parse_document",
-            action,
+            PARSE_DOCUMENT_ACTION,
+            lambda task_id: run_parse_for_session(session_id, task_id, resume=True),
             context=task_context_for_session(session, resumed=True),
+            dispatch={
+                "action": PARSE_DOCUMENT_ACTION,
+                "payload": {
+                    "session_id": session_id,
+                    "resume": True,
+                },
+            },
             phase="parse_document",
         )
     return {"session_id": session_id, "parse_run_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
