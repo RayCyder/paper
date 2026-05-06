@@ -226,6 +226,7 @@ export default function App() {
         )}
         {workflow.stage === "fixes" && (
           <FixesPage
+            engineContract={workflow.engineContract}
             catalog={workflow.fixDefinitionCatalog}
             executionAudit={workflow.fixExecutionAudit}
             queue={workflow.fixQueue}

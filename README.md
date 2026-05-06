@@ -435,6 +435,36 @@ backend/scripts/setup_backend.sh --check
 4. Workflow smoke 固定该展示边界，防止主修复页以后丢失修复 DSL 审批与复查来源。
 5. 完成后运行前端 smoke/build、后端测试和 `backend/scripts/setup_backend.sh --check`。
 
+### 2026-05-06 修复页 DSL 诊断接入结果
+
+已完成：
+
+1. `frontend/src/app/App.tsx` 向 `FixesPage` 传入 `workflow.engineContract`。
+2. `FixesPage` 的“修复能力诊断”新增“修复 DSL 执行契约”面板，展示契约状态、预览后应用、AI 审批、人工审批、审批策略、post-check 和执行车道分布。
+3. 页面文案明确该信息来自后端引擎契约，前端不解释 Markdown 修复表格。
+4. `frontend/test/workflow-ui-smoke.mjs` 固定该诊断区和只读边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：前端 workflow smoke 16 项通过，Vite build 通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
+二次分析：
+
+1. 修复处理页现在能在用户逐项采用修复前显示“谁能应用、谁需要审批、修完复查什么”。
+2. 该展示仍是折叠诊断信息，不改变主流程的预览、采用、复跑和生成按钮。
+3. FastAPI 与 React 仍只消费 `paper-formater` 暴露的契约摘要，修复 DSL 的编译、校验、preview/apply 和 post-check 仍归引擎执行。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。

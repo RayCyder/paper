@@ -380,6 +380,13 @@ const checks = [
       assertIncludes(files.fixesPage, "规则复查项");
       assertIncludes(files.fixesPage, "审计复查项");
       assertIncludes(files.fixesPage, "skipped_post_check_sources");
+      assertIncludes(files.fixesPage, "修复 DSL 执行契约");
+      assertIncludes(files.fixesPage, "修复 DSL 执行契约诊断");
+      assertIncludes(files.fixesPage, "来自后端引擎契约");
+      assertIncludes(files.fixesPage, "fixDslContract?.approval_policy_counts");
+      assertIncludes(files.fixesPage, "fixDslContract?.post_check_counts");
+      assertIncludes(files.fixesPage, "fixDslContract?.execution_lane_counts");
+      assertIncludes(files.app, "engineContract={workflow.engineContract}");
       assertIncludes(files.app, "fix_post_check_plan");
       assertIncludes(files.styles, ".postCheckPlanPanel");
       assertIncludes(files.styles, ".postCheckGrid");

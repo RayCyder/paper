@@ -158,6 +158,27 @@ npm run build
 3. 页面文案明确这些数据来自后端引擎契约，前端不解释 Markdown 修复表格。
 4. `workflow-ui-smoke` 增加源码契约检查。
 
+### 2026-05-06 修复页 DSL 诊断接入结果
+
+已完成：
+
+1. `FixesPage` 新增 `engineContract` 只读输入。
+2. “修复能力诊断”新增修复 DSL 执行契约摘要和三组分布：修复审批门禁、修复后置复查、修复执行车道。
+3. 主修复页仍不展示 AI 修复按钮，不读取规则 JSON 或 Markdown DSL。
+4. Workflow smoke 固定 `fixDslContract?.approval_policy_counts`、`post_check_counts` 和 `execution_lane_counts`。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；Vite build 通过。
+
+二次分析：这次增强的是主修复页的可解释诊断，不改变用户逐项确认修复的流程，也不把规则库维护能力带回主流程页面。
+
 ## 2026-05-06 本轮执行记录
 
 本轮没有继续增加新页面，而是补齐前端阶段约束：

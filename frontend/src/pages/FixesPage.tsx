@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { LoadingButton, Metric, SummaryCard } from "../components/common";
 import type {
+  EngineContractPayload,
   FixDefinitionCatalogItem,
   FixDefinitionCatalogPayload,
   FixExecutionAuditPayload,
@@ -11,6 +12,7 @@ import type {
 } from "../types/workflow";
 
 export function FixesPage({
+  engineContract,
   catalog,
   executionAudit,
   queue,
@@ -26,6 +28,7 @@ export function FixesPage({
   canGenerate,
   loadingActions
 }: {
+  engineContract: EngineContractPayload | null;
   catalog: FixDefinitionCatalogPayload | null;
   executionAudit: FixExecutionAuditPayload | null;
   queue: FixQueuePayload | null;
@@ -43,6 +46,7 @@ export function FixesPage({
 }) {
   const catalogSummary = catalog?.summary ?? {};
   const executionSummary = executionAudit?.summary ?? {};
+  const fixDslContract = engineContract?.fix_dsl_contract;
   const summary = preview?.result?.summary ?? {};
   const previews = preview?.result?.previews ?? [];
   const selectedCount = selectedPreviewIds.length;
@@ -185,6 +189,25 @@ export function FixesPage({
           <Metric label="AI 候选" value={catalogSummary.ai_fix_candidate_count} />
           <Metric label="需确认" value={catalogSummary.human_approval_required_count} />
         </div>
+        <section className="subpanel fixDslDiagnostic" aria-label="修复 DSL 执行契约诊断">
+          <div className="panelHeader">
+            <div>
+              <h3>修复 DSL 执行契约</h3>
+              <p className="panelLead">来自后端引擎契约；本页只展示审批门禁和后置复查来源，不解释 Markdown 修复表格。</p>
+            </div>
+          </div>
+          <div className="metrics compactMetrics">
+            <Metric label="契约状态" value={fixDslContract?.status ?? "-"} />
+            <Metric label="预览后应用" value={fixDslContract?.auto_apply_after_preview_count ?? 0} />
+            <Metric label="AI 审批" value={fixDslContract?.ai_approval_required_count ?? 0} />
+            <Metric label="人工审批" value={fixDslContract?.human_approval_required_count ?? 0} />
+          </div>
+          <div className="catalogOverview">
+            <FixDslDistribution title="修复审批门禁" items={contractEntries(fixDslContract?.approval_policy_counts)} />
+            <FixDslDistribution title="修复后置复查" items={contractEntries(fixDslContract?.post_check_counts)} />
+            <FixDslDistribution title="修复执行车道" items={contractEntries(fixDslContract?.execution_lane_counts)} />
+          </div>
+        </section>
         {(catalog || executionAudit) && (
           <div className="split">
             <SummaryCard title="修复库风险" value={catalogSummary.risk_counts} />
@@ -205,6 +228,27 @@ export function FixesPage({
       )}
     </div>
   );
+}
+
+function FixDslDistribution({ title, items }: { title: string; items: Array<[string, unknown]> }) {
+  return (
+    <div className="catalogDistribution">
+      <h3>{title}</h3>
+      <div>
+        {items.slice(0, 8).map(([label, count]) => (
+          <p key={label}>
+            <span>{label}</span>
+            <strong>{String(count ?? 0)}</strong>
+          </p>
+        ))}
+        {!items.length && <p><span>暂无数据</span><strong>-</strong></p>}
+      </div>
+    </div>
+  );
+}
+
+function contractEntries(counts: Record<string, unknown> | undefined): Array<[string, unknown]> {
+  return Object.entries(counts ?? {}).sort((left, right) => Number(right[1] ?? 0) - Number(left[1] ?? 0));
 }
 
 function PostCheckPlanPanel({ plan }: { plan: FixPostCheckPlanPayload | null }) {
