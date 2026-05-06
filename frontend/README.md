@@ -3724,3 +3724,14 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：前端现在能让用户看到“传统规则、AI 辅助、AI 主判定、人工判定”的规则治理状态，但不会根据这些摘要自行判定当前论文是否通过。当前论文结论仍来自规则报告和修复/生成闭环。
+
+### 2026-05-06 移动布局契约 Smoke 计划
+
+当前主流程页面已经展示结构解析 progress、对象计数、规则库契约、修复 DSL、后置复跑和模板生成契约。下一步需要先用可维护的静态 smoke 固定移动宽度布局边界，防止后续迭代把关键 facts 挤出容器。
+
+执行计划：
+
+1. 新增 `test/mobile-layout-smoke.mjs`，检查 CSS 的 `@media (max-width: 760px)` 是否覆盖主流程关键网格。
+2. 检查任务进度 facts、结构阅读区、规则库目录、模板契约、修复后置复跑、生成问题定位、治理阶段条和可滚动报告容器。
+3. `package.json` 增加 `smoke:mobile-layout`，与 `smoke:workflow` 和 `smoke:generation` 分离。
+4. 本轮不改 API，不改引擎，不引入 Playwright；后续真实浏览器截图 smoke 可在该契约稳定后补。

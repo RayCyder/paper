@@ -4334,3 +4334,14 @@ backend/scripts/setup_backend.sh --check
 结果：后端 10 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：这次只增强规则库辅助页的诊断能力。正式规则含义、AI 契约和修复策略仍来自 `paper-formater`；FastAPI 只透传摘要，React 只展示，不在页面里解释或改写规则。
+
+### 2026-05-06 移动布局契约 Smoke 计划
+
+上一轮二次分析多次指向真实浏览器和移动宽度验证。本轮先补一个前端静态布局契约 smoke，固定关键页面在窄屏下必须具备单列、换行和横向溢出承载规则，避免任务进度、结构解析、规则库契约、修复后置复跑和生成页模板契约在手机宽度挤压。
+
+执行计划：
+
+1. 在 `paper/frontend/test` 新增移动布局 smoke，读取 CSS 和关键页面源码，不引入新的浏览器依赖。
+2. 覆盖任务进度 facts、结构阅读区、规则库目录、模板契约、修复后置复跑、治理阶段条、生成问题定位和表格/JSON 容器。
+3. 在 `package.json` 增加独立 `npm run smoke:mobile-layout`，并让 workflow smoke 继续保持纯源码契约。
+4. 验证后更新 `paper/README.md`、`paper/frontend/README.md` 和 sibling `paper-formater/readme.md` 的结果与二次分析。
