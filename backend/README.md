@@ -1903,3 +1903,31 @@ backend/scripts/setup_backend.sh --check
 
 1. 当前后端仍只负责把引擎应用产物落盘为 session 状态。
 2. 前端展示不会增加后端业务判断，但后续 HTTP smoke 应覆盖 session 恢复后的 `fix_post_check_plan` 可见性。
+
+## 2026-05-06 后置复跑计划恢复契约
+
+本轮补齐上一节留下的后端契约测试缺口：`backend/test/test_repo_contract.py` 新增 `TestClient` 级验证，走真实 `POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun` 和 `GET /api/sessions/{session_id}`，但 mock 掉引擎的应用、生成、验收和生成后规则对比方法。
+
+验证目标：
+
+1. 无 token 调用修复复跑 endpoint 返回 `403`。
+2. 有 token 调用时，后端把 `PaperFormatterService.apply_fix_plan()` 返回的 `post_check_plan` 保存为 `session.fix_post_check_plan`。
+3. 刷新读取 session 后，`fix_post_check_plan` 与 `fix_dsl_application.post_check_plan` 保持一致。
+4. 测试不解释修复 DSL、不读取规则定义、不生成真实 DOCX，只守住 FastAPI 编排和 session 持久化边界。
+
+验证：
+
+```bash
+cd paper
+python3 -m unittest discover -s backend/test
+conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：系统 Python 因未安装 FastAPI 跳过 HTTP 契约测试，轻量仓库契约测试通过；conda `base` 下 3 项后端测试全部通过；后端部署脚本 check-only 通过。
+
+二次分析：
+
+1. `fix_post_check_plan` 的来源仍是引擎应用产物，后端没有新增规则推断。
+2. 该测试覆盖的是 session 恢复可见性；真实 DOCX 修复复跑 smoke 仍由 `scripts/smoke_full_workflow.py --apply-preview-ready` 覆盖。
+3. 下一步更有价值的是浏览器交互 smoke，确认刷新/分享链接后前端修复页能展示同一复跑计划。
