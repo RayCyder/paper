@@ -4003,3 +4003,15 @@ npm run build
 5. workflow smoke 固定这些入口，避免后续只改按钮、不封导航。
 
 验证：workflow smoke 16 项通过；React/Vite build 通过。
+
+### 2026-05-07 阶段级甘特图计划
+
+本轮继续增强顶部全局任务看板：在已有任务级甘特图下，为选中任务展示 `progress_events` 阶段级时间线。
+
+实施点：
+
+1. `TaskRecord` 类型补充 `progress_events`，保持与后端 task timeline 一致。
+2. `TaskStatusPanel` 从选中任务的事件列表计算阶段起止、耗时和显示标签。
+3. 阶段详情展示 `provider`、`prompt_type`、超时和对象计数等 facts。
+4. 移动端继续横向滚动阶段条，避免挤压顶部看板。
+5. `workflow-ui-smoke` 固定前端只消费 `progress_events`，不自行推断规则或修复语义。
