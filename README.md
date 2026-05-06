@@ -4370,3 +4370,14 @@ backend/scripts/setup_backend.sh --check
 结果：移动布局 smoke 5 项通过；workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 二次分析：这次补的是前端布局契约和窄屏 CSS，不改变上传、解析、规则检查、修复 DSL、AI 治理、模板生成或下载 API。后续真正的浏览器截图 smoke 可以直接复用这些受保护的关键区域。
+
+### 2026-05-06 模板交付契约 Web 透传计划
+
+本轮接入 sibling `../paper-formater` 扩展后的 `template-fill-contract.delivery_contract`，补齐“结构解析后如何生成模板、填充内容、验收并提供预览下载”的 Web 可见边界。
+
+执行计划：
+
+1. 后端 `/api/engine-contract` 增加模板生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界计数。
+2. 前端 `EngineContractPayload` 类型同步这些字段。
+3. 规则库页和生成下载页展示模板交付摘要，继续只读消费后端契约。
+4. 后端契约测试和前端 workflow smoke 固定：Web 不解释模板 DOCX、不执行 OOXML 修改、不绕过结构确认、修复审批和生成后对比。

@@ -2634,3 +2634,13 @@ backend/scripts/setup_backend.sh --check
 结果：引擎契约单测通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 结果分析：该摘要适合健康检查和规则库只读页，不适合替代当前论文的规则运行结果。AI 主判定规则在 AI 不可用时仍应由规则执行报告阻断交付，而不是由路由层自行降级。
+
+### 2026-05-06 模板交付契约透传计划
+
+本轮后端接入 sibling 引擎的模板生成交付契约摘要。FastAPI 只透传 summary 字段，不读取模板 DOCX、不解释 `delivery_contract` 细节、不在路由里决定当前论文是否可下载。
+
+执行计划：
+
+1. `/api/engine-contract` 的 `template` 摘要增加生成输入、填充对象、输出产物、交付门禁、预览下载边界和 AI 修复边界计数。
+2. `backend/test/test_engine_contract.py` 固定这些字段和不暴露本地路径的约束。
+3. 后端仍由任务流执行生成、验收、预览和下载，交付结论以引擎产物和 session 状态为准。
