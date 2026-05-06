@@ -3204,3 +3204,32 @@ git diff --check
 ```
 
 二次分析：定位信息和规则 ID 没有从数据模型删除，只是不再占用左侧列表列宽；需要定位时看右侧论文内容，需要查规则细节时仍以生成诊断 JSON 和规则报告为准。
+
+## 2026-05-06 修复后置复跑计划同步
+
+本轮同步 sibling 引擎仓库 `../paper-formater` 的修复应用产物变化：`apply-approved-fix-plan` 现在会在 `fix-plan-application.json/.md` 输出 `post_check_plan`，把每个已应用或已等值修复对应的格式规则复跑项和审计复跑项显式列出。
+
+Web 仓库侧调整：
+
+1. `paper/backend` 在 `apply-preview-and-rerun` 任务中保存 `fix_post_check_plan` 到 session。
+2. 后端仍按既有闭环执行应用修复、生成 DOCX、验收和生成后规则对比，不在路由中解释 Markdown DSL。
+3. 前端本轮不改页面；后续如需展示复跑范围，应消费 session 中的 `fix_post_check_plan` 或任务 result。
+
+验证：
+
+```bash
+cd ../paper-formater
+PYTHONPATH=src python3 -m unittest discover -s tests
+
+cd ../paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-post-check-pycache python3 -m py_compile backend/app/api/fixes.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎全量 `unittest` 25 项通过；后端 `fixes.py` 编译通过；后端部署脚本 check-only 通过。
+
+二次分析：
+
+1. Web 后端开始记录引擎给出的后置复跑计划，但暂未新增前端展示。
+2. 当前任务流仍复跑生成稿验收和生成后规则对比；下一步可把 `post_check_plan.rule_checks` 用于更细粒度的任务进度和报告展示。
+3. 既有未提交的 `frontend/package-lock.json` 仍未触碰。

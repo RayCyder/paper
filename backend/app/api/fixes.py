@@ -244,6 +244,7 @@ def apply_preview_fixes_and_rerun(
             approve_all_preview_ready=payload.approve_all_preview_ready,
         )
         current_session["fix_dsl_application"] = application
+        current_session["fix_post_check_plan"] = application.get("post_check_plan") or {}
         current_session["status"] = "generating_after_fix"
         save_session(current_session)
         generation = formatter_service.generate_document(

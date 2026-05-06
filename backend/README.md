@@ -1838,3 +1838,30 @@ PYTHONPYCACHEPREFIX=/tmp/paper-web-generate-contract-pycache python3 -m py_compi
 结果：后端 Python 编译通过。
 
 剩余风险：未用真实 DOCX 重新跑普通 generate HTTP smoke；前端生成页仍需浏览器截图检查生成后验证表格。
+
+## 2026-05-06 修复后置复跑计划落盘
+
+本轮后端只做编排层小改动：`POST /api/sessions/{session_id}/fixes/apply-preview-and-rerun` 在调用 `PaperFormatterService.apply_fix_plan` 后，把引擎返回的 `post_check_plan` 保存为 session 的 `fix_post_check_plan`。
+
+边界保持不变：
+
+1. 后端不解析 `docs/fix-rule-definition.md`，不推断修复审批策略。
+2. 后端不在路由中硬编码格式规则复跑清单，复跑计划来自 `paper-formater` 的 `fix-plan-application` 产物。
+3. 既有任务流仍负责应用派生结构、生成 DOCX、验收生成稿和执行 generated-format 对比。
+
+验证：
+
+```bash
+cd paper/backend
+PYTHONPYCACHEPREFIX=/tmp/paper-web-post-check-pycache python3 -m py_compile app/api/fixes.py
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：`app/api/fixes.py` 编译通过；部署脚本 check-only 通过。第一次未设置 `PYTHONPYCACHEPREFIX` 时，系统 Python 试图写入 `~/Library/Caches/com.apple.python/Volumes` 并被沙箱拒绝；设置临时 pycache 后通过。
+
+下一步：
+
+1. 增加 service/HTTP smoke，断言 `fix_post_check_plan` 会随 session 持久化。
+2. 前端修复处理页可展示本次修复后将复跑的规则和审计项。
