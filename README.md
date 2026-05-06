@@ -5396,3 +5396,26 @@ backend/scripts/setup_backend.sh --check
 3. handler 在 `fix-rerun-runtime` session lock 内读取 `artifacts_dir`、`fix_preview`、结构修正覆盖和复跑请求，不信任 dispatch 中的路径字段。
 4. 成功时保存 `fix_dsl_application`、`fix_post_check_plan`、`generation`、`validation` 和 `generated_rule_comparison`；失败时保存 `fix_rerun_failed`。
 5. 增加后端契约测试，覆盖 worker claim、result 恢复、post-check plan、阶段事件、dispatch 脱敏和失败恢复。
+
+### 2026-05-07 修复复跑 worker action 结果
+
+已完成：
+
+1. `backend/app/api/fixes.py` 新增 `APPLY_PREVIEW_AND_RERUN_ACTION`，并注册 `handle_apply_preview_and_rerun_dispatch()`。
+2. `/api/sessions/{session_id}/fixes/apply-preview-and-rerun` 现在只负责 token 校验、保存 `fix_rerun_request` 和提交 task。
+3. API 与文件 worker 共用 `_apply_preview_fixes_and_rerun_for_session()`，复用原有 apply/generate/validate/compare 阶段事件。
+4. worker dispatch payload 仅保存 `session_id`，不保存 share token、prompt、密钥或 artifact 路径。
+5. 修复复跑执行在 `fix-rerun-runtime` session lock 内完成，成功写回 `fix_post_check_plan`、生成结果和生成稿规则对比，失败写回 `fix_rerun_failed`。
+6. `backend/test/test_task_timeline_contract.py` 新增成功与失败两条 worker action 契约。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-fix-rerun-worker-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/fixes.py backend/test/test_task_timeline_contract.py
+```
+
+结果：task timeline 契约测试 19 项通过；语法检查通过。
+
+二次分析：修复复跑现在和解析、规则检查一样具备文件 worker 重放路径。修复 DSL、模板生成、生成稿验证和规则对比语义仍由 `paper-formater` 执行；Web 后端只负责已授权 session 的任务编排、阶段事件、session 写回和失败恢复。

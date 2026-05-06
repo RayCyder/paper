@@ -323,6 +323,206 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_fix_rerun_worker_action_writes_session_and_sanitizes_dispatch(self) -> None:
+        try:
+            from app.api import fixes
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"fix-rerun-worker-doc-{uuid4().hex[:8]}"
+        session_id = f"fix-rerun-worker-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        preview_path = artifacts_dir / "fix-plan-preview.json"
+        post_check_plan = {"status": "ready", "rule_checks": ["table_caption.sequence"], "audit_checks": []}
+        application_payload = {
+            "status": "fix_plan_applied",
+            "post_check_plan": post_check_plan,
+            "content_map_overrides": {"nodes": []},
+        }
+        generation_payload = {"status": "generated", "generated_docx_batch_path": "generated-batch.json"}
+        validation_payload = {"status": "validated"}
+        comparison_payload = {"status": "generated_rules_ready"}
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "fix-rerun-worker.docx",
+                    "sha256": "5" * 64,
+                    "path": str(document_dir / "fix-rerun-worker.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "fix_rerun_queued",
+                    "student": "fix-rerun-worker",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "fix_preview": {"preview_path": str(preview_path)},
+                    "fix_rerun_request": {
+                        "approved_preview_ids": ["fix-1"],
+                        "approve_all_preview_ready": False,
+                        "strict": True,
+                        "strict_level": "normal",
+                        "table_fill_mode": "structured-cells",
+                        "template_docx": None,
+                    },
+                },
+            )
+            task = create_task(
+                fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                context={"session_id": session_id, "document_id": document_id, "share_token": token},
+                dispatch={
+                    "action": fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "share_token": token,
+                        "artifact_path": str(artifacts_dir / "private.json"),
+                        "prompt": "private prompt",
+                    },
+                },
+                phase=fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            self.assertIn(fixes.APPLY_PREVIEW_AND_RERUN_ACTION, registered_task_actions())
+            queued_message = read_json(task_message_path(task_id))
+            self.assertEqual(queued_message["handler_status"], "registered")
+            self.assertEqual(queued_message["payload"]["session_id"], session_id)
+            self.assertNotIn("share_token", str(queued_message))
+            self.assertNotIn("private prompt", str(queued_message))
+            self.assertNotIn(str(artifacts_dir), str(queued_message))
+
+            with (
+                patch.object(fixes.formatter_service, "apply_fix_plan", return_value=application_payload) as apply_plan,
+                patch.object(fixes.formatter_service, "generate_document", return_value=generation_payload) as generate,
+                patch.object(fixes.formatter_service, "validate_document", return_value=validation_payload) as validate,
+                patch.object(fixes.formatter_service, "compare_generated_rules", return_value=comparison_payload) as compare,
+            ):
+                worker_result = run_task_worker_once(worker_id="worker:fix-rerun-test", limit=10)
+
+            processed_ids = {item["task_id"] for item in worker_result["processed"]}
+            self.assertIn(task_id, processed_ids)
+            apply_plan.assert_called_once()
+            self.assertEqual(apply_plan.call_args.kwargs["results_dir"], artifacts_dir)
+            self.assertEqual(apply_plan.call_args.kwargs["preview_path"], preview_path)
+            self.assertEqual(apply_plan.call_args.kwargs["approved_preview_ids"], ["fix-1"])
+            generate.assert_called_once()
+            self.assertTrue(generate.call_args.kwargs["generation_options"].strict)
+            validate.assert_called_once()
+            compare.assert_called_once()
+
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "completed")
+            self.assertEqual(task_payload["execution"]["worker_id"], "worker:fix-rerun-test")
+            self.assertEqual(task_payload["result"]["application"]["post_check_plan"], post_check_plan)
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("task_claimed", phases)
+            self.assertIn("fix_apply_preview_running", phases)
+            self.assertIn("fix_generate_document_running", phases)
+            self.assertIn("fix_validate_document_running", phases)
+            self.assertIn("fix_compare_generated_rules_running", phases)
+
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "generated_rules_ready")
+            self.assertEqual(saved_session["fix_post_check_plan"], post_check_plan)
+            self.assertEqual(saved_session["generation"]["status"], "generated")
+            self.assertEqual(saved_session["generated_rule_comparison"]["status"], "generated_rules_ready")
+            completed_message = read_json(task_message_path(task_id))
+            self.assertEqual(completed_message["status"], "completed")
+            self.assertNotIn("share_token", str(completed_message))
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_fix_rerun_worker_action_marks_session_failed_on_error(self) -> None:
+        try:
+            from app.api import fixes
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"fix-rerun-fail-doc-{uuid4().hex[:8]}"
+        session_id = f"fix-rerun-fail-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "fix-rerun-fail.docx",
+                    "sha256": "6" * 64,
+                    "path": str(document_dir / "fix-rerun-fail.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "fix_rerun_queued",
+                    "student": "fix-rerun-fail",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "fix_preview": {},
+                    "fix_rerun_request": {"approved_preview_ids": ["fix-1"]},
+                },
+            )
+            task = create_task(
+                fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": fixes.APPLY_PREVIEW_AND_RERUN_ACTION, "payload": {"session_id": session_id}},
+                phase=fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with patch.object(fixes.formatter_service, "apply_fix_plan", side_effect=RuntimeError("fix boom")):
+                worker_result = run_task_worker_once(worker_id="worker:fix-rerun-fail-test", limit=10)
+
+            failed_ids = {item["task_id"] for item in worker_result["failed"]}
+            self.assertIn(task_id, failed_ids)
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "failed")
+            self.assertEqual(task_payload["error"]["type"], "RuntimeError")
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "fix_rerun_failed")
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_session_task_timeline_requires_token_and_hides_result_by_default(self) -> None:
         try:
             from fastapi.testclient import TestClient
