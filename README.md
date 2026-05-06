@@ -4407,3 +4407,26 @@ git diff --check
 结果：后端 10 项测试通过；workflow smoke 16 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 二次分析：这次补的是模板生成交付边界的 Web 可见性。当前论文是否能下载仍由生成任务、DOCX 验收、生成后格式对比和 session 状态决定；React 只显示引擎摘要，FastAPI 只透传计数。
+
+### 2026-05-06 后端 paper-formater 路径配置结果
+
+针对 CLI 从非仓库根目录运行时出现相对 `docs` 路径失效的问题，本轮检查并加固 Web 后端路径配置。
+
+结论与改动：
+
+1. 后端不会受启动 cwd 影响：`PaperFormatterService` 接收的是绝对 `PAPER_FORMATER_DOCS_DIR`。
+2. 现有风险是部署拓扑假设：默认要求 `paper` 与 `paper-formater` 是 sibling 目录。
+3. 新增 `PAPER_WEB_WORKSPACE_ROOT`、`PAPER_WEB_PAPER_FORMATER_ROOT`、`PAPER_WEB_PAPER_FORMATER_SRC`、`PAPER_WEB_PAPER_FORMATER_DOCS_DIR`，支持非 sibling 部署。
+4. 后端测试固定默认引擎路径为绝对路径，并验证环境变量覆盖生效。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_repo_contract.py backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端路径/引擎契约测试 5 项通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+二次分析：本地 Web 后端没有 CLI 的相对 docs 问题。若未来独立部署后端，只需配置 `PAPER_WEB_PAPER_FORMATER_ROOT` 或 `PAPER_WEB_PAPER_FORMATER_DOCS_DIR`。

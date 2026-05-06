@@ -1,4 +1,5 @@
 import unittest
+import importlib
 from pathlib import Path
 from shutil import rmtree
 from unittest.mock import patch
@@ -28,6 +29,27 @@ class BackendRepositoryContractTests(unittest.TestCase):
         self.assertIn("PaperFormatterService", formatter_adapter)
         self.assertIn("formatter_service = PaperFormatterService", formatter_adapter)
         self.assertIn("__all__ = [\"GenerationOptions\", \"formatter_service\"]", formatter_adapter)
+
+    def test_backend_uses_absolute_paper_formater_paths_and_allows_env_override(self) -> None:
+        from app.core import config
+
+        self.assertTrue(config.PAPER_FORMATER_ROOT.is_absolute())
+        self.assertTrue(config.PAPER_FORMATER_DOCS_DIR.is_absolute())
+        self.assertTrue((config.PAPER_FORMATER_DOCS_DIR / "thesis-structure-definition.json").exists())
+
+        custom_root = Path("/tmp/custom-paper-formater-root").resolve()
+        custom_docs = Path("/tmp/custom-paper-formater-docs").resolve()
+        with patch.dict(
+            "os.environ",
+            {
+                "PAPER_WEB_PAPER_FORMATER_ROOT": str(custom_root),
+                "PAPER_WEB_PAPER_FORMATER_DOCS_DIR": str(custom_docs),
+            },
+        ):
+            reloaded = importlib.reload(config)
+            self.assertEqual(reloaded.PAPER_FORMATER_ROOT, custom_root)
+            self.assertEqual(reloaded.PAPER_FORMATER_DOCS_DIR, custom_docs)
+        importlib.reload(config)
 
     def test_apply_preview_rerun_persists_engine_post_check_plan_on_session(self) -> None:
         try:

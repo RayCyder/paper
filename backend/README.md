@@ -2635,6 +2635,29 @@ backend/scripts/setup_backend.sh --check
 
 结果分析：该摘要适合健康检查和规则库只读页，不适合替代当前论文的规则运行结果。AI 主判定规则在 AI 不可用时仍应由规则执行报告阻断交付，而不是由路由层自行降级。
 
+### 2026-05-06 paper-formater 路径配置检查结果
+
+针对 CLI 从非仓库根目录运行时出现 `docs/thesis-structure-definition.json` 找不到的问题，本轮检查 Web 后端是否存在同类风险。
+
+结论：
+
+1. 后端当前不会受启动 cwd 影响：`PAPER_FORMATER_DOCS_DIR` 来自 `backend/app/core/config.py` 计算出的绝对路径，并传给 `PaperFormatterService(docs_dir=...)`。
+2. 风险点不是 cwd，而是部署拓扑：此前默认假设 `paper` 与 `paper-formater` 是 sibling 目录。
+3. 本轮新增环境变量覆盖：`PAPER_WEB_WORKSPACE_ROOT`、`PAPER_WEB_PAPER_FORMATER_ROOT`、`PAPER_WEB_PAPER_FORMATER_SRC`、`PAPER_WEB_PAPER_FORMATER_DOCS_DIR`。
+4. `backend/test/test_repo_contract.py` 固定后端默认使用绝对引擎路径，并验证 env override 生效。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_repo_contract.py backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端路径/引擎契约测试 5 项通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+二次分析：本地开发环境没有 CLI 的相对 docs 问题。后续如果把 `paper-formater` 安装到非 sibling 位置，只需要设置 `PAPER_WEB_PAPER_FORMATER_ROOT` 或 `PAPER_WEB_PAPER_FORMATER_DOCS_DIR`，不用改 FastAPI 路由。
+
 ### 2026-05-06 模板交付契约透传计划
 
 本轮后端接入 sibling 引擎的模板生成交付契约摘要。FastAPI 只透传 summary 字段，不读取模板 DOCX、不解释 `delivery_contract` 细节、不在路由里决定当前论文是否可下载。
