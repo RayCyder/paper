@@ -3315,3 +3315,15 @@ PYTHONPATH=backend conda run -n base python backend/scripts/run_task_worker.py -
 结果：17 项聚焦测试通过；脚本 smoke 返回 `tick_count=1`、`idle_ticks=1`、`processed_count=0`。
 
 结果分析：worker 入口现在可被开发命令或后续进程管理配置直接调用，但业务 action 仍未迁移。后续接入具体长任务时，应先定义每个 action 的可序列化 payload、session 写回策略、重复执行幂等性和失败恢复策略。
+
+### 2026-05-07 AI 规则就绪审计 worker action 计划
+
+本轮为第一个真实业务 action 建立 worker 化样板。`audit_ai_rule_readiness` 属于全局规则库治理任务，输出规则/AI 判定门禁摘要，不依赖 session、DOCX 或用户上传内容，因此适合先接入 action registry 和文件 worker。
+
+执行计划：
+
+1. 在 `app/api/rules.py` 将 AI 规则就绪审计抽成 handler 函数，endpoint 与 worker 共用。
+2. 模块加载时注册 `audit_ai_rule_readiness` handler，避免 worker 根据字符串动态导入。
+3. endpoint 创建 task 时写入显式 dispatch payload，payload 只包含 `scope=global` 与 `artifact=format-rule-definition`。
+4. worker 执行时继续写入 `ai_rule_readiness_inputs_ready -> ... -> ai_rule_readiness_ready` 阶段事件。
+5. 扩展 `test_task_timeline_contract.py`，覆盖注册状态、文件 worker 执行、result 恢复和敏感字段缺失。

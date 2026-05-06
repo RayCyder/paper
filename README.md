@@ -5244,3 +5244,15 @@ PYTHONPATH=backend conda run -n base python backend/scripts/run_task_worker.py -
 结果：worker 脚本测试与 task timeline 契约测试共 17 项通过；脚本单次运行成功，当前无待处理 message，返回 idle tick。
 
 二次分析：后端现在具备可由命令行或进程管理器启动的文件 worker 入口。它仍是控制面能力，不代表解析、规则检查、修复复跑或生成复查已经可跨进程重放；下一步应先登记业务 action 的 payload 与幂等边界，再逐个迁移。
+
+### 2026-05-07 AI 规则就绪审计 worker action 计划
+
+本轮开始把具体业务任务迁移到文件 worker action registry，但先选择风险最小的全局只读任务：`audit_ai_rule_readiness`。该任务只审计规则库定义和 AI 判定门禁，不绑定单篇论文、不保存用户 token、不调用 AI provider，适合作为业务 action worker 化的第一条样板。
+
+执行计划：
+
+1. 将 `/api/rules/ai-readiness` 的审计逻辑抽成可复用 handler，并注册到 task action registry。
+2. endpoint 仍保持现有同步/线程执行兼容，但 dispatch action 必须显式使用 `audit_ai_rule_readiness`。
+3. 文件 worker 可从 `.data/task_messages/{task_id}.json` claim 该 action，执行同一套进度事件和审计结果写回。
+4. dispatch payload 只保留 `scope`、`artifact` 等轻量事实，不保存本地路径、密钥、prompt 或 provider 响应。
+5. 在 `backend/test` 增加契约，固定 registered handler、worker 执行、progress events 和敏感字段脱敏。
