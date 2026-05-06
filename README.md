@@ -4907,3 +4907,15 @@ backend/scripts/setup_backend.sh --check
 结果：10 项聚焦后端 timeline/repo 契约测试通过；18 项后端全量测试通过；前端 workflow smoke 9 项、移动布局 smoke 5 项和 React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
 
 二次分析：这次补的是 FastAPI orchestration 边界的真实阶段事实，前端已有阶段级甘特图无需改动即可展示。业务判断仍来自 `paper-formater` 的规则报告、修复 DSL、模板生成和生成稿对比；Web 只记录并透传阶段。
+
+### 2026-05-07 主动标记治理阶段事件计划
+
+本轮继续补齐“用户主动标记问题 -> AI 规则候选 -> AI/规则修复候选 -> 候选治理”的任务内阶段事实。上一轮已经覆盖规则检查、修复复跑、模板生成和生成稿复查；主动标记治理链路仍只有任务开始和结束，刷新后难以判断卡在候选生成、草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包还是验收门。
+
+执行计划：
+
+1. 在 `paper/backend/app/api/user_marks.py` 的每个治理 action 中写入 `progress_events`。
+2. 阶段事件只记录 Web 编排事实：准备输入、调用引擎、保存 session、产物就绪；不解释候选规则、修复 DSL 或 AI 输出语义。
+3. 补后端契约测试，固定 `create_user_mark` 与 `gate_user_mark_merge_acceptance` 等治理任务可通过 task timeline 恢复阶段事件。
+4. 前端本轮不改 UI；顶部阶段级甘特图会直接消费新增事件。
+5. 结果完成后同步 `paper-formater/readme.md`，说明引擎仍是主动标记候选治理的语义来源。

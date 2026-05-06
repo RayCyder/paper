@@ -2985,3 +2985,13 @@ backend/scripts/setup_backend.sh --check
 结果：聚焦测试 10 项通过；后端全量 18 项通过；前端 smoke/build 通过；部署检查通过。
 
 二次分析：阶段级 `progress_events` 现在不只服务解析任务，也覆盖规则检查、修复复跑、生成和生成稿复查。后续若要继续增强，应补用户主动标记、AI 规则生成、AI 修复建议这些任务的细分事件，并逐步引入 worker heartbeat。
+
+### 2026-05-07 主动标记治理阶段事件计划
+
+本轮补用户主动标记治理 endpoint 的阶段级进度事件。范围只在 FastAPI 编排层：
+
+1. `create_user_mark` 记录候选输入准备、引擎生成候选、候选 session 持久化和候选就绪。
+2. `review_user_mark_candidate` 记录候选审核输入、引擎更新审核状态、session 持久化和审核就绪。
+3. 草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门分别记录 running/done 阶段。
+4. 阶段事件不携带本地 artifact 绝对路径，不在后端解释候选规则或修复方案语义。
+5. 后端契约测试扩展 task timeline 断言，确保刷新或分享链接恢复后仍能看到治理任务内部阶段。
