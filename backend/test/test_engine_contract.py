@@ -49,6 +49,21 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertGreaterEqual(payload["template"]["delivery_gate_count"], 3)
         self.assertGreaterEqual(payload["template"]["preview_download_boundary_count"], 3)
         self.assertGreaterEqual(payload["template"]["ai_repair_boundary_count"], 4)
+        self.assertEqual(payload["template_generation_readiness"]["definition_id"], "template-generation-readiness-contract")
+        self.assertEqual(payload["template_generation_readiness"]["status"], "ready")
+        self.assertEqual(payload["template_generation_readiness"]["required_generation_input_count"], 2)
+        self.assertEqual(payload["template_generation_readiness"]["structure_confirmation_input_count"], 2)
+        self.assertEqual(payload["template_generation_readiness"]["approved_fix_overlay_input_count"], 1)
+        self.assertGreater(payload["template_generation_readiness"]["deterministic_fill_lane_count"], 0)
+        self.assertGreater(payload["template_generation_readiness"]["ai_user_approval_fill_lane_count"], 0)
+        self.assertGreaterEqual(payload["template_generation_readiness"]["post_generation_check_count"], 3)
+        self.assertIn("structure_confirmation", payload["template_generation_readiness"]["readiness_gates"])
+        self.assertIn("fix_approval", payload["template_generation_readiness"]["readiness_gates"])
+        self.assertIn("compare_generated_format", payload["template_generation_readiness"]["post_generation_checks"])
+        self.assertIn(
+            "generation_engine_never_calls_ai_directly",
+            payload["template_generation_readiness"]["ai_repair_boundaries"],
+        )
         self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
         self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)
         self.assertEqual(payload["fix_execution"]["unsupported_count"], 0)

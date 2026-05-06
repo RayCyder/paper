@@ -269,6 +269,27 @@ backend/scripts/setup_backend.sh --check
 3. 后端契约测试固定生成就绪门禁：确认结构、批准修复、生成后规则对比、预览下载边界和 AI 不直连生成器。
 4. 本轮不新增前端页面；React 继续消费统一的 engine contract。
 
+### 2026-05-07 模板生成就绪契约结果
+
+已完成：
+
+1. `/api/engine-contract` 新增 `template_generation_readiness` 摘要。
+2. 后端只透传 `../paper-formater` 的生成就绪契约，暴露确认结构、批准修复、生成后检查、预览下载边界和 AI 修复边界。
+3. `backend/test/test_engine_contract.py` 增加契约断言，防止生成就绪信息从 engine contract 中丢失。
+4. 本轮未改前端页面；生成页后续可继续消费统一 engine contract。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试通过；后端部署脚本 check-only 通过。
+
+二次分析：Web 现在能看到“为什么生成可用/不可用”的契约事实，但仍没有把模板填充规则、AI 内容修复或生成后验收写入 FastAPI 路由。下一步更有价值的是让前端生成页把该 readiness 摘要转成生成前门禁提示。
+
 ### 2026-05-06 顶部任务甘特图需求分析
 
 用户反馈前端页面顶部的任务进度状态应采用甘特图方式展示。当前 `TaskStatusPanel` 展示的是“当前/最近任务 + 进度事实 + 历史任务列表”，适合读最新状态，但不适合判断任务先后、耗时、卡点和多任务重叠。

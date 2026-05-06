@@ -24,6 +24,7 @@ def build_engine_contract() -> dict[str, Any]:
     structure_contract = formatter_service.get_structure_parse_contract()
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
+    template_readiness = formatter_service.get_template_generation_readiness_contract()
     ai_contract = formatter_service.get_ai_capability_contract()
     ai_rule_readiness = formatter_service.get_ai_rule_readiness_contract()
     fix_validation = formatter_service.validate_fix_definition()
@@ -34,6 +35,7 @@ def build_engine_contract() -> dict[str, Any]:
     format_summary = format_catalog.get("summary") or {}
     structure_summary = structure_contract.get("summary") or {}
     template_summary = template_catalog.get("summary") or {}
+    template_readiness_summary = template_readiness.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
     ai_rule_summary = ai_rule_readiness.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
@@ -83,6 +85,25 @@ def build_engine_contract() -> dict[str, Any]:
             "delivery_gate_count": template_summary.get("delivery_gate_count"),
             "preview_download_boundary_count": template_summary.get("preview_download_boundary_count"),
             "ai_repair_boundary_count": template_summary.get("ai_repair_boundary_count"),
+        },
+        "template_generation_readiness": {
+            "definition_id": template_readiness.get("definition_id"),
+            "version": template_readiness.get("version"),
+            "status": template_readiness.get("status"),
+            "required_generation_input_count": template_readiness_summary.get("required_generation_input_count"),
+            "structure_confirmation_input_count": template_readiness_summary.get("structure_confirmation_input_count"),
+            "approved_fix_overlay_input_count": template_readiness_summary.get("approved_fix_overlay_input_count"),
+            "deterministic_fill_lane_count": template_readiness_summary.get("deterministic_fill_lane_count"),
+            "ai_user_approval_fill_lane_count": template_readiness_summary.get("ai_user_approval_fill_lane_count"),
+            "post_generation_check_count": template_readiness_summary.get("post_generation_check_count"),
+            "delivery_gate_count": template_readiness_summary.get("delivery_gate_count"),
+            "preview_download_boundary_count": template_readiness_summary.get("preview_download_boundary_count"),
+            "ai_repair_boundary_count": template_readiness_summary.get("ai_repair_boundary_count"),
+            "fill_lane_counts": template_readiness_summary.get("fill_lane_counts") or {},
+            "readiness_gates": template_readiness.get("readiness_gates") or {},
+            "post_generation_checks": template_readiness.get("post_generation_checks") or [],
+            "preview_download_boundaries": template_readiness.get("preview_download_boundaries") or [],
+            "ai_repair_boundaries": template_readiness.get("ai_repair_boundaries") or [],
         },
         "format_rules": {
             "definition_id": format_catalog.get("definition_id"),
