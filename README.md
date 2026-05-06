@@ -4550,3 +4550,32 @@ backend/scripts/setup_backend.sh --check
 10. **任务系统仍是文件型实现**：当前 JSON task/session 适合本地开发。生产化应评估 SQLite/PostgreSQL + worker queue，减少文件扫描、锁和恢复复杂度。
 
 下一轮建议顺序：先做 document/session 级任务幂等与 Redis/DB 锁方案评审，再做全局 AI cache，最后补真实 DOCX resume smoke。
+
+### 2026-05-06 接续解析缺失 session 处理结果
+
+针对前端“继续解析”报 `{"detail":"artifact not found: session.json"}` 的问题，本轮做了收敛处理。
+
+已完成：
+
+1. `get_session()` 对缺失 session 统一返回 `session not found or expired`，不再暴露内部 artifact 文件名。
+2. `/api/tasks/{task_id}` 在 task context 的 session 已丢失时，允许退回到同 context 的 `document_id` 做 share token 校验，避免历史任务轮询被缺失 session 卡死。
+3. 前端 API client 会解析 FastAPI JSON `detail`，错误消息不再展示整段 JSON。
+4. 前端“继续解析”遇到缺失 session 时清空 stale session/cache，回到上传/历史解析入口，并提示重新选择会话或重新发起结构解析。
+
+二次分析：
+
+1. 用户给出的 session `64439ad0-8b6f-4b9b-849b-a112a07b74b8` 本地文件存在，且 document token 匹配，说明报错更可能来自旧缓存 session 或历史 task 轮询。
+2. 这个修复不自动创建新 session；继续解析必须基于真实存在的 session。这样可以避免误把已过期状态继续写入新目录。
+3. 后续仍建议补“历史 task 指向缺失 session”的 UI 标识，以及 document 级“重新解析”入口文案。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+node frontend/test/workflow-ui-smoke.mjs
+npm run build --prefix frontend
+backend/scripts/setup_backend.sh --check
+```
+
+结果：9 项后端 parse/task 测试通过；16 项前端 workflow smoke 通过；前端生产构建通过；后端部署脚本 check-only 通过。

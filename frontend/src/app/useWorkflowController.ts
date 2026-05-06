@@ -90,6 +90,11 @@ function isActiveTaskKind(task: TaskRecord | null, kind: string): boolean {
   return isTaskActive(task) && task?.kind === kind;
 }
 
+function isMissingSessionError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("session not found or expired") || message.includes("artifact not found: session.json");
+}
+
 export function useWorkflowController() {
   const cachedWorkflow = useMemo(() => readWorkflowCache(), []);
   const [stage, setStage] = useState<Stage>(cachedWorkflow.stage ?? "upload");
@@ -159,7 +164,7 @@ export function useWorkflowController() {
 
   async function run<T>(
     action: () => Promise<T>,
-    options: { actionId?: string; label?: string } = {}
+    options: { actionId?: string; label?: string; onError?: (error: unknown) => void } = {}
   ): Promise<T | null> {
     const actionId = options.actionId ?? "workspace";
     const label = options.label ?? "处理中";
@@ -168,7 +173,11 @@ export function useWorkflowController() {
     try {
       return await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (options.onError) {
+        options.onError(err);
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
       return null;
     } finally {
       setActiveActions((current) => {
@@ -623,7 +632,21 @@ export function useWorkflowController() {
       () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${sessionId}/parse/resume`),
       {
         actionId: "structure.resumeParse",
-        label: "正在继续解析"
+        label: "正在继续解析",
+        onError: (err) => {
+          if (!isMissingSessionError(err)) {
+            setError(err instanceof Error ? err.message : String(err));
+            return;
+          }
+          setSession(null);
+          setStage("upload");
+          clearWorkflowCache();
+          writeSharedWorkflowLocation(documentRecord?.document_id, undefined, documentRecord?.share_token);
+          if (documentRecord?.document_id) {
+            void loadDocumentSessions(documentRecord.document_id, { silent: true });
+          }
+          setError("当前解析会话不存在或已过期，请从解析历史选择可用会话，或重新发起结构解析。");
+        }
       }
     );
     if (parsed?.task_id) {

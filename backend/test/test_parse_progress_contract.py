@@ -282,6 +282,20 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_resume_parse_reports_missing_session_without_artifact_path(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.main import app
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        client = TestClient(app)
+        response = client.post(f"/api/sessions/missing-session-{uuid4().hex[:8]}/parse/resume")
+
+        self.assertEqual(response.status_code, 404, response.text)
+        self.assertEqual(response.json()["detail"], "session not found or expired")
+
 
 if __name__ == "__main__":
     unittest.main()

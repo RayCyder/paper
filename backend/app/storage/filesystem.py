@@ -42,7 +42,10 @@ def task_record_path(task_id: str) -> Path:
 
 
 def get_session(session_id: str) -> dict[str, Any]:
-    return read_json(session_record_path(session_id))
+    path = session_record_path(session_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="session not found or expired")
+    return read_json(path)
 
 
 def task_context_for_session(session: dict[str, Any], **extra: Any) -> dict[str, Any]:

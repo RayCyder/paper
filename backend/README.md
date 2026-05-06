@@ -2756,6 +2756,32 @@ backend/scripts/setup_backend.sh --check
 
 结果：7 项后端解析/任务测试通过；部署脚本 check-only 通过。
 
+### 2026-05-06 缺失 session 接续解析处理结果
+
+本轮处理 `parse/resume` 与任务轮询中缺失 `session.json` 时的错误暴露问题。
+
+已完成：
+
+1. `get_session()` 对不存在的 session 返回稳定的 404：`session not found or expired`。
+2. `GET /api/tasks/{task_id}` 如果 task context 中的 session 已不存在，但仍有 document id，则使用 document share token 做兜底鉴权。
+3. 补充单测覆盖 resume 缺失 session 不暴露 artifact 文件名，以及 task 轮询可用 document token 恢复。
+
+分析：
+
+1. session 缺失通常来自本地数据清理、热重启期间缓存 URL 指向旧 session、或历史 task 仍在前端轮询。
+2. task 查询兜底不会放宽权限；仍要求 document share token 匹配。
+3. 真正继续解析仍需要 session 存在，因为 artifacts_dir、student、parse 状态都绑定在 session 上。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：9 项后端 parse/task 测试通过；后端部署脚本 check-only 通过。
+
 ### 2026-05-06 后端下一轮风险记录
 
 当前后端仍有以下风险需要下一轮处理：

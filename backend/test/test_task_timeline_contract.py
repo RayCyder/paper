@@ -183,6 +183,58 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_task_polling_falls_back_to_document_token_when_session_missing(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import complete_task, create_task
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"missing-session-task-doc-{uuid4().hex[:8]}"
+        session_id = f"missing-session-task-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "missing-session-task.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "missing-session-task.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            task = create_task(
+                "parse_document",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="parse_document",
+            )
+            complete_task(task["task_id"], {"status": "parse_timeout"})
+
+            client = TestClient(app)
+            denied = client.get(f"/api/tasks/{task['task_id']}")
+            self.assertEqual(denied.status_code, 403, denied.text)
+
+            response = client.get(f"/api/tasks/{task['task_id']}", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["task_id"], task["task_id"])
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+
     def test_inline_task_timeout_stops_action_at_progress_boundary(self) -> None:
         try:
             from app.core.config import TASKS_DIR

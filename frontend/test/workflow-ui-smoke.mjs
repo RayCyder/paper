@@ -177,6 +177,8 @@ const checks = [
       assertIncludes(files.structurePage, "继续解析");
       assertIncludes(files.structurePage, "structure.resumeParse");
       assertIncludes(files.controller, "/parse/resume");
+      assertIncludes(files.controller, "session not found or expired");
+      assertIncludes(files.controller, "当前解析会话不存在或已过期");
       assertIncludes(files.app, "onResumeParse={workflow.resumeParse}");
       assertIncludes(files.structurePage, "接受全部可确认项");
       assertIncludes(files.structurePage, "提交结构确认");

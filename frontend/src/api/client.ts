@@ -120,7 +120,18 @@ export function withShareToken(path: string): string {
 
 async function readResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const detail = await response.text();
+    const text = await response.text();
+    let detail = text;
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as { detail?: unknown };
+        if (typeof parsed.detail === "string") {
+          detail = parsed.detail;
+        }
+      } catch {
+        detail = text;
+      }
+    }
     throw new Error(detail || `HTTP ${response.status}`);
   }
   return (await response.json()) as T;
