@@ -104,6 +104,23 @@ python3 -m unittest discover -s test
 
 结果：通过。当前覆盖的是仓库边界和引擎适配入口契约，后续再继续补 service 和 HTTP smoke。
 
+### 2026-05-06 引擎格式规则契约验证
+
+本轮 sibling `paper-formater` 新增正式格式规则契约校验。后端不在路由里解释规则定义，只通过 `formatter_service.get_format_rule_catalog()` 透传 catalog 与 validation：
+
+1. 规则入库门禁由 `validate-format-rule-contract` 执行。
+2. 规则库只读接口可展示 `summary.definition_valid` 和校验问题数。
+3. AI primary 规则无 AI 时由引擎规则报告阻断，后端只保存状态和产物。
+
+验证：
+
+```bash
+cd paper/backend
+scripts/setup_backend.sh --check
+```
+
+结果：后端部署脚本 check-only 通过。
+
 ### 2026-05-06 引擎修复 DSL 契约验证
 
 本轮 sibling `paper-formater` 把修复方案文档 DSL 的审批策略和复跑检查显式化为 `approval_policy` 与 `post_checks`。后端本轮不改 endpoint，保持编排层边界：

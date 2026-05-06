@@ -150,6 +150,23 @@ backend/scripts/setup_backend.sh --check
 
 结果：后端部署脚本 check-only 通过，FastAPI、Uvicorn、multipart 和 `app.main` 均可导入。
 
+### 2026-05-06 格式规则契约同步记录
+
+本轮 Web 仓库不改 API 或页面，只同步记录 sibling 引擎仓库的格式规则入库门禁：
+
+1. `../paper-formater` 新增 `validate-format-rule-contract`，校验正式格式规则的目标选择器、证据契约、检查方法、执行策略和修复策略。
+2. `build-format-rule-catalog` 现在携带 `validation` 与 `summary.definition_valid`，后端可把该结果透传给规则库只读页。
+3. AI 主判定规则在无 AI 可用时必须阻断交付，Web 不应在 FastAPI 路由或 React 页面中自行改写该语义。
+
+验证：
+
+```bash
+cd paper
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端部署脚本 check-only 通过，FastAPI、Uvicorn、multipart 和 `app.main` 均可导入。
+
 ## 当前进展
 
 已落地：
