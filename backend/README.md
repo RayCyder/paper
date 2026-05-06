@@ -2755,3 +2755,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：7 项后端解析/任务测试通过；部署脚本 check-only 通过。
+
+### 2026-05-06 parse runtime lock 生命周期绑定结果
+
+本轮把 parse resume 的运行期文件锁绑定到 worker action 生命周期。
+
+已完成：
+
+1. `session_task_lock()` 新增 owner 写入与 owner 校验释放。
+2. `parse/resume` action 使用 `.parse-runtime.lock`，owner 为 `task:{task_id}`。
+3. lock 覆盖 formatter 调用全过程，正常完成、失败或 `TaskTimeoutError` 离开 action 时自动清理。
+4. 单测确认 formatter 执行期间 runtime lock 存在，接口返回后 lock 已删除。
+5. 如果进程被强杀，仍保留 stale lock 清理作为兜底。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：7 项后端解析/任务测试通过；部署脚本 check-only 通过。

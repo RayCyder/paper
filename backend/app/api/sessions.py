@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from app.api.session_utils import (
     current_content_map_overrides,
 )
-from app.core.config import DEFAULT_TEMPLATE_DOCX
+from app.core.config import DEFAULT_TEMPLATE_DOCX, TASK_TIMEOUT_SECONDS
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.ai_options import ai_runtime_summary, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
@@ -124,37 +124,43 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
         def on_progress(progress: dict[str, Any]) -> None:
             update_task_progress(task_id, progress)
 
-        current_session = get_session(session_id)
-        current_session["status"] = "parse_running"
-        current_session["ai_runtime"] = ai_runtime_summary()
-        current_session["updated_at"] = now_iso()
-        save_session(current_session)
-        on_progress({"phase": "parse_running", "resume": True})
-        try:
-            result = formatter_service.parse_document(
-                docx_path=Path(document["path"]),
-                results_dir=artifacts_dir,
-                student=current_session.get("student") or Path(document["filename"]).stem,
-                ai_options=default_ai_options(),
-                progress_callback=on_progress,
-            )
-            current_session.update(
-                {
-                    "status": result["status"],
-                    "artifacts_dir": result["results_dir"],
-                    "student": result["student"],
-                    "parse": result,
-                    "updated_at": now_iso(),
-                }
-            )
+        with session_task_lock(
+            session_id,
+            "parse-runtime",
+            owner=f"task:{task_id}",
+            stale_seconds=max(float(TASK_TIMEOUT_SECONDS + 60), 60.0),
+        ):
+            current_session = get_session(session_id)
+            current_session["status"] = "parse_running"
+            current_session["ai_runtime"] = ai_runtime_summary()
+            current_session["updated_at"] = now_iso()
             save_session(current_session)
-            return result
-        except Exception as error:
-            failed_session = get_session(session_id)
-            failed_session["status"] = "parse_timeout" if isinstance(error, TaskTimeoutError) else "parse_failed"
-            failed_session["updated_at"] = now_iso()
-            save_session(failed_session)
-            raise
+            on_progress({"phase": "parse_running", "resume": True})
+            try:
+                result = formatter_service.parse_document(
+                    docx_path=Path(document["path"]),
+                    results_dir=artifacts_dir,
+                    student=current_session.get("student") or Path(document["filename"]).stem,
+                    ai_options=default_ai_options(),
+                    progress_callback=on_progress,
+                )
+                current_session.update(
+                    {
+                        "status": result["status"],
+                        "artifacts_dir": result["results_dir"],
+                        "student": result["student"],
+                        "parse": result,
+                        "updated_at": now_iso(),
+                    }
+                )
+                save_session(current_session)
+                return result
+            except Exception as error:
+                failed_session = get_session(session_id)
+                failed_session["status"] = "parse_timeout" if isinstance(error, TaskTimeoutError) else "parse_failed"
+                failed_session["updated_at"] = now_iso()
+                save_session(failed_session)
+                raise
 
     with session_task_lock(session_id, "parse"):
         active_task = find_active_session_task(session_id, "parse_document")

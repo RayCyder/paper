@@ -133,6 +133,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
         docx_path = document_dir / "resume.docx"
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            lock_path = session_dir / ".parse-runtime.lock"
+            self.assertTrue(lock_path.exists())
+            self.assertTrue(lock_path.read_text(encoding="utf-8").splitlines()[0].startswith("task:"))
             progress_callback({"phase": "ai_provider_call_skipped", "prompt_type": "prose_span:abstract_en", "resume_reused": True})
             return {
                 "status": "parsed",
@@ -188,6 +191,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "parsed")
             self.assertEqual(session["parse"]["status"], "parsed")
+            self.assertFalse((session_dir / ".parse-runtime.lock").exists())
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

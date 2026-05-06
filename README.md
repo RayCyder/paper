@@ -4509,3 +4509,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：7 项 parse/task 测试通过；后端部署脚本 check-only 通过。
+
+### 2026-05-06 parse runtime lock 生命周期绑定结果
+
+针对“线程异常终止但文件锁未清理”的风险，本轮把解析运行期 lock 和 worker action 生命周期绑定。
+
+已完成：
+
+1. `session_task_lock()` 支持 `owner`，lock 文件第一行写入 owner。
+2. 释放 lock 时先校验 owner，只有当前 owner 匹配才删除，避免误删其他 task 的 lock。
+3. `parse/resume` 的 worker action 全程持有 `.parse-runtime.lock`，owner 为 `task:{task_id}`。
+4. formatter 执行完成、失败或超时异常离开 action 时，`finally` 自动释放运行期 lock。
+5. 已有提交去重锁仍只保护短临界区；运行期 lock 单独表达 artifacts_dir 正在被某个解析线程持有。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：7 项 parse/task 测试通过；后端部署脚本 check-only 通过。
+
+二次分析：当前运行期 lock 可覆盖 Python 异常、超时异常和正常返回；如果整个进程被 kill，`finally` 不会执行，此时依赖 stale lock 清理。真正强保证仍需要进程级 worker/supervisor 或 Redis/数据库锁租约。
