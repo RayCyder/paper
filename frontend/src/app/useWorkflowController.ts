@@ -784,16 +784,6 @@ export function useWorkflowController() {
     });
   }
 
-  function acceptAllStructureReviewItems(items: StructureReviewItem[]) {
-    setStructureDecisions((current) => {
-      const next = { ...current };
-      for (const item of items) {
-        next[item.review_id] = buildStructureDecision(item, "accepted");
-      }
-      return next;
-    });
-  }
-
   async function runRules() {
     if (!session) return;
     if (runningActions.current.has("run_rules")) return;
@@ -1353,7 +1343,6 @@ export function useWorkflowController() {
     togglePreview,
     updateStructureDecision,
     reviewStructureItem,
-    acceptAllStructureReviewItems,
     upload,
     startParse,
     userMarkDraft,

@@ -34,7 +34,6 @@ export function StructurePage({
   taskHistory,
   autoRefresh,
   onDecisionChange,
-  onAcceptAll,
   loadingActions
 }: {
   structure: StructurePayload | null;
@@ -55,7 +54,6 @@ export function StructurePage({
   taskHistory: TaskRecord[];
   autoRefresh: boolean;
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
-  onAcceptAll: (items: StructureReviewItem[]) => void;
   loadingActions: Record<string, boolean>;
 }) {
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
@@ -82,6 +80,10 @@ export function StructurePage({
   const parseTask = latestTaskByKind("parse_document", lastTask, taskHistory);
   const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
   const canResumeParse = Boolean(parseTask && parseTask.kind === "parse_document" && parseTask.status === "failed" && !structure);
+  const showParseMaintenance = !structure || canResumeParse || parseTask?.status === "failed";
+  const canSubmitConfirmation = canConfirm && allConfirmableItems.length > 0 && application?.gate_status !== "ready" && application?.gate_status !== "applied";
+  const canApplyConfirmation = canConfirm && confirmation?.gate_status === "ready";
+  const canExportRevisionMarks = canConfirm && Boolean(confirmation) && needsRevisionCount > 0;
   const statusText = structureStatusText({
     structure,
     parseTaskStatus,
@@ -110,53 +112,23 @@ export function StructurePage({
         </div>
         <div className="actions structureActions">
           <LoadingButton
-            type="button"
-            onClick={onReload}
-            disabled={!canConfirm}
-            loading={loadingActions["structure.reload"]}
-            loadingLabel="刷新中"
-          >
-            刷新解析
-          </LoadingButton>
-          <LoadingButton
-            type="button"
-            onClick={onResumeParse}
-            disabled={!canResumeParse}
-            loading={loadingActions["structure.resumeParse"]}
-            loadingLabel="继续中"
-          >
-            继续解析
-          </LoadingButton>
-          <button type="button" onClick={() => onAcceptAll(allConfirmableItems)} disabled={!canConfirm || allConfirmableItems.length === 0}>
-            接受全部可确认项
-          </button>
-          <LoadingButton
             className="selectedAction"
             type="button"
             onClick={() => onConfirm(allConfirmableItems)}
-            disabled={!canConfirm}
+            disabled={!canSubmitConfirmation}
             loading={loadingActions["structure.confirm"]}
             loadingLabel="提交中"
           >
-            提交结构确认
+            接受全部并提交确认
           </LoadingButton>
           <LoadingButton
             type="button"
             onClick={onApplyConfirmation}
-            disabled={!canConfirm || confirmation?.gate_status !== "ready"}
+            disabled={!canApplyConfirmation}
             loading={loadingActions["structure.apply"]}
             loadingLabel="应用中"
           >
             应用确认结果
-          </LoadingButton>
-          <LoadingButton
-            type="button"
-            onClick={onExportRevisionMarks}
-            disabled={!canConfirm || !confirmation || needsRevisionCount === 0}
-            loading={loadingActions["structure.exportMarks"]}
-            loadingLabel="转换中"
-          >
-            退修项转标记
           </LoadingButton>
         </div>
       </div>
@@ -172,6 +144,28 @@ export function StructurePage({
           <div className="progressTrack" aria-label={`结构确认进度 ${confirmProgress}%`}>
             <span style={{ width: `${confirmProgress}%` }} />
           </div>
+          {showParseMaintenance && (
+            <div className="structureMaintenanceActions" aria-label="结构解析维护动作">
+              <LoadingButton
+                type="button"
+                onClick={onReload}
+                disabled={!canConfirm}
+                loading={loadingActions["structure.reload"]}
+                loadingLabel="刷新中"
+              >
+                刷新解析
+              </LoadingButton>
+              <LoadingButton
+                type="button"
+                onClick={onResumeParse}
+                disabled={!canResumeParse}
+                loading={loadingActions["structure.resumeParse"]}
+                loadingLabel="继续中"
+              >
+                继续解析
+              </LoadingButton>
+            </div>
+          )}
         </div>
         <div className="metrics structureMetrics">
           <Metric label="内容块" value={contentSummary.block_count} />
@@ -195,6 +189,18 @@ export function StructurePage({
           <div>
             <span>派生状态</span>
             <strong>{application?.gate_status ?? "未应用"}</strong>
+          </div>
+          <div className="structureGovernanceAction">
+            <span>退修治理</span>
+            <LoadingButton
+              type="button"
+              onClick={onExportRevisionMarks}
+              disabled={!canExportRevisionMarks}
+              loading={loadingActions["structure.exportMarks"]}
+              loadingLabel="转换中"
+            >
+              退修项转标记
+            </LoadingButton>
           </div>
         </div>
       </section>

@@ -180,8 +180,10 @@ const checks = [
       assertIncludes(files.controller, "session not found or expired");
       assertIncludes(files.controller, "当前解析会话不存在或已过期");
       assertIncludes(files.app, "onResumeParse={workflow.resumeParse}");
-      assertIncludes(files.structurePage, "接受全部可确认项");
-      assertIncludes(files.structurePage, "提交结构确认");
+      assertIncludes(files.structurePage, "接受全部并提交确认");
+      assertIncludes(files.structurePage, "structureMaintenanceActions");
+      assertIncludes(files.structurePage, "structureGovernanceAction");
+      assertIncludes(files.structurePage, "退修项转标记");
       assertIncludes(files.structurePage, "onAiReview");
       assertIncludes(files.structurePage, "AI 结构复核摘要");
       assertIncludes(files.structurePage, "AI复核");

@@ -4648,3 +4648,31 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：9 项后端 parse/task 测试通过；16 项前端 workflow smoke 通过；前端生产构建通过；后端部署脚本 check-only 通过。
+
+### 2026-05-06 结构页按钮简化结果
+
+本轮按结构解析页按钮简化方案调整前端。
+
+已完成：
+
+1. 页头主流程只保留 `接受全部并提交确认` 和 `应用确认结果`。
+2. 删除独立 `接受全部可确认项` 按钮；提交动作继续调用 `confirmStructure(allConfirmableItems)`，由现有逻辑批量接受并提交。
+3. `刷新解析`、`继续解析` 移入当前状态卡，作为解析维护动作。
+4. `退修项转标记` 移入结构详情卡的退修治理区，不再和主流程按钮并列。
+5. 移除前端不再使用的 `acceptAllStructureReviewItems` 暴露和 `onAcceptAll` 传参。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：本轮只调整结构页交互层，不改 FastAPI 结构确认、应用确认和退修转标记接口。确认与应用仍是两个后端门禁动作；前端只是把“接受全部”和“提交确认”合并为一个可理解的主操作。

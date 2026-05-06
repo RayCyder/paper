@@ -840,7 +840,7 @@ button.clickSpinning:not(:disabled)::before {
 }
 
 .structureActions {
-  max-width: 620px;
+  max-width: 420px;
 }
 
 .inlineActions {
@@ -1232,6 +1232,17 @@ button.selectedAction {
   font-size: 13px;
 }
 
+.structureMaintenanceActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.structureMaintenanceActions button {
+  min-height: 32px;
+  padding: 6px 10px;
+}
+
 .eyebrow {
   color: #607286;
   font-size: 12px;
@@ -1337,6 +1348,16 @@ button.selectedAction {
   color: #172b3d;
   font-size: 16px;
   overflow-wrap: anywhere;
+}
+
+.structureGovernanceAction {
+  grid-column: 1 / -1;
+}
+
+.structureGovernanceAction button {
+  justify-self: start;
+  min-height: 32px;
+  padding: 6px 10px;
 }
 
 .metric {

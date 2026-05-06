@@ -126,7 +126,6 @@ export default function App() {
             taskHistory={workflow.taskHistory}
             autoRefresh={workflow.isTaskPolling}
             onDecisionChange={workflow.updateStructureDecision}
-            onAcceptAll={workflow.acceptAllStructureReviewItems}
             loadingActions={workflow.loadingActions}
           />
         )}
