@@ -150,6 +150,18 @@ backend/scripts/setup_backend.sh --check
 
 结果：后端部署脚本 check-only 通过，FastAPI、Uvicorn、multipart 和 `app.main` 均可导入。
 
+### 2026-05-06 主动标记治理后端契约计划
+
+本轮继续补“用户主动标记问题 -> AI/规则候选 -> 候选治理”的后端可靠性。当前 Web 已有主动标记页面和治理阶段条，后端也已有候选导出、回放、patch、审阅包、晋级计划、合并包和验收门 endpoint；需要用测试固定这些 endpoint 的权限、session 持久化和任务 result 恢复契约。
+
+执行计划：
+
+1. 在 `paper/backend/test` 新增用户标记治理契约测试，不跑真实 AI，不读取真实 DOCX。
+2. 用 TestClient 构造最小 document/session，并 mock `formatter_service` 的候选治理能力。
+3. 校验无 token 访问会被拒绝，带 token 的创建、审核、导出草案、回放、patch、审阅包、晋级计划、合并包和验收门会写回 session。
+4. 校验任务时间线默认隐藏 result，`include_result=true` 时可恢复治理任务结果。
+5. 不在 FastAPI 路由里解释候选规则、修复 DSL 或 AI 输出，只验证编排层契约。
+
 ### 2026-05-06 格式规则契约同步记录
 
 本轮 Web 仓库不改 API 或页面，只同步记录 sibling 引擎仓库的格式规则入库门禁：
