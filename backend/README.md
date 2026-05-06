@@ -205,6 +205,43 @@ backend/scripts/setup_backend.sh --check
 2. 本轮验证的是模板 DOCX 回退样本；真实学生论文批量差异、结构确认人工决策和修复应用复跑仍需要后续样本回放。
 3. 后续可把 `--apply-preview-ready` 纳入 nightly smoke，专门覆盖 DSL 修复应用、生成后规则对比和 `fix_post_check_plan`。
 
+### 2026-05-06 修复复跑 HTTP Smoke 计划
+
+当前 `scripts/smoke_full_workflow.py --apply-preview-ready` 已具备入口，但还需要把后置复跑计划纳入真实 DOCX smoke 的断言，而不是只依赖轻量 session restore smoke。
+
+执行计划：
+
+1. 在 `--apply-preview-ready` 分支批准全部 `preview_ready` DSL 修复。
+2. 校验 `apply_preview_fixes_and_rerun` 至少应用 1 项修复。
+3. 校验 `application.post_check_plan` 写入 `session.fix_post_check_plan`。
+4. 校验任务时间线在 `include_result=true` 时能恢复同一份 `application.post_check_plan`。
+5. 继续跑生成、验收、生成后规则对比、预览和下载。
+
+### 2026-05-06 修复复跑 HTTP Smoke 结果
+
+已完成：
+
+1. `scripts/smoke_full_workflow.py` 的 `--apply-preview-ready` 分支新增 session 与 task timeline 的 `post_check_plan` 恢复断言。
+2. smoke 摘要新增 `fix_rerun.post_check_plan`，展示计划状态、学生数、规则复查数、审计复查数和跳过来源数。
+3. 本轮仍使用 `../../paper-formater/广州科技职业技术大学.docx` 作为无 `out` 样本时的真实 DOCX 回退输入。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --timeout 300 --poll 0.5 --apply-preview-ready
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：修复复跑 full workflow smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过。
+
+结果分析：
+
+1. 本轮将 `apply-preview-and-rerun` 从可选脚本参数提升为已验证闭环，覆盖修复应用、生成、验收、生成后规则对比、预览和下载。
+2. 修复后置复跑计划仍由引擎产出；后端只持久化和恢复，符合编排层边界。
+3. 生成后对比仍有 6 个未解决规则，说明当前修复库只覆盖部分确定性问题；后续应继续扩展规则修复 DSL 与 AI 辅助修复审批。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：

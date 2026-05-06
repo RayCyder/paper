@@ -302,6 +302,51 @@ backend/scripts/setup_backend.sh --check
 2. 模板 DOCX 回退只能证明 FastAPI 编排和真实 DOCX I/O 可用，不替代 10 名学生样本批量回放。
 3. 下一步应在可访问 `out/<学生姓名>/` 样本的环境运行同一脚本，并考虑增加 `--apply-preview-ready` 覆盖修复应用复跑分支。
 
+### 2026-05-06 修复复跑 HTTP Smoke 计划
+
+上一轮 full workflow smoke 已覆盖上传、解析、规则、修复 preview、生成、验收、预览和下载，但修复应用分支仍只是脚本可选项，没有进入本轮验证结论。本轮目标是把“针对规则报告逐一修复、修复后生成并复查”的后端闭环补成可重复 smoke。
+
+执行计划：
+
+1. 启用 `backend/scripts/smoke_full_workflow.py --apply-preview-ready`，批准全部正式 DSL `preview_ready` 修复项。
+2. 断言 `apply-preview-and-rerun` 任务实际应用至少 1 项修复。
+3. 断言引擎返回的 `application.post_check_plan` 会写入 `session.fix_post_check_plan`。
+4. 断言 `GET /api/sessions/{session_id}/tasks?include_result=true` 可恢复同一份后置复跑计划。
+5. 继续验证生成、验收、生成后规则对比、在线预览和下载。
+
+### 2026-05-06 修复复跑 HTTP Smoke 结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 在 `--apply-preview-ready` 分支新增 `fix_post_check_plan` session 恢复和任务结果恢复断言。
+2. 本轮默认使用 `../paper-formater/广州科技职业技术大学.docx` 回退样本，完成上传、解析、规则、修复 preview、应用修复、生成、验收、生成后规则对比、预览和下载。
+3. smoke 摘要新增 `fix_rerun.post_check_plan`，用于观察修复后复跑范围。
+
+本轮 smoke 结果摘要：
+
+1. 修复 preview 3 项，其中 `preview_ready` 1 项、`blocked` 2 项。
+2. `apply-preview-and-rerun` 应用 1 项修复，生成 1 份 DOCX，校验 1 份有效。
+3. `post_check_plan.status=ready`，规则复查 1 项，审计复查 1 项。
+4. 生成后对比：源稿失败规则 11 个，生成稿失败规则 6 个，已解决 5 个，未解决 6 个，新增失败 0 个。
+5. 在线预览 `download_ready=true`，下载返回 953244 字节。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --timeout 300 --poll 0.5 --apply-preview-ready
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：修复复跑 full workflow smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过。
+
+二次分析：
+
+1. 这次验证补上了规则修复 DSL 从 preview 到应用、生成、验收、生成后规则对比的 Web 后端闭环。
+2. `fix_post_check_plan` 的来源仍是 `paper-formater` 引擎应用产物，FastAPI 只保存和恢复，不解释修复 DSL 或规则定义。
+3. 剩余风险仍是样本覆盖：当前使用模板 DOCX 回退样本，真实学生论文批量回放仍应在 `out/<学生姓名>/` 可用时执行。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。
