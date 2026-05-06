@@ -9,17 +9,14 @@ import { RuleCatalogPage } from "../pages/RuleCatalogPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
-import type { Stage } from "../types/workflow";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
-const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
 const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
 
 export default function App() {
   const workflow = useWorkflowController();
   const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
   const [supportOpen, setSupportOpen] = useState(currentStage.group === "support");
-  const structureApplied = Boolean(workflow.structureApplication);
 
   useEffect(() => {
     if (currentStage.group === "support") {
@@ -27,15 +24,9 @@ export default function App() {
     }
   }, [currentStage.group]);
 
-  useEffect(() => {
-    if (currentStage.group !== "main" || canOpenMainStage(currentStage.id, structureApplied)) return;
-    workflow.setStage(workflow.session ? "structure" : "upload");
-  }, [currentStage.group, currentStage.id, structureApplied, workflow.session, workflow.setStage]);
-
-  function canOpenMainStage(stage: Stage, hasAppliedStructure: boolean) {
-    if (stage === "upload" || stage === "structure") return true;
-    return hasAppliedStructure;
-  }
+  const checkActive = workflow.stage === "upload" || workflow.stage === "structure" || workflow.stage === "rules";
+  const repairActive = workflow.stage === "fixes" || workflow.stage === "generate";
+  const canOpenRepair = Boolean(workflow.session);
 
   return (
     <main className="shell" onClickCapture={markClickedButton}>
@@ -65,20 +56,25 @@ export default function App() {
       <nav className="workflowNav" aria-label="工作台流程">
         <div className="stageGroup mainStageGroup">
           <span>主流程</span>
-          <div className="stageButtons">
-            {mainStages.map((item) => (
-              <button
-                key={item.id}
-                className={workflow.stage === item.id ? "active" : ""}
-                disabled={!canOpenMainStage(item.id, structureApplied)}
-                onClick={() => workflow.setStage(item.id)}
-                title={!canOpenMainStage(item.id, structureApplied) ? "请先在结构解析页点击确认无误，再点击下一步。" : undefined}
-                type="button"
-              >
-                <strong>{item.order}</strong>
-                {item.label}
-              </button>
-            ))}
+          <div className="stageButtons primaryFlowButtons">
+            <button
+              className={checkActive ? "active" : ""}
+              onClick={() => workflow.setStage(workflow.ruleReport || workflow.session ? "rules" : "upload")}
+              type="button"
+            >
+              <strong>1</strong>
+              论文检查
+            </button>
+            <button
+              className={repairActive ? "active" : ""}
+              disabled={!canOpenRepair}
+              onClick={() => workflow.setStage("fixes")}
+              title={!canOpenRepair ? "请先上传论文并生成检查报告。" : undefined}
+              type="button"
+            >
+              <strong>2</strong>
+              论文修复
+            </button>
           </div>
         </div>
         <details
@@ -151,16 +147,14 @@ export default function App() {
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             fixQueue={workflow.fixQueue}
-            structureApplied={structureApplied}
             onRun={workflow.runRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onFixes={workflow.proposeFixes}
             onOpenFixes={() => workflow.setStage("fixes")}
-            onSkipFixes={() => workflow.setStage("generate")}
+            onOpenStructureReview={() => workflow.setStage("structure")}
             onDraftMark={workflow.draftRuleUserMark}
-            canRun={workflow.canUseSession && structureApplied}
-            canUseSession={workflow.canUseSession}
+            canRun={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
@@ -202,26 +196,40 @@ export default function App() {
           />
         )}
         {workflow.stage === "fixes" && (
-          <FixesPage
-            engineContract={workflow.engineContract}
-            catalog={workflow.fixDefinitionCatalog}
-            executionAudit={workflow.fixExecutionAudit}
-            queue={workflow.fixQueue}
-            preview={workflow.fixPreview}
-            selectedPreviewIds={workflow.selectedPreviewIds}
-            postCheckPlan={workflow.session?.fix_post_check_plan ?? workflow.repairRerun?.application?.post_check_plan ?? null}
-            repairRerun={workflow.repairRerun}
-            onPreview={workflow.previewFixes}
-            onReloadCatalog={() => {
-              void workflow.loadFixDefinitionCatalog();
-              void workflow.loadFixExecutionAudit();
-            }}
-            onApplyPreview={workflow.applyPreviewFixes}
-            onTogglePreview={workflow.togglePreview}
-            onGenerate={workflow.generate}
-            canGenerate={workflow.canUseSession && structureApplied}
-            loadingActions={workflow.loadingActions}
-          />
+          <>
+            <FixesPage
+              engineContract={workflow.engineContract}
+              catalog={workflow.fixDefinitionCatalog}
+              executionAudit={workflow.fixExecutionAudit}
+              queue={workflow.fixQueue}
+              preview={workflow.fixPreview}
+              selectedPreviewIds={workflow.selectedPreviewIds}
+              postCheckPlan={workflow.session?.fix_post_check_plan ?? workflow.repairRerun?.application?.post_check_plan ?? null}
+              repairRerun={workflow.repairRerun}
+              onPreview={workflow.previewFixes}
+              onReloadCatalog={() => {
+                void workflow.loadFixDefinitionCatalog();
+                void workflow.loadFixExecutionAudit();
+              }}
+              onApplyPreview={workflow.applyPreviewFixes}
+              onTogglePreview={workflow.togglePreview}
+              onGenerate={workflow.generate}
+              canGenerate={workflow.canUseSession}
+              loadingActions={workflow.loadingActions}
+            />
+            <GeneratePage
+              engineContract={workflow.engineContract}
+              generated={workflow.generated}
+              preview={workflow.preview}
+              structure={workflow.structure}
+              downloadUrl={workflow.downloadUrl}
+              canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
+              onGenerate={workflow.generate}
+              onPreview={workflow.loadPreview}
+              canPreview={workflow.canUseSession}
+              loadingActions={workflow.loadingActions}
+            />
+          </>
         )}
         {workflow.stage === "marks" && (
           <MarksPage

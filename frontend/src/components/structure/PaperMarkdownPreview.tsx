@@ -20,6 +20,7 @@ export function PaperMarkdownPreview({
   nodeRefs,
   blockRefs,
   title = "论文内容",
+  headerActions,
   onSelectNode,
   onAiReview,
   aiReviews = {},
@@ -31,6 +32,7 @@ export function PaperMarkdownPreview({
   nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
   blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
   title?: string;
+  headerActions?: React.ReactNode;
   onSelectNode: (nodeId: string) => void;
   onAiReview?: (item: StructureReviewItem) => void;
   aiReviews?: Record<string, StructureAiReviewPayload>;
@@ -40,7 +42,7 @@ export function PaperMarkdownPreview({
     <section className="paperMarkdownPane">
       <div className="sectionHeader">
         <h3>{title}</h3>
-        <span>只读 · 可选择文本</span>
+        {headerActions ? <div className="paperTitleActions">{headerActions}</div> : <span>只读 · 可选择文本</span>}
       </div>
       <article className="paperMarkdown">
         {nodes.length > 0 ? (

@@ -67,8 +67,8 @@ export function FixesPage({
     <div className="panel">
       <div className="panelHeader">
         <div>
-          <h2>修复处理</h2>
-          <p className="panelLead">这是独立的主流程步骤：对定位到的违规问题逐项预览修复，用户确认采用后再应用并复跑。</p>
+          <h2>论文修复</h2>
+          <p className="panelLead">以内容修复确认为主；规则修复和格式修复自动分阶段执行，最终在预览下载区验收。</p>
         </div>
         <div className="actions repairPrimaryActions" aria-label="修复处理主动作">
           <LoadingButton
@@ -78,7 +78,7 @@ export function FixesPage({
             loading={loadingActions["fixes.preview"]}
             loadingLabel="预览生成中"
           >
-            生成一键修复预览
+            生成内容修复建议
           </LoadingButton>
           <LoadingButton
             type="button"
@@ -87,7 +87,7 @@ export function FixesPage({
             loading={loadingActions["fixes.applyPreview"]}
             loadingLabel="复跑中"
           >
-            应用已确认修复并复跑
+            应用内容修复并复查
           </LoadingButton>
           <LoadingButton
             type="button"
@@ -96,46 +96,46 @@ export function FixesPage({
             loading={loadingActions["generate.document"]}
             loadingLabel="生成中"
           >
-            生成论文
+            生成修复版论文
           </LoadingButton>
         </div>
       </div>
 
       <section className="repairProgress" aria-label="修复处理进度">
         <div>
-          <span>待处理</span>
+          <span>内容问题</span>
           <strong>{queueCount || "-"}</strong>
-          <p>来自规则检查页生成的待修复任务。</p>
+          <p>来自检查报告，逐项确认或跳过。</p>
         </div>
         <div>
-          <span>可预览修复</span>
+          <span>可确认建议</span>
           <strong>{repairableRows.length || previewReadyCount || "-"}</strong>
-          <p>已具备 before/after，可逐项确认。</p>
+          <p>已具备 before/after，内容改动需要确认。</p>
         </div>
         <div>
-          <span>已确认采用</span>
+          <span>已确认内容</span>
           <strong>{selectedCount || "-"}</strong>
-          <p>点击应用后才会写入派生产物并复跑。</p>
+          <p>点击应用后写入内容 overlay 并复查。</p>
         </div>
         <div>
-          <span>复跑状态</span>
+          <span>生成复查</span>
           <strong>{repairRerun?.comparison?.status ?? "-"}</strong>
-          <p>完成后进入生成下载页查看生成稿。</p>
+          <p>规则修复、格式修复和生成稿复查在后台分阶段记录。</p>
         </div>
       </section>
 
       <div className="metrics compactMetrics">
-        <Metric label="违规问题" value={queueCount} />
-        <Metric label="可一键修复" value={repairableRows.length || previewReadyCount} />
-        <Metric label="不可修复" value={blockedRows.length || skippedCount} />
-        <Metric label="已确认采用" value={selectedCount} />
+        <Metric label="内容问题" value={queueCount} />
+        <Metric label="可确认建议" value={repairableRows.length || previewReadyCount} />
+        <Metric label="未能修复" value={blockedRows.length || skippedCount} />
+        <Metric label="已确认内容" value={selectedCount} />
       </div>
 
       {!queue && (
-        <div className="notice warningNotice">请先从规则检查页生成待修复任务，再在这里逐项预览和确认修复。</div>
+        <div className="notice warningNotice">请先从检查报告页点击开始修复，再在这里逐项确认内容问题。</div>
       )}
       {queue && previews.length === 0 && (
-        <div className="notice">待修复任务已生成。点击“生成一键修复预览”后，可修复项会显示 before/after，无法修复项会置灰。</div>
+        <div className="notice">修复上下文已生成。点击“生成内容修复建议”后，内容问题会显示 before/after；规则和格式修复将在生成修复版论文时自动执行。</div>
       )}
 
       <PostCheckPlanPanel plan={visiblePostCheckPlan} />
@@ -143,12 +143,12 @@ export function FixesPage({
       <section className="subpanel">
         <div className="panelHeader">
           <div>
-            <h3>可修复违规问题</h3>
-            <p className="panelLead">逐项查看定位、原文和修复后内容，确认后才会被应用。</p>
+            <h3>内容修复</h3>
+            <p className="panelLead">逐项查看定位、原文和建议内容；内容改动确认后才会被应用。</p>
           </div>
         </div>
         <div className="fixIssueList">
-          {repairableRows.length === 0 && <div className="emptyPreview">暂无可一键修复项</div>}
+          {repairableRows.length === 0 && <div className="emptyPreview">暂无可确认的内容修复建议</div>}
           {repairableRows.slice(0, 30).map((item) => (
             <FixIssueCard
               key={item.id}
@@ -162,7 +162,7 @@ export function FixesPage({
 
       {blockedRows.length > 0 && (
         <section className="subpanel">
-          <h3>不可一键修复</h3>
+          <h3>未能修复的问题</h3>
           <div className="fixIssueList">
             {blockedRows.slice(0, 30).map((item) => (
               <FixIssueCard key={item.id} item={item} selected={false} onToggle={() => undefined} />
@@ -361,7 +361,7 @@ function FixIssueCard({
           disabled={!item.repairable}
           onClick={onToggle}
         >
-          {item.repairable ? (selected ? "已采用" : "采用此修复") : "不可修复"}
+          {item.repairable ? (selected ? "已确认" : "确认此内容") : "未能修复"}
         </button>
       </div>
       <dl className="fixIssueMeta">
@@ -388,7 +388,7 @@ function FixIssueCard({
           <p>{item.before || "-"}</p>
         </div>
         <div>
-          <span>{item.repairable ? "修复后" : "不可修复原因"}</span>
+          <span>{item.repairable ? "建议内容" : "未能修复原因"}</span>
           <p>{item.repairable ? item.after || "-" : item.reason || item.after || "-"}</p>
         </div>
       </div>

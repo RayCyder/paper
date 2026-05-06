@@ -282,7 +282,7 @@ export function useWorkflowController() {
       const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
       void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
     }
-    setStage("generate");
+    setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -291,13 +291,13 @@ export function useWorkflowController() {
       setGenerated(lastTask.result as GeneratedWorkflowPayload);
     }
     void loadPreview(undefined, { silent: true });
-    setStage("generate");
+    setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
     void loadPreview(undefined, { silent: true });
-    setStage("generate");
+    setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
@@ -362,7 +362,7 @@ export function useWorkflowController() {
     }
     try {
       if (shared.sessionId) {
-        await restoreSession(shared.sessionId, { stage: "structure" });
+        await restoreSession(shared.sessionId, { stage: "rules" });
         return;
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
@@ -593,7 +593,7 @@ export function useWorkflowController() {
     );
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
-      setStage("structure");
+      setStage("rules");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
       await loadDocumentSessions(documentRecord.document_id, { silent: true });
       if (!isTaskActive(task) && task?.status === "completed") {
@@ -604,9 +604,9 @@ export function useWorkflowController() {
 
   async function selectSession(sessionId: string) {
     if (!sessionId) return;
-    await run(() => restoreSession(sessionId, { stage: "structure" }), {
+    await run(() => restoreSession(sessionId, { stage: "rules" }), {
       actionId: `upload.session.${sessionId}`,
-      label: "正在恢复解析流程"
+      label: "正在恢复检查报告"
     });
   }
 
@@ -783,11 +783,6 @@ export function useWorkflowController() {
 
   async function runRules() {
     if (!session) return;
-    if (!structureApplication) {
-      setError("请先在结构解析页点击确认无误，再点击下一步。");
-      setStage("structure");
-      return;
-    }
     if (runningActions.current.has("run_rules")) return;
     runningActions.current.add("run_rules");
     const result = await run(
@@ -838,11 +833,6 @@ export function useWorkflowController() {
 
   async function proposeFixes() {
     if (!session) return;
-    if (!structureApplication) {
-      setError("请先在结构解析页点击确认无误，再点击下一步。");
-      setStage("structure");
-      return;
-    }
     const proposed = await run(
       () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/propose`),
       {
@@ -1013,11 +1003,6 @@ export function useWorkflowController() {
 
   async function generate() {
     if (!session) return;
-    if (!structureApplication) {
-      setError("请先在结构解析页点击确认无误，再点击下一步。");
-      setStage("structure");
-      return;
-    }
     if (runningActions.current.has("generate_document")) return;
     runningActions.current.add("generate_document");
     const result = await run(
@@ -1035,7 +1020,7 @@ export function useWorkflowController() {
         setGenerated(null);
         setPreview(null);
         await rememberTask(result.task_id);
-        setStage("generate");
+        setStage("fixes");
       }
     } finally {
       runningActions.current.delete("generate_document");
@@ -1056,7 +1041,7 @@ export function useWorkflowController() {
     try {
       if (validation) {
         await rememberTask(validation.task_id);
-        setStage("generate");
+        setStage("fixes");
       }
     } finally {
       runningActions.current.delete("validate_document");

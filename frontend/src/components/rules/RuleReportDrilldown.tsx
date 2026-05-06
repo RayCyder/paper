@@ -13,6 +13,7 @@ export function RuleReportDrilldown({
   onSelectIssue,
   onFixes,
   onOpenFixes,
+  onOpenStructureReview,
   hasFixQueue,
   onDraftMark,
   reportReady
@@ -26,6 +27,7 @@ export function RuleReportDrilldown({
   onSelectIssue: (issue: RuleIssue) => void;
   onFixes: () => void;
   onOpenFixes: () => void;
+  onOpenStructureReview: () => void;
   hasFixQueue: boolean;
   onDraftMark: (draft: UserMarkDraft) => void;
   reportReady: boolean;
@@ -53,6 +55,21 @@ export function RuleReportDrilldown({
           nodeRefs={paperNodeRefs}
           blockRefs={blockRefs}
           title="论文内容"
+          headerActions={(
+            <>
+              <button type="button" onClick={onOpenStructureReview}>AI复核结构</button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedIssue) return;
+                  onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
+                }}
+                disabled={!selectedIssue}
+              >
+                标记问题
+              </button>
+            </>
+          )}
           onSelectNode={() => undefined}
         />
       ) : (
@@ -68,8 +85,10 @@ export function RuleReportDrilldown({
       )}
       <section className="ruleIssuePane">
         <div className="sectionHeader">
-          <h3>格式检查报告</h3>
-          <button type="button" onClick={onFixes} disabled={!reportReady}>生成修复队列</button>
+          <h3>问题列表</h3>
+          <button type="button" onClick={hasFixQueue ? onOpenFixes : onFixes} disabled={!reportReady}>
+            {hasFixQueue ? "进入论文修复" : "开始修复"}
+          </button>
         </div>
         {issueGroups.map((group) => (
           <div className="issueGroup" key={group.label}>
@@ -93,7 +112,7 @@ export function RuleReportDrilldown({
                   <span className="issueActual">当前：{issue.actual}</span>
                   <span className="issueExcerpt">{issue.original_excerpt}</span>
                   <div className="issueRepairControls">
-                    <span>{issue.fixability === "规则修复" ? "进入修复处理页预览并确认" : "生成后验证；必要时转为标记或人工处理"}</span>
+                    <span>{repairHint(issue)}</span>
                     <button
                       type="button"
                       disabled={!reportReady}
@@ -106,7 +125,7 @@ export function RuleReportDrilldown({
                         }
                       }}
                     >
-                      {hasFixQueue ? "进入修复处理" : "生成待修复任务"}
+                      {hasFixQueue ? "进入修复" : "修复此问题"}
                     </button>
                   </div>
                 </article>
@@ -117,16 +136,21 @@ export function RuleReportDrilldown({
         <div className="selectedIssueDetail">
           <div className="sectionHeader">
             <h3>处理建议</h3>
-            <button
-              type="button"
-              onClick={() => {
-                if (!selectedIssue) return;
-                onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
-              }}
-              disabled={!selectedIssue}
-            >
-              转为标记
-            </button>
+            <div className="actions compactActions">
+              {selectedIssue?.workflow_group === "结构阻断" && (
+                <button type="button" onClick={onOpenStructureReview}>复核结构</button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedIssue) return;
+                  onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
+                }}
+                disabled={!selectedIssue}
+              >
+                转为标记
+              </button>
+            </div>
           </div>
           {selectedIssue ? (
             <div className="issueDetailGrid">
@@ -162,6 +186,15 @@ export function RuleReportDrilldown({
       </section>
     </div>
   );
+}
+
+function repairHint(issue: RuleIssue) {
+  if (issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构") return "建议先复核结构，再刷新报告";
+  if (issue.workflow_group === "内容风险" || issue.fixability === "AI辅助" || issue.fixability === "人工确认") {
+    return "进入内容修复逐项确认";
+  }
+  if (issue.workflow_group === "可规则修复" || issue.fixability === "规则修复") return "规则修复将自动执行，生成后验收";
+  return "生成后复查；必要时标记问题";
 }
 
 function RuleExcerptFallback({ issue }: { issue: RuleIssue | null }) {

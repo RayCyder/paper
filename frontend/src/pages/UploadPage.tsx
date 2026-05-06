@@ -38,7 +38,7 @@ export function UploadPage({
       <div className="panelHeader">
         <div>
           <h2>上传论文</h2>
-          <p className="panelLead">先建立论文记录，再选择历史解析流程或发起新的解析任务。</p>
+          <p className="panelLead">上传后先查看历史检查报告；每个报告对应一次 session_id。</p>
         </div>
         {documentRecord && (
           <LoadingButton
@@ -48,7 +48,7 @@ export function UploadPage({
             loadingLabel="发起中"
             onClick={onStartParse}
           >
-            发起解析
+            新建检查报告
           </LoadingButton>
         )}
       </div>
@@ -105,11 +105,11 @@ export function UploadPage({
       {documentRecord && (
         <section className="historySection">
           <div className="panelHeader">
-            <h3>解析历史</h3>
+            <h3>历史检查报告</h3>
             <span>{sessions.length} 条</span>
           </div>
           {sessions.length === 0 ? (
-            <div className="emptyPreview">暂无解析历史</div>
+            <div className="emptyPreview">暂无历史检查报告</div>
           ) : (
             <ul className="sessionHistory">
               {sessions.map((item) => {
@@ -164,8 +164,8 @@ function buildUploadWorkflowSteps({
     ? {
         kicker: "论文记录",
         title: "已建立论文记录",
-        detail: "当前文件已有 document_id，可复用历史流程或继续发起新解析。",
-        nextAction: "检查解析历史。",
+        detail: "当前文件已有 document_id，可复用历史报告或新建检查报告。",
+        nextAction: "查看历史检查报告。",
         tone: "ready"
       }
     : busy
@@ -195,17 +195,17 @@ function buildUploadWorkflowSteps({
     : hasSessions
       ? {
           kicker: "解析流程",
-          title: "需要选择历史流程",
-          detail: "当前论文已有解析历史，但尚未选择要继续处理的流程。",
-          nextAction: "从解析历史中选择一条流程，或发起新解析。",
+        title: "需要选择历史报告",
+        detail: "当前论文已有检查历史，但尚未选择要继续处理的报告。",
+        nextAction: "从历史报告中选择一条，或新建检查报告。",
           tone: "attention"
         }
       : hasDocument
         ? {
             kicker: "解析流程",
-            title: "尚未发起解析",
-            detail: "论文记录已准备好，但还没有可审阅的解析流程。",
-            nextAction: "点击发起解析。",
+            title: "尚未生成报告",
+            detail: "论文记录已准备好，但还没有可打开的检查报告。",
+            nextAction: "点击新建检查报告。",
             tone: "attention"
           }
         : {
@@ -218,17 +218,17 @@ function buildUploadWorkflowSteps({
 
   const handoffStep: UploadWorkflowStep = hasActiveSession
     ? {
-        kicker: "结构交接",
-        title: "可交接结构解析",
-        detail: "解析任务完成后，结构解析页会展示论文内容、结构树和确认入口。",
-        nextAction: "进入结构解析页审阅结果。",
+        kicker: "报告交接",
+        title: "可打开检查报告",
+        detail: "解析和规则检查完成后，报告页会按左论文、右问题列表展示。",
+        nextAction: "进入论文检查报告。",
         tone: "ready"
       }
     : {
-        kicker: "结构交接",
-        title: "等待解析流程",
-        detail: "没有 active session 时，结构解析页无法确认当前要处理哪次解析。",
-        nextAction: "先选择历史流程或发起解析。",
+        kicker: "报告交接",
+        title: "等待检查报告",
+        detail: "没有 active session 时，无法确认当前要打开哪份报告。",
+        nextAction: "先选择历史报告或新建检查报告。",
         tone: hasDocument ? "attention" : "waiting"
       };
 
@@ -242,7 +242,7 @@ function describeSession(item: SessionHistoryItem): string {
     item.has_fix_queue ? "修复" : "",
     item.has_generation ? "生成" : ""
   ].filter(Boolean);
-  return parts.length ? parts.join(" / ") : "解析流程";
+  return parts.length ? parts.join(" / ") : "检查报告";
 }
 
 function formatTime(value?: string): string {
