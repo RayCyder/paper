@@ -3341,3 +3341,27 @@ backend/scripts/setup_backend.sh --check
 1. Web 后端开始记录引擎给出的后置复跑计划，但暂未新增前端展示。
 2. 当前任务流仍复跑生成稿验收和生成后规则对比；下一步可把 `post_check_plan.rule_checks` 用于更细粒度的任务进度和报告展示。
 3. 既有未提交的 `frontend/package-lock.json` 仍未触碰。
+
+## 2026-05-06 上传到规则 Smoke Token 边界
+
+本轮修正后端轻量 HTTP smoke：`backend/scripts/smoke_upload_rules.py` 现在按当前 `share_token` 安全边界执行上传、解析、结构读取和规则报告读取。
+
+已完成：
+
+1. 上传后要求响应包含 `share_token`。
+2. 无 token 调用解析和结构读取时断言返回 `403`。
+3. 有 token 时继续执行 `parse -> structure -> rules -> rule-report`。
+4. 任务查询也携带 token，避免 smoke 绕过后端任务读取授权。
+
+验证计划：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-smoke-token-pycache python -m py_compile backend/scripts/smoke_upload_rules.py
+conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：脚本语法编译通过；conda `base` 下后端 3 项测试通过；后端部署脚本 check-only 通过。当前 `/Volumes/Apple/code/tools/out` 下没有可用 `.docx` 样本，因此未执行真实上传 smoke。
+
+二次分析：该 smoke 仍只覆盖上传到规则检查的轻量路径；完整生成、下载和修复复跑继续由 `backend/scripts/smoke_full_workflow.py` 覆盖。

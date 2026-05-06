@@ -1931,3 +1931,25 @@ backend/scripts/setup_backend.sh --check
 1. `fix_post_check_plan` 的来源仍是引擎应用产物，后端没有新增规则推断。
 2. 该测试覆盖的是 session 恢复可见性；真实 DOCX 修复复跑 smoke 仍由 `scripts/smoke_full_workflow.py --apply-preview-ready` 覆盖。
 3. 下一步更有价值的是浏览器交互 smoke，确认刷新/分享链接后前端修复页能展示同一复跑计划。
+
+## 2026-05-06 上传规则 Smoke Token 修正
+
+本轮修正 `backend/scripts/smoke_upload_rules.py`，让轻量 HTTP smoke 与当前后端 token 边界一致：
+
+1. 上传响应必须包含 `share_token`。
+2. 无 token 调用 `POST /api/documents/{document_id}/parse` 和 `GET /api/sessions/{session_id}/structure` 必须返回 `403`。
+3. 带 token 后继续完成解析、结构读取、规则检查和规则报告读取。
+4. `GET /api/tasks/{task_id}` 也携带 token，保持任务读取授权与 session/document 授权一致。
+
+验证：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-smoke-token-pycache python -m py_compile backend/scripts/smoke_upload_rules.py
+conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：脚本语法编译通过；conda `base` 下后端 3 项测试通过；后端部署脚本 check-only 通过。当前 `/Volumes/Apple/code/tools/out` 下没有可用 `.docx` 样本，因此未执行真实上传 smoke。
+
+该 smoke 不替代完整 DOCX 生成与下载闭环，完整路径仍使用 `backend/scripts/smoke_full_workflow.py`。
