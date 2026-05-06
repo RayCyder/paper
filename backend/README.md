@@ -3079,3 +3079,12 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：8 项 task timeline 契约测试通过。
 
 结果分析：规则就绪审计现在和解析、规则检查、修复复跑、生成、用户标记治理、AI 修复建议一样，能在 task timeline 中恢复内部阶段。该接口仍是全局规则库治理诊断，不替代 `/sessions/{session_id}/rules/run` 的单篇论文规则检查。
+
+### 2026-05-07 任务 heartbeat/lease 计划
+
+本轮补任务执行层的 worker 存活事实，为后续独立 worker 化做准备：
+
+1. task `execution` 增加 `worker_id`、`heartbeat_at`、`lease_seconds`、`lease_expires_at`。
+2. 任务启动、阶段进度更新和显式 heartbeat 都刷新 lease。
+3. deadline timeout 继续负责最终失败判定；lease 本轮只作为恢复和观测事实，不自动终止阻塞中的任务。
+4. 后端契约测试覆盖 task timeline、单 task 查询和 `include_result=true` 的字段恢复。

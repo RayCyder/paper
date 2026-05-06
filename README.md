@@ -5003,3 +5003,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：8 项 task timeline 契约测试通过。
 
 二次分析：这次补的是全局规则库治理任务的可观测性，不是单篇论文规则检查，也不是 AI provider 调用。规则 AI 就绪语义仍由 `paper-formater` 的 `ai-rule-readiness-contract` 和写入式 audit 维护；Web 后端只把审计阶段和摘要事实持久化给任务看板。
+
+### 2026-05-07 任务 heartbeat/lease 计划
+
+本轮继续推进后端任务恢复模型。当前 task 已有 deadline timeout 和阶段级 `progress_events`，但还缺少 worker 存活事实；后续独立 worker 或多实例部署时，前端只能看到任务长期 running，无法区分正在执行、刚刷新阶段、还是 worker 进程已经失联。
+
+执行计划：
+
+1. 在 task `execution` 中记录 `worker_id`、`heartbeat_at`、`lease_seconds` 和 `lease_expires_at`。
+2. `start_task()`、`update_task_progress()` 和显式 heartbeat 都刷新 lease，便于任务看板和恢复审计查看 worker 存活边界。
+3. 本轮先不把 lease 过期自动改成失败，避免 AI/provider 阻塞调用在没有独立 worker 心跳线程前被误判；最终失败仍由现有 deadline timeout 负责。
+4. 新增后端 timeline 契约测试，固定 task summary、单 task 查询和 `include_result=true` 都能恢复 heartbeat/lease 字段。
+5. 不改 `paper-formater` 语义，不改前端 UI；前端已有任务看板会随 execution 字段自然获得这些事实。
