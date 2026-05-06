@@ -366,6 +366,115 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_file_worker_tick_claims_and_executes_registered_dispatch(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import (
+                create_task,
+                register_task_action,
+                run_task_worker_once,
+                unregister_task_action,
+            )
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"worker-session-{uuid4().hex[:8]}"
+        action_name = f"worker_action_{uuid4().hex[:8]}"
+
+        def worker_handler(dispatch: dict[str, object], task_id: str) -> dict[str, object]:
+            payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+            return {
+                "status": "worker_handled",
+                "task_id": task_id,
+                "session_id": payload.get("session_id"),
+            }
+
+        register_task_action(action_name, worker_handler)
+        task = create_task(
+            "worker_dispatch",
+            context={"session_id": session_id, "share_token": "secret-token"},
+            dispatch={
+                "action": action_name,
+                "payload": {
+                    "session_id": session_id,
+                    "share_token": "secret-token",
+                    "retry": 2,
+                },
+            },
+            phase="worker_dispatch",
+            execution_mode="broker",
+            status="queued",
+        )
+        task_id = task["task_id"]
+
+        try:
+            worker_result = run_task_worker_once(worker_id="worker:test", limit=5)
+            self.assertEqual(worker_result["status"], "processed")
+            self.assertEqual(worker_result["processed"][0]["task_id"], task_id)
+            self.assertEqual(worker_result["failed"], [])
+
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "completed")
+            self.assertEqual(task_payload["execution"]["worker_id"], "worker:test")
+            self.assertEqual(task_payload["result"]["status"], "worker_handled")
+            self.assertEqual(task_payload["result"]["session_id"], session_id)
+            self.assertEqual(task_payload["progress_events"][-1]["phase"], "task_claimed")
+
+            message = read_json(task_message_path(task_id))
+            self.assertEqual(message["status"], "completed")
+            self.assertEqual(message["handler_status"], "registered")
+            self.assertNotIn("secret-token", str(message))
+        finally:
+            unregister_task_action(action_name)
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
+    def test_file_worker_tick_fails_unregistered_dispatch_explicitly(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"worker-unregistered-session-{uuid4().hex[:8]}"
+        action_name = f"missing_worker_action_{uuid4().hex[:8]}"
+        task = create_task(
+            "worker_missing_dispatch",
+            context={"session_id": session_id},
+            dispatch={
+                "action": action_name,
+                "payload": {
+                    "session_id": session_id,
+                    "prompt": "private prompt",
+                },
+            },
+            phase="worker_missing_dispatch",
+            execution_mode="broker",
+            status="queued",
+        )
+        task_id = task["task_id"]
+
+        try:
+            worker_result = run_task_worker_once(worker_id="worker:test", limit=5)
+            failed_ids = {item["task_id"] for item in worker_result["failed"]}
+            self.assertIn(task_id, failed_ids)
+
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "failed")
+            self.assertEqual(task_payload["error"]["type"], "TaskActionNotRegisteredError")
+            self.assertEqual(task_payload["dispatch"]["status"], "failed")
+            self.assertEqual(task_payload["dispatch"]["handler_status"], "unregistered")
+
+            message = read_json(task_message_path(task_id))
+            self.assertEqual(message["status"], "failed")
+            self.assertEqual(message["handler_status"], "unregistered")
+            self.assertNotIn("private prompt", str(message))
+        finally:
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
     def test_active_task_times_out_and_updates_session_status(self) -> None:
         try:
             from fastapi.testclient import TestClient

@@ -74,6 +74,60 @@ def execute_task_dispatch(task_id: str, dispatch: dict[str, Any] | None = None) 
     return _call_task_dispatch_handler(handler, payload, task_id)
 
 
+def run_task_worker_once(*, worker_id: str | None = None, limit: int = 1) -> dict[str, Any]:
+    """Run one bounded file-message worker scan."""
+    worker = worker_id or _default_worker_id()
+    interrupted = interrupt_expired_task_leases()
+    processed: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+
+    for message_path in sorted(TASK_MESSAGES_DIR.glob("*.json")):
+        if len(processed) + len(failed) >= limit:
+            break
+        try:
+            message = read_json(message_path)
+        except Exception as error:
+            skipped.append({"message": message_path.name, "reason": error.__class__.__name__})
+            continue
+        if message.get("status") not in {"queued", "interrupted"}:
+            continue
+        task_id = str(message.get("task_id") or message.get("message_id") or message_path.stem)
+        claimed = claim_task_lease(task_id, worker_id=worker)
+        if claimed is None:
+            skipped.append({"task_id": task_id, "reason": "claim_unavailable"})
+            continue
+        try:
+            result = execute_task_dispatch(task_id)
+        except Exception as error:
+            failed_task = fail_task(task_id, error)
+            failed.append(
+                {
+                    "task_id": task_id,
+                    "status": failed_task.get("status"),
+                    "error": failed_task.get("error"),
+                }
+            )
+            continue
+        completed = complete_task(task_id, result)
+        processed.append(
+            {
+                "task_id": task_id,
+                "status": completed.get("status"),
+                "result_status": result.get("status"),
+            }
+        )
+
+    return {
+        "status": "processed" if processed or failed else "idle",
+        "worker_id": worker,
+        "interrupted_count": len(interrupted),
+        "processed": processed,
+        "failed": failed,
+        "skipped": skipped,
+    }
+
+
 def create_task(
     kind: str,
     *,

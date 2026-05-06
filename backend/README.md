@@ -3222,3 +3222,25 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 执行只走已注册 action handler；未注册 action 明确失败，不动态 import，不解释业务语义。
 4. handler 成功后写 task/result 和 message `completed`；异常后写 task/error 和 message `failed`。
 5. 本轮不启动常驻进程、不引入 RabbitMQ，也不迁移具体解析/规则/修复路由；先用契约测试固定 worker tick 行为。
+
+### 2026-05-07 文件 worker tick 结果
+
+已完成：
+
+1. `app/services/tasks.py` 新增 `run_task_worker_once(worker_id=..., limit=...)`，用于单次文件消息扫描。
+2. worker tick 会先执行 `interrupt_expired_task_leases()`，再读取 `TASK_MESSAGES_DIR` 下 `queued`/`interrupted` message。
+3. 每个候选 task 必须先被 `claim_task_lease()` 成功 claim；claim 不可用时记录 skipped，不执行 handler。
+4. 成功 claim 后调用 `execute_task_dispatch()`，只执行 action registry 中已注册 handler。
+5. handler 成功时写 completed task 和 completed message；handler 失败或 action 未注册时写 failed task 和 failed message。
+6. 新增两个 task timeline 契约测试，固定 worker tick 的成功执行路径、未注册 action 失败路径、worker id 和 message 脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：13 项 task timeline 契约测试通过。
+
+结果分析：文件 worker 控制面现在有了最小的 pull-and-execute 单步能力。当前还没有常驻循环、周期 heartbeat 或业务 action 注册表，因此生产执行仍继续使用现有 inline/thread 路径；后续 worker 化应先把 `run_task_worker_once()` 包装成可停止的 loop，再逐步迁移解析、规则检查、修复复跑和生成复查。

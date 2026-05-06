@@ -5153,3 +5153,24 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. claim 成功后通过 action registry 执行 handler，成功写 `completed`，失败写 `failed`，未注册 action 使用明确错误。
 4. 保持 inline/thread callable 路径兼容；本轮只补文件型 worker 控制面，不把具体论文业务路由迁移进 worker。
 5. 新增后端契约测试，固定扫描顺序、执行结果、失败状态、未注册 action 阻断和消息脱敏。
+
+### 2026-05-07 文件 worker tick 结果
+
+已完成：
+
+1. `backend/app/services/tasks.py` 新增 `run_task_worker_once()`，按 `.data/task_messages/*.json` 扫描 `queued` 与 `interrupted` dispatch message。
+2. worker tick 启动时先调用 lease 过期扫描，再对每条候选 message 调用 `claim_task_lease()`，不会绕过 worker lease。
+3. claim 成功后通过 `execute_task_dispatch()` 调用已注册 action handler，成功后 `complete_task()` 写入 result 和 message `completed`。
+4. handler 异常或未注册 action 会走 `fail_task()`，task/message 均落为 `failed`，错误类型保留为 `TaskActionNotRegisteredError` 等明确类型。
+5. `backend/test/test_task_timeline_contract.py` 增加文件 worker tick 契约，覆盖注册 handler 成功执行、未注册 action 失败、worker id、message 生命周期和敏感字段脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：13 项 task timeline 契约测试通过。
+
+二次分析：后端现在具备文件型 worker 的单次可执行闭环：message -> claim -> registry handler -> complete/fail。它仍不是常驻 worker，也没有把解析、规则检查、修复复跑等业务 action 注册为可重放 handler；下一步应补 worker loop/heartbeat，再挑选长任务逐步迁移。
