@@ -5277,3 +5277,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：task timeline 契约测试 15 项通过。
 
 二次分析：这是第一条真实业务 action 的 worker 化样板，但仍保持低风险：它是全局规则库审计，不触碰 session 写回、DOCX 产物或用户确认状态。后续迁移解析、规则检查、修复复跑和生成复查前，需要逐一补清楚 payload、幂等写回和失败恢复边界。
+
+### 2026-05-07 worker action smoke 计划
+
+本轮继续推进后端 worker 化，但先补真实文件消息执行路径的 smoke，而不是直接迁移 `run_rules`。当前 `audit_ai_rule_readiness` 已是第一条可重放业务 action，需要一个开发/CI 可执行脚本证明：不经过 API 路由，也能创建 broker message、由文件 worker claim、执行注册 handler、写回 result，并保持 dispatch 脱敏。
+
+执行计划：
+
+1. 在 `paper/backend/scripts` 新增 worker action smoke，默认创建 `audit_ai_rule_readiness` queued task。
+2. smoke 直接调用文件 worker 单次 tick，校验 task completed、message completed、worker id、阶段事件和审计摘要。
+3. 校验 dispatch/message 中不包含 token、prompt、密钥或本地 artifact 路径。
+4. 在 `paper/backend/test` 增加脚本级测试，使用 mock 引擎结果固定 smoke 断言边界。
+5. 本轮仍不迁移 `run_rules`，避免在 session 幂等写回和失败恢复边界未补齐前扩大风险。

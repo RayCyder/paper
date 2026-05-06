@@ -3348,3 +3348,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：task timeline 契约测试 15 项通过。
 
 结果分析：后端现在有第一条可由文件 worker 重放的业务 action。该 action 不涉及 session 状态变更，因此主要验证 registry、message、claim 和 result 写回闭环；下一步迁移 `run_rules` 或修复复跑时，需要额外处理 session 幂等更新、token 边界和失败恢复。
+
+### 2026-05-07 worker action smoke 计划
+
+本轮为文件 worker 的第一条真实业务 action 补可执行 smoke。目标是让开发者和后续 CI 能直接验证 `.data/task_messages` 路径，而不是只依赖单元测试里的 mock worker。
+
+执行计划：
+
+1. 新增 `scripts/smoke_task_worker_action.py`，创建 `audit_ai_rule_readiness` queued task 和 dispatch message。
+2. smoke 通过 `run_task_worker_once()` 执行文件 worker，验证 message -> claim -> handler -> completed 的完整路径。
+3. 验证 `progress_events` 包含 AI 规则就绪审计阶段，result 可恢复，message 状态为 `completed`。
+4. 验证 dispatch/message 不包含 token、prompt、密钥和本地 artifact 路径。
+5. 新增 `backend/test` 测试覆盖 smoke 断言与清理行为；本轮不改前端、不改引擎语义。
