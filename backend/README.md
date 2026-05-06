@@ -258,6 +258,32 @@ backend/
 1. Pydantic schema 只定义 Web API 契约。
 2. `target`、`evidence`、`suggested_fix` 这类引擎透传对象暂时保持为结构化字典或 JSON 值。
 3. Router 不再直接接收这些高风险写接口的裸 `dict[str, Any]` 请求体。
+
+### 2026-05-06 任务时间线 HTTP 契约结果
+
+本轮补齐后端任务状态恢复的 HTTP 契约测试，重点保护前端任务面板和分享链接恢复能力：
+
+1. 新增 `test/test_task_timeline_contract.py`。
+2. `GET /api/sessions/{session_id}/tasks` 未携带 share token 时返回 403。
+3. 任务列表默认隐藏 `result`，只暴露 `has_result`，防止列表态膨胀为引擎 artifact 浏览器。
+4. `include_result=true` 时可恢复完整 task result，供调试或详情面板使用。
+5. `GET /api/tasks/{task_id}` 继续基于 task context 校验 document/session token。
+
+结果分析：
+
+1. 该契约让上传、解析、规则检查、修复复跑和生成下载都可以统一进入 task timeline。
+2. 路由没有新增论文规则、修复 DSL 或 OOXML 解释逻辑，仍保持编排层职责。
+3. 后续真实 DOCX HTTP smoke 可以基于该 timeline 验证完整主流程阶段顺序。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：4 项后端测试通过；部署脚本 check-only 通过。
 4. Endpoint 路径和响应结构保持兼容。
 
 ## 依赖边界

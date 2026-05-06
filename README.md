@@ -258,6 +258,31 @@ PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test
 2. Web 只修正展示筛选，避免用户在 AI 审计页处理无需处理的规则。
 3. 下一步更有价值的是补真实 HTTP smoke，确认 AI readiness、AI evidence audit 和 AI lane audit 在 session 恢复后保持一致。
 
+### 2026-05-06 后端任务时间线契约记录
+
+本轮继续补 Web 编排层的可验证边界，不改前端页面和 `../paper-formater` 引擎：
+
+1. `paper/backend/test/test_task_timeline_contract.py` 新增 FastAPI TestClient 契约测试。
+2. 测试覆盖 `GET /api/sessions/{session_id}/tasks` 必须携带 share token。
+3. 测试覆盖任务列表默认只返回摘要和 `has_result`，只有 `include_result=true` 时才返回完整 task result。
+4. 测试覆盖 `GET /api/tasks/{task_id}` 继续按任务 context 关联的 session/document 校验 token。
+
+结果分析：
+
+1. 任务时间线现在更适合作为前端任务面板和会话恢复的稳定数据源。
+2. 任务结果默认隐藏，避免 React 页面在列表态误消费引擎内部 artifact。
+3. 后端仍只做 session/task/artifact 编排，不解释格式规则、修复 DSL 或 OOXML。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 4 项契约测试通过；部署脚本 check-only 通过。
+
 ## 当前进展
 
 已落地：
