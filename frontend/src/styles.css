@@ -319,6 +319,146 @@ button.clickSpinning:not(:disabled)::before {
   margin: 0;
 }
 
+.taskGantt {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.taskGanttHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.taskGanttHeader strong {
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.taskGanttHeader span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.taskGanttScroller {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.taskGanttRows {
+  display: grid;
+  gap: 6px;
+  min-width: 720px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taskGanttRows li {
+  display: grid;
+  grid-template-columns: minmax(118px, 160px) minmax(240px, 1fr) 105px 72px;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.taskGanttLabel,
+.taskGanttTime,
+.taskGanttDuration {
+  min-width: 0;
+  color: #607286;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskGanttLabel {
+  color: #314a63;
+  font-weight: 700;
+}
+
+.taskGanttTrack {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 18px;
+  padding: 0;
+  border: 1px solid #d8e0e8;
+  border-radius: 999px;
+  background: #f2f6f9;
+}
+
+.taskGanttTrack:hover,
+.taskGanttTrack:focus-visible,
+.taskGanttTrack.selected {
+  border-color: #52708f;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(82, 112, 143, 0.14);
+}
+
+.taskGanttBar {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 10px;
+  border-radius: 999px;
+  background: #9aaabd;
+}
+
+.taskGanttBar.completed {
+  background: #3f8f57;
+}
+
+.taskGanttBar.failed {
+  background: #b94a48;
+}
+
+.taskGanttBar.blocked {
+  background: #c47a1b;
+}
+
+.taskGanttBar.running {
+  background: #3f75a6;
+}
+
+.taskGanttDetails {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.taskGanttDetails strong,
+.taskGanttDetails span:not(.taskBadge),
+.taskGanttDetails em {
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskGanttDetails strong {
+  color: #172b3d;
+}
+
+.taskGanttDetails span:not(.taskBadge) {
+  color: #607286;
+}
+
+.taskGanttDetails em {
+  color: #9b2c2c;
+  font-style: normal;
+}
+
 .taskProgressFacts div {
   min-width: 0;
   display: inline-flex;
@@ -2848,6 +2988,15 @@ button.selectedAction {
     max-width: 100%;
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+
+  .taskGanttRows {
+    min-width: 640px;
+  }
+
+  .taskGanttDetails {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .contractDistribution p {

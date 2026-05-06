@@ -151,7 +151,18 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "chapter_count");
       assertIncludes(files.taskStatusPanel, "non_body_item_count");
       assertIncludes(files.taskStatusPanel, "progressFacts.map");
+      assertIncludes(files.taskStatusPanel, "buildTaskGanttRows");
+      assertIncludes(files.taskStatusPanel, "任务甘特图");
+      assertIncludes(files.taskStatusPanel, "taskGanttRows");
+      assertIncludes(files.taskStatusPanel, "selectedGanttTaskId");
+      assertIncludes(files.taskStatusPanel, "onFocus={() => setSelectedGanttTaskId");
+      assertIncludes(files.taskStatusPanel, "created_at");
+      assertIncludes(files.taskStatusPanel, "completed_at");
+      assertIncludes(files.taskStatusPanel, "formatDuration");
       assertIncludes(files.styles, ".taskProgressFacts");
+      assertIncludes(files.styles, ".taskGantt");
+      assertIncludes(files.styles, ".taskGanttScroller");
+      assertIncludes(files.styles, ".taskGanttBar.running");
       assertIncludes(files.styles, ".taskTimeline small");
       for (const removedWorkflowProgress of ["workflowSteps", "workflowProgress", "describeWorkflowStep", "currentStage={workflow.stage}"]) {
         if (files.taskStatusPanel.includes(removedWorkflowProgress) || files.app.includes(removedWorkflowProgress)) {

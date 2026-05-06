@@ -160,6 +160,36 @@ npm run build
 5. 移动端使用横向滚动，避免顶部状态区挤压主流程。
 6. Workflow smoke 固定甘特图源码契约，避免后续回退为纯文本任务列表。
 
+### 2026-05-07 顶部任务甘特图实施结果
+
+已完成：
+
+1. `TaskStatusPanel` 新增“任务时间线”紧凑甘特图，数据来源仍是 `task + history` 合并去重后的任务集合。
+2. 甘特图使用 `created_at`、`updated_at`、`completed_at` 计算任务起止、条形位置和耗时；运行中任务使用当前时间作为临时终点。
+3. 条形颜色继续沿用 `running/completed/failed/blocked/unknown` 状态语义，没有新增前端业务判断。
+4. 任务条支持点击和键盘聚焦，选中后复用现有 progress facts、错误信息和状态摘要展示。
+5. 移动端保持横向滚动，并让选中任务详情改为纵向排列。
+6. Workflow smoke 增加 `buildTaskGanttRows`、`selectedGanttTaskId`、`taskGanttBar.running` 等源码契约检查。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；Vite 生产构建通过；后端部署脚本 check-only 通过。
+
+二次分析：
+
+1. 这次只增强顶部任务状态的可读性，不改变后端任务模型，也不引入新的阶段判定。
+2. 当前甘特图仍是任务级视图；等后端提供 `progress_events` 后，再把单个任务展开为阶段级条形更合适。
+3. 任务时间来源依赖后端持久化时间戳，真实联调时应继续关注长任务超时、AI provider 调用和修复复跑是否能形成连续时间线。
+
 ### 2026-05-06 结构解析超时前端判断
 
 本轮后端已将上传/恢复解析默认改为不启用解析 AI。前端侧不需要新增解析逻辑，但任务状态展示应按以下方式解释：

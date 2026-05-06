@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import type { TaskRecord } from "../../types/workflow";
 
 type Props = {
@@ -8,12 +9,17 @@ type Props = {
 };
 
 export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
-  if (!taskId && history.length === 0) return null;
+  const [selectedGanttTaskId, setSelectedGanttTaskId] = useState("");
   const taskFeed = mergeTasks(task, history);
+  const ganttRows = useMemo(() => buildTaskGanttRows(taskFeed, Date.now()), [taskFeed]);
+  if (!taskId && history.length === 0) return null;
   const activeTask = taskFeed.find(isTaskActive);
   const currentTask = activeTask ?? task ?? taskFeed[0] ?? null;
+  const selectedGanttTask = taskFeed.find((item) => item.task_id === selectedGanttTaskId) ?? null;
+  const detailTask = selectedGanttTask ?? currentTask;
   const current = describeTask(currentTask, taskId);
-  const currentProgressFacts = buildProgressFacts(currentTask);
+  const detail = describeTask(detailTask, taskId);
+  const currentProgressFacts = buildProgressFacts(detailTask);
 
   return (
     <section className="taskStatus" aria-label="工作流任务状态">
@@ -31,6 +37,48 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
         </div>
       </div>
+      {ganttRows.length > 0 && (
+        <div className="taskGantt" aria-label="任务甘特图">
+          <div className="taskGanttHeader">
+            <strong>任务时间线</strong>
+            <span>最近 {ganttRows.length} 个任务</span>
+          </div>
+          <div className="taskGanttScroller">
+            <ol className="taskGanttRows">
+              {ganttRows.map((row) => {
+                const display = describeTask(row.task, row.task.task_id);
+                return (
+                  <li key={row.task.task_id} className={display.statusClass}>
+                    <span className="taskGanttLabel" title={display.title}>{display.title}</span>
+                    <button
+                      type="button"
+                      className={`taskGanttTrack ${selectedGanttTaskId === row.task.task_id ? "selected" : ""}`}
+                      onClick={() => setSelectedGanttTaskId(row.task.task_id)}
+                      onFocus={() => setSelectedGanttTaskId(row.task.task_id)}
+                      aria-label={`${display.title}，${display.statusText}，耗时 ${row.durationLabel}`}
+                    >
+                      <span
+                        className={`taskGanttBar ${display.statusClass}`}
+                        style={{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%` }}
+                      />
+                    </button>
+                    <span className="taskGanttTime">{row.timeLabel}</span>
+                    <span className="taskGanttDuration">{row.durationLabel}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          {detailTask && (
+            <div className="taskGanttDetails" aria-label="选中任务详情">
+              <span className={`taskBadge ${detail.statusClass}`}>{detail.statusText}</span>
+              <strong>{detail.title}</strong>
+              <span>{detail.summary}</span>
+              {detailTask.error?.message && <em>{detailTask.error.message}</em>}
+            </div>
+          )}
+        </div>
+      )}
       {currentProgressFacts.length > 0 && (
         <dl className="taskProgressFacts" aria-label="当前任务进度详情">
           {currentProgressFacts.map((fact) => (
@@ -75,6 +123,67 @@ function mergeTasks(task: TaskRecord | null, history: TaskRecord[]) {
     byId.set(item.task_id || `${item.kind}-${item.created_at}`, item);
   }
   return Array.from(byId.values()).sort((a, b) => taskTime(b) - taskTime(a));
+}
+
+function buildTaskGanttRows(tasks: TaskRecord[], now: number) {
+  const limited = tasks.slice(0, 10).reverse();
+  const normalized = limited.map((task) => {
+    const start = readTaskStartTime(task, now);
+    const end = readTaskEndTime(task, now, start);
+    return { task, start, end };
+  });
+  if (normalized.length === 0) return [];
+  const minStart = Math.min(...normalized.map((item) => item.start));
+  const maxEnd = Math.max(...normalized.map((item) => item.end), minStart + 60_000);
+  const range = Math.max(maxEnd - minStart, 60_000);
+  return normalized.map(({ task, start, end }) => {
+    const duration = Math.max(end - start, 1_000);
+    const leftPercent = clampPercent(((start - minStart) / range) * 100);
+    const widthPercent = Math.max(2.5, clampPercent((duration / range) * 100));
+    return {
+      task,
+      leftPercent,
+      widthPercent: Math.min(widthPercent, 100 - leftPercent),
+      timeLabel: `${formatShortTaskTime(start)} - ${formatShortTaskTime(end)}`,
+      durationLabel: formatDuration(duration)
+    };
+  });
+}
+
+function readTaskStartTime(task: TaskRecord, fallback: number) {
+  return readTaskTime(task.created_at) ?? readTaskTime(task.updated_at) ?? readTaskTime(task.completed_at ?? "") ?? fallback;
+}
+
+function readTaskEndTime(task: TaskRecord, now: number, start: number) {
+  const running = isTaskActive(task);
+  const value = running
+    ? now
+    : readTaskTime(task.completed_at ?? "") ?? readTaskTime(task.updated_at) ?? readTaskTime(task.created_at);
+  return Math.max(value ?? now, start + 1_000);
+}
+
+function readTaskTime(value?: string | null) {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+function clampPercent(value: number) {
+  return Math.min(100, Math.max(0, value));
+}
+
+function formatShortTaskTime(value: number) {
+  return new Date(value).toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDuration(milliseconds: number) {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000));
+  if (seconds < 60) return `${seconds} 秒`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} 分钟`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return remainingMinutes ? `${hours} 小时 ${remainingMinutes} 分钟` : `${hours} 小时`;
 }
 
 function describeTask(task: TaskRecord | null, fallbackId = "") {
