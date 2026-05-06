@@ -255,6 +255,15 @@ backend/scripts/setup_backend.sh --check
 4. 校验任务时间线在 `include_result=true` 时能恢复同一份 `application.post_check_plan`。
 5. 继续跑生成、验收、生成后规则对比、预览和下载。
 
+### 2026-05-06 顶部任务甘特图数据需求
+
+前端顶部任务状态改为甘特图展示时，后端需要分两层支持：
+
+1. 当前已具备任务级甘特图的最小字段：`task_id`、`kind`、`status`、`created_at`、`updated_at`、`completed_at`、`progress` 和 `error`。
+2. 阶段级甘特图仍缺少 progress event 历史；当前 task 只保存最新 `progress.phase`，不能可靠还原阶段开始/结束时间。
+3. 如果要展示解析、AI provider、生成、验收等阶段耗时，后续应在 task 记录中增加 `progress_events`，每次 progress callback 追加 `{phase, started_at|at, ended_at?, metadata}`。
+4. `GET /api/sessions/{session_id}/tasks` 可继续作为甘特图数据入口，默认隐藏大型 result，必要时只返回轻量 progress event。
+
 ### 2026-05-06 修复复跑 HTTP Smoke 结果
 
 已完成：

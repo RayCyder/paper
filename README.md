@@ -258,6 +258,18 @@ backend/scripts/setup_backend.sh --check
 
 结果：workflow smoke 14 项通过，React/Vite 生产构建通过，后端契约测试 2 项通过，后端部署脚本 check-only 通过。
 
+### 2026-05-06 顶部任务甘特图需求分析
+
+用户反馈前端页面顶部的任务进度状态应采用甘特图方式展示。当前 `TaskStatusPanel` 展示的是“当前/最近任务 + 进度事实 + 历史任务列表”，适合读最新状态，但不适合判断任务先后、耗时、卡点和多任务重叠。
+
+需求拆分：
+
+1. 第一阶段先做任务级甘特图：每个 task 以 `created_at -> completed_at|updated_at|now` 绘制时间条，按任务创建时间排序，展示 `queued/running/completed/failed/blocked` 状态。
+2. 第二阶段再做阶段级甘特图：需要后端持久化 progress event 序列，才能展示 `content_map_running`、`ai_provider_call_start/end`、`chapter_map_running`、`generate_document` 等阶段条。
+3. 顶部默认显示紧凑甘特图和当前任务摘要，历史明细折叠；移动端改为横向滚动时间轴或任务列表降级。
+4. 任务条点击后展示原有 progress facts、错误、AI provider、Prompt 类型和计数字段，保留现有可诊断信息。
+5. 前端只展示后端 task/timeline 数据，不推断论文结构、规则结果或修复语义。
+
 ### 2026-05-06 修复 DSL 执行契约 Web 展示计划
 
 本轮 sibling `../paper-formater` 新增 `fix-dsl-execution-contract`，用于说明纯文档修复方案如何从 Markdown 编译、校验、预览、审批、应用并形成后置复跑计划。Web 仓库的任务是透传和展示该契约，而不是解释 Markdown 表格或重写修复执行器。
