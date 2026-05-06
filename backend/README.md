@@ -139,6 +139,25 @@ backend/scripts/setup_backend.sh --check
 
 结果：部署脚本 check-only 通过，后端可正常导入 FastAPI app 和运行依赖。
 
+### 2026-05-06 AI provider 解析进度 Smoke
+
+本轮扩展 `scripts/smoke_parse_progress.py`：
+
+1. 新增 `--ai-stub` 模式，自动启用 `PAPER_WEB_AI_ENABLED=1`、`PAPER_WEB_AI_PROVIDERS=codex-cli`，并把 `PAPER_WEB_CODEX_COMMAND` 指向本地 Python JSON stub。
+2. 该模式使用真实 DOCX、thread task backend 和 FastAPI TestClient，不访问外网，也不需要真实 API key。
+3. smoke 现在会验证轮询阶段出现 `ai_provider_call_start/end`，并确认最终 task、session timeline、`include_result=true` timeline 都保留 provider、prompt type 和 timeout。
+4. sibling `paper-formater` 已修复 `parse_document(progress_callback=...)` 没有传播到 AI provider 路径的问题。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.02 --ai-stub
+backend/scripts/setup_backend.sh --check
+```
+
+结果：AI provider 解析进度 smoke 通过；部署脚本 check-only 通过。
+
 ### 2026-05-06 会话恢复 Smoke 计划
 
 当前后端已有 session 恢复、任务时间线、AI audits 和修复后置复跑计划的端点与契约测试。本轮补一个轻量 HTTP smoke，把这些恢复能力串起来：

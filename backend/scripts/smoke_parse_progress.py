@@ -26,6 +26,14 @@ EXPECTED_PARSE_PHASES = {
     "chapter_map_done",
     "parse_artifacts_ready",
 }
+EXPECTED_AI_PROVIDER_PHASES = {"ai_provider_call_start", "ai_provider_call_end"}
+AI_STUB_COMMAND = (
+    "python3 -c 'import json,sys,time; "
+    "sys.stdin.read(); "
+    "time.sleep(0.05); "
+    'print(json.dumps({"items":[],"decisions":[],"chapters":[],"blocks":[],"ok":True}))'
+    "'"
+)
 
 
 def _check_dependencies() -> None:
@@ -121,14 +129,20 @@ def _wait_parse_progress(
     raise TimeoutError(f"parse task did not complete in {timeout_seconds}s: {last_task}")
 
 
-def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -> dict[str, Any]:
+def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float, ai_stub: bool = False) -> dict[str, Any]:
     _check_dependencies()
 
     backend_root = _backend_root()
     sys.path.insert(0, str(backend_root))
     os.environ.setdefault("PAPER_WEB_TASK_BACKEND", "thread")
     os.environ.setdefault("PAPER_WEB_TASK_THREAD_WORKERS", "1")
-    os.environ.setdefault("PAPER_WEB_AI_ENABLED", "0")
+    if ai_stub:
+        os.environ["PAPER_WEB_AI_ENABLED"] = "1"
+        os.environ["PAPER_WEB_AI_PROVIDERS"] = "codex-cli"
+        os.environ["PAPER_WEB_CODEX_COMMAND"] = AI_STUB_COMMAND
+        os.environ["PAPER_WEB_AI_TIMEOUT"] = "300"
+    else:
+        os.environ.setdefault("PAPER_WEB_AI_ENABLED", "0")
 
     from fastapi.testclient import TestClient
 
@@ -177,6 +191,18 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
         final_phase = _phase_from(task)
         if final_phase not in EXPECTED_PARSE_PHASES:
             raise RuntimeError(f"parse task final progress phase is not parse-related: {task.get('progress')}")
+        if ai_stub:
+            seen_ai_phases = EXPECTED_AI_PROVIDER_PHASES.intersection(seen_phases)
+            if not seen_ai_phases:
+                raise RuntimeError(f"AI stub enabled but no AI provider progress phase was observed: {seen_phases}")
+            final_progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+            for field, expected in (("provider", "codex-cli"), ("timeout", 300)):
+                if final_progress.get(field) != expected:
+                    raise RuntimeError(
+                        f"AI provider progress field {field!r} was not retained in final task progress: {final_progress}"
+                    )
+            if not final_progress.get("prompt_type"):
+                raise RuntimeError(f"AI provider prompt_type was not retained in final task progress: {final_progress}")
 
         timeline = _json_response(
             client.get(f"/api/sessions/{session_id}/tasks", params=_token_params(str(share_token))),
@@ -193,6 +219,10 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
             raise RuntimeError(
                 f"session timeline progress phase {timeline_phase!r} does not match task phase {final_phase!r}"
             )
+        if ai_stub:
+            timeline_progress = timeline_task.get("progress") if isinstance(timeline_task.get("progress"), dict) else {}
+            if timeline_progress.get("provider") != "codex-cli" or not timeline_progress.get("prompt_type"):
+                raise RuntimeError(f"session timeline did not retain AI provider progress facts: {timeline_progress}")
 
         timeline_with_result = _json_response(
             client.get(
@@ -212,6 +242,12 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
             raise RuntimeError(
                 f"include_result timeline progress phase {restored_phase!r} does not match task phase {final_phase!r}"
             )
+        if ai_stub:
+            restored_progress = restored_task.get("progress") if isinstance(restored_task.get("progress"), dict) else {}
+            if restored_progress.get("provider") != "codex-cli" or not restored_progress.get("prompt_type"):
+                raise RuntimeError(
+                    f"include_result timeline did not retain AI provider progress facts: {restored_progress}"
+                )
 
         return {
             "sample": str(docx_path),
@@ -224,6 +260,8 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
             "final_progress": task.get("progress"),
             "timeline_progress": timeline_task.get("progress"),
             "include_result_restored": bool(restored_task.get("result")),
+            "ai_stub": ai_stub,
+            "ai_progress_verified": bool(ai_stub),
         }
 
 
@@ -234,8 +272,18 @@ def main() -> int:
     parser.add_argument("--docx", type=Path, default=None, help="Sample .docx path. Defaults to out/*/*.docx, then template fallback.")
     parser.add_argument("--timeout", type=float, default=240.0, help="Parse task timeout in seconds.")
     parser.add_argument("--poll", type=float, default=0.2, help="Task polling interval in seconds.")
+    parser.add_argument(
+        "--ai-stub",
+        action="store_true",
+        help="Enable a local codex-cli stub and assert AI provider progress is pollable and restorable.",
+    )
     args = parser.parse_args()
-    summary = run_smoke(args.docx or _default_docx(), timeout_seconds=args.timeout, poll_seconds=args.poll)
+    summary = run_smoke(
+        args.docx or _default_docx(),
+        timeout_seconds=args.timeout,
+        poll_seconds=args.poll,
+        ai_stub=args.ai_stub,
+    )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 

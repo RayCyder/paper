@@ -478,6 +478,32 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 2. 原子写修复属于 Web 编排层基础设施，不改变 `paper-formater` 的解析、规则、修复 DSL 或模板生成逻辑。
 3. 当前 smoke 使用模板 DOCX 回退样本；有 `out/<学生姓名>/` 样本时会优先使用学生论文。
 
+### 2026-05-06 AI provider 解析进度 HTTP Smoke 结果
+
+本轮把解析进度 smoke 扩展到受控 AI provider 分支，并同步修复 sibling 引擎仓库的 progress callback 传播：
+
+1. `../paper-formater` 的 `PaperFormatterService.parse_document(progress_callback=...)` 现在会把同一个回调传入内容解析和章节解析的 AI provider 路径。
+2. `backend/scripts/smoke_parse_progress.py` 新增 `--ai-stub`，使用本地 `codex-cli` stub 返回 JSON，不依赖真实外部 provider。
+3. smoke 断言轮询期间能看到 `ai_provider_call_start/end`。
+4. smoke 断言最终 task progress、session timeline 和 `include_result=true` 恢复结果都保留 `provider=codex-cli`、`prompt_type` 和 `timeout`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.02 --ai-stub
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：AI stub 解析进度 smoke 通过；后端契约测试通过；部署脚本 check-only 通过。
+
+二次分析：
+
+1. Web 编排层现在能恢复真实 AI provider 调用阶段，不再只恢复本地解析阶段。
+2. 本地 stub 只验证进度、provider 元数据和 session 恢复；真实 DeepSeek/Codex/Gemini 的质量与超时仍需在有凭据环境单独验证。
+3. 该改动继续保持功能与 Web 框架分离：FastAPI 不解释 AI 输出，React 只消费任务 progress facts。
+
 ## 当前进展
 
 已落地：
