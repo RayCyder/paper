@@ -3541,3 +3541,26 @@ npm run build
 结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
 
 二次分析：该改动仍属于展示层，不改变任务轮询、后端 timeout、解析规则或 AI 调用。后续真实浏览器 smoke 应检查任务面板在移动宽度下的 chip 换行。
+
+### 2026-05-06 解析对象计数展示结果
+
+本轮继续补解析阶段级 progress 的前端可见性。前端只展示后端 task JSON 中已有字段，不读取引擎 artifact，也不推断解析是否合格：
+
+1. 顶部任务面板新增解析对象计数展示：内容块、结构项、章节、图表对象和待复核总数。
+2. 结构解析页的“解析任务状态”同步展示同一组计数，方便用户判断任务完成后实际解析出了多少结构对象。
+3. Workflow smoke 固定 `content_block_count`、`content_item_count`、`chapter_count` 和 `non_body_item_count` 不会从任务面板或结构页消失。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：这些计数只用于可观测性。规则是否通过、修复是否可应用、模板是否可生成，仍以规则报告、修复 preview、用户确认和生成后对比为准。

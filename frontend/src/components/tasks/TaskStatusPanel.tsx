@@ -330,11 +330,25 @@ function buildProgressFacts(task: TaskRecord | null) {
   const promptType = readProgressString(task, "prompt_type");
   const timeout = readProgressString(task, "timeout");
   const timedOutAfter = readProgressString(task, "timed_out_after_seconds");
+  const contentBlockCount = readProgressString(task, "content_block_count");
+  const contentItemCount = readProgressString(task, "content_item_count");
+  const contentNeedsReviewCount = readProgressString(task, "content_needs_review_count");
+  const chapterCount = readProgressString(task, "chapter_count");
+  const chapterNeedsReviewCount = readProgressString(task, "chapter_needs_review_count");
+  const nonBodyItemCount = readProgressString(task, "non_body_item_count");
   if (phase) facts.push({ label: "阶段", value: progressLabel(phase) });
   if (provider) facts.push({ label: "AI provider", value: provider });
   if (promptType) facts.push({ label: "Prompt 类型", value: promptType });
   if (timeout) facts.push({ label: "超时", value: `${timeout} 秒` });
   if (timedOutAfter) facts.push({ label: "超时阈值", value: `${timedOutAfter} 秒` });
+  if (contentBlockCount) facts.push({ label: "内容块", value: contentBlockCount });
+  if (contentItemCount) facts.push({ label: "结构项", value: contentItemCount });
+  if (chapterCount) facts.push({ label: "章节", value: chapterCount });
+  if (nonBodyItemCount) facts.push({ label: "图表对象", value: nonBodyItemCount });
+  if (contentNeedsReviewCount || chapterNeedsReviewCount) {
+    const totalNeedsReview = Number(contentNeedsReviewCount || 0) + Number(chapterNeedsReviewCount || 0);
+    facts.push({ label: "待复核", value: String(totalNeedsReview) });
+  }
   return facts;
 }
 

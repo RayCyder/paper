@@ -34,6 +34,17 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 payload = {"phase": phase}
                 if phase.startswith("ai_provider"):
                     payload.update({"provider": "deepseek-api", "prompt_type": "content_block_review", "timeout": 300})
+                if phase in {"content_map_done", "chapter_map_done"}:
+                    payload.update(
+                        {
+                            "content_block_count": 9,
+                            "content_item_count": 3,
+                            "content_needs_review_count": 2,
+                            "chapter_count": 1,
+                            "chapter_needs_review_count": 1,
+                            "non_body_item_count": 2,
+                        }
+                    )
                 progress_callback(payload)
             return {
                 "status": "parsed",
@@ -76,6 +87,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(task["progress"]["provider"], "deepseek-api")
             self.assertEqual(task["progress"]["prompt_type"], "content_block_review")
             self.assertEqual(task["progress"]["timeout"], 300)
+            self.assertEqual(task["progress"]["content_block_count"], 9)
+            self.assertEqual(task["progress"]["content_item_count"], 3)
+            self.assertEqual(task["progress"]["content_needs_review_count"], 2)
+            self.assertEqual(task["progress"]["chapter_count"], 1)
+            self.assertEqual(task["progress"]["chapter_needs_review_count"], 1)
+            self.assertEqual(task["progress"]["non_body_item_count"], 2)
 
             session = read_json(SESSIONS_DIR / session_id / "session.json")
             self.assertEqual(session["status"], "parsed")

@@ -2510,3 +2510,26 @@ backend/scripts/setup_backend.sh --check
 1. 这次验证的是 FastAPI 编排层的异步任务记录、token 校验和 timeline 恢复，不替代引擎解析语义测试。
 2. progress 来源仍是 `paper-formater` 的 `parse_document(progress_callback=...)`；后端只负责持久化和透传。
 3. 原子写修复对 document、session、task 和 artifact JSON 都生效，降低后续 thread 任务读取半写入文件的风险。
+
+### 2026-05-06 解析对象计数 Progress 恢复结果
+
+本轮接入 sibling `paper-formater` 新增的解析对象计数 progress。后端仍只持久化和透传引擎上报字段，不在 FastAPI 层重新读取 `content-map` 或 `chapter-map`：
+
+1. task progress 现在可保留 `content_block_count`、`content_item_count`、`content_needs_review_count`、`chapter_count`、`chapter_needs_review_count` 和 `non_body_item_count`。
+2. `backend/test/test_parse_progress_contract.py` 固定这些字段会随解析回调写入 task JSON。
+3. `scripts/smoke_parse_progress.py` 现在断言真实 DOCX 解析的最终 task、session timeline 和 `include_result=true` timeline 都能恢复同一组非负整数计数。
+4. 本轮真实 smoke 使用 `../../paper-formater/广州科技职业技术大学.docx`，最终恢复 `content_block_count=127`、`content_item_count=117`、`chapter_count=2`、`non_body_item_count=13`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.2
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：后端 10 项测试通过；真实 DOCX 解析进度 smoke 通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
+二次分析：计数让用户和开发者能判断解析是否真的产出内容块、结构项、章节和图表对象。后端不把这些计数变成规则判定结果，后续规则报告仍必须基于引擎规则检查产物。

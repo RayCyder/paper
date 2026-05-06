@@ -191,6 +191,11 @@ export function StructurePage({
             {parseTaskStatus.provider && <span>AI provider：{parseTaskStatus.provider}</span>}
             {parseTaskStatus.promptType && <span>Prompt 类型：{parseTaskStatus.promptType}</span>}
             {parseTaskStatus.timeout && <span>超时：{parseTaskStatus.timeout} 秒</span>}
+            {parseTaskStatus.countFacts.map((fact) => (
+              <span key={fact.label}>
+                {fact.label}：{fact.value}
+              </span>
+            ))}
             <span>最后更新：{parseTaskStatus.updatedAt}</span>
             <span>任务 ID：{parseTaskStatus.taskId}</span>
           </div>
@@ -251,6 +256,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       title: "还没有读取到解析任务",
       detail: "当前页面没有解析任务记录；可以返回上传页发起解析，或用分享链接恢复已有解析流程。",
       phase: "-",
+      countFacts: [],
       updatedAt: "-",
       taskId: "-"
     };
@@ -260,6 +266,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
   const provider = readProgressString(task, "provider");
   const promptType = readProgressString(task, "prompt_type");
   const timeout = readProgressString(task, "timeout");
+  const countFacts = buildParseProgressCountFacts(task);
   const updatedAt = formatTaskTime(task.updated_at ?? task.completed_at ?? task.created_at ?? "");
   const staleMinutes = activeTaskStaleMinutes(task);
   const taskId = shortTaskId(task.task_id);
@@ -272,6 +279,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       provider,
       promptType,
       timeout,
+      countFacts,
       updatedAt,
       taskId,
       error: task.error?.message || "未返回具体错误信息"
@@ -287,6 +295,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
         provider,
         promptType,
         timeout,
+        countFacts,
         updatedAt,
         taskId
       };
@@ -299,6 +308,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       provider,
       promptType,
       timeout,
+      countFacts,
       updatedAt,
       taskId
     };
@@ -313,6 +323,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
         provider,
         promptType,
         timeout,
+        countFacts,
         updatedAt,
         taskId
       };
@@ -325,6 +336,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       provider,
       promptType,
       timeout,
+      countFacts,
       updatedAt,
       taskId
     };
@@ -338,6 +350,7 @@ function buildParseTaskStatus(task: TaskRecord | null, autoRefresh: boolean, has
       provider,
       promptType,
       timeout,
+      countFacts,
       updatedAt,
       taskId
     };
@@ -370,6 +383,25 @@ function progressLabel(value: string) {
     parsed: "解析完成"
   };
   return labels[value] ?? (value || "-");
+}
+
+function buildParseProgressCountFacts(task: TaskRecord) {
+  const facts: Array<{ label: string; value: string }> = [];
+  const contentBlockCount = readProgressString(task, "content_block_count");
+  const contentItemCount = readProgressString(task, "content_item_count");
+  const contentNeedsReviewCount = readProgressString(task, "content_needs_review_count");
+  const chapterCount = readProgressString(task, "chapter_count");
+  const chapterNeedsReviewCount = readProgressString(task, "chapter_needs_review_count");
+  const nonBodyItemCount = readProgressString(task, "non_body_item_count");
+  if (contentBlockCount) facts.push({ label: "内容块", value: contentBlockCount });
+  if (contentItemCount) facts.push({ label: "结构项", value: contentItemCount });
+  if (chapterCount) facts.push({ label: "章节", value: chapterCount });
+  if (nonBodyItemCount) facts.push({ label: "图表对象", value: nonBodyItemCount });
+  if (contentNeedsReviewCount || chapterNeedsReviewCount) {
+    const totalNeedsReview = Number(contentNeedsReviewCount || 0) + Number(chapterNeedsReviewCount || 0);
+    facts.push({ label: "待复核", value: String(totalNeedsReview) });
+  }
+  return facts;
 }
 
 function readProgressString(task: TaskRecord, key: string) {

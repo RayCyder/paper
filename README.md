@@ -4024,3 +4024,31 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 结果分析：结构页仍负责解释 parse task 的详细状态，顶部任务面板负责跨页面和恢复场景下的最小可诊断信息。这样用户不在结构页时也能判断任务是卡在本地解析、AI provider 调用，还是已经进入超时回收。
+
+### 2026-05-06 解析对象计数贯通结果
+
+本轮按上一条分析补齐解析对象计数，从 `paper-formater` 引擎 progress 贯通到 FastAPI task/timeline，再到 React 任务面板和结构页展示：
+
+1. 引擎在 `content_map_done`、`chapter_map_done` 和 `parse_artifacts_ready` 上报内容块、结构项、章节、图表对象和待复核计数。
+2. 后端只持久化和透传这些字段，并在真实 DOCX `smoke_parse_progress.py` 中断言 task、timeline 和 `include_result=true` 都能恢复。
+3. 前端只读展示这些计数，帮助用户区分“任务完成但解析对象异常少”和“任务仍在 AI/provider 或章节解析阶段”。
+4. 本轮没有改变规则判定、修复 DSL、AI 修复、模板生成或下载逻辑。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest tests/test_parse_progress_contract.py tests/test_ai_capability_contract.py tests/test_format_rule_contract.py tests/test_template_contract_catalog.py
+
+cd ../paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.2
+cd frontend && npm run smoke:workflow && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：引擎 11 项契约测试通过；后端 10 项测试通过；真实 DOCX 解析进度 smoke 通过；前端 workflow smoke 16 项和 Vite build 通过；部署脚本 check-only 通过。真实 smoke 使用 `../paper-formater/广州科技职业技术大学.docx`，最终恢复 `content_block_count=127`、`content_item_count=117`、`chapter_count=2`、`non_body_item_count=13`。
+
+二次分析：对象计数强化的是解析结构的可观测性，不是新的规则结论。下一步更有价值的是把这组计数放进真实浏览器移动宽度 smoke，确认任务面板和结构页的 facts 在窄屏下不会挤压。

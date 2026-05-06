@@ -27,6 +27,14 @@ EXPECTED_PARSE_PHASES = {
     "parse_artifacts_ready",
 }
 EXPECTED_AI_PROVIDER_PHASES = {"ai_provider_call_start", "ai_provider_call_end"}
+EXPECTED_PARSE_COUNT_FIELDS = {
+    "content_block_count",
+    "content_item_count",
+    "content_needs_review_count",
+    "chapter_count",
+    "chapter_needs_review_count",
+    "non_body_item_count",
+}
 AI_STUB_COMMAND = (
     "python3 -c 'import json,sys,time; "
     "sys.stdin.read(); "
@@ -98,6 +106,16 @@ def _phase_from(task: dict[str, Any]) -> str | None:
         return None
     phase = progress.get("phase")
     return str(phase) if phase else None
+
+
+def _assert_parse_count_fields(progress: dict[str, Any], *, label: str) -> None:
+    missing = sorted(field for field in EXPECTED_PARSE_COUNT_FIELDS if field not in progress)
+    if missing:
+        raise RuntimeError(f"{label} progress missing parse count fields {missing}: {progress}")
+    for field in EXPECTED_PARSE_COUNT_FIELDS:
+        value = progress.get(field)
+        if not isinstance(value, int) or value < 0:
+            raise RuntimeError(f"{label} progress field {field!r} is not a non-negative integer: {progress}")
 
 
 def _wait_parse_progress(
@@ -191,11 +209,12 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float, a
         final_phase = _phase_from(task)
         if final_phase not in EXPECTED_PARSE_PHASES:
             raise RuntimeError(f"parse task final progress phase is not parse-related: {task.get('progress')}")
+        final_progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+        _assert_parse_count_fields(final_progress, label="final task")
         if ai_stub:
             seen_ai_phases = EXPECTED_AI_PROVIDER_PHASES.intersection(seen_phases)
             if not seen_ai_phases:
                 raise RuntimeError(f"AI stub enabled but no AI provider progress phase was observed: {seen_phases}")
-            final_progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
             for field, expected in (("provider", "codex-cli"), ("timeout", 300)):
                 if final_progress.get(field) != expected:
                     raise RuntimeError(
@@ -223,6 +242,8 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float, a
             timeline_progress = timeline_task.get("progress") if isinstance(timeline_task.get("progress"), dict) else {}
             if timeline_progress.get("provider") != "codex-cli" or not timeline_progress.get("prompt_type"):
                 raise RuntimeError(f"session timeline did not retain AI provider progress facts: {timeline_progress}")
+        timeline_progress = timeline_task.get("progress") if isinstance(timeline_task.get("progress"), dict) else {}
+        _assert_parse_count_fields(timeline_progress, label="session timeline")
 
         timeline_with_result = _json_response(
             client.get(
@@ -248,6 +269,8 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float, a
                 raise RuntimeError(
                     f"include_result timeline did not retain AI provider progress facts: {restored_progress}"
                 )
+        restored_progress = restored_task.get("progress") if isinstance(restored_task.get("progress"), dict) else {}
+        _assert_parse_count_fields(restored_progress, label="include_result timeline")
 
         return {
             "sample": str(docx_path),

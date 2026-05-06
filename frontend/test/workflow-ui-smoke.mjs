@@ -163,6 +163,10 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "AI provider");
       assertIncludes(files.taskStatusPanel, "Prompt 类型");
       assertIncludes(files.taskStatusPanel, "timed_out_after_seconds");
+      assertIncludes(files.taskStatusPanel, "content_block_count");
+      assertIncludes(files.taskStatusPanel, "content_item_count");
+      assertIncludes(files.taskStatusPanel, "chapter_count");
+      assertIncludes(files.taskStatusPanel, "non_body_item_count");
       assertIncludes(files.taskStatusPanel, "progressFacts.map");
       assertIncludes(files.app, "currentStage={workflow.stage}");
       assertIncludes(files.styles, ".taskProgressFacts");
@@ -195,6 +199,11 @@ const checks = [
       assertIncludes(files.structurePage, "ai_provider_call_start");
       assertIncludes(files.structurePage, "Prompt 类型");
       assertIncludes(files.structurePage, "AI provider");
+      assertIncludes(files.structurePage, "buildParseProgressCountFacts");
+      assertIncludes(files.structurePage, "content_block_count");
+      assertIncludes(files.structurePage, "content_item_count");
+      assertIncludes(files.structurePage, "chapter_count");
+      assertIncludes(files.structurePage, "non_body_item_count");
       assertIncludes(files.structurePage, "解析任务长时间无更新");
       assertIncludes(files.structurePage, "activeTaskStaleMinutes");
       assertIncludes(files.structurePage, "这不是正常短暂等待");
