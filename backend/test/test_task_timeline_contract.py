@@ -80,7 +80,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
 
             from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
             from app.main import app
-            from app.services.tasks import complete_task, create_task, update_task_progress
+            from app.services.tasks import complete_task, create_task, heartbeat_task, update_task_progress
             from app.storage.filesystem import now_iso, read_json, write_json
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
@@ -122,6 +122,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                 phase="run_rules",
             )
             update_task_progress(task["task_id"], {"phase": "rules_loading", "rule_count": 12})
+            heartbeat_task(task["task_id"], worker_id="test-worker:timeline")
             update_task_progress(task["task_id"], {"phase": "rules_done", "violation_count": 3})
             complete_task(task["task_id"], {"status": "rules_ready", "format_check_batch_path": "batch.json"})
 
@@ -139,6 +140,10 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertEqual(task_summary["status"], "completed")
             self.assertTrue(task_summary["has_result"])
             self.assertNotIn("result", task_summary)
+            self.assertEqual(task_summary["execution"]["worker_id"], "test-worker:timeline")
+            self.assertIsInstance(task_summary["execution"]["heartbeat_at"], str)
+            self.assertIsInstance(task_summary["execution"]["lease_seconds"], int)
+            self.assertIsInstance(task_summary["execution"]["lease_expires_at"], str)
             self.assertEqual(
                 [event["phase"] for event in task_summary["progress_events"]],
                 ["run_rules", "rules_loading", "rules_done"],
@@ -161,6 +166,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             task_response = client.get(f"/api/tasks/{task['task_id']}", params={"token": token})
             self.assertEqual(task_response.status_code, 200, task_response.text)
             self.assertEqual(task_response.json()["result"]["status"], "rules_ready")
+            self.assertEqual(task_response.json()["execution"]["worker_id"], "test-worker:timeline")
             self.assertEqual(task_response.json()["progress_events"][2]["phase"], "rules_done")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):

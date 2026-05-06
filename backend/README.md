@@ -3088,3 +3088,27 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 2. 任务启动、阶段进度更新和显式 heartbeat 都刷新 lease。
 3. deadline timeout 继续负责最终失败判定；lease 本轮只作为恢复和观测事实，不自动终止阻塞中的任务。
 4. 后端契约测试覆盖 task timeline、单 task 查询和 `include_result=true` 的字段恢复。
+
+### 2026-05-07 任务 heartbeat/lease 结果
+
+已完成：
+
+1. `backend/app/core/config.py` 增加 `TASK_HEARTBEAT_LEASE_SECONDS`，默认 120 秒。
+2. `backend/app/services/tasks.py` 在 running task 的 `execution` 中写入并刷新 `worker_id`、`heartbeat_at`、`lease_seconds`、`lease_expires_at`。
+3. `heartbeat_task(task_id, worker_id=...)` 可供后续 worker 循环显式刷新 lease。
+4. `update_task_progress()` 同步刷新 heartbeat，现有解析、规则、修复、生成和治理任务无需改路由即可获得最新存活事实。
+5. `test_task_timeline_contract.py` 固定 timeline 和单 task 查询可以恢复 heartbeat/lease 字段。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+PYTHONPYCACHEPREFIX=/tmp/paper-task-heartbeat-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py backend/app/core/config.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：8 项 task timeline 契约测试、20 项后端全量测试、语法检查和后端部署脚本均通过。
+
+结果分析：当前实现先补可恢复的 heartbeat/lease 事实，不改变任务失败策略。真正的 worker 中断恢复仍需要独立 claim/requeue 机制，避免在 Web 线程模式下误判长时间 provider 调用。

@@ -11,7 +11,14 @@ from inspect import signature
 from typing import Any
 from uuid import uuid4
 
-from app.core.config import SESSIONS_DIR, TASK_BACKEND, TASK_THREAD_WORKERS, TASKS_DIR, TASK_TIMEOUT_SECONDS
+from app.core.config import (
+    SESSIONS_DIR,
+    TASK_BACKEND,
+    TASK_HEARTBEAT_LEASE_SECONDS,
+    TASK_THREAD_WORKERS,
+    TASKS_DIR,
+    TASK_TIMEOUT_SECONDS,
+)
 from app.storage.filesystem import now_iso, read_json, session_record_path, task_record_path, write_json
 
 
@@ -34,6 +41,18 @@ def create_task(
     now = now_iso()
     timeout_seconds = TASK_TIMEOUT_SECONDS
     initial_progress = {"phase": phase or kind}
+    execution = {
+        "mode": execution_mode,
+        "timeout_seconds": timeout_seconds,
+        "deadline_at": _deadline_at(timeout_seconds) if status == "running" else None,
+        "timeout_enforced_by": "worker_deadline",
+        "worker_id": None,
+        "heartbeat_at": None,
+        "lease_seconds": TASK_HEARTBEAT_LEASE_SECONDS,
+        "lease_expires_at": None,
+    }
+    if status == "running":
+        _touch_execution_heartbeat(execution, at=now)
     task = {
         "task_id": str(uuid4()),
         "kind": kind,
@@ -42,12 +61,7 @@ def create_task(
         "updated_at": now,
         "completed_at": None,
         "context": context or {},
-        "execution": {
-            "mode": execution_mode,
-            "timeout_seconds": timeout_seconds,
-            "deadline_at": _deadline_at(timeout_seconds) if status == "running" else None,
-            "timeout_enforced_by": "worker_deadline",
-        },
+        "execution": execution,
         "progress": initial_progress,
         "progress_events": [_progress_event(initial_progress, at=now)],
         "result": None,
@@ -69,6 +83,7 @@ def start_task(task_id: str) -> dict[str, Any]:
             "timeout_enforced_by": "worker_deadline",
         }
     )
+    _touch_execution_heartbeat(execution, at=now)
     task.update(
         {
             "status": "running",
@@ -131,7 +146,24 @@ def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, An
     current.update(progress)
     task["progress"] = current
     task["updated_at"] = now_iso()
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    _touch_execution_heartbeat(execution, at=task["updated_at"])
+    task["execution"] = execution
     _append_progress_event(task, current, at=task["updated_at"])
+    write_json(task_record_path(task_id), task)
+    return task
+
+
+def heartbeat_task(task_id: str, *, worker_id: str | None = None) -> dict[str, Any]:
+    task = read_json(task_record_path(task_id))
+    ensure_task_not_timed_out(task_id, task)
+    if task.get("status") not in {"queued", "running"}:
+        return task
+    now = now_iso()
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    _touch_execution_heartbeat(execution, at=now, worker_id=worker_id)
+    task["execution"] = execution
+    task["updated_at"] = now
     write_json(task_record_path(task_id), task)
     return task
 
@@ -433,6 +465,33 @@ def _deadline_at(timeout_seconds: int) -> str | None:
     if timeout_seconds <= 0:
         return None
     return (datetime.now(timezone.utc) + timedelta(seconds=timeout_seconds)).isoformat()
+
+
+def _touch_execution_heartbeat(
+    execution: dict[str, Any],
+    *,
+    at: str,
+    worker_id: str | None = None,
+) -> None:
+    lease_seconds = int(execution.get("lease_seconds") or TASK_HEARTBEAT_LEASE_SECONDS)
+    execution["worker_id"] = worker_id or str(execution.get("worker_id") or _default_worker_id())
+    execution["heartbeat_at"] = at
+    execution["lease_seconds"] = lease_seconds
+    execution["lease_expires_at"] = _iso_after(at, lease_seconds) if lease_seconds > 0 else None
+
+
+def _default_worker_id() -> str:
+    return f"pid:{os.getpid()}"
+
+
+def _iso_after(value: str, seconds: int) -> str | None:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return (parsed + timedelta(seconds=seconds)).isoformat()
 
 
 def _deadline_exceeded(task: dict[str, Any]) -> bool:
