@@ -91,10 +91,21 @@ export function RuleCatalogPage({
               <Metric label="不支持修复" value={engineContract?.fix_execution?.unsupported_count} />
             </div>
           </div>
+          <div className="subpanel">
+            <h3>模板填充契约</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="封面字段" value={engineContract?.template?.fixed_cover_field_count} />
+              <Metric label="签名槽位" value={engineContract?.template?.required_signature_slot_count} />
+              <Metric label="保留对象" value={engineContract?.template?.preserved_native_object_count} />
+              <Metric label="构建步骤" value={engineContract?.template?.construction_step_count} />
+            </div>
+          </div>
           <CatalogDistribution title="修复风险分布" items={catalogEntries(engineContract?.fix_catalog?.risk_counts)} />
           <CatalogDistribution title="修复执行车道" items={catalogEntries(engineContract?.fix_execution?.execution_lane_counts)} />
           <CatalogDistribution title="规则判定车道" items={catalogEntries(engineContract?.format_rules?.analysis_lane_counts)} />
           <CatalogDistribution title="规则修复意图" items={catalogEntries(engineContract?.format_rules?.fix_intent_lane_counts)} />
+          <CatalogDistribution title="模板填充车道" items={catalogEntries(engineContract?.template?.fill_lane_counts)} />
+          <CatalogDistribution title="模板生成门禁" items={catalogEntries(engineContract?.template?.gate_policy_counts)} />
         </div>
       </section>
 

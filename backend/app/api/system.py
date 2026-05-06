@@ -22,11 +22,13 @@ def _validation_summary(validation: dict[str, Any] | None) -> dict[str, Any]:
 
 def build_engine_contract() -> dict[str, Any]:
     format_catalog = formatter_service.get_format_rule_catalog()
+    template_catalog = formatter_service.get_template_contract_catalog()
     fix_validation = formatter_service.validate_fix_definition()
     fix_catalog = formatter_service.get_fix_definition_catalog()
     fix_audit = formatter_service.audit_fix_execution()
 
     format_summary = format_catalog.get("summary") or {}
+    template_summary = template_catalog.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
     fix_validation_summary = _validation_summary(fix_validation)
     fix_catalog_summary = fix_catalog.get("summary") or {}
@@ -46,6 +48,15 @@ def build_engine_contract() -> dict[str, Any]:
         "checks": checks,
         "template": {
             "exists": checks["template_exists"],
+            "definition_id": template_catalog.get("definition_id"),
+            "version": template_catalog.get("version"),
+            "status": template_catalog.get("status"),
+            "fixed_cover_field_count": template_summary.get("fixed_cover_field_count"),
+            "required_signature_slot_count": template_summary.get("required_signature_slot_count"),
+            "preserved_native_object_count": template_summary.get("preserved_native_object_count"),
+            "construction_step_count": template_summary.get("construction_step_count"),
+            "fill_lane_counts": template_summary.get("fill_lane_counts") or {},
+            "gate_policy_counts": template_summary.get("gate_policy_counts") or {},
         },
         "format_rules": {
             "definition_id": format_catalog.get("definition_id"),

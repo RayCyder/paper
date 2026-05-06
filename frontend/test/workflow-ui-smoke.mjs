@@ -234,6 +234,13 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "只读展示后端汇总的模板、格式规则、修复 DSL 和执行器状态");
       assertIncludes(files.ruleCatalogPage, "刷新引擎契约");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.template_exists");
+      assertIncludes(files.ruleCatalogPage, "模板填充契约");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.template?.fixed_cover_field_count");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.template?.required_signature_slot_count");
+      assertIncludes(files.ruleCatalogPage, "模板填充车道");
+      assertIncludes(files.ruleCatalogPage, "模板生成门禁");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.template?.fill_lane_counts");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.template?.gate_policy_counts");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.format_rules_valid");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_definition_valid");
       assertIncludes(files.ruleCatalogPage, "engineContract?.checks?.fix_execution_supported");

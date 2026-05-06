@@ -2345,3 +2345,34 @@ git diff --check
 结果：语法检查通过；组合 full workflow smoke 通过；后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。显式复跑后仍恢复 4 条 AI lane，整体状态 `needs_review`。
 
 二次分析：该分支把“AI 车道是否需要复跑”留给任务编排和用户动作，而不是让预览、下载或 session restore 偷偷改变审计结论。后续产品化时，前端应把它放在 AI 审计辅助工作区。
+
+### 2026-05-06 模板填充契约透传计划
+
+本轮接入 sibling `paper-formater` 新增的模板填充契约目录。后端只透传引擎摘要，不解析模板 DOCX，不在 FastAPI 路由里决定封面、签名、正文或 AI 内容修复如何填充。
+
+执行计划：
+
+1. `/api/engine-contract` 增加 `template` 契约摘要。
+2. 摘要只包含封面字段数、签名槽位数、保留对象数、构建步骤数、填充车道和生成门禁。
+3. 后端契约测试固定模板生成必须依赖结构确认、修复批准和生成后规则对比。
+4. 调整后继续运行后端测试和 `scripts/setup_backend.sh --check`。
+
+### 2026-05-06 模板填充契约透传结果
+
+已完成：
+
+1. `/api/engine-contract` 现在透传 `template-fill-contract` 摘要。
+2. `backend/test/test_engine_contract.py` 覆盖模板填充车道、AI 内容修复用户确认车道和生成门禁。
+3. 后端仍只通过 `formatter_service.get_template_contract_catalog()` 调用引擎，不读取模板内部结构。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+结果分析：模板生成与填充的可见性补到了后端契约层，但执行权仍在 `paper-formater`。后续生成页可消费该摘要提示“为什么需要先确认结构、批准修复并复跑生成后规则”。

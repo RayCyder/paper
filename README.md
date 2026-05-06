@@ -3867,3 +3867,29 @@ git diff --check
 结果：前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
 
 二次分析：按钮 loading 只表达“前端动作正在提交”，后台长任务仍由 task panel 展示进度和结果。这个拆法避免前端猜测规则检查、修复复跑或生成验收是否成功。
+
+### 2026-05-06 模板填充契约可见化结果
+
+本轮补齐三条主线里的“模板生成与内容填充”可见性。`../paper-formater` 新增模板填充契约目录，Web 后端只透传摘要，前端只在规则库辅助页只读展示。
+
+已完成：
+
+1. 后端 `/api/engine-contract` 新增 `template-fill-contract` 摘要。
+2. 前端规则库辅助页展示模板填充契约、填充车道和生成门禁。
+3. 后端测试确认模板生成依赖结构确认、修复批准和生成后规则对比。
+4. 前端 smoke 确认页面不会只显示“模板存在”，而能展示模板填充边界。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+cd frontend && npm run smoke:workflow && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：后端 8 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；部署脚本 check-only 通过。
+
+二次分析：这次没有改变上传、解析、规则检查、修复或生成 API 的业务行为，只把模板生成前置条件和后置验收从引擎契约层透出。后续如果生成页要展示“为何暂不能生成”，应消费该契约和 session 状态，而不是在 React 里解释模板规则。

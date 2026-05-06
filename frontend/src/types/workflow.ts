@@ -171,6 +171,15 @@ export type EngineContractPayload = {
   };
   template?: {
     exists?: boolean;
+    definition_id?: string;
+    version?: string;
+    status?: string;
+    fixed_cover_field_count?: number;
+    required_signature_slot_count?: number;
+    preserved_native_object_count?: number;
+    construction_step_count?: number;
+    fill_lane_counts?: Record<string, unknown>;
+    gate_policy_counts?: Record<string, unknown>;
   };
   format_rules?: {
     rule_count?: number;

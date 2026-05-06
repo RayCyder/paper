@@ -26,6 +26,13 @@ class BackendEngineContractTests(unittest.TestCase):
 
         self.assertGreaterEqual(payload["format_rules"]["rule_count"], 1)
         self.assertEqual(payload["format_rules"]["validation"]["issue_count"], 0)
+        self.assertEqual(payload["template"]["definition_id"], "template-fill-contract")
+        self.assertGreaterEqual(payload["template"]["fixed_cover_field_count"], 1)
+        self.assertEqual(payload["template"]["gate_policy_counts"]["requires_confirmed_structure"], 1)
+        self.assertEqual(payload["template"]["gate_policy_counts"]["requires_approved_fixes"], 1)
+        self.assertEqual(payload["template"]["gate_policy_counts"]["requires_generated_rule_compare"], 1)
+        self.assertGreater(payload["template"]["fill_lane_counts"]["deterministic_body_block_fill"], 0)
+        self.assertGreater(payload["template"]["fill_lane_counts"]["ai_content_repair_requires_user_approval"], 0)
         self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
         self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)
         self.assertEqual(payload["fix_execution"]["unsupported_count"], 0)
