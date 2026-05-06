@@ -440,6 +440,20 @@ def run_smoke(
         if not download.content:
             raise RuntimeError("download returned empty body")
 
+        final_ai_lane_audit: dict[str, Any] | None = None
+        if ai_lane_audit is not None:
+            final_restored_audits = _json_response(
+                client.get(f"/api/sessions/{session_id}/ai-audits", params=_token_params(str(share_token))),
+                label="restore AI audits after full workflow",
+            )
+            final_ai_lane_audit = final_restored_audits.get("ai_lane_audit")
+            if not isinstance(final_ai_lane_audit, dict) or not final_ai_lane_audit.get("lanes"):
+                raise RuntimeError(
+                    f"final restored AI audits missing ai_lane_audit.lanes: {final_restored_audits}"
+                )
+            if len(final_ai_lane_audit.get("lanes") or []) != len(ai_lane_audit.get("lanes") or []):
+                raise RuntimeError("final restored AI lane audit lane count changed after full workflow")
+
         summary = {
             "sample": str(docx_path),
             "document_id": document_id,
@@ -472,6 +486,7 @@ def run_smoke(
         if ai_lane_audit is not None:
             summary["ai_lane_task_status"] = (ai_lane_task or {}).get("status")
             summary["ai_lane_audit"] = _ai_lane_summary(ai_lane_audit)
+            summary["ai_lane_final_audit"] = _ai_lane_summary(final_ai_lane_audit or {})
         if fix_rerun_result is not None:
             summary["fix_rerun_task_status"] = (fix_rerun_task or {}).get("status")
             summary["fix_rerun"] = {
