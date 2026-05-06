@@ -783,6 +783,11 @@ export function useWorkflowController() {
 
   async function runRules() {
     if (!session) return;
+    if (!structureApplication) {
+      setError("请先在结构解析页点击确认无误，再点击下一步。");
+      setStage("structure");
+      return;
+    }
     if (runningActions.current.has("run_rules")) return;
     runningActions.current.add("run_rules");
     const result = await run(
@@ -833,6 +838,11 @@ export function useWorkflowController() {
 
   async function proposeFixes() {
     if (!session) return;
+    if (!structureApplication) {
+      setError("请先在结构解析页点击确认无误，再点击下一步。");
+      setStage("structure");
+      return;
+    }
     const proposed = await run(
       () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/propose`),
       {
@@ -1003,6 +1013,11 @@ export function useWorkflowController() {
 
   async function generate() {
     if (!session) return;
+    if (!structureApplication) {
+      setError("请先在结构解析页点击确认无误，再点击下一步。");
+      setStage("structure");
+      return;
+    }
     if (runningActions.current.has("generate_document")) return;
     runningActions.current.add("generate_document");
     const result = await run(

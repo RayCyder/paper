@@ -110,7 +110,7 @@ export function RulesPage({
           <LoadingButton
             type="button"
             onClick={onFixes}
-            disabled={!report}
+            disabled={!structureApplied || !report}
             loading={loadingActions["rules.proposeFixes"]}
             loadingLabel="生成中"
           >
@@ -119,7 +119,7 @@ export function RulesPage({
           <button type="button" onClick={onOpenFixes} disabled={!fixQueue}>
             进入修复处理
           </button>
-          <button type="button" onClick={onSkipFixes} disabled={!canUseSession}>进入生成</button>
+          <button type="button" onClick={onSkipFixes} disabled={!canUseSession || !structureApplied}>进入生成</button>
         </div>
       </div>
       <section className="ruleWorkflowConsole" aria-label="规则检查处理台">

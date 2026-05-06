@@ -3917,3 +3917,17 @@ npm run build
 1. `接受全部并生成确认记录` 改为 `确认无误`。
 2. `应用确认并进入规则检查` 改为 `下一步`。
 3. `confirmStructure()` 与 `applyStructureConfirmation()` 行为不变，仍保持两步门禁。
+
+### 2026-05-07 结构确认下一步门禁结果
+
+本轮修复未确认结构也能进入后续主流程的绕行风险。
+
+已完成：
+
+1. `App` 的主流程导航增加 `canOpenMainStage()`，未应用结构确认时禁用规则检查、修复处理和生成下载。
+2. 缓存恢复到后续主流程但缺少 `structureApplication` 时，自动退回结构解析页。
+3. `runRules()`、`proposeFixes()` 和 `generate()` 增加结构确认应用检查。
+4. `RulesPage` 的修复任务和进入生成按钮也增加 `structureApplied` 门禁。
+5. workflow smoke 固定这些入口，避免后续只改按钮、不封导航。
+
+验证：workflow smoke 16 项通过；React/Vite build 通过。

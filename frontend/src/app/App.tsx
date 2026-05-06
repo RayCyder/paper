@@ -9,6 +9,7 @@ import { RuleCatalogPage } from "../pages/RuleCatalogPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
+import type { Stage } from "../types/workflow";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
 const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
@@ -18,12 +19,23 @@ export default function App() {
   const workflow = useWorkflowController();
   const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
   const [supportOpen, setSupportOpen] = useState(currentStage.group === "support");
+  const structureApplied = Boolean(workflow.structureApplication);
 
   useEffect(() => {
     if (currentStage.group === "support") {
       setSupportOpen(true);
     }
   }, [currentStage.group]);
+
+  useEffect(() => {
+    if (currentStage.group !== "main" || canOpenMainStage(currentStage.id, structureApplied)) return;
+    workflow.setStage(workflow.session ? "structure" : "upload");
+  }, [currentStage.group, currentStage.id, structureApplied, workflow.session, workflow.setStage]);
+
+  function canOpenMainStage(stage: Stage, hasAppliedStructure: boolean) {
+    if (stage === "upload" || stage === "structure") return true;
+    return hasAppliedStructure;
+  }
 
   return (
     <main className="shell" onClickCapture={markClickedButton}>
@@ -58,7 +70,9 @@ export default function App() {
               <button
                 key={item.id}
                 className={workflow.stage === item.id ? "active" : ""}
+                disabled={!canOpenMainStage(item.id, structureApplied)}
                 onClick={() => workflow.setStage(item.id)}
+                title={!canOpenMainStage(item.id, structureApplied) ? "请先在结构解析页点击确认无误，再点击下一步。" : undefined}
                 type="button"
               >
                 <strong>{item.order}</strong>
@@ -137,7 +151,7 @@ export default function App() {
             aiRuleReadiness={workflow.aiRuleReadiness}
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             fixQueue={workflow.fixQueue}
-            structureApplied={Boolean(workflow.structureApplication)}
+            structureApplied={structureApplied}
             onRun={workflow.runRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
@@ -145,7 +159,7 @@ export default function App() {
             onOpenFixes={() => workflow.setStage("fixes")}
             onSkipFixes={() => workflow.setStage("generate")}
             onDraftMark={workflow.draftRuleUserMark}
-            canRun={workflow.canUseSession}
+            canRun={workflow.canUseSession && structureApplied}
             canUseSession={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
@@ -205,7 +219,7 @@ export default function App() {
             onApplyPreview={workflow.applyPreviewFixes}
             onTogglePreview={workflow.togglePreview}
             onGenerate={workflow.generate}
-            canGenerate={workflow.canUseSession}
+            canGenerate={workflow.canUseSession && structureApplied}
             loadingActions={workflow.loadingActions}
           />
         )}

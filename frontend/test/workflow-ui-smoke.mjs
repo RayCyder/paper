@@ -180,11 +180,18 @@ const checks = [
       assertIncludes(files.controller, "session not found or expired");
       assertIncludes(files.controller, "当前解析会话不存在或已过期");
       assertIncludes(files.app, "onResumeParse={workflow.resumeParse}");
+      assertIncludes(files.app, "const structureApplied = Boolean(workflow.structureApplication)");
+      assertIncludes(files.app, "disabled={!canOpenMainStage(item.id, structureApplied)}");
+      assertIncludes(files.app, "请先在结构解析页点击确认无误，再点击下一步。");
       assertIncludes(files.structurePage, "确认无误");
       assertIncludes(files.structurePage, "下一步");
+      assertIncludes(files.structurePage, "confirmation?.gate_status !== \"ready\"");
       if (files.controller.includes('(confirmed.result as Record<string, unknown>).gate_status === "ready"')) {
         throw new Error("structure confirmation should not jump to rules before apply");
       }
+      assertIncludes(files.controller, "if (!structureApplication)");
+      assertIncludes(files.rulesPage, "disabled={!structureApplied || !report}");
+      assertIncludes(files.rulesPage, "disabled={!canUseSession || !structureApplied}");
       assertIncludes(files.structurePage, "structureMaintenanceActions");
       assertIncludes(files.structurePage, "structureGovernanceAction");
       assertIncludes(files.structurePage, "退修项转标记");
