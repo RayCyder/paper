@@ -3417,3 +3417,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 结果：task timeline 契约测试 17 项通过；后端全量测试 33 项通过。
 
 结果分析：后端 worker action 现在覆盖了一个真实 session 写回任务。当前仍未把解析、修复复跑和生成复查迁移到 worker；后续迁移时应复用本轮的 pattern：API 负责鉴权和提交，worker 只执行已注册 handler，handler 在 session lock 内幂等写回。
+
+### 2026-05-07 解析 worker action 计划
+
+目标：把 `parse_document` 迁移成可由文件 worker 重放的 session 绑定 action，同时保持结构解析语义仍由 `paper-formater` 的 `PaperFormatterService.parse_document()` 提供。
+
+实施点：
+
+1. 新增共享解析执行函数，初次解析和 resume 复用同一套 session 写回、progress callback 和失败恢复。
+2. 注册 `parse_document` dispatch handler，payload 仅包含 `session_id` 和 `resume`。
+3. API 入口继续校验 document/session token；worker 不携带 token，只执行已由 API 创建的 task。
+4. 解析运行期间持有 `parse-runtime` lock，避免重复 worker 同时写同一 session。
+5. 后端测试覆盖 worker action 注册、真实文件 message 路径、进度事件、session 保存和脱敏边界。

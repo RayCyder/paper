@@ -5347,3 +5347,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 结果：task timeline 契约测试 17 项通过；后端全量测试 33 项通过。
 
 二次分析：`run_rules` 现在是第一条可由文件 worker 重放且会写 session 的业务 action。token 边界仍在 API 入口和任务查询端点，worker message 只承载 session id；下一步迁移解析、修复复跑或生成复查时，应沿用同样的共享 handler、session lock 和脱敏 dispatch 结构。
+
+### 2026-05-07 解析 worker action 计划
+
+本轮继续沿着 Web 后端 worker 化推进，选择上传后的第一条重任务：`parse_document`。目标不是改变论文结构解析语义，而是让初次解析和超时恢复都能通过同一个注册 action 被文件 worker 重放。
+
+执行计划：
+
+1. 将初次解析和 `/parse/resume` 的执行体抽到共享后端服务函数，API 只负责鉴权、创建 session 和提交 task。
+2. 注册 `parse_document` action，worker dispatch payload 仅保存 `session_id` 与轻量 resume 标记，不保存 token、prompt、密钥、DOCX 路径或 artifacts 路径。
+3. 共享 handler 在 `parse-runtime` session lock 内读取已授权 session/document 记录、写入 `parse_running`、保存结构解析结果，并在异常时标记 `parse_timeout` 或 `parse_failed`。
+4. 保留已有结构解析进度事实，包括 named phases、AI provider/prompt/timeout 和对象计数。
+5. 增加后端契约测试，覆盖文件 worker 执行、session 写回、result 恢复、阶段事件和 dispatch 脱敏。
