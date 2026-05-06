@@ -3327,3 +3327,24 @@ PYTHONPATH=backend conda run -n base python backend/scripts/run_task_worker.py -
 3. endpoint 创建 task 时写入显式 dispatch payload，payload 只包含 `scope=global` 与 `artifact=format-rule-definition`。
 4. worker 执行时继续写入 `ai_rule_readiness_inputs_ready -> ... -> ai_rule_readiness_ready` 阶段事件。
 5. 扩展 `test_task_timeline_contract.py`，覆盖注册状态、文件 worker 执行、result 恢复和敏感字段缺失。
+
+### 2026-05-07 AI 规则就绪审计 worker action 结果
+
+已完成：
+
+1. `app/api/rules.py` 把 AI 规则就绪审计抽成 `_run_ai_rule_readiness_audit(task_id)`。
+2. `handle_ai_rule_readiness_dispatch(dispatch, task_id)` 注册为 `audit_ai_rule_readiness` action handler。
+3. GET `/api/rules/ai-readiness` 继续同步返回审计结果，同时 task dispatch 显式声明 action 与脱敏 payload。
+4. worker action 执行路径沿用同一组 `progress_events`，不会产生与 API 路径不一致的阶段命名。
+5. 新增 `test_ai_rule_readiness_worker_action_is_registered_and_replayable`，固定 message `handler_status=registered`、worker id、result、阶段事件和敏感字段缺失。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：task timeline 契约测试 15 项通过。
+
+结果分析：后端现在有第一条可由文件 worker 重放的业务 action。该 action 不涉及 session 状态变更，因此主要验证 registry、message、claim 和 result 写回闭环；下一步迁移 `run_rules` 或修复复跑时，需要额外处理 session 幂等更新、token 边界和失败恢复。

@@ -9,10 +9,12 @@ from app.api.session_utils import structure_chapter_map_overrides, structure_con
 from app.core.config import DATA_ROOT
 from app.services.ai_options import default_ai_options
 from app.services.formatter import formatter_service
-from app.services.tasks import run_tracked_task, submit_tracked_task, update_task_progress
+from app.services.tasks import register_task_action, run_tracked_task, submit_tracked_task, update_task_progress
 from app.storage.filesystem import get_authorized_session, get_session, read_json, save_session, task_context_for_session
 
 router = APIRouter(prefix="/api", tags=["rules"])
+
+AUDIT_AI_RULE_READINESS_ACTION = "audit_ai_rule_readiness"
 
 
 def _phase(task_id: str, phase: str, **facts: Any) -> None:
@@ -34,6 +36,25 @@ def _ai_rule_readiness_facts(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _run_ai_rule_readiness_audit(task_id: str) -> dict[str, Any]:
+    _phase(task_id, "ai_rule_readiness_inputs_ready", artifact="format-rule-definition")
+    _phase(task_id, "ai_rule_readiness_engine_running")
+    result = formatter_service.audit_ai_rule_readiness(output_dir=DATA_ROOT / "rule-audits")
+    _phase(task_id, "ai_rule_readiness_engine_done", **_ai_rule_readiness_facts(result))
+    _phase(
+        task_id,
+        "ai_rule_readiness_audit_persisted",
+        has_audit=bool(result.get("audit_path")),
+        has_markdown=bool(result.get("audit_markdown_path")),
+    )
+    _phase(task_id, "ai_rule_readiness_ready", **_ai_rule_readiness_facts(result))
+    return result
+
+
+def handle_ai_rule_readiness_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    return _run_ai_rule_readiness_audit(task_id)
+
+
 @router.get("/rules/catalog")
 def get_format_rule_catalog() -> dict[str, Any]:
     return formatter_service.get_format_rule_catalog()
@@ -41,27 +62,20 @@ def get_format_rule_catalog() -> dict[str, Any]:
 
 @router.get("/rules/ai-readiness")
 def get_ai_rule_readiness() -> dict[str, Any]:
-    def action(task_id: str) -> dict[str, Any]:
-        _phase(task_id, "ai_rule_readiness_inputs_ready", artifact="format-rule-definition")
-        _phase(task_id, "ai_rule_readiness_engine_running")
-        result = formatter_service.audit_ai_rule_readiness(output_dir=DATA_ROOT / "rule-audits")
-        _phase(task_id, "ai_rule_readiness_engine_done", **_ai_rule_readiness_facts(result))
-        _phase(
-            task_id,
-            "ai_rule_readiness_audit_persisted",
-            has_audit=bool(result.get("audit_path")),
-            has_markdown=bool(result.get("audit_markdown_path")),
-        )
-        _phase(task_id, "ai_rule_readiness_ready", **_ai_rule_readiness_facts(result))
-        return result
-
     task, result = run_tracked_task(
-        "audit_ai_rule_readiness",
-        action,
+        AUDIT_AI_RULE_READINESS_ACTION,
+        _run_ai_rule_readiness_audit,
         context={"scope": "global", "artifact": "format-rule-definition"},
+        dispatch={
+            "action": AUDIT_AI_RULE_READINESS_ACTION,
+            "payload": {"scope": "global", "artifact": "format-rule-definition"},
+        },
         phase="audit_ai_rule_readiness",
     )
     return {"task_id": task["task_id"], "result": result}
+
+
+register_task_action(AUDIT_AI_RULE_READINESS_ACTION, handle_ai_rule_readiness_dispatch)
 
 
 @router.post("/sessions/{session_id}/rules/run")

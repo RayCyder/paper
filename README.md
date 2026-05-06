@@ -5256,3 +5256,24 @@ PYTHONPATH=backend conda run -n base python backend/scripts/run_task_worker.py -
 3. 文件 worker 可从 `.data/task_messages/{task_id}.json` claim 该 action，执行同一套进度事件和审计结果写回。
 4. dispatch payload 只保留 `scope`、`artifact` 等轻量事实，不保存本地路径、密钥、prompt 或 provider 响应。
 5. 在 `backend/test` 增加契约，固定 registered handler、worker 执行、progress events 和敏感字段脱敏。
+
+### 2026-05-07 AI 规则就绪审计 worker action 结果
+
+已完成：
+
+1. `backend/app/api/rules.py` 新增 `AUDIT_AI_RULE_READINESS_ACTION` 与共享 handler，API 和文件 worker 共用同一套审计逻辑。
+2. 模块加载时通过 `register_task_action()` 注册 `audit_ai_rule_readiness`，worker 不需要按字符串动态导入业务代码。
+3. `/api/rules/ai-readiness` 创建 task 时写入显式 dispatch，`handler_status=registered`，payload 仅包含 `scope=global` 和 `artifact=format-rule-definition`。
+4. 文件 worker 执行该 action 时继续写入 `ai_rule_readiness_inputs_ready`、`ai_rule_readiness_engine_running`、`ai_rule_readiness_engine_done`、`ai_rule_readiness_audit_persisted` 和 `ai_rule_readiness_ready`。
+5. `backend/test/test_task_timeline_contract.py` 增加 worker action 契约，覆盖注册状态、文件 worker 执行、result 恢复、阶段事件和敏感字段脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：task timeline 契约测试 15 项通过。
+
+二次分析：这是第一条真实业务 action 的 worker 化样板，但仍保持低风险：它是全局规则库审计，不触碰 session 写回、DOCX 产物或用户确认状态。后续迁移解析、规则检查、修复复跑和生成复查前，需要逐一补清楚 payload、幂等写回和失败恢复边界。

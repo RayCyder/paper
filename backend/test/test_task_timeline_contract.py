@@ -74,6 +74,84 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                 if (payload.get("context") or {}).get("artifact") == "format-rule-definition":
                     task_path.unlink(missing_ok=True)
 
+    def test_ai_rule_readiness_worker_action_is_registered_and_replayable(self) -> None:
+        try:
+            from app.api import rules
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        result_payload = {
+            "status": "ai_rule_readiness_ready",
+            "audit_path": "/tmp/ai-rule-readiness-audit.json",
+            "audit_markdown_path": "/tmp/ai-rule-readiness-audit.md",
+            "summary": {
+                "overall_status": "ready",
+                "rule_count": 5,
+                "engine_counts": {"deterministic": 3, "ai_primary": 2},
+                "ai_usage_counts": {"none": 3, "judge": 2},
+                "readiness_counts": {"ready_for_ai_primary_judgement": 2},
+                "issue_counts": {},
+                "warning_counts": {},
+            },
+            "rules": [],
+        }
+        task = create_task(
+            "audit_ai_rule_readiness",
+            context={"scope": "global", "artifact": "format-rule-definition"},
+            dispatch={
+                "action": rules.AUDIT_AI_RULE_READINESS_ACTION,
+                "payload": {
+                    "scope": "global",
+                    "artifact": "format-rule-definition",
+                    "prompt": "private prompt",
+                    "audit_path": "/tmp/private-audit.json",
+                },
+            },
+            phase="audit_ai_rule_readiness",
+            execution_mode="broker",
+            status="queued",
+        )
+        task_id = task["task_id"]
+
+        try:
+            self.assertIn(rules.AUDIT_AI_RULE_READINESS_ACTION, registered_task_actions())
+            message = read_json(task_message_path(task_id))
+            self.assertEqual(message["handler_status"], "registered")
+            self.assertNotIn("private prompt", str(message))
+            self.assertNotIn("/tmp/private-audit.json", str(message))
+
+            with patch.object(rules.formatter_service, "audit_ai_rule_readiness", return_value=result_payload):
+                worker_result = run_task_worker_once(worker_id="worker:ai-readiness-test", limit=10)
+
+            processed_ids = {item["task_id"] for item in worker_result["processed"]}
+            self.assertIn(task_id, processed_ids)
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "completed")
+            self.assertEqual(task_payload["dispatch"]["handler_status"], "registered")
+            self.assertEqual(task_payload["execution"]["worker_id"], "worker:ai-readiness-test")
+            self.assertEqual(task_payload["result"]["summary"]["rule_count"], 5)
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("task_claimed", phases)
+            self.assertIn("ai_rule_readiness_inputs_ready", phases)
+            self.assertIn("ai_rule_readiness_engine_running", phases)
+            self.assertIn("ai_rule_readiness_engine_done", phases)
+            self.assertIn("ai_rule_readiness_audit_persisted", phases)
+            self.assertIn("ai_rule_readiness_ready", phases)
+            ready_event = task_payload["progress_events"][-1]
+            self.assertEqual(ready_event["rule_count"], 5)
+            self.assertNotIn("audit_path", ready_event)
+            self.assertNotIn("prompt", str(task_payload["dispatch"]))
+
+            completed_message = read_json(task_message_path(task_id))
+            self.assertEqual(completed_message["status"], "completed")
+            self.assertEqual(completed_message["handler_status"], "registered")
+        finally:
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
     def test_session_task_timeline_requires_token_and_hides_result_by_default(self) -> None:
         try:
             from fastapi.testclient import TestClient
