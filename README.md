@@ -4882,3 +4882,28 @@ backend/scripts/setup_backend.sh --check
 2. FastAPI action 只在调用引擎前后写入 `progress_events`，记录正在读取规则、应用修复、生成 DOCX、验证输出、复查生成稿等阶段事实。
 3. React/Vite 本轮不改 UI；已有阶段级甘特图会自动消费新增事件。
 4. 验证重点放在 `apply-preview-and-rerun` 与 `generate/review` 任务的 timeline 恢复契约。
+
+### 2026-05-07 长任务阶段事件源头结果
+
+本轮完成后端长任务阶段事件源头：
+
+1. 规则检查任务新增 `rules_prepare_inputs`、`rules_engine_running`、`rules_report_persisting`、`rules_report_ready`。
+2. 修复并复跑任务新增应用修复、生成修复稿、验证修复稿、生成稿规则对比的 running/done 阶段。
+3. 生成任务新增生成 DOCX 与提交生成稿复查任务的阶段事件。
+4. 生成稿复查任务新增验证输出和规则对比阶段事件。
+5. 后端契约测试固定这些事件通过 task timeline 和 `include_result=true` 可恢复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_repo_contract.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：10 项聚焦后端 timeline/repo 契约测试通过；18 项后端全量测试通过；前端 workflow smoke 9 项、移动布局 smoke 5 项和 React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
+
+二次分析：这次补的是 FastAPI orchestration 边界的真实阶段事实，前端已有阶段级甘特图无需改动即可展示。业务判断仍来自 `paper-formater` 的规则报告、修复 DSL、模板生成和生成稿对比；Web 只记录并透传阶段。

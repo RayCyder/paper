@@ -2960,3 +2960,28 @@ backend/scripts/setup_backend.sh --check
 3. 生成稿复查任务记录文档验证与生成稿规则对比。
 4. 修复并复跑任务记录应用修复、生成修复稿、验证修复稿和生成稿规则对比。
 5. 新增后端 timeline 契约测试，确保这些事件能通过 session task timeline 恢复。
+
+### 2026-05-07 长任务阶段事件源头结果
+
+已完成：
+
+1. `run_rules` action 写入规则输入准备、规则引擎运行、报告持久化和报告就绪事件。
+2. `apply-preview-and-rerun` action 写入修复应用、修复稿生成、文档验证和生成稿规则对比事件。
+3. `generate` action 写入生成启动、生成完成、复查任务提交中和复查任务已提交事件。
+4. `review_generated_document` action 写入生成稿验证和规则对比事件。
+5. `backend/test/test_repo_contract.py` 与 `backend/test/test_task_timeline_contract.py` 固定上述事件可从 task response/timeline 恢复。
+
+验证结果：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_repo_contract.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+npm run smoke:workflow --prefix frontend
+npm run smoke:mobile-layout --prefix frontend
+npm run build --prefix frontend
+backend/scripts/setup_backend.sh --check
+```
+
+结果：聚焦测试 10 项通过；后端全量 18 项通过；前端 smoke/build 通过；部署检查通过。
+
+二次分析：阶段级 `progress_events` 现在不只服务解析任务，也覆盖规则检查、修复复跑、生成和生成稿复查。后续若要继续增强，应补用户主动标记、AI 规则生成、AI 修复建议这些任务的细分事件，并逐步引入 worker heartbeat。

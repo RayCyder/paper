@@ -140,6 +140,11 @@ class BackendRepositoryContractTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(response.json()["result"]["status"], "completed")
+                phases = [item["phase"] for item in response.json()["result"]["progress_events"]]
+                self.assertIn("fix_apply_preview_running", phases)
+                self.assertIn("fix_generate_document_running", phases)
+                self.assertIn("fix_validate_document_running", phases)
+                self.assertIn("fix_compare_generated_rules_running", phases)
                 apply_fix_plan.assert_called_once()
 
             restored = client.get(f"/api/sessions/{session_id}", params={"token": token})

@@ -21,7 +21,7 @@ from app.schemas.requests import (
 )
 from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
-from app.services.tasks import run_tracked_task, submit_tracked_task
+from app.services.tasks import run_tracked_task, submit_tracked_task, update_task_progress
 from app.storage.filesystem import (
     get_authorized_session,
     get_session,
@@ -233,20 +233,30 @@ def apply_preview_fixes_and_rerun(
     session["status"] = "fix_rerun_queued"
     save_session(session)
 
-    def action() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
         current_session = get_session(session_id)
         current_session["status"] = "applying_preview_fixes"
         save_session(current_session)
+        update_task_progress(task_id, {"phase": "fix_apply_preview_running"})
         application = formatter_service.apply_fix_plan(
             results_dir=Path(current_session["artifacts_dir"]),
             preview_path=Path(preview_meta["preview_path"]) if preview_meta.get("preview_path") else None,
             approved_preview_ids=[str(item) for item in payload.approved_preview_ids],
             approve_all_preview_ready=payload.approve_all_preview_ready,
         )
+        update_task_progress(
+            task_id,
+            {
+                "phase": "fix_apply_preview_done",
+                "status": application.get("status"),
+                "post_check_status": (application.get("post_check_plan") or {}).get("status"),
+            },
+        )
         current_session["fix_dsl_application"] = application
         current_session["fix_post_check_plan"] = application.get("post_check_plan") or {}
         current_session["status"] = "generating_after_fix"
         save_session(current_session)
+        update_task_progress(task_id, {"phase": "fix_generate_document_running"})
         generation = formatter_service.generate_document(
             results_dir=Path(current_session["artifacts_dir"]),
             template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
@@ -261,16 +271,31 @@ def apply_preview_fixes_and_rerun(
             }
             or None,
         )
+        update_task_progress(
+            task_id,
+            {
+                "phase": "fix_generate_document_done",
+                "status": generation.get("status"),
+                "generated_docx_batch_path": generation.get("generated_docx_batch_path"),
+            },
+        )
         current_session["generation"] = generation
         current_session["status"] = "validating_after_fix"
         save_session(current_session)
+        update_task_progress(task_id, {"phase": "fix_validate_document_running"})
         validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+        update_task_progress(task_id, {"phase": "fix_validate_document_done", "status": validation.get("status")})
         current_session["validation"] = validation
         current_session["status"] = "comparing_generated_rules"
         save_session(current_session)
+        update_task_progress(task_id, {"phase": "fix_compare_generated_rules_running"})
         comparison = formatter_service.compare_generated_rules(
             results_dir=Path(current_session["artifacts_dir"]),
             ai_options=default_ai_options(),
+        )
+        update_task_progress(
+            task_id,
+            {"phase": "fix_compare_generated_rules_done", "status": comparison.get("status")},
         )
         result = {
             "application": application,
@@ -283,9 +308,9 @@ def apply_preview_fixes_and_rerun(
         save_session(current_session)
         return result
 
-    def guarded_action() -> dict[str, Any]:
+    def guarded_action(task_id: str) -> dict[str, Any]:
         try:
-            return action()
+            return action(task_id)
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "fix_rerun_failed"

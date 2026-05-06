@@ -320,18 +320,26 @@ def export_structure_revision_marks(
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
-def _review_generated_document_action(session_id: str) -> dict[str, Any]:
+def _review_generated_document_action(session_id: str, task_id: str | None = None) -> dict[str, Any]:
     current_session = get_session(session_id)
     current_session["status"] = "validating_after_generation"
     save_session(current_session)
+    if task_id:
+        update_task_progress(task_id, {"phase": "generated_validate_document_running"})
     validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+    if task_id:
+        update_task_progress(task_id, {"phase": "generated_validate_document_done", "status": validation.get("status")})
     current_session["validation"] = validation
     current_session["status"] = "comparing_generated_rules"
     save_session(current_session)
+    if task_id:
+        update_task_progress(task_id, {"phase": "generated_compare_rules_running"})
     comparison = formatter_service.compare_generated_rules(
         results_dir=Path(current_session["artifacts_dir"]),
         ai_options=default_ai_options(),
     )
+    if task_id:
+        update_task_progress(task_id, {"phase": "generated_compare_rules_done", "status": comparison.get("status")})
     current_session["generated_rule_comparison"] = comparison
     current_session["status"] = comparison["status"]
     save_session(current_session)
@@ -346,9 +354,9 @@ def _submit_generated_review_task(session_id: str, session: dict[str, Any]) -> d
     session["status"] = "generated_review_queued"
     save_session(session)
 
-    def guarded_action() -> dict[str, Any]:
+    def guarded_action(task_id: str) -> dict[str, Any]:
         try:
-            return _review_generated_document_action(session_id)
+            return _review_generated_document_action(session_id, task_id=task_id)
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "generated_review_failed"
@@ -374,10 +382,11 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
     session["status"] = "generate_queued"
     save_session(session)
 
-    def action() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
         current_session = get_session(session_id)
         current_session["status"] = "generating"
         save_session(current_session)
+        update_task_progress(task_id, {"phase": "generate_document_running"})
         result = formatter_service.generate_document(
             results_dir=Path(current_session["artifacts_dir"]),
             template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
@@ -388,6 +397,14 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
             ),
             content_map_overrides=current_content_map_overrides(current_session),
         )
+        update_task_progress(
+            task_id,
+            {
+                "phase": "generate_document_done",
+                "status": result.get("status"),
+                "generated_docx_batch_path": result.get("generated_docx_batch_path"),
+            },
+        )
         current_session["status"] = result["status"]
         current_session["generation"] = result
         save_session(current_session)
@@ -396,12 +413,14 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
             "generation": result,
         }
         if result["status"] == "generated":
+            update_task_progress(task_id, {"phase": "generate_review_task_submitting"})
             response.update(_submit_generated_review_task(session_id, current_session))
+            update_task_progress(task_id, {"phase": "generate_review_task_submitted"})
         return response
 
-    def guarded_action() -> dict[str, Any]:
+    def guarded_action(task_id: str) -> dict[str, Any]:
         try:
-            return action()
+            return action(task_id)
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "generate_failed"

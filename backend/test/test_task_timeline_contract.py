@@ -381,6 +381,97 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_generate_and_review_tasks_expose_stage_events(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api.sessions import formatter_service
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"timeline-generate-doc-{uuid4().hex[:8]}"
+        session_id = f"timeline-generate-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "timeline-generate.docx",
+                    "sha256": "5" * 64,
+                    "path": str(document_dir / "timeline-generate.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_applied",
+                    "student": "timeline-student",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "structure_application": {"status": "structure_applied"},
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(
+                    formatter_service,
+                    "generate_document",
+                    return_value={"status": "generated", "generated_docx_batch_path": "generated-batch.json"},
+                ),
+                patch.object(formatter_service, "validate_document", return_value={"status": "validated"}),
+                patch.object(
+                    formatter_service,
+                    "compare_generated_rules",
+                    return_value={"status": "generated_rules_ready"},
+                ),
+            ):
+                response = client.post(f"/api/sessions/{session_id}/generate", params={"token": token}, json={})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["result"]["status"], "completed")
+
+            timeline = client.get(
+                f"/api/sessions/{session_id}/tasks",
+                params={"token": token, "include_result": "true"},
+            )
+            self.assertEqual(timeline.status_code, 200, timeline.text)
+            tasks_by_kind = {item["kind"]: item for item in timeline.json()["tasks"]}
+
+            generate_phases = [item["phase"] for item in tasks_by_kind["generate_document"]["progress_events"]]
+            self.assertIn("generate_document_running", generate_phases)
+            self.assertIn("generate_document_done", generate_phases)
+            self.assertIn("generate_review_task_submitted", generate_phases)
+
+            review_phases = [item["phase"] for item in tasks_by_kind["review_generated_document"]["progress_events"]]
+            self.assertIn("generated_validate_document_running", review_phases)
+            self.assertIn("generated_compare_rules_running", review_phases)
+            self.assertEqual(tasks_by_kind["review_generated_document"]["result"]["comparison"]["status"], "generated_rules_ready")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

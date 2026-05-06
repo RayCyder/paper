@@ -9,7 +9,7 @@ from app.api.session_utils import structure_chapter_map_overrides, structure_con
 from app.core.config import DATA_ROOT
 from app.services.ai_options import default_ai_options
 from app.services.formatter import formatter_service
-from app.services.tasks import run_tracked_task, submit_tracked_task
+from app.services.tasks import run_tracked_task, submit_tracked_task, update_task_progress
 from app.storage.filesystem import get_authorized_session, get_session, read_json, save_session, task_context_for_session
 
 router = APIRouter(prefix="/api", tags=["rules"])
@@ -35,18 +35,29 @@ def get_ai_rule_readiness() -> dict[str, Any]:
 def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
 
-    def action() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
         current_session = get_session(session_id)
         try:
+            update_task_progress(task_id, {"phase": "rules_prepare_inputs"})
+            update_task_progress(task_id, {"phase": "rules_engine_running"})
             result = formatter_service.run_rules(
                 results_dir=Path(current_session["artifacts_dir"]),
                 content_map_overrides=structure_content_map_overrides(current_session),
                 chapter_map_overrides=structure_chapter_map_overrides(current_session),
                 ai_options=default_ai_options(),
             )
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "rules_report_persisting",
+                    "status": result.get("status"),
+                    "format_check_batch_path": result.get("format_check_batch_path"),
+                },
+            )
             current_session["status"] = result["status"]
             current_session["rules"] = result
             save_session(current_session)
+            update_task_progress(task_id, {"phase": "rules_report_ready", "status": result.get("status")})
             return result
         except Exception:
             current_session["status"] = "rules_failed"
