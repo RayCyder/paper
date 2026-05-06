@@ -118,6 +118,7 @@ export type FormatRuleCatalogItem = {
     fallback?: string;
     requires_human_approval?: boolean;
     auto_apply_fix?: boolean;
+    analysis_lane?: string;
   };
   ai_readiness?: {
     readiness?: string;
@@ -129,6 +130,7 @@ export type FormatRuleCatalogItem = {
   repair_coverage?: {
     covered?: boolean;
     fix_rule_count?: number;
+    fix_intent_lane?: string;
     fix_rules?: Array<Record<string, unknown>>;
   };
 };
@@ -148,6 +150,9 @@ export type FormatRuleCatalogPayload = {
     engine_counts?: Record<string, unknown>;
     ai_usage_counts?: Record<string, unknown>;
     readiness_counts?: Record<string, unknown>;
+    analysis_lane_counts?: Record<string, unknown>;
+    fix_intent_lane_counts?: Record<string, unknown>;
+    post_check_policy_counts?: Record<string, unknown>;
     repair_covered_rule_count?: number;
     repair_uncovered_rule_count?: number;
   };
@@ -175,8 +180,11 @@ export type EngineContractPayload = {
       severity_counts?: Record<string, unknown>;
     };
     category_counts?: Record<string, unknown>;
-    execution_policy_counts?: Record<string, unknown>;
+    engine_counts?: Record<string, unknown>;
     ai_usage_counts?: Record<string, unknown>;
+    analysis_lane_counts?: Record<string, unknown>;
+    fix_intent_lane_counts?: Record<string, unknown>;
+    post_check_policy_counts?: Record<string, unknown>;
   };
   fix_definition?: {
     rule_count?: number;

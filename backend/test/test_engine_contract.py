@@ -29,6 +29,10 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
         self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)
         self.assertEqual(payload["fix_execution"]["unsupported_count"], 0)
+        self.assertGreater(payload["format_rules"]["analysis_lane_counts"]["deterministic_rule_check"], 0)
+        self.assertGreater(payload["format_rules"]["analysis_lane_counts"]["ai_primary_judgement"], 0)
+        self.assertGreater(payload["format_rules"]["fix_intent_lane_counts"]["ai_fix_requires_user_approval"], 0)
+        self.assertGreater(payload["format_rules"]["post_check_policy_counts"]["has_post_checks"], 0)
 
         serialized = json.dumps(payload, ensure_ascii=False)
         self.assertNotIn("/Volumes/", serialized)

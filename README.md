@@ -3685,3 +3685,43 @@ git diff --check
 1. 该展示属于部署和规则库辅助信息，不属于单篇论文主流程；用户仍需在规则检查页运行当前论文报告。
 2. 前端不解释 `paper-formater/docs` 中的规则 JSON 或修复 Markdown，只消费后端汇总后的只读状态。
 3. 后续更有价值的是把浏览器截图 smoke 补齐，确认规则库页在桌面和移动宽度下仍可扫描。
+
+## 2026-05-06 规则判定分层契约同步计划
+
+本轮继续围绕 AI 与传统规则的边界做产品化收束。`paper-formater` 已能从正式格式规则库中区分确定性规则、AI 辅助复核、AI 主判定和人工复核；Web 侧只需要把这些摘要展示为只读诊断，不在 FastAPI 或 React 中解释规则定义。
+
+执行计划：
+
+1. 引擎规则 catalog 输出 `analysis_lane_counts`、`fix_intent_lane_counts` 和 `post_check_policy_counts`。
+2. 后端 `/api/engine-contract` 透传这些摘要，仍不暴露 `docs/*.json` 路径或规则原文。
+3. 前端“格式规则库”页展示规则判定车道、规则修复意图和后置复查分布。
+4. 补引擎、后端和前端 smoke，最后运行后端部署脚本 `backend/scripts/setup_backend.sh --check`。
+
+## 2026-05-06 规则判定分层契约同步结果
+
+已完成：
+
+1. `../paper-formater` 的规则目录新增判定车道、修复意图和后置复查策略摘要。
+2. `paper/backend` 的 `/api/engine-contract` 新增只读分层计数，并补路径不泄露与分层计数契约测试。
+3. `paper/frontend` 的规则库辅助页新增“规则判定车道”“规则修复意图”“判定车道”“修复意图”“后置复查”分布展示。
+
+验证：
+
+```bash
+cd ../paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_format_rule_contract.py
+
+cd ../paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+
+cd frontend
+npm run smoke:workflow
+```
+
+结果：引擎格式规则契约 4 项通过；后端引擎契约测试通过；前端 workflow smoke 15 项通过。
+
+二次分析：
+
+1. 这次让 Web 能看到“哪些规则走本地判定、哪些规则走 AI 判定、哪些修复必须用户确认”，但 Web 仍不执行这些规则。
+2. AI 内容修复仍必须走建议、preview、用户确认和复跑，不允许因页面展示了 AI 车道就自动应用。
+3. 下一步可把真实 DOCX full workflow smoke 与该规则分层摘要一起纳入部署报告。

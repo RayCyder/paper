@@ -53,8 +53,11 @@ def build_engine_contract() -> dict[str, Any]:
             "rule_count": format_summary.get("rule_count") or format_catalog.get("rule_count"),
             "validation": format_validation,
             "category_counts": format_summary.get("category_counts") or {},
-            "execution_policy_counts": format_summary.get("execution_policy_counts") or {},
+            "engine_counts": format_summary.get("engine_counts") or {},
             "ai_usage_counts": format_summary.get("ai_usage_counts") or {},
+            "analysis_lane_counts": format_summary.get("analysis_lane_counts") or {},
+            "fix_intent_lane_counts": format_summary.get("fix_intent_lane_counts") or {},
+            "post_check_policy_counts": format_summary.get("post_check_policy_counts") or {},
         },
         "fix_definition": {
             "definition_id": fix_validation.get("definition_id"),

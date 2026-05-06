@@ -2221,3 +2221,23 @@ git diff --check
 1. 后端部署准入现在能覆盖规则设计、修复方案设计和生成模板存在性三类关键前置条件。
 2. FastAPI 仍只调用 `formatter_service` 公开方法，没有在路由里解释格式规则或修复 DSL。
 3. 剩余缺口是前端尚未展示该健康检查；后续可放到辅助工作区的系统诊断页。
+
+## 2026-05-06 规则判定分层契约结果
+
+本轮后端继续保持编排层边界，只扩展 `/api/engine-contract` 的只读摘要：
+
+1. `format_rules.analysis_lane_counts` 透传引擎判定车道分布，区分确定性规则、AI 主判定、AI 辅助复核和人工复核。
+2. `format_rules.fix_intent_lane_counts` 透传规则失败后的修复意图，区分确定性修复、AI 建议修复、需用户确认修复和暂无正式修复。
+3. `format_rules.post_check_policy_counts` 透传修复后是否具备后置复查策略。
+4. 路由仍不读取 `paper-formater/docs/*.json`，不解释规则字段，不执行修复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+```
+
+结果：后端引擎契约测试通过，确认摘要包含规则判定分层且不泄露本地路径。
+
+二次分析：后端现在能向前端说明“规则库治理状态”，但当前论文是否违规仍必须由规则检查任务生成报告；修复是否可应用仍必须由修复 preview 与审批流决定。

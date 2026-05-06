@@ -209,10 +209,17 @@ const checks = [
       assertIncludes(files.controller, 'apiGet<EngineContractPayload>("/api/engine-contract")');
       assertIncludes(files.app, "engineContract={workflow.engineContract}");
       assertIncludes(files.app, "onReloadEngineContract={workflow.loadEngineContract}");
+      assertIncludes(files.ruleCatalogPage, "规则判定车道");
+      assertIncludes(files.ruleCatalogPage, "规则修复意图");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.format_rules?.analysis_lane_counts");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.format_rules?.fix_intent_lane_counts");
       assertIncludes(files.ruleCatalogPage, "分类目录");
       assertIncludes(files.ruleCatalogPage, "执行方式");
       assertIncludes(files.ruleCatalogPage, "AI 使用方式");
       assertIncludes(files.ruleCatalogPage, "AI 就绪状态");
+      assertIncludes(files.ruleCatalogPage, "判定车道");
+      assertIncludes(files.ruleCatalogPage, "修复意图");
+      assertIncludes(files.ruleCatalogPage, "后置复查");
       assertIncludes(files.ruleCatalogPage, "规则条目只读目录");
       assertIncludes(files.ruleCatalogPage, "ruleCatalogCards");
       assertIncludes(files.ruleCatalogPage, "repairCoverageLabel");

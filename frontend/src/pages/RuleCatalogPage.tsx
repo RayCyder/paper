@@ -77,6 +77,8 @@ export function RuleCatalogPage({
           </div>
           <CatalogDistribution title="修复风险分布" items={catalogEntries(engineContract?.fix_catalog?.risk_counts)} />
           <CatalogDistribution title="修复执行车道" items={catalogEntries(engineContract?.fix_execution?.execution_lane_counts)} />
+          <CatalogDistribution title="规则判定车道" items={catalogEntries(engineContract?.format_rules?.analysis_lane_counts)} />
+          <CatalogDistribution title="规则修复意图" items={catalogEntries(engineContract?.format_rules?.fix_intent_lane_counts)} />
         </div>
       </section>
 
@@ -94,6 +96,9 @@ export function RuleCatalogPage({
         <CatalogDistribution title="执行方式" items={catalogEntries(catalog?.summary?.check_method_counts)} />
         <CatalogDistribution title="AI 使用方式" items={catalogEntries(catalog?.summary?.ai_usage_counts)} />
         <CatalogDistribution title="AI 就绪状态" items={catalogEntries(catalog?.summary?.readiness_counts)} />
+        <CatalogDistribution title="判定车道" items={catalogEntries(catalog?.summary?.analysis_lane_counts)} />
+        <CatalogDistribution title="修复意图" items={catalogEntries(catalog?.summary?.fix_intent_lane_counts)} />
+        <CatalogDistribution title="后置复查" items={catalogEntries(catalog?.summary?.post_check_policy_counts)} />
       </section>
 
       <section className="ruleCatalogList" aria-label="规则条目只读目录">

@@ -3328,3 +3328,27 @@ backend/scripts/setup_backend.sh --check
 1. 该问题属于 Web 展示层语义错误，不是引擎规则判定错误。
 2. AI 规则 readiness 的“可执行”状态可能是 `ready_for_ai_primary_judgement` 或 `ready_for_ai_assisted_review`，不能按是否等于 `ready` 判断。
 3. 前端仍不改变 AI primary 阻断、人工确认、修复审批或 provider 配置逻辑。
+
+## 2026-05-06 规则库判定分层展示结果
+
+本轮前端只扩展“格式规则库”辅助页的只读诊断，不改变主流程页面和当前论文规则检查：
+
+1. 引擎契约健康检查新增“规则判定车道”和“规则修复意图”分布。
+2. 规则库目录分布新增“判定车道”“修复意图”和“后置复查”。
+3. `EngineContractPayload` 与 `FormatRuleCatalogPayload` 类型补充分层计数字段。
+4. workflow smoke 增加契约检查，防止规则库页失去 AI/传统规则分层展示。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+```
+
+结果：15 项 workflow smoke 通过。
+
+二次分析：
+
+1. 该页面仍只是辅助诊断页，不检查当前论文、不生成修复队列、不写规则库。
+2. 前端展示的是后端汇总后的分层计数，不读取 `paper-formater/docs`，也不推断某条规则是否通过。
+3. 后续若要展示单条规则的 AI evidence，应继续从规则报告或 AI 审计产物读取，而不是在前端重新解释正式规则 JSON。
