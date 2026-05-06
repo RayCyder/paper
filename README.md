@@ -258,6 +258,17 @@ PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test
 2. Web 只修正展示筛选，避免用户在 AI 审计页处理无需处理的规则。
 3. 下一步更有价值的是补真实 HTTP smoke，确认 AI readiness、AI evidence audit 和 AI lane audit 在 session 恢复后保持一致。
 
+### 2026-05-06 全流程 HTTP Smoke 可复现计划
+
+当前后端已有 `backend/scripts/smoke_full_workflow.py`，但默认只查找 `out/*/*.docx` 真实学生样本；当前工作区没有 `out` 目录，导致默认运行不可复现。本轮先补 smoke 的样本选择边界，不改 API、不改前端页面、不改 `paper-formater` 引擎逻辑。
+
+执行计划：
+
+1. `smoke_full_workflow.py` 继续优先使用 `out/*/*.docx` 学生论文。
+2. 没有学生样本时，回退到 sibling `../paper-formater/广州科技职业技术大学.docx` 或历史模板 DOCX，确保仍用真实 `.docx` 文件走 FastAPI TestClient。
+3. smoke 覆盖上传、解析、结构读取、规则检查、修复 preview、生成、校验、在线预览和下载。
+4. README 记录本轮结果和剩余风险；后端部署脚本继续作为每轮调整后的必跑检查。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。

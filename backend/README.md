@@ -169,6 +169,17 @@ backend/scripts/setup_backend.sh --check
 
 结果：session restore smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过。系统 `python3` 没有安装 FastAPI，后端 HTTP smoke 应使用 conda `base` 环境运行。
 
+### 2026-05-06 全流程 HTTP Smoke 可复现计划
+
+后端下一步补齐真实 DOCX 工作流 smoke 的可复现性。现有 `scripts/smoke_full_workflow.py` 已串起上传、解析、规则、修复 preview、生成、校验、预览和下载，但默认只找 `out/*/*.docx`；当前自动化工作区没有 `out` 样本时会直接退出。
+
+执行计划：
+
+1. 保持优先使用真实学生论文样本。
+2. 没有学生样本时回退到 sibling `../../paper-formater` 下的真实模板 DOCX，使 smoke 在干净工作区也能跑通。
+3. 继续用 `PAPER_WEB_TASK_BACKEND=inline` 和 `PAPER_WEB_AI_ENABLED=0`，避免依赖外部任务队列或 AI provider。
+4. 验证后运行 `python -m unittest discover -s backend/test` 与 `backend/scripts/setup_backend.sh --check`。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：
