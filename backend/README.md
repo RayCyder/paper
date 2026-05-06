@@ -254,6 +254,32 @@ backend/scripts/setup_backend.sh --check
 
 该测试不替代 `paper-formater` 的候选草案回放和验收门测试；后端仍只保存和恢复引擎产物。
 
+### 2026-05-06 主动标记治理契约测试结果
+
+已完成：
+
+1. 新增 `test/test_user_mark_governance_contract.py`。
+2. 用最小 document/session 和 mocked `formatter_service` 验证主动标记治理流。
+3. 覆盖 `create_user_mark`、候选读取、候选审核、草案导出、回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+4. session 写回字段包括 `user_mark_candidates`、`user_mark_draft_export`、`user_mark_draft_replay`、`user_mark_patch_preview`、`user_mark_review_package`、`user_mark_promotion_plan`、`user_mark_merge_package` 和 `user_mark_merge_acceptance_gate`。
+5. 任务时间线继续默认隐藏 result，只在 `include_result=true` 时恢复治理任务结果。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 8 项测试通过；部署脚本 check-only 通过，引擎契约检查通过。
+
+结果分析：
+
+1. 后端主动标记治理流现在具备刷新/恢复契约，不需要前端重新推断治理阶段。
+2. 测试没有触碰候选 patch 的语义解释，避免把 `paper-formater` 的规则治理职责搬到 Web。
+3. 剩余缺口是真实样本 HTTP smoke：需要用实际规则报告问题创建标记，再跑候选草案回放和验收门。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：

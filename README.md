@@ -162,6 +162,34 @@ backend/scripts/setup_backend.sh --check
 4. 校验任务时间线默认隐藏 result，`include_result=true` 时可恢复治理任务结果。
 5. 不在 FastAPI 路由里解释候选规则、修复 DSL 或 AI 输出，只验证编排层契约。
 
+### 2026-05-06 主动标记治理后端契约结果
+
+已完成：
+
+1. 新增 `backend/test/test_user_mark_governance_contract.py`。
+2. 测试覆盖主动标记创建、候选读取、候选审核、草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+3. 写接口和只读候选接口均验证 share token 保护；无 token 创建标记返回 403。
+4. 每个治理阶段结果都会写回 session 对应字段，供刷新、分享链接和前端治理阶段条恢复。
+5. task timeline 默认隐藏 result，`include_result=true` 时可恢复 `gate_user_mark_merge_acceptance` 的完整 result。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：新增契约测试通过；后端 8 项测试通过；后端部署脚本 check-only 通过；diff 空白检查通过。
+
+二次分析：
+
+1. 这次守住的是 Web 编排层：token、session、task 和恢复契约，而不是候选规则或修复方案的语义正确性。
+2. `paper-formater` 仍是用户标记 AI 规则化和修复候选治理的唯一执行者；FastAPI 只保存引擎产物路径、摘要和用户决策。
+3. 下一步更有价值的是用真实 DOCX 和真实用户标记跑 HTTP smoke，确认候选草案回放和验收门在样本产物上可复现。
+
 ### 2026-05-06 格式规则契约同步记录
 
 本轮 Web 仓库不改 API 或页面，只同步记录 sibling 引擎仓库的格式规则入库门禁：
