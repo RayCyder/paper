@@ -5085,3 +5085,26 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. claim、complete、fail 和 lease interrupted 时同步更新 dispatch/message 状态，便于任务看板和后续 worker 审计判断消息生命周期。
 4. dispatch payload 只保存 session/document id、action 名称和轻量参数，不保存 share token、密钥、完整 prompt 或本地绝对 artifact 路径。
 5. 新增后端契约测试，固定 task summary、单 task 查询、message 文件和 interrupted 恢复中的 dispatch 状态。
+
+### 2026-05-07 任务 dispatch payload 结果
+
+已完成：
+
+1. `backend/app/core/config.py` 增加 `TASK_MESSAGES_DIR`，文件型 broker 消息默认写入 `.data/task_messages`。
+2. `backend/app/storage/filesystem.py` 增加 `task_message_path()`，统一 task message 文件路径。
+3. `backend/app/services/tasks.py` 为异步 task 增加 `dispatch` 元数据，schema 固定为 `paper_web_task_dispatch.v1`。
+4. `submit_tracked_task` 默认使用 task context 生成脱敏 dispatch payload，也支持路由后续传入更窄的 action payload。
+5. `claim_task_lease()`、`complete_task()`、`fail_task()`、deadline timeout 和 lease interrupted 会同步更新 task dispatch 与 message 文件状态。
+6. dispatch 脱敏会过滤 `token`、`share_token`、`*_token`、`*_key`、`prompt`、`response`、`path`、`*_path` 和 `artifacts_dir`。
+7. `backend/test/test_task_timeline_contract.py` 新增 dispatch message 契约，并扩展 lease interrupted 测试覆盖 message 状态。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：10 项 task timeline 契约测试通过。
+
+二次分析：本轮补齐的是 worker/broker 可读取的任务输入事实和消息生命周期，不等于已经实现跨进程自动执行。后续独立 worker 可以从 `.data/task_messages/{task_id}.json` 读取 action/context/payload 并走 claim/reclaim；真正执行仍需要引入 action registry 或 broker 消费循环。

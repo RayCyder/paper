@@ -183,13 +183,14 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         try:
             from app.core.config import TASKS_DIR
             from app.services.tasks import claim_task_lease, create_task, interrupt_expired_task_leases
-            from app.storage.filesystem import read_json, task_record_path, write_json
+            from app.storage.filesystem import read_json, task_message_path, task_record_path, write_json
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
 
         task = create_task(
             "lease_recovery",
             context={"session_id": f"lease-session-{uuid4().hex[:8]}"},
+            dispatch={"action": "lease_recovery", "payload": {"session_id": "lease-session", "share_token": "secret"}},
             phase="lease_recovery",
             execution_mode="thread",
             status="queued",
@@ -216,18 +217,85 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
 
             interrupted_task = read_json(task_record_path(task_id))
             self.assertEqual(interrupted_task["status"], "interrupted")
+            self.assertEqual(interrupted_task["dispatch"]["status"], "interrupted")
             self.assertEqual(interrupted_task["error"]["type"], "TaskLeaseExpiredError")
             self.assertEqual(interrupted_task["progress_events"][-1]["phase"], "task_lease_expired")
             self.assertEqual(interrupted_task["progress_events"][-1]["lease_enforced_by"], "worker_lease")
+            self.assertEqual(read_json(task_message_path(task_id))["status"], "interrupted")
+            self.assertNotIn("share_token", read_json(task_message_path(task_id))["payload"])
 
             reclaimed = claim_task_lease(task_id, worker_id="worker-b")
             self.assertIsNotNone(reclaimed)
             self.assertEqual(reclaimed["status"], "running")
             self.assertEqual(reclaimed["execution"]["worker_id"], "worker-b")
+            self.assertEqual(reclaimed["dispatch"]["status"], "claimed")
             self.assertEqual(reclaimed["error"], None)
             self.assertEqual(reclaimed["progress_events"][-1]["phase"], "task_claimed")
         finally:
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
+    def test_submitted_task_writes_sanitized_dispatch_message(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import list_session_tasks, submit_tracked_task
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"dispatch-session-{uuid4().hex[:8]}"
+
+        def action() -> dict[str, object]:
+            return {"status": "ok"}
+
+        submitted = submit_tracked_task(
+            "dispatch_ready",
+            action,
+            context={
+                "session_id": session_id,
+                "document_id": "dispatch-doc",
+                "share_token": "secret-token",
+                "artifact_path": "/tmp/private.json",
+            },
+            dispatch={
+                "action": "parse_document",
+                "payload": {
+                    "session_id": session_id,
+                    "document_id": "dispatch-doc",
+                    "share_token": "secret-token",
+                    "prompt": "full prompt text",
+                    "artifact_path": "/tmp/private.json",
+                    "retry": 1,
+                },
+            },
+            phase="dispatch_ready",
+        )
+        task_id = submitted.task["task_id"]
+
+        try:
+            self.assertEqual(submitted.accepted["dispatch"]["schema"], "paper_web_task_dispatch.v1")
+            self.assertEqual(submitted.accepted["dispatch"]["status"], "completed")
+            self.assertEqual(submitted.accepted["dispatch"]["action"], "parse_document")
+            self.assertEqual(submitted.accepted["dispatch"]["payload"]["retry"], 1)
+            self.assertNotIn("share_token", submitted.accepted["dispatch"]["payload"])
+            self.assertNotIn("prompt", submitted.accepted["dispatch"]["payload"])
+            self.assertNotIn("artifact_path", submitted.accepted["dispatch"]["payload"])
+            self.assertNotIn("share_token", submitted.accepted["dispatch"]["context"])
+            self.assertNotIn("artifact_path", submitted.accepted["dispatch"]["context"])
+
+            message = read_json(task_message_path(task_id))
+            self.assertEqual(message["message_id"], task_id)
+            self.assertEqual(message["status"], "completed")
+            self.assertEqual(message["action"], "parse_document")
+            self.assertNotIn("secret-token", str(message))
+            self.assertNotIn("/tmp/private.json", str(message))
+
+            timeline = list_session_tasks(session_id, include_result=True)
+            self.assertEqual(timeline[0]["dispatch"]["status"], "completed")
+            self.assertEqual(timeline[0]["result"]["status"], "ok")
+        finally:
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
 
     def test_active_task_times_out_and_updates_session_status(self) -> None:
         try:

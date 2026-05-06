@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 
-from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR, TASK_MESSAGES_DIR
 
 
 def now_iso() -> str:
@@ -39,6 +39,10 @@ def session_record_path(session_id: str) -> Path:
 
 def task_record_path(task_id: str) -> Path:
     return TASKS_DIR / f"{task_id}.json"
+
+
+def task_message_path(task_id: str) -> Path:
+    return TASK_MESSAGES_DIR / f"{task_id}.json"
 
 
 def get_session(session_id: str) -> dict[str, Any]:

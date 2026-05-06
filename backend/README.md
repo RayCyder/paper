@@ -3156,3 +3156,26 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. claim/complete/fail/interrupted 更新 task 和 message 的 dispatch 状态，形成可审计生命周期。
 4. 默认 payload 来自已脱敏的 task context，后续具体路由可按需传入更窄的 action 参数。
 5. 契约测试覆盖 message 文件、timeline 恢复、敏感字段缺失和 lease interrupted 状态。
+
+### 2026-05-07 任务 dispatch payload 结果
+
+已完成：
+
+1. `TASK_MESSAGES_DIR` 新增为 `.data/task_messages`，用于保存文件型 broker-ready 消息。
+2. `submit_tracked_task` 现在为 queued task 写入 `dispatch`，包括 schema、message id、kind、action、context、payload 和状态。
+3. `create_task` 支持显式 dispatch，`run_tracked_task` 保留兼容入口但默认不生成跨进程消息。
+4. task claim 写入 dispatch `claimed`，完成写入 `completed`，失败/timeout 写入 `failed`，lease 过期写入 `interrupted`。
+5. `summarize_task()`、`accepted_task_payload()` 和 `include_result=true` 都能恢复 dispatch。
+6. `_safe_dispatch_payload()` 过滤 token、key、prompt、response 和路径类字段，避免 task timeline 或 message 文件泄露敏感信息。
+7. `test_task_timeline_contract.py` 固定提交任务的 message 文件、脱敏 payload、timeline 恢复和 lease interrupted message 状态。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：10 项 task timeline 契约测试通过。
+
+结果分析：后端现在有了独立 worker 可读取的任务消息边界，但 action registry 仍未实现，因此现有 inline/thread 执行仍依赖进程内 callable。下一步若继续 worker 化，应补 `action -> handler` registry、文件消息 claim 循环和周期 heartbeat。

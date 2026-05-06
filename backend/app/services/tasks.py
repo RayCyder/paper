@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -15,11 +16,15 @@ from app.core.config import (
     SESSIONS_DIR,
     TASK_BACKEND,
     TASK_HEARTBEAT_LEASE_SECONDS,
+    TASK_MESSAGES_DIR,
     TASK_THREAD_WORKERS,
     TASKS_DIR,
     TASK_TIMEOUT_SECONDS,
 )
-from app.storage.filesystem import now_iso, read_json, session_record_path, task_record_path, write_json
+from app.storage.filesystem import now_iso, read_json, session_record_path, task_message_path, task_record_path, write_json
+
+
+TASK_DISPATCH_SCHEMA = "paper_web_task_dispatch.v1"
 
 
 class TaskTimeoutError(RuntimeError):
@@ -38,6 +43,7 @@ def create_task(
     kind: str,
     *,
     context: dict[str, Any] | None = None,
+    dispatch: dict[str, Any] | None = None,
     phase: str | None = None,
     execution_mode: str = "inline",
     status: str = "running",
@@ -65,13 +71,24 @@ def create_task(
         "updated_at": now,
         "completed_at": None,
         "context": context or {},
+        "dispatch": None,
         "execution": execution,
         "progress": initial_progress,
         "progress_events": [_progress_event(initial_progress, at=now)],
         "result": None,
         "error": None,
     }
+    if dispatch is not None:
+        task["dispatch"] = _build_task_dispatch(
+            task_id=task["task_id"],
+            kind=kind,
+            context=task["context"],
+            dispatch=dispatch,
+            at=now,
+        )
     write_json(task_record_path(task["task_id"]), task)
+    if task.get("dispatch"):
+        _write_task_dispatch_message(task)
     return task
 
 
@@ -96,6 +113,7 @@ def start_task(task_id: str) -> dict[str, Any]:
             "error": None,
         }
     )
+    _set_task_dispatch_state(task, "running", at=now, worker_id=execution.get("worker_id"))
     write_json(task_record_path(task_id), task)
     return task
 
@@ -129,6 +147,7 @@ def claim_task_lease(task_id: str, *, worker_id: str | None = None) -> dict[str,
             "error": None,
         }
     )
+    _set_task_dispatch_state(task, "claimed", at=now, worker_id=execution.get("worker_id"))
     progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
     progress.update(
         {
@@ -158,6 +177,7 @@ def complete_task(task_id: str, result: dict[str, Any]) -> dict[str, Any]:
             "error": None,
         }
     )
+    _set_task_dispatch_state(task, "completed", at=now)
     write_json(task_record_path(task_id), task)
     return task
 
@@ -179,6 +199,7 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
             },
         }
     )
+    _set_task_dispatch_state(task, "failed", at=now)
     write_json(task_record_path(task_id), task)
     return task
 
@@ -272,6 +293,7 @@ def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
             },
         }
     )
+    _set_task_dispatch_state(task, "failed", at=now)
     progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
     progress["phase"] = "task_timeout"
     progress["timed_out_after_seconds"] = timeout_seconds
@@ -303,6 +325,7 @@ def _mark_task_lease_expired(task: dict[str, Any]) -> dict[str, Any]:
             },
         }
     )
+    _set_task_dispatch_state(task, "interrupted", at=now)
     progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
     progress.update(
         {
@@ -333,6 +356,7 @@ def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dic
             "updated_at",
             "completed_at",
             "context",
+            "dispatch",
             "execution",
             "progress",
             "progress_events",
@@ -413,10 +437,11 @@ def run_tracked_task(
     action: Callable[[], dict[str, Any]],
     *,
     context: dict[str, Any] | None = None,
+    dispatch: dict[str, Any] | None = None,
     phase: str | None = None,
     execution_mode: str = "inline",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    task = create_task(kind, context=context, phase=phase, execution_mode=execution_mode)
+    task = create_task(kind, context=context, dispatch=dispatch, phase=phase, execution_mode=execution_mode)
     try:
         result = _call_task_action(action, task["task_id"])
     except Exception as error:
@@ -498,12 +523,14 @@ def submit_tracked_task(
     action: Callable[[], dict[str, Any]],
     *,
     context: dict[str, Any] | None = None,
+    dispatch: dict[str, Any] | None = None,
     phase: str | None = None,
 ) -> SubmittedTask:
     backend = _task_backend()
     task = create_task(
         kind,
         context=context,
+        dispatch=dispatch or _default_dispatch(kind, context=context),
         phase=phase,
         execution_mode=backend.name,
         status="queued",
@@ -521,6 +548,7 @@ def submit_tracked_task(
             "status": current.get("status"),
             "task_id": current["task_id"],
             "execution": current.get("execution"),
+            "dispatch": current.get("dispatch"),
             "progress": current.get("progress"),
             "progress_events": current.get("progress_events") or [],
         },
@@ -532,6 +560,7 @@ def accepted_task_payload(task: dict[str, Any], *, deduplicated: bool = False) -
         "status": task.get("status"),
         "task_id": task["task_id"],
         "execution": task.get("execution"),
+        "dispatch": task.get("dispatch"),
         "progress": task.get("progress"),
         "progress_events": task.get("progress_events") or [],
         "deduplicated": deduplicated,
@@ -542,6 +571,89 @@ def _progress_event(progress: dict[str, Any], *, at: str) -> dict[str, Any]:
     event = dict(progress)
     event["at"] = at
     return event
+
+
+def _default_dispatch(kind: str, *, context: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "action": kind,
+        "payload": _safe_dispatch_payload(context or {}),
+    }
+
+
+def _build_task_dispatch(
+    *,
+    task_id: str,
+    kind: str,
+    context: dict[str, Any],
+    dispatch: dict[str, Any],
+    at: str,
+) -> dict[str, Any]:
+    action = str(dispatch.get("action") or kind)
+    payload = _safe_dispatch_payload(dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {})
+    message = {
+        "schema": TASK_DISPATCH_SCHEMA,
+        "message_id": task_id,
+        "task_id": task_id,
+        "kind": kind,
+        "action": action,
+        "status": "queued",
+        "context": _safe_dispatch_payload(context),
+        "payload": payload,
+        "created_at": at,
+        "updated_at": at,
+    }
+    _assert_json_serializable(message)
+    return message
+
+
+def _safe_dispatch_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    blocked = {"token", "share_token", "api_key", "deepseek_api_key", "prompt", "response", "path", "artifacts_dir"}
+    safe: dict[str, Any] = {}
+    for key, value in payload.items():
+        normalized = str(key).lower()
+        if normalized in blocked or normalized.endswith("_path") or normalized.endswith("_token") or normalized.endswith("_key"):
+            continue
+        if isinstance(value, dict):
+            safe[key] = _safe_dispatch_payload(value)
+        elif isinstance(value, list):
+            safe[key] = [_safe_dispatch_payload(item) if isinstance(item, dict) else item for item in value]
+        else:
+            safe[key] = value
+    _assert_json_serializable(safe)
+    return safe
+
+
+def _assert_json_serializable(payload: dict[str, Any]) -> None:
+    json.dumps(payload, ensure_ascii=False)
+
+
+def _set_task_dispatch_state(
+    task: dict[str, Any],
+    state: str,
+    *,
+    at: str,
+    worker_id: str | None = None,
+) -> None:
+    dispatch = task.get("dispatch")
+    if not isinstance(dispatch, dict):
+        return
+    dispatch["status"] = state
+    dispatch["updated_at"] = at
+    if worker_id:
+        dispatch["worker_id"] = worker_id
+    task["dispatch"] = dispatch
+    _write_task_dispatch_message(task)
+
+
+def _write_task_dispatch_message(task: dict[str, Any]) -> None:
+    dispatch = task.get("dispatch")
+    if not isinstance(dispatch, dict):
+        return
+    task_id = str(task.get("task_id") or dispatch.get("task_id") or "")
+    if not task_id:
+        return
+    TASK_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
+    write_json(task_message_path(task_id), dispatch)
 
 
 def _append_progress_event(task: dict[str, Any], progress: dict[str, Any], *, at: str) -> None:
