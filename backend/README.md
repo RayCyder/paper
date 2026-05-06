@@ -3191,3 +3191,24 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 提供 `resolve_task_dispatch_handler()`，后续 worker 可通过 message 或 task dispatch 解析 handler；未注册 action 抛出明确错误，不隐式调用任意 Python 名称。
 4. 当前 inline/thread backend 保持兼容 callable，不要求路由一次性重构。
 5. 在 `backend/test/test_task_timeline_contract.py` 增加契约测试，覆盖注册、解析、未注册阻断和敏感字段脱敏。
+
+### 2026-05-07 任务 action registry 结果
+
+已完成：
+
+1. `app/services/tasks.py` 新增 action registry API：注册、注销、列出、解析和执行 dispatch handler。
+2. `paper_web_task_dispatch.v1` message 新增 `handler_status`，用于标记 action 是 `registered` 还是 `unregistered`。
+3. `execute_task_dispatch(task_id)` 现在可以从 task message 文件读取 dispatch，并通过 registry 执行对应 handler。
+4. 未注册 action 通过 `TaskActionNotRegisteredError` 明确失败，worker 后续不能按 action 字符串任意 import 或调用。
+5. 新增 `test_task_dispatch_action_registry_resolves_registered_handlers`，固定 handler 解析、执行、注销阻断和敏感字段脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：task timeline 契约测试 11 项通过。
+
+结果分析：后端 worker 控制面现在具备 task JSON、message 文件、lease claim 和 action registry 四个基础事实。当前还没有独立进程的文件消息消费循环，inline/thread 后端仍保留 callable 兼容路径；下一步应实现 worker scan/claim/heartbeat 循环，并优先选择解析、规则检查、修复复跑这类长任务注册为可重放 handler。

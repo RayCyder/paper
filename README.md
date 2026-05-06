@@ -5120,3 +5120,24 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 保持 inline/thread 现有 callable 执行路径兼容；本轮不强制所有路由立刻迁移到 registry。
 4. 新增后端契约测试，固定已注册 action 可解析、未注册 action 会被明确阻断、message/timeline 不泄露敏感字段。
 5. 后续独立 worker 的文件消息 claim 循环应只调用 registry，不在 worker 里硬编码 route 或 engine 细节。
+
+### 2026-05-07 任务 action registry 结果
+
+已完成：
+
+1. `backend/app/services/tasks.py` 新增 `TaskActionNotRegisteredError`、`register_task_action()`、`unregister_task_action()`、`registered_task_actions()`、`resolve_task_dispatch_handler()` 和 `execute_task_dispatch()`。
+2. dispatch message 新增 `handler_status`，创建、claim、complete、fail 和 interrupted 状态更新时都会反映 action 当前是否已注册。
+3. `execute_task_dispatch(task_id)` 可以读取 `.data/task_messages/{task_id}.json`，按 action registry 找到 handler，并把 dispatch 与 task id 传给 handler。
+4. 未注册 action 会抛出明确的 `TaskActionNotRegisteredError`，不会按字符串动态 import 或执行任意 Python 名称。
+5. `backend/test/test_task_timeline_contract.py` 增加 action registry 契约，覆盖注册、解析、执行、注销阻断和 token/prompt 脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：11 项 task timeline 契约测试通过。
+
+二次分析：本轮把文件型 task message 从“可读取的调度描述”推进到“可绑定 handler 的调度描述”。这仍不是完整独立 worker；现有业务路由仍通过 inline/thread callable 执行。下一步若继续 worker 化，应补文件消息扫描、claim/reclaim 循环和周期 heartbeat，再逐步把高价值长任务注册为可重放 action。

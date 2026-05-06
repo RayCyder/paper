@@ -39,6 +39,41 @@ class TaskLeaseClaimError(RuntimeError):
     pass
 
 
+class TaskActionNotRegisteredError(RuntimeError):
+    pass
+
+
+_TASK_ACTION_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {}
+
+
+def register_task_action(action: str, handler: Callable[..., dict[str, Any]]) -> None:
+    action_name = _normalize_task_action(action)
+    _TASK_ACTION_HANDLERS[action_name] = handler
+
+
+def unregister_task_action(action: str) -> None:
+    _TASK_ACTION_HANDLERS.pop(_normalize_task_action(action), None)
+
+
+def registered_task_actions() -> list[str]:
+    return sorted(_TASK_ACTION_HANDLERS)
+
+
+def resolve_task_dispatch_handler(dispatch: dict[str, Any]) -> Callable[..., dict[str, Any]]:
+    payload = dispatch.get("dispatch") if isinstance(dispatch.get("dispatch"), dict) else dispatch
+    action = _normalize_task_action(str(payload.get("action") or payload.get("kind") or ""))
+    handler = _TASK_ACTION_HANDLERS.get(action)
+    if handler is None:
+        raise TaskActionNotRegisteredError(f"task action is not registered: {action}")
+    return handler
+
+
+def execute_task_dispatch(task_id: str, dispatch: dict[str, Any] | None = None) -> dict[str, Any]:
+    payload = dispatch or read_json(task_message_path(task_id))
+    handler = resolve_task_dispatch_handler(payload)
+    return _call_task_dispatch_handler(handler, payload, task_id)
+
+
 def create_task(
     kind: str,
     *,
@@ -515,6 +550,19 @@ def _call_task_action(action: Callable[..., dict[str, Any]], task_id: str) -> di
     return action(task_id)
 
 
+def _call_task_dispatch_handler(
+    handler: Callable[..., dict[str, Any]],
+    dispatch: dict[str, Any],
+    task_id: str,
+) -> dict[str, Any]:
+    parameter_count = len(signature(handler).parameters)
+    if parameter_count == 0:
+        return handler()
+    if parameter_count == 1:
+        return handler(dispatch)
+    return handler(dispatch, task_id)
+
+
 _THREAD_BACKEND = ThreadTaskExecutionBackend(max_workers=TASK_THREAD_WORKERS)
 
 
@@ -588,7 +636,7 @@ def _build_task_dispatch(
     dispatch: dict[str, Any],
     at: str,
 ) -> dict[str, Any]:
-    action = str(dispatch.get("action") or kind)
+    action = _normalize_task_action(str(dispatch.get("action") or kind))
     payload = _safe_dispatch_payload(dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {})
     message = {
         "schema": TASK_DISPATCH_SCHEMA,
@@ -596,6 +644,7 @@ def _build_task_dispatch(
         "task_id": task_id,
         "kind": kind,
         "action": action,
+        "handler_status": _task_action_handler_status(action),
         "status": "queued",
         "context": _safe_dispatch_payload(context),
         "payload": payload,
@@ -623,6 +672,17 @@ def _safe_dispatch_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return safe
 
 
+def _normalize_task_action(action: str) -> str:
+    action_name = str(action or "").strip()
+    if not action_name:
+        raise ValueError("task action must be a non-empty string")
+    return action_name
+
+
+def _task_action_handler_status(action: str) -> str:
+    return "registered" if action in _TASK_ACTION_HANDLERS else "unregistered"
+
+
 def _assert_json_serializable(payload: dict[str, Any]) -> None:
     json.dumps(payload, ensure_ascii=False)
 
@@ -638,6 +698,8 @@ def _set_task_dispatch_state(
     if not isinstance(dispatch, dict):
         return
     dispatch["status"] = state
+    if dispatch.get("action"):
+        dispatch["handler_status"] = _task_action_handler_status(str(dispatch.get("action")))
     dispatch["updated_at"] = at
     if worker_id:
         dispatch["worker_id"] = worker_id

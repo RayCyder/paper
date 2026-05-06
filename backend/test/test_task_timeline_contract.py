@@ -297,6 +297,75 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_task_dispatch_action_registry_resolves_registered_handlers(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import (
+                TaskActionNotRegisteredError,
+                execute_task_dispatch,
+                registered_task_actions,
+                register_task_action,
+                resolve_task_dispatch_handler,
+                submit_tracked_task,
+                unregister_task_action,
+            )
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"registry-session-{uuid4().hex[:8]}"
+        action_name = f"registry_action_{uuid4().hex[:8]}"
+
+        def registry_handler(dispatch: dict[str, object], task_id: str) -> dict[str, object]:
+            return {
+                "status": "handled",
+                "task_id": task_id,
+                "session_id": ((dispatch.get("payload") or {}) if isinstance(dispatch.get("payload"), dict) else {}).get(
+                    "session_id"
+                ),
+            }
+
+        def action() -> dict[str, object]:
+            return {"status": "ok"}
+
+        register_task_action(action_name, registry_handler)
+        submitted = submit_tracked_task(
+            "registry_dispatch",
+            action,
+            context={"session_id": session_id, "share_token": "secret-token"},
+            dispatch={
+                "action": action_name,
+                "payload": {
+                    "session_id": session_id,
+                    "share_token": "secret-token",
+                    "prompt": "private prompt",
+                },
+            },
+            phase="registry_dispatch",
+        )
+        task_id = submitted.task["task_id"]
+
+        try:
+            self.assertIn(action_name, registered_task_actions())
+            self.assertEqual(submitted.accepted["dispatch"]["handler_status"], "registered")
+            message = read_json(task_message_path(task_id))
+            self.assertEqual(message["handler_status"], "registered")
+            self.assertIs(resolve_task_dispatch_handler(message), registry_handler)
+            self.assertNotIn("secret-token", str(message))
+            self.assertNotIn("private prompt", str(message))
+            handled = execute_task_dispatch(task_id)
+            self.assertEqual(handled["status"], "handled")
+            self.assertEqual(handled["task_id"], task_id)
+            self.assertEqual(handled["session_id"], session_id)
+
+            unregister_task_action(action_name)
+            with self.assertRaises(TaskActionNotRegisteredError):
+                resolve_task_dispatch_handler(message)
+        finally:
+            unregister_task_action(action_name)
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
     def test_active_task_times_out_and_updates_session_status(self) -> None:
         try:
             from fastapi.testclient import TestClient
