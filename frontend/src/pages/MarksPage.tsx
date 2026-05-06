@@ -7,7 +7,7 @@ import {
   PromotionPlanSummary,
   SkippedIssuesList
 } from "../components/marks/CandidateFlowSummaries";
-import { Metric } from "../components/common";
+import { LoadingButton, Metric } from "../components/common";
 import type {
   CandidateDraftExportPayload,
   CandidateDraftReplayPayload,
@@ -30,6 +30,7 @@ type GovernanceStep = {
   artifact: string;
   completed: boolean;
   available: boolean;
+  actionId: string;
   onRun: () => void;
 };
 
@@ -53,7 +54,8 @@ export function MarksPage({
   onExportReviewPackage,
   onPlanPromotion,
   onBuildMergePackage,
-  onGateMergeAcceptance
+  onGateMergeAcceptance,
+  loadingActions
 }: {
   candidates: UserMarkCandidatesPayload | null;
   draftExport: CandidateDraftExportPayload | null;
@@ -75,6 +77,7 @@ export function MarksPage({
   onPlanPromotion: () => void;
   onBuildMergePackage: () => void;
   onGateMergeAcceptance: () => void;
+  loadingActions: Record<string, boolean>;
 }) {
   const [mode, setMode] = useState<MarkPageMode>("submit");
   const [surface, setSurface] = useState("structure_view");
@@ -133,7 +136,15 @@ export function MarksPage({
           </p>
         </div>
         <div className="actions">
-          <button type="button" onClick={onReload} disabled={!canCreate}>刷新</button>
+          <LoadingButton
+            type="button"
+            onClick={onReload}
+            disabled={!canCreate}
+            loading={loadingActions["marks.reload"]}
+            loadingLabel="刷新中"
+          >
+            刷新
+          </LoadingButton>
         </div>
       </div>
       <div className="modeSwitch" role="tablist" aria-label="主动标记工作模式">
@@ -212,7 +223,14 @@ export function MarksPage({
               证据
               <textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} disabled={!canCreate} />
             </label>
-            <button type="submit" disabled={!canCreate || !description.trim()}>生成候选</button>
+            <LoadingButton
+              type="submit"
+              disabled={!canCreate || !description.trim()}
+              loading={loadingActions["marks.create"]}
+              loadingLabel="生成中"
+            >
+              生成候选
+            </LoadingButton>
           </form>
           <div className="split">
             <CandidateList
@@ -221,6 +239,7 @@ export function MarksPage({
               items={ruleCandidates}
               fields={["proposed_rule_id", "candidate_kind", "review_status"]}
               onReview={onReview}
+              loadingActions={loadingActions}
             />
             <CandidateList
               title="修复候选"
@@ -228,6 +247,7 @@ export function MarksPage({
               items={fixCandidates}
               fields={["fix_kind", "risk", "review_status"]}
               onReview={onReview}
+              loadingActions={loadingActions}
             />
           </div>
         </>
@@ -242,13 +262,15 @@ export function MarksPage({
               <p>下一步：{currentGovernanceStep.actionLabel}</p>
               <p>依赖：{currentGovernanceStep.dependency}</p>
               <p>产物：{currentGovernanceStep.artifact}</p>
-              <button
+              <LoadingButton
                 type="button"
                 onClick={currentGovernanceStep.onRun}
                 disabled={!currentGovernanceStep.available || currentGovernanceStep.completed}
+                loading={loadingActions[currentGovernanceStep.actionId]}
+                loadingLabel="执行中"
               >
                 {currentGovernanceStep.completed ? "治理链路已完成" : currentGovernanceStep.actionLabel}
-              </button>
+              </LoadingButton>
             </div>
             <ol className="governanceSteps">
               {governanceSteps.map((step, index) => {
@@ -261,9 +283,15 @@ export function MarksPage({
                       <p>{step.dependency}</p>
                       <em>{statusLabel(status)}</em>
                     </div>
-                    <button type="button" onClick={step.onRun} disabled={!step.available}>
+                    <LoadingButton
+                      type="button"
+                      onClick={step.onRun}
+                      disabled={!step.available}
+                      loading={loadingActions[step.actionId]}
+                      loadingLabel="执行中"
+                    >
                       {step.actionLabel}
-                    </button>
+                    </LoadingButton>
                   </li>
                 );
               })}
@@ -360,6 +388,7 @@ function buildGovernanceSteps({
       artifact: "规则草案与修复草案",
       completed: Boolean(draftExport),
       available: canCreate,
+      actionId: "marks.exportDrafts",
       onRun: onExportDrafts
     },
     {
@@ -370,6 +399,7 @@ function buildGovernanceSteps({
       artifact: "回放结果和可生成 patch 清单",
       completed: Boolean(draftReplay),
       available: canCreate && Boolean(draftExport),
+      actionId: "marks.replayDrafts",
       onRun: onReplayDrafts
     },
     {
@@ -380,6 +410,7 @@ function buildGovernanceSteps({
       artifact: "规则与修复定义 patch 预览",
       completed: Boolean(patchPreview),
       available: canCreate && Boolean(draftReplay),
+      actionId: "marks.previewPatches",
       onRun: onPreviewPatches
     },
     {
@@ -390,6 +421,7 @@ function buildGovernanceSteps({
       artifact: "人工审阅包",
       completed: Boolean(reviewPackage),
       available: canCreate && Boolean(patchPreview),
+      actionId: "marks.exportReviewPackage",
       onRun: onExportReviewPackage
     },
     {
@@ -400,6 +432,7 @@ function buildGovernanceSteps({
       artifact: "候选晋级计划",
       completed: Boolean(promotionPlan),
       available: canCreate && Boolean(reviewPackage),
+      actionId: "marks.planPromotion",
       onRun: onPlanPromotion
     },
     {
@@ -410,6 +443,7 @@ function buildGovernanceSteps({
       artifact: "待入库合并包",
       completed: Boolean(mergePackage),
       available: canCreate && Boolean(promotionPlan),
+      actionId: "marks.buildMergePackage",
       onRun: onBuildMergePackage
     },
     {
@@ -420,6 +454,7 @@ function buildGovernanceSteps({
       artifact: "候选入库验收结果",
       completed: Boolean(mergeAcceptance),
       available: canCreate && Boolean(mergePackage),
+      actionId: "marks.gateMerge",
       onRun: onGateMergeAcceptance
     }
   ];

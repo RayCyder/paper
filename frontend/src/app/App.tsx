@@ -45,9 +45,14 @@ export default function App() {
         </div>
         <div className="status">
           <span>{workflow.session?.status ?? "未开始"}</span>
-          {workflow.busy && <span>处理中</span>}
+          {workflow.busy && <span className="activeActionStatus">{workflow.activeActionLabel || "处理中"}</span>}
         </div>
       </header>
+      {workflow.busy && (
+        <div className="loadingBar" aria-label={workflow.activeActionLabel || "处理中"}>
+          <span />
+        </div>
+      )}
 
       <TaskStatusPanel
         task={workflow.lastTask}
@@ -131,6 +136,7 @@ export default function App() {
             onStartParse={workflow.startParse}
             onSelectSession={workflow.selectSession}
             busy={workflow.busy}
+            loadingActions={workflow.loadingActions}
             documentRecord={workflow.documentRecord}
             sessions={workflow.documentSessions}
             documentShareUrl={workflow.documentShareUrl}
@@ -154,6 +160,7 @@ export default function App() {
             revisionMarks={workflow.structureRevisionMarks}
             onDecisionChange={workflow.updateStructureDecision}
             onAcceptAll={workflow.acceptAllStructureReviewItems}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "rules" && (
@@ -177,6 +184,7 @@ export default function App() {
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "ruleCatalog" && (
@@ -185,6 +193,7 @@ export default function App() {
             catalog={workflow.formatRuleCatalog}
             onReloadEngineContract={workflow.loadEngineContract}
             onReload={workflow.loadFormatRuleCatalog}
+            loadingActions={workflow.loadingActions}
             onBack={() => workflow.setStage("rules")}
           />
         )}
@@ -198,6 +207,7 @@ export default function App() {
             onAuditAiLanes={workflow.auditAiLanes}
             canAuditEvidence={Boolean(workflow.fixQueue)}
             canAuditLanes={workflow.canUseSession}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "aiRepair" && (
@@ -208,6 +218,7 @@ export default function App() {
             onAiPreview={workflow.previewAiFixes}
             onAuditAiEvidence={workflow.auditAiEvidence}
             onOpenFixes={() => workflow.setStage("fixes")}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "fixes" && (
@@ -228,6 +239,7 @@ export default function App() {
             onTogglePreview={workflow.togglePreview}
             onGenerate={workflow.generate}
             canGenerate={workflow.canUseSession}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "marks" && (
@@ -252,6 +264,7 @@ export default function App() {
             onPlanPromotion={workflow.planUserMarkPromotion}
             onBuildMergePackage={workflow.buildUserMarkMergePackage}
             onGateMergeAcceptance={workflow.gateUserMarkMergeAcceptance}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "generate" && (
@@ -264,6 +277,7 @@ export default function App() {
             onGenerate={workflow.generate}
             onPreview={workflow.loadPreview}
             canPreview={workflow.canUseSession}
+            loadingActions={workflow.loadingActions}
           />
         )}
       </section>

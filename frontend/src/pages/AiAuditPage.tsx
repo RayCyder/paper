@@ -1,4 +1,4 @@
-import { JsonPreview, Metric, SummaryCard } from "../components/common";
+import { JsonPreview, LoadingButton, Metric, SummaryCard } from "../components/common";
 import { filterActionableAiRuleReadinessItems } from "../lib/rules";
 import type {
   AiEvidenceAuditPayload,
@@ -14,7 +14,8 @@ export function AiAuditPage({
   onAuditAiEvidence,
   onAuditAiLanes,
   canAuditEvidence,
-  canAuditLanes
+  canAuditLanes,
+  loadingActions
 }: {
   aiRuleReadiness: AiRuleReadinessPayload | null;
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
@@ -24,6 +25,7 @@ export function AiAuditPage({
   onAuditAiLanes: () => void;
   canAuditEvidence: boolean;
   canAuditLanes: boolean;
+  loadingActions: Record<string, boolean>;
 }) {
   const ruleSummary = aiRuleReadiness?.summary ?? {};
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
@@ -35,13 +37,32 @@ export function AiAuditPage({
       <div className="panelHeader">
         <h2>AI 审计</h2>
         <div className="actions">
-          <button type="button" onClick={onAuditAiRuleReadiness}>审计 AI 规则</button>
-          <button type="button" onClick={onAuditAiEvidence} disabled={!canAuditEvidence}>
+          <LoadingButton
+            type="button"
+            onClick={onAuditAiRuleReadiness}
+            loading={loadingActions["ai.ruleReadiness"]}
+            loadingLabel="审计中"
+          >
+            审计 AI 规则
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onAuditAiEvidence}
+            disabled={!canAuditEvidence}
+            loading={loadingActions["ai.evidenceAudit"]}
+            loadingLabel="审计中"
+          >
             审计修复证据
-          </button>
-          <button type="button" onClick={onAuditAiLanes} disabled={!canAuditLanes}>
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onAuditAiLanes}
+            disabled={!canAuditLanes}
+            loading={loadingActions["ai.laneAudit"]}
+            loadingLabel="审计中"
+          >
             审计 AI 分层
-          </button>
+          </LoadingButton>
         </div>
       </div>
 

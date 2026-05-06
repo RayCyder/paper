@@ -3352,3 +3352,36 @@ npm run smoke:workflow
 1. 该页面仍只是辅助诊断页，不检查当前论文、不生成修复队列、不写规则库。
 2. 前端展示的是后端汇总后的分层计数，不读取 `paper-formater/docs`，也不推断某条规则是否通过。
 3. 后续若要展示单条规则的 AI evidence，应继续从规则报告或 AI 审计产物读取，而不是在前端重新解释正式规则 JSON。
+
+## 2026-05-06 统一 Loading 反馈方案与结果
+
+本轮解决按钮点击后缺少即时反馈的问题。实现思路不是给每个按钮临时改文案，而是在工作台层建立统一动作 loading 能力：
+
+1. `useWorkflowController` 新增 `activeActions`、`activeActionLabel` 和 `loadingActions`。
+2. 所有用户触发的请求通过带 `actionId` 和文案的 `run()` 注册动作状态。
+3. `components/common.tsx` 新增 `LoadingButton` 和 `Spinner`，按钮 loading 时自动禁用、显示 spinner 和 loading 文案。
+4. App shell 新增顶部细 loading bar 和当前动作状态 pill，补齐“按钮点击后到任务出现前”的反馈空窗。
+5. 主流程按钮已接入：上传解析、结构确认、规则运行、修复队列、修复预览、应用复跑、生成论文。
+6. 辅助工作区按钮已接入：规则库刷新、AI 审计、AI 修复、主动标记提交、治理阶段和候选审核。
+
+边界保持不变：
+
+1. 前端只展示“本地动作正在提交”和“后端任务正在运行”。
+2. 成功、失败、阻断和复跑结论仍以 FastAPI task 与 `paper-formater` 产物为准。
+3. loading 组件不解释规则、不执行修复、不改写 session 状态。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
+
+二次分析：
+
+1. 这次补的是交互反馈基础设施，后续新增按钮时应优先使用 `LoadingButton` 和 `actionId`，不要再直接裸写异步按钮。
+2. 后台长任务仍由任务面板负责；按钮 spinner 只覆盖用户点击后的即时等待。
+3. 剩余视觉风险是真实浏览器下检查 spinner、顶部 loading bar 和长按钮文案在移动宽度下的排布。

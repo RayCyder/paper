@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { JsonPreview, Metric, SummaryCard } from "../components/common";
+import { JsonPreview, LoadingButton, Metric, SummaryCard } from "../components/common";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
 import { StructureTree } from "../components/structure/StructureTree";
 import { allStructureConfirmableItems, buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
@@ -26,7 +26,8 @@ export function StructurePage({
   application,
   revisionMarks,
   onDecisionChange,
-  onAcceptAll
+  onAcceptAll,
+  loadingActions
 }: {
   structure: StructurePayload | null;
   canConfirm: boolean;
@@ -41,6 +42,7 @@ export function StructurePage({
   revisionMarks: StructureRevisionMarksPayload | null;
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
   onAcceptAll: (items: StructureReviewItem[]) => void;
+  loadingActions: Record<string, boolean>;
 }) {
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
@@ -88,27 +90,46 @@ export function StructurePage({
           <p className="panelLead">先审阅论文阅读区和结构树，再确认结构是否可用于规则检查和生成下载。</p>
         </div>
         <div className="actions structureActions">
-          <button type="button" onClick={onReload} disabled={!canConfirm}>刷新解析</button>
+          <LoadingButton
+            type="button"
+            onClick={onReload}
+            disabled={!canConfirm}
+            loading={loadingActions["structure.reload"]}
+            loadingLabel="刷新中"
+          >
+            刷新解析
+          </LoadingButton>
           <button type="button" onClick={() => onAcceptAll(allConfirmableItems)} disabled={!canConfirm || allConfirmableItems.length === 0}>
             接受全部可确认项
           </button>
-          <button className="selectedAction" type="button" onClick={() => onConfirm(allConfirmableItems)} disabled={!canConfirm}>
+          <LoadingButton
+            className="selectedAction"
+            type="button"
+            onClick={() => onConfirm(allConfirmableItems)}
+            disabled={!canConfirm}
+            loading={loadingActions["structure.confirm"]}
+            loadingLabel="提交中"
+          >
             提交结构确认
-          </button>
-          <button
+          </LoadingButton>
+          <LoadingButton
             type="button"
             onClick={onApplyConfirmation}
             disabled={!canConfirm || confirmation?.gate_status !== "ready"}
+            loading={loadingActions["structure.apply"]}
+            loadingLabel="应用中"
           >
             应用确认结果
-          </button>
-          <button
+          </LoadingButton>
+          <LoadingButton
             type="button"
             onClick={onExportRevisionMarks}
             disabled={!canConfirm || !confirmation || needsRevisionCount === 0}
+            loading={loadingActions["structure.exportMarks"]}
+            loadingLabel="转换中"
           >
             退修项转标记
-          </button>
+          </LoadingButton>
         </div>
       </div>
       <section className="structureOverview">

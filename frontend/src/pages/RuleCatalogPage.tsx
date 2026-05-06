@@ -1,4 +1,4 @@
-import { JsonPreview, Metric } from "../components/common";
+import { JsonPreview, LoadingButton, Metric } from "../components/common";
 import type { EngineContractPayload, FormatRuleCatalogItem, FormatRuleCatalogPayload } from "../types/workflow";
 
 export function RuleCatalogPage({
@@ -6,13 +6,15 @@ export function RuleCatalogPage({
   catalog,
   onReloadEngineContract,
   onReload,
-  onBack
+  onBack,
+  loadingActions
 }: {
   engineContract: EngineContractPayload | null;
   catalog: FormatRuleCatalogPayload | null;
   onReloadEngineContract: () => void;
   onReload: () => void;
   onBack: () => void;
+  loadingActions: Record<string, boolean>;
 }) {
   const items = catalog?.items ?? [];
   const visibleItems = items.slice(0, 80);
@@ -26,8 +28,22 @@ export function RuleCatalogPage({
         </div>
         <div className="actions">
           <button type="button" onClick={onBack}>返回规则检查</button>
-          <button type="button" onClick={onReloadEngineContract}>刷新引擎契约</button>
-          <button type="button" onClick={onReload}>刷新规则库</button>
+          <LoadingButton
+            type="button"
+            onClick={onReloadEngineContract}
+            loading={loadingActions["rules.engineContract.reload"]}
+            loadingLabel="刷新中"
+          >
+            刷新引擎契约
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onReload}
+            loading={loadingActions["rules.catalog.reload"]}
+            loadingLabel="刷新中"
+          >
+            刷新规则库
+          </LoadingButton>
         </div>
       </div>
 

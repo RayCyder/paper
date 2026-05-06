@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { JsonPreview, Metric } from "../components/common";
+import { JsonPreview, LoadingButton, Metric } from "../components/common";
 import { AiRuleReadinessSummary } from "../components/rules/AiRuleReadinessSummary";
 import { RuleReportDrilldown } from "../components/rules/RuleReportDrilldown";
 import {
@@ -39,7 +39,8 @@ export function RulesPage({
   canUseSession,
   busy,
   rulesRunning,
-  aiRuleReadinessRunning
+  aiRuleReadinessRunning,
+  loadingActions
 }: {
   catalog: FormatRuleCatalogPayload | null;
   report: RuleReportPayload | null;
@@ -60,6 +61,7 @@ export function RulesPage({
   busy: boolean;
   rulesRunning: boolean;
   aiRuleReadinessRunning: boolean;
+  loadingActions: Record<string, boolean>;
 }) {
   const [selectedIssueId, setSelectedIssueId] = useState("");
   const counts = (report?.batch.status_counts ?? {}) as Record<string, unknown>;
@@ -96,12 +98,24 @@ export function RulesPage({
           <p className="panelLead">这里处理当前论文的问题；格式规则库仅作为只读参考。</p>
         </div>
         <div className="actions">
-          <button type="button" onClick={onRun} disabled={!canRun || busy || rulesRunning}>
-            {rulesRunning ? "规则检查中" : "运行规则"}
-          </button>
-          <button type="button" onClick={onFixes} disabled={!report}>
+          <LoadingButton
+            type="button"
+            onClick={onRun}
+            disabled={!canRun || busy || rulesRunning}
+            loading={loadingActions["rules.run"] || rulesRunning}
+            loadingLabel="规则检查中"
+          >
+            运行规则
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onFixes}
+            disabled={!report}
+            loading={loadingActions["rules.proposeFixes"]}
+            loadingLabel="生成中"
+          >
             生成待修复任务
-          </button>
+          </LoadingButton>
           <button type="button" onClick={onOpenFixes} disabled={!fixQueue}>
             进入修复处理
           </button>
@@ -135,9 +149,15 @@ export function RulesPage({
         <summary>诊断与高级操作</summary>
         <div className="actions ruleRepairActions">
           <button type="button" onClick={onOpenCatalog}>查看规则库</button>
-          <button type="button" onClick={onAuditAiRuleReadiness} disabled={busy || aiRuleReadinessRunning}>
-            {aiRuleReadinessRunning ? "AI 配置检查中" : "检查 AI 规则配置"}
-          </button>
+          <LoadingButton
+            type="button"
+            onClick={onAuditAiRuleReadiness}
+            disabled={busy || aiRuleReadinessRunning}
+            loading={loadingActions["ai.ruleReadiness"] || aiRuleReadinessRunning}
+            loadingLabel="AI 配置检查中"
+          >
+            检查 AI 规则配置
+          </LoadingButton>
         </div>
         <AiRuleReadinessSummary readiness={aiRuleReadiness} />
       </details>

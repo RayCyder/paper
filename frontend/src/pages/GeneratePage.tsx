@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { JsonPreview } from "../components/common";
+import { JsonPreview, LoadingButton } from "../components/common";
 import { GeneratedIssueTable } from "../components/generation/GeneratedIssueTable";
 import { GenerationStatusCards } from "../components/generation/GenerationStatusCards";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
@@ -16,7 +16,8 @@ export function GeneratePage({
   downloadUrl,
   canDownload,
   canPreview,
-  onGenerate
+  onGenerate,
+  loadingActions
 }: {
   generated: GeneratedWorkflowPayload | null;
   preview: PreviewPayload | null;
@@ -26,6 +27,7 @@ export function GeneratePage({
   canPreview: boolean;
   onGenerate: () => void;
   onPreview: () => void;
+  loadingActions: Record<string, boolean>;
 }) {
   const comparison = generated?.comparison ?? null;
   const verificationRows = buildGeneratedVerificationRows(comparison);
@@ -78,9 +80,15 @@ export function GeneratePage({
           <p className="panelLead">生成 DOCX 后优先查看仍未解决和新增问题，确认风险后再下载。</p>
         </div>
         <div className="actions">
-          <button type="button" onClick={onGenerate} disabled={!canPreview}>
+          <LoadingButton
+            type="button"
+            onClick={onGenerate}
+            disabled={!canPreview}
+            loading={loadingActions["generate.document"]}
+            loadingLabel="生成中"
+          >
             生成论文
-          </button>
+          </LoadingButton>
           <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
             下载 DOCX
           </a>

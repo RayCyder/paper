@@ -8,6 +8,7 @@ const files = {
   app: read("src/app/App.tsx"),
   controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
+  common: read("src/components/common.tsx"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   uploadPage: read("src/pages/UploadPage.tsx"),
   styles: read("src/styles.css"),
@@ -20,6 +21,7 @@ const files = {
   fixesPage: read("src/pages/FixesPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
+  candidateList: read("src/components/marks/CandidateList.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
   generationLib: read("src/lib/generation.ts"),
   generationStatusCards: read("src/components/generation/GenerationStatusCards.tsx"),
@@ -28,6 +30,36 @@ const files = {
 };
 
 const checks = [
+  {
+    name: "workflow actions expose unified loading feedback",
+    run: () => {
+      assertIncludes(files.common, "LoadingButton");
+      assertIncludes(files.common, "Spinner");
+      assertIncludes(files.common, 'aria-busy={loading || undefined}');
+      assertIncludes(files.controller, "activeActions");
+      assertIncludes(files.controller, "activeActionLabel");
+      assertIncludes(files.controller, "loadingActions");
+      assertIncludes(files.controller, "actionId:");
+      assertIncludes(files.app, "activeActionStatus");
+      assertIncludes(files.app, "loadingBar");
+      assertIncludes(files.styles, ".spinner");
+      assertIncludes(files.styles, "@keyframes spin");
+      assertIncludes(files.styles, ".loadingBar");
+      assertIncludes(files.styles, "@keyframes loadingBarSlide");
+      assertIncludes(files.styles, "pulseDot");
+      assertIncludes(files.uploadPage, "loadingActions[\"upload.parse\"]");
+      assertIncludes(files.structurePage, "loadingActions[\"structure.confirm\"]");
+      assertIncludes(files.rulesPage, "loadingActions[\"rules.run\"]");
+      assertIncludes(files.rulesPage, "loadingActions[\"rules.proposeFixes\"]");
+      assertIncludes(files.fixesPage, "loadingActions[\"fixes.preview\"]");
+      assertIncludes(files.fixesPage, "loadingActions[\"fixes.applyPreview\"]");
+      assertIncludes(files.generatePage, "loadingActions[\"generate.document\"]");
+      assertIncludes(files.aiAuditPage, "loadingActions[\"ai.laneAudit\"]");
+      assertIncludes(files.aiRepairPage, "loadingActions[\"ai.previewFixes\"]");
+      assertIncludes(files.marksPage, "loadingActions[\"marks.create\"]");
+      assertIncludes(files.candidateList, "loadingActions[`marks.review.${candidateId}`]");
+    }
+  },
   {
     name: "upload page explains document and parse handoff",
     run: () => {

@@ -3841,3 +3841,29 @@ git diff --check
 1. 修复后的 AI 车道重新评估现在是可见、可测、可选择的 smoke 分支，不是预览、下载或 session 恢复的隐式副作用。
 2. 当前模板样本复跑后 `template_fill_repair` 仍需复核，说明确定性 DSL 修复只解决部分格式问题，内容理解型修复仍必须走 AI 建议、用户确认和后置复查。
 3. 后续若要把该能力产品化，应在后端任务流中保留显式“复跑 AI 车道审计”动作，并由前端辅助工作区触发，而不是放入主流程默认按钮。
+
+### 2026-05-06 Web 前端统一 Loading 反馈结果
+
+本轮按“状态层统一、按钮组件统一、页面逐步接入”的方案补齐前端加载中反馈：
+
+1. `frontend/src/app/useWorkflowController.ts` 新增动作 loading registry，按 `actionId` 记录当前执行动作。
+2. `frontend/src/components/common.tsx` 新增 `LoadingButton` 和 `Spinner`。
+3. App shell 新增顶部 loading bar 和当前动作状态 pill。
+4. 主流程与辅助工作区高频按钮均接入 `loadingActions`，包括上传解析、结构确认、规则运行、修复预览、应用复跑、生成、AI 审计、主动标记治理。
+5. workflow smoke 新增统一 loading 契约检查，防止后续页面回退到无反馈按钮。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：按钮 loading 只表达“前端动作正在提交”，后台长任务仍由 task panel 展示进度和结果。这个拆法避免前端猜测规则检查、修复复跑或生成验收是否成功。

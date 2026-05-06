@@ -127,7 +127,7 @@ export function useWorkflowController() {
   const [lastTaskId, setLastTaskId] = useState(cachedWorkflow.lastTaskId ?? "");
   const [lastTask, setLastTask] = useState<TaskRecord | null>(null);
   const [taskHistory, setTaskHistory] = useState<TaskRecord[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [activeActions, setActiveActions] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
@@ -151,8 +151,19 @@ export function useWorkflowController() {
     [documentRecord?.document_id, documentRecord?.share_token, session?.document_id, session?.session_id]
   );
 
-  async function run<T>(action: () => Promise<T>): Promise<T | null> {
-    setBusy(true);
+  const activeActionEntries = Object.entries(activeActions);
+  const busy = activeActionEntries.length > 0;
+  const activeActionLabel = activeActionEntries[activeActionEntries.length - 1]?.[1] ?? "";
+  const isActionLoading = (actionId: string) => Boolean(activeActions[actionId]);
+  const loadingActions = Object.fromEntries(activeActionEntries.map(([key]) => [key, true]));
+
+  async function run<T>(
+    action: () => Promise<T>,
+    options: { actionId?: string; label?: string } = {}
+  ): Promise<T | null> {
+    const actionId = options.actionId ?? "workspace";
+    const label = options.label ?? "处理中";
+    setActiveActions((current) => ({ ...current, [actionId]: label }));
     setError("");
     try {
       return await action();
@@ -160,7 +171,11 @@ export function useWorkflowController() {
       setError(err instanceof Error ? err.message : String(err));
       return null;
     } finally {
-      setBusy(false);
+      setActiveActions((current) => {
+        const next = { ...current };
+        delete next[actionId];
+        return next;
+      });
     }
   }
 
@@ -443,7 +458,10 @@ export function useWorkflowController() {
       }
       return;
     }
-    const catalog = await run(() => apiGet<FormatRuleCatalogPayload>("/api/rules/catalog"));
+    const catalog = await run(() => apiGet<FormatRuleCatalogPayload>("/api/rules/catalog"), {
+      actionId: "rules.catalog.reload",
+      label: "正在刷新规则库"
+    });
     if (catalog) setFormatRuleCatalog(catalog);
   }
 
@@ -457,7 +475,10 @@ export function useWorkflowController() {
       }
       return;
     }
-    const contract = await run(() => apiGet<EngineContractPayload>("/api/engine-contract"));
+    const contract = await run(() => apiGet<EngineContractPayload>("/api/engine-contract"), {
+      actionId: "rules.engineContract.reload",
+      label: "正在刷新引擎契约"
+    });
     if (contract) setEngineContract(contract);
   }
 
@@ -471,7 +492,10 @@ export function useWorkflowController() {
       }
       return;
     }
-    const catalog = await run(() => apiGet<FixDefinitionCatalogPayload>("/api/fix-definition/catalog"));
+    const catalog = await run(() => apiGet<FixDefinitionCatalogPayload>("/api/fix-definition/catalog"), {
+      actionId: "fixes.catalog.reload",
+      label: "正在刷新修复库"
+    });
     if (catalog) setFixDefinitionCatalog(catalog);
   }
 
@@ -485,7 +509,10 @@ export function useWorkflowController() {
       }
       return;
     }
-    const audit = await run(() => apiGet<FixExecutionAuditPayload>("/api/fix-definition/execution-audit"));
+    const audit = await run(() => apiGet<FixExecutionAuditPayload>("/api/fix-definition/execution-audit"), {
+      actionId: "fixes.executionAudit.reload",
+      label: "正在刷新执行审计"
+    });
     if (audit) setFixExecutionAudit(audit);
   }
 
@@ -502,7 +529,10 @@ export function useWorkflowController() {
         return [];
       }
     }
-    const payload = await run(() => apiGet<DocumentSessionsPayload>(`/api/documents/${documentId}/sessions`));
+    const payload = await run(() => apiGet<DocumentSessionsPayload>(`/api/documents/${documentId}/sessions`), {
+      actionId: "upload.history.reload",
+      label: "正在刷新解析历史"
+    });
     if (payload) {
       setDocumentRecord(payload.document);
       setDocumentSessions(payload.sessions ?? []);
@@ -524,6 +554,9 @@ export function useWorkflowController() {
       body.append("file", file);
       const document = await apiPost<DocumentRecord>("/api/documents", body);
       return { document, duplicate: false };
+    }, {
+      actionId: "upload.file",
+      label: "正在上传论文"
     });
     if (uploadResult) {
       const uploaded = uploadResult.document;
@@ -540,8 +573,12 @@ export function useWorkflowController() {
     if (!documentRecord?.document_id) return;
     setUploadNotice("");
     clearSessionArtifacts();
-    const parsed = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${documentRecord.document_id}/parse`)
+    const parsed = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${documentRecord.document_id}/parse`),
+      {
+        actionId: "upload.parse",
+        label: "正在发起解析"
+      }
     );
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
@@ -556,14 +593,20 @@ export function useWorkflowController() {
 
   async function selectSession(sessionId: string) {
     if (!sessionId) return;
-    await run(() => restoreSession(sessionId, { stage: "structure" }));
+    await run(() => restoreSession(sessionId, { stage: "structure" }), {
+      actionId: `upload.session.${sessionId}`,
+      label: "正在恢复解析流程"
+    });
   }
 
   async function loadStructure(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
     if (!sessionId) return;
     const loaded = options.silent
       ? await apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`)
-      : await run(() => apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`));
+      : await run(() => apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`), {
+          actionId: "structure.reload",
+          label: "正在刷新解析"
+        });
     if (loaded) {
       setStructure(loaded);
       setSession(loaded.session);
@@ -582,14 +625,19 @@ export function useWorkflowController() {
       }
     }
     setStructureDecisions(mergedDecisions);
-    const confirmed = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>, StructureConfirmationRequest>(
-        `/api/sessions/${session.session_id}/structure-confirmations`,
-        {
-          decisions: Object.values(mergedDecisions),
-          notes: "confirmed in web workspace"
-        }
-      )
+    const confirmed = await run(
+      () =>
+        apiPost<ApiResult<Record<string, unknown>>, StructureConfirmationRequest>(
+          `/api/sessions/${session.session_id}/structure-confirmations`,
+          {
+            decisions: Object.values(mergedDecisions),
+            notes: "confirmed in web workspace"
+          }
+        ),
+      {
+        actionId: "structure.confirm",
+        label: "正在提交结构确认"
+      }
     );
     if (confirmed) {
       await rememberTask(confirmed.task_id);
@@ -603,10 +651,15 @@ export function useWorkflowController() {
 
   async function applyStructureConfirmation() {
     if (!session) return;
-    const applied = await run(() =>
-      apiPost<ApiResult<StructureApplicationPayload>>(
-        `/api/sessions/${session.session_id}/structure-confirmations/apply`
-      )
+    const applied = await run(
+      () =>
+        apiPost<ApiResult<StructureApplicationPayload>>(
+          `/api/sessions/${session.session_id}/structure-confirmations/apply`
+        ),
+      {
+        actionId: "structure.apply",
+        label: "正在应用确认结果"
+      }
     );
     if (applied) {
       await rememberTask(applied.task_id);
@@ -622,11 +675,16 @@ export function useWorkflowController() {
 
   async function exportStructureRevisionMarks() {
     if (!session) return;
-    const exported = await run(() =>
-      apiPost<ApiResult<StructureRevisionMarksPayload>, StructureRevisionMarksRequest>(
-        `/api/sessions/${session.session_id}/structure-confirmations/export-revision-marks`,
-        {}
-      )
+    const exported = await run(
+      () =>
+        apiPost<ApiResult<StructureRevisionMarksPayload>, StructureRevisionMarksRequest>(
+          `/api/sessions/${session.session_id}/structure-confirmations/export-revision-marks`,
+          {}
+        ),
+      {
+        actionId: "structure.exportMarks",
+        label: "正在转为标记"
+      }
     );
     if (exported) {
       await rememberTask(exported.task_id);
@@ -658,8 +716,12 @@ export function useWorkflowController() {
     if (!session) return;
     if (runningActions.current.has("run_rules")) return;
     runningActions.current.add("run_rules");
-    const result = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/rules/run`)
+    const result = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/rules/run`),
+      {
+        actionId: "rules.run",
+        label: "正在运行规则"
+      }
     );
     try {
       if (result) {
@@ -681,12 +743,18 @@ export function useWorkflowController() {
       }
       return;
     }
-    const report = await run(() => apiGet<RuleReportPayload>(`/api/sessions/${sessionId}/rule-report`));
+    const report = await run(() => apiGet<RuleReportPayload>(`/api/sessions/${sessionId}/rule-report`), {
+      actionId: "rules.report.reload",
+      label: "正在刷新规则报告"
+    });
     if (report) setRuleReport(report);
   }
 
   async function auditAiRuleReadiness() {
-    const audit = await run(() => apiGet<ApiResult<AiRuleReadinessPayload>>("/api/rules/ai-readiness"));
+    const audit = await run(() => apiGet<ApiResult<AiRuleReadinessPayload>>("/api/rules/ai-readiness"), {
+      actionId: "ai.ruleReadiness",
+      label: "正在审计 AI 规则"
+    });
     if (audit) {
       await rememberTask(audit.task_id);
       setAiRuleReadiness(audit.result);
@@ -696,8 +764,12 @@ export function useWorkflowController() {
 
   async function proposeFixes() {
     if (!session) return;
-    const proposed = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/propose`)
+    const proposed = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/fixes/propose`),
+      {
+        actionId: "rules.proposeFixes",
+        label: "正在生成修复队列"
+      }
     );
     if (proposed) {
       await rememberTask(proposed.task_id);
@@ -719,15 +791,22 @@ export function useWorkflowController() {
         return null;
       }
     }
-    const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${sessionId}/fixes`));
+    const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${sessionId}/fixes`), {
+      actionId: "fixes.queue.reload",
+      label: "正在刷新修复队列"
+    });
     if (queue) setFixQueue(queue);
     return queue;
   }
 
   async function previewFixes() {
     if (!session) return;
-    const preview = await run(() =>
-      apiPost<ApiResult<FixPreviewPayload["result"]>>(`/api/sessions/${session.session_id}/fixes/preview`)
+    const preview = await run(
+      () => apiPost<ApiResult<FixPreviewPayload["result"]>>(`/api/sessions/${session.session_id}/fixes/preview`),
+      {
+        actionId: "fixes.preview",
+        label: "正在生成修复预览"
+      }
     );
     if (preview) {
       await rememberTask(preview.task_id);
@@ -739,11 +818,16 @@ export function useWorkflowController() {
 
   async function previewAiFixes() {
     if (!session) return;
-    const preview = await run(() =>
-      apiPost<ApiResult<FixPreviewPayload["result"]>, AiPreviewRequest>(
-        `/api/sessions/${session.session_id}/fixes/ai-preview`,
-        {}
-      )
+    const preview = await run(
+      () =>
+        apiPost<ApiResult<FixPreviewPayload["result"]>, AiPreviewRequest>(
+          `/api/sessions/${session.session_id}/fixes/ai-preview`,
+          {}
+        ),
+      {
+        actionId: "ai.previewFixes",
+        label: "正在预览 AI 建议"
+      }
     );
     if (preview) {
       await rememberTask(preview.task_id);
@@ -755,11 +839,16 @@ export function useWorkflowController() {
 
   async function auditAiEvidence() {
     if (!session) return;
-    const audit = await run(() =>
-      apiPost<ApiResult<AiEvidenceAuditPayload>, AiEvidenceAuditRequest>(
-        `/api/sessions/${session.session_id}/ai/evidence-audit`,
-        {}
-      )
+    const audit = await run(
+      () =>
+        apiPost<ApiResult<AiEvidenceAuditPayload>, AiEvidenceAuditRequest>(
+          `/api/sessions/${session.session_id}/ai/evidence-audit`,
+          {}
+        ),
+      {
+        actionId: "ai.evidenceAudit",
+        label: "正在审计 AI 证据"
+      }
     );
     if (audit) {
       await rememberTask(audit.task_id);
@@ -780,7 +869,10 @@ export function useWorkflowController() {
       }
       return;
     }
-    const audits = await run(() => apiGet<AiAuditRestorePayload>(`/api/sessions/${sessionId}/ai-audits`));
+    const audits = await run(() => apiGet<AiAuditRestorePayload>(`/api/sessions/${sessionId}/ai-audits`), {
+      actionId: "ai.audits.reload",
+      label: "正在恢复 AI 审计"
+    });
     if (audits) {
       setAiEvidenceAudit(audits.ai_evidence_audit ?? null);
       setAiLaneAudit(audits.ai_lane_audit ?? null);
@@ -789,8 +881,12 @@ export function useWorkflowController() {
 
   async function auditAiLanes() {
     if (!session) return;
-    const audit = await run(() =>
-      apiPost<ApiResult<AiLaneAuditPayload>>(`/api/sessions/${session.session_id}/ai/lane-audit`)
+    const audit = await run(
+      () => apiPost<ApiResult<AiLaneAuditPayload>>(`/api/sessions/${session.session_id}/ai/lane-audit`),
+      {
+        actionId: "ai.laneAudit",
+        label: "正在审计 AI 分层"
+      }
     );
     if (audit) {
       await rememberTask(audit.task_id);
@@ -803,14 +899,19 @@ export function useWorkflowController() {
     if (!session) return;
     if (runningActions.current.has("apply_preview_fixes_and_rerun")) return;
     runningActions.current.add("apply_preview_fixes_and_rerun");
-    const result = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>, ApplyPreviewAndRerunRequest>(
-        `/api/sessions/${session.session_id}/fixes/apply-preview-and-rerun`,
-        {
-          approved_preview_ids: selectedPreviewIds,
-          table_fill_mode: "structured-cells"
-        }
-      )
+    const result = await run(
+      () =>
+        apiPost<ApiResult<Record<string, unknown>>, ApplyPreviewAndRerunRequest>(
+          `/api/sessions/${session.session_id}/fixes/apply-preview-and-rerun`,
+          {
+            approved_preview_ids: selectedPreviewIds,
+            table_fill_mode: "structured-cells"
+          }
+        ),
+      {
+        actionId: "fixes.applyPreview",
+        label: "正在应用修复并复跑"
+      }
     );
     try {
       if (result) {
@@ -835,10 +936,15 @@ export function useWorkflowController() {
     if (!session) return;
     if (runningActions.current.has("generate_document")) return;
     runningActions.current.add("generate_document");
-    const result = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${session.session_id}/generate`, {
-        table_fill_mode: "structured-cells"
-      })
+    const result = await run(
+      () =>
+        apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${session.session_id}/generate`, {
+          table_fill_mode: "structured-cells"
+        }),
+      {
+        actionId: "generate.document",
+        label: "正在生成论文"
+      }
     );
     try {
       if (result) {
@@ -856,8 +962,12 @@ export function useWorkflowController() {
     if (!session) return;
     if (runningActions.current.has("validate_document")) return;
     runningActions.current.add("validate_document");
-    const validation = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`)
+    const validation = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/validate`),
+      {
+        actionId: "generate.validate",
+        label: "正在验收生成稿"
+      }
     );
     try {
       if (validation) {
@@ -873,17 +983,25 @@ export function useWorkflowController() {
     if (!sessionId) return;
     const loaded = options.silent
       ? await apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`)
-      : await run(() => apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`));
+      : await run(() => apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`), {
+          actionId: "generate.preview.reload",
+          label: "正在刷新预览"
+        });
     if (loaded) setPreview(loaded.result);
   }
 
   async function createUserMark(payload: UserMarkCreateRequest) {
     if (!session) return;
-    const created = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>, UserMarkCreateRequest>(
-        `/api/sessions/${session.session_id}/user-marks`,
-        payload
-      )
+    const created = await run(
+      () =>
+        apiPost<ApiResult<Record<string, unknown>>, UserMarkCreateRequest>(
+          `/api/sessions/${session.session_id}/user-marks`,
+          payload
+        ),
+      {
+        actionId: "marks.create",
+        label: "正在生成候选"
+      }
     );
     if (created) {
       await rememberTask(created.task_id);
@@ -896,17 +1014,25 @@ export function useWorkflowController() {
     if (!sessionId) return;
     const loaded = options.silent
       ? await apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`)
-      : await run(() => apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`));
+      : await run(() => apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`), {
+          actionId: "marks.reload",
+          label: "正在刷新标记"
+        });
     if (loaded) setUserMarks(loaded);
   }
 
   async function reviewUserMarkCandidate(candidateType: "rule" | "fix", candidateId: string, reviewStatus: string) {
     if (!session) return;
-    const reviewed = await run(() =>
-      apiPost<ApiResult<Record<string, unknown>>, UserMarkReviewRequest>(
-        `/api/sessions/${session.session_id}/user-marks/${candidateType}/${candidateId}/review`,
-        { review_status: reviewStatus, notes: "reviewed in web workspace" }
-      )
+    const reviewed = await run(
+      () =>
+        apiPost<ApiResult<Record<string, unknown>>, UserMarkReviewRequest>(
+          `/api/sessions/${session.session_id}/user-marks/${candidateType}/${candidateId}/review`,
+          { review_status: reviewStatus, notes: "reviewed in web workspace" }
+        ),
+      {
+        actionId: `marks.review.${candidateId}`,
+        label: "正在审核候选"
+      }
     );
     if (reviewed) {
       await rememberTask(reviewed.task_id);
@@ -916,11 +1042,16 @@ export function useWorkflowController() {
 
   async function exportUserMarkDrafts() {
     if (!session) return;
-    const exported = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateDraftExportPayload }>, UserMarkDraftExportRequest>(
-        `/api/sessions/${session.session_id}/user-marks/export-drafts`,
-        { include_statuses: ["accepted"] }
-      )
+    const exported = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidateDraftExportPayload }>, UserMarkDraftExportRequest>(
+          `/api/sessions/${session.session_id}/user-marks/export-drafts`,
+          { include_statuses: ["accepted"] }
+        ),
+      {
+        actionId: "marks.exportDrafts",
+        label: "正在导出草案"
+      }
     );
     if (exported) {
       await rememberTask(exported.task_id);
@@ -930,11 +1061,16 @@ export function useWorkflowController() {
 
   async function replayUserMarkDrafts() {
     if (!session) return;
-    const replayed = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateDraftReplayPayload }>, UserMarkDraftReplayRequest>(
-        `/api/sessions/${session.session_id}/user-marks/replay-drafts`,
-        {}
-      )
+    const replayed = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidateDraftReplayPayload }>, UserMarkDraftReplayRequest>(
+          `/api/sessions/${session.session_id}/user-marks/replay-drafts`,
+          {}
+        ),
+      {
+        actionId: "marks.replayDrafts",
+        label: "正在回放样本"
+      }
     );
     if (replayed) {
       await rememberTask(replayed.task_id);
@@ -944,11 +1080,16 @@ export function useWorkflowController() {
 
   async function previewUserMarkPatches() {
     if (!session) return;
-    const preview = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidatePatchPreviewPayload }>, UserMarkPatchPreviewRequest>(
-        `/api/sessions/${session.session_id}/user-marks/preview-patches`,
-        {}
-      )
+    const preview = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidatePatchPreviewPayload }>, UserMarkPatchPreviewRequest>(
+          `/api/sessions/${session.session_id}/user-marks/preview-patches`,
+          {}
+        ),
+      {
+        actionId: "marks.previewPatches",
+        label: "正在预览 patch"
+      }
     );
     if (preview) {
       await rememberTask(preview.task_id);
@@ -958,11 +1099,16 @@ export function useWorkflowController() {
 
   async function exportUserMarkReviewPackage() {
     if (!session) return;
-    const exported = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateReviewPackagePayload }>, UserMarkReviewPackageRequest>(
-        `/api/sessions/${session.session_id}/user-marks/export-review-package`,
-        {}
-      )
+    const exported = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidateReviewPackagePayload }>, UserMarkReviewPackageRequest>(
+          `/api/sessions/${session.session_id}/user-marks/export-review-package`,
+          {}
+        ),
+      {
+        actionId: "marks.exportReviewPackage",
+        label: "正在导出审阅包"
+      }
     );
     if (exported) {
       await rememberTask(exported.task_id);
@@ -972,11 +1118,16 @@ export function useWorkflowController() {
 
   async function planUserMarkPromotion() {
     if (!session) return;
-    const planned = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidatePromotionPlanPayload }>, UserMarkPromotionPlanRequest>(
-        `/api/sessions/${session.session_id}/user-marks/plan-promotion`,
-        {}
-      )
+    const planned = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidatePromotionPlanPayload }>, UserMarkPromotionPlanRequest>(
+          `/api/sessions/${session.session_id}/user-marks/plan-promotion`,
+          {}
+        ),
+      {
+        actionId: "marks.planPromotion",
+        label: "正在生成晋级计划"
+      }
     );
     if (planned) {
       await rememberTask(planned.task_id);
@@ -986,11 +1137,16 @@ export function useWorkflowController() {
 
   async function buildUserMarkMergePackage() {
     if (!session) return;
-    const built = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateMergePackagePayload }>, UserMarkMergePackageRequest>(
-        `/api/sessions/${session.session_id}/user-marks/build-merge-package`,
-        {}
-      )
+    const built = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidateMergePackagePayload }>, UserMarkMergePackageRequest>(
+          `/api/sessions/${session.session_id}/user-marks/build-merge-package`,
+          {}
+        ),
+      {
+        actionId: "marks.buildMergePackage",
+        label: "正在构建合并包"
+      }
     );
     if (built) {
       await rememberTask(built.task_id);
@@ -1000,11 +1156,16 @@ export function useWorkflowController() {
 
   async function gateUserMarkMergeAcceptance() {
     if (!session) return;
-    const gated = await run(() =>
-      apiPost<ApiResult<{ summary?: CandidateMergeAcceptancePayload }>, UserMarkMergeGateRequest>(
-        `/api/sessions/${session.session_id}/user-marks/gate-merge`,
-        {}
-      )
+    const gated = await run(
+      () =>
+        apiPost<ApiResult<{ summary?: CandidateMergeAcceptancePayload }>, UserMarkMergeGateRequest>(
+          `/api/sessions/${session.session_id}/user-marks/gate-merge`,
+          {}
+        ),
+      {
+        actionId: "marks.gateMerge",
+        label: "正在运行验收门"
+      }
     );
     if (gated) {
       await rememberTask(gated.task_id);
@@ -1034,6 +1195,7 @@ export function useWorkflowController() {
     auditAiEvidence,
     auditAiLanes,
     auditAiRuleReadiness,
+    activeActionLabel,
     busy,
     buildUserMarkMergePackage,
     canUseSession,
@@ -1070,6 +1232,8 @@ export function useWorkflowController() {
     isTaskPolling,
     isRulesTaskRunning,
     isAiRuleReadinessTaskRunning,
+    isActionLoading,
+    loadingActions,
     uploadNotice,
     loadStructure,
     loadDocumentSessions,

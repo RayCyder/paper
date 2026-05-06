@@ -1,4 +1,5 @@
 import type { DocumentRecord, SessionHistoryItem } from "../types/workflow";
+import { LoadingButton } from "../components/common";
 
 export function UploadPage({
   onUpload,
@@ -10,7 +11,8 @@ export function UploadPage({
   documentShareUrl,
   sessionShareUrl,
   activeSessionId,
-  uploadNotice
+  uploadNotice,
+  loadingActions
 }: {
   onUpload: (file: File) => void;
   onStartParse: () => void;
@@ -22,6 +24,7 @@ export function UploadPage({
   sessionShareUrl: string;
   activeSessionId?: string;
   uploadNotice: string;
+  loadingActions: Record<string, boolean>;
 }) {
   const workflowSteps = buildUploadWorkflowSteps({
     hasDocument: Boolean(documentRecord),
@@ -38,9 +41,15 @@ export function UploadPage({
           <p className="panelLead">先建立论文记录，再选择历史解析流程或发起新的解析任务。</p>
         </div>
         {documentRecord && (
-          <button type="button" disabled={busy} onClick={onStartParse}>
+          <LoadingButton
+            type="button"
+            disabled={busy}
+            loading={loadingActions["upload.parse"]}
+            loadingLabel="发起中"
+            onClick={onStartParse}
+          >
             发起解析
-          </button>
+          </LoadingButton>
         )}
       </div>
       <section className="uploadWorkflowConsole" aria-label="上传解析处理台">
@@ -107,13 +116,20 @@ export function UploadPage({
                 const sessionLabel = describeSession(item);
                 const sessionStatus = item.status || "unknown";
                 const sessionTime = formatTime(item.updated_at || item.created_at);
+                const restoreLoading = loadingActions[`upload.session.${item.session_id}`];
                 return (
                   <li key={item.session_id} className={item.session_id === activeSessionId ? "active" : ""}>
-                    <button type="button" onClick={() => onSelectSession(item.session_id)} disabled={busy}>
+                    <LoadingButton
+                      type="button"
+                      onClick={() => onSelectSession(item.session_id)}
+                      disabled={busy}
+                      loading={restoreLoading}
+                      loadingLabel="恢复中"
+                    >
                       <strong title={sessionLabel}>{sessionLabel}</strong>
                       <span title={sessionStatus}>{sessionStatus}</span>
                       <time title={sessionTime}>{sessionTime}</time>
-                    </button>
+                    </LoadingButton>
                   </li>
                 );
               })}

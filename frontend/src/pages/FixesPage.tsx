@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Metric, SummaryCard } from "../components/common";
+import { LoadingButton, Metric, SummaryCard } from "../components/common";
 import type {
   FixDefinitionCatalogItem,
   FixDefinitionCatalogPayload,
@@ -23,7 +23,8 @@ export function FixesPage({
   onApplyPreview,
   onTogglePreview,
   onGenerate,
-  canGenerate
+  canGenerate,
+  loadingActions
 }: {
   catalog: FixDefinitionCatalogPayload | null;
   executionAudit: FixExecutionAuditPayload | null;
@@ -38,6 +39,7 @@ export function FixesPage({
   onTogglePreview: (previewId: string) => void;
   onGenerate: () => void;
   canGenerate: boolean;
+  loadingActions: Record<string, boolean>;
 }) {
   const catalogSummary = catalog?.summary ?? {};
   const executionSummary = executionAudit?.summary ?? {};
@@ -65,11 +67,33 @@ export function FixesPage({
           <p className="panelLead">这是独立的主流程步骤：对定位到的违规问题逐项预览修复，用户确认采用后再应用并复跑。</p>
         </div>
         <div className="actions repairPrimaryActions" aria-label="修复处理主动作">
-          <button type="button" onClick={onPreview} disabled={!queue}>生成一键修复预览</button>
-          <button type="button" onClick={onApplyPreview} disabled={selectedCount === 0}>
+          <LoadingButton
+            type="button"
+            onClick={onPreview}
+            disabled={!queue}
+            loading={loadingActions["fixes.preview"]}
+            loadingLabel="预览生成中"
+          >
+            生成一键修复预览
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onApplyPreview}
+            disabled={selectedCount === 0}
+            loading={loadingActions["fixes.applyPreview"]}
+            loadingLabel="复跑中"
+          >
             应用已确认修复并复跑
-          </button>
-          <button type="button" onClick={onGenerate} disabled={!canGenerate}>生成论文</button>
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onGenerate}
+            disabled={!canGenerate}
+            loading={loadingActions["generate.document"]}
+            loadingLabel="生成中"
+          >
+            生成论文
+          </LoadingButton>
         </div>
       </div>
 
@@ -145,7 +169,14 @@ export function FixesPage({
 
       <details className="rawStructure">
         <summary>修复能力诊断</summary>
-        <button type="button" onClick={onReloadCatalog}>刷新修复库诊断</button>
+        <LoadingButton
+          type="button"
+          onClick={onReloadCatalog}
+          loading={loadingActions["fixes.catalog.reload"] || loadingActions["fixes.executionAudit.reload"]}
+          loadingLabel="刷新中"
+        >
+          刷新修复库诊断
+        </LoadingButton>
         <div className="metrics">
           <Metric label="修复规则" value={catalogSummary.rule_count} />
           <Metric label="覆盖规则" value={catalogSummary.format_rule_count} />

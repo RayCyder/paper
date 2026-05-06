@@ -1,4 +1,4 @@
-import { Metric, SummaryCard } from "../components/common";
+import { LoadingButton, Metric, SummaryCard } from "../components/common";
 import type {
   AiEvidenceAuditPayload,
   FixPreviewPayload,
@@ -11,7 +11,8 @@ export function AiRepairPage({
   aiEvidenceAudit,
   onAuditAiEvidence,
   onAiPreview,
-  onOpenFixes
+  onOpenFixes,
+  loadingActions
 }: {
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
@@ -19,6 +20,7 @@ export function AiRepairPage({
   onAuditAiEvidence: () => void;
   onAiPreview: () => void;
   onOpenFixes: () => void;
+  loadingActions: Record<string, boolean>;
 }) {
   const queueSummary = queue?.queue ?? {};
   const auditSummary = aiEvidenceAudit?.summary ?? {};
@@ -38,8 +40,24 @@ export function AiRepairPage({
           </p>
         </div>
         <div className="actions">
-          <button type="button" onClick={onAuditAiEvidence} disabled={!queue}>AI 证据审计</button>
-          <button type="button" onClick={onAiPreview} disabled={!queue}>预览 AI 建议</button>
+          <LoadingButton
+            type="button"
+            onClick={onAuditAiEvidence}
+            disabled={!queue}
+            loading={loadingActions["ai.evidenceAudit"]}
+            loadingLabel="审计中"
+          >
+            AI 证据审计
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onAiPreview}
+            disabled={!queue}
+            loading={loadingActions["ai.previewFixes"]}
+            loadingLabel="预览中"
+          >
+            预览 AI 建议
+          </LoadingButton>
           <button type="button" onClick={onOpenFixes}>回到修复处理</button>
         </div>
       </div>
