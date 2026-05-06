@@ -32,8 +32,12 @@ const checks = [
       assertOrder(files.app, "<TaskStatusPanel", '<nav className="workflowNav"');
       assertIncludes(files.taskStatusPanel, "任务甘特图");
       assertIncludes(files.taskStatusPanel, "buildTaskGanttRows");
+      assertIncludes(files.taskStatusPanel, "任务内阶段甘特图");
+      assertIncludes(files.taskStatusPanel, "progress_events");
+      assertIncludes(files.taskStatusPanel, "buildPhaseGanttRows");
       assertIncludes(files.taskStatusPanel, "selectedGanttTaskId");
       assertIncludes(files.styles, ".taskGantt");
+      assertIncludes(files.styles, ".taskPhaseGantt");
       assertIncludes(files.readme, "顶部任务甘特图/任务看板保持全局不变");
     }
   },

@@ -20,6 +20,7 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
   const current = describeTask(currentTask, taskId);
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
+  const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
 
   return (
     <section className="taskStatus" aria-label="工作流任务状态">
@@ -75,6 +76,30 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
               <strong>{detail.title}</strong>
               <span>{detail.summary}</span>
               {detailTask.error?.message && <em>{detailTask.error.message}</em>}
+            </div>
+          )}
+          {phaseRows.length > 0 && (
+            <div className="taskPhaseGantt" aria-label="任务内阶段甘特图">
+              <div className="taskPhaseHeader">
+                <strong>阶段时间线</strong>
+                <span>{phaseRows.length} 个 progress_events</span>
+              </div>
+              <ol className="taskPhaseRows">
+                {phaseRows.map((row) => (
+                  <li key={`${row.phase}-${row.start}`}>
+                    <span className="taskPhaseLabel" title={row.label}>{row.label}</span>
+                    <span className="taskPhaseTrack" aria-label={`${row.label}，耗时 ${row.durationLabel}`}>
+                      <span
+                        className="taskPhaseBar"
+                        style={{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%` }}
+                      />
+                    </span>
+                    <span className="taskPhaseTime">{row.timeLabel}</span>
+                    <span className="taskPhaseDuration">{row.durationLabel}</span>
+                    {row.facts.length > 0 && <small>{row.facts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>}
+                  </li>
+                ))}
+              </ol>
             </div>
           )}
         </div>
@@ -146,6 +171,43 @@ function buildTaskGanttRows(tasks: TaskRecord[], now: number) {
       widthPercent: Math.min(widthPercent, 100 - leftPercent),
       timeLabel: `${formatShortTaskTime(start)} - ${formatShortTaskTime(end)}`,
       durationLabel: formatDuration(duration)
+    };
+  });
+}
+
+function buildPhaseGanttRows(task: TaskRecord | null, now: number) {
+  if (!task?.progress_events?.length) return [];
+  const taskEnd = readTaskEndTime(task, now, readTaskStartTime(task, now));
+  const normalized = task.progress_events
+    .map((event, index) => {
+      const start = readTaskTime(event.at ?? "") ?? readTaskStartTime(task, now);
+      const next = task.progress_events?.[index + 1];
+      const end = readTaskTime(next?.at ?? "") ?? taskEnd;
+      return {
+        event,
+        phase: String(event.phase ?? `progress_${index + 1}`),
+        start,
+        end: Math.max(end, start + 1_000)
+      };
+    })
+    .filter((item) => item.start > 0);
+  if (normalized.length === 0) return [];
+  const minStart = Math.min(...normalized.map((item) => item.start));
+  const maxEnd = Math.max(...normalized.map((item) => item.end), minStart + 60_000);
+  const range = Math.max(maxEnd - minStart, 60_000);
+  return normalized.map(({ event, phase, start, end }) => {
+    const duration = Math.max(end - start, 1_000);
+    const leftPercent = clampPercent(((start - minStart) / range) * 100);
+    const widthPercent = Math.max(2.5, clampPercent((duration / range) * 100));
+    return {
+      phase,
+      start,
+      label: progressLabel(phase),
+      leftPercent,
+      widthPercent: Math.min(widthPercent, 100 - leftPercent),
+      timeLabel: `${formatShortTaskTime(start)} - ${formatShortTaskTime(end)}`,
+      durationLabel: formatDuration(duration),
+      facts: buildProgressEventFacts(event)
     };
   });
 }
@@ -358,18 +420,22 @@ function progressLabel(value?: string) {
 
 function buildProgressFacts(task: TaskRecord | null) {
   if (!task?.progress) return [];
+  return buildProgressEventFacts(task.progress);
+}
+
+function buildProgressEventFacts(progress: Record<string, unknown>) {
   const facts: Array<{ label: string; value: string }> = [];
-  const phase = readProgressString(task, "phase");
-  const provider = readProgressString(task, "provider");
-  const promptType = readProgressString(task, "prompt_type");
-  const timeout = readProgressString(task, "timeout");
-  const timedOutAfter = readProgressString(task, "timed_out_after_seconds");
-  const contentBlockCount = readProgressString(task, "content_block_count");
-  const contentItemCount = readProgressString(task, "content_item_count");
-  const contentNeedsReviewCount = readProgressString(task, "content_needs_review_count");
-  const chapterCount = readProgressString(task, "chapter_count");
-  const chapterNeedsReviewCount = readProgressString(task, "chapter_needs_review_count");
-  const nonBodyItemCount = readProgressString(task, "non_body_item_count");
+  const phase = readProgressString(progress, "phase");
+  const provider = readProgressString(progress, "provider");
+  const promptType = readProgressString(progress, "prompt_type");
+  const timeout = readProgressString(progress, "timeout");
+  const timedOutAfter = readProgressString(progress, "timed_out_after_seconds");
+  const contentBlockCount = readProgressString(progress, "content_block_count");
+  const contentItemCount = readProgressString(progress, "content_item_count");
+  const contentNeedsReviewCount = readProgressString(progress, "content_needs_review_count");
+  const chapterCount = readProgressString(progress, "chapter_count");
+  const chapterNeedsReviewCount = readProgressString(progress, "chapter_needs_review_count");
+  const nonBodyItemCount = readProgressString(progress, "non_body_item_count");
   if (phase) facts.push({ label: "阶段", value: progressLabel(phase) });
   if (provider) facts.push({ label: "AI provider", value: provider });
   if (promptType) facts.push({ label: "Prompt 类型", value: promptType });
@@ -386,8 +452,8 @@ function buildProgressFacts(task: TaskRecord | null) {
   return facts;
 }
 
-function readProgressString(task: TaskRecord, key: string) {
-  const value = task.progress?.[key];
+function readProgressString(progress: Record<string, unknown>, key: string) {
+  const value = progress[key];
   if (typeof value === "string" && value.trim()) return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return "";

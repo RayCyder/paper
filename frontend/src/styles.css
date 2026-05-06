@@ -459,6 +459,80 @@ button.clickSpinning:not(:disabled)::before {
   font-style: normal;
 }
 
+.taskPhaseGantt {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-top: 6px;
+  border-top: 1px solid #e4ebf1;
+}
+
+.taskPhaseHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  color: #607286;
+  font-size: 12px;
+}
+
+.taskPhaseHeader strong {
+  color: #172b3d;
+}
+
+.taskPhaseRows {
+  display: grid;
+  gap: 5px;
+  min-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taskPhaseRows li {
+  display: grid;
+  grid-template-columns: minmax(126px, 176px) minmax(220px, 1fr) 105px 70px minmax(180px, 1.2fr);
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.taskPhaseLabel,
+.taskPhaseTime,
+.taskPhaseDuration,
+.taskPhaseRows small {
+  min-width: 0;
+  color: #607286;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskPhaseLabel {
+  color: #314a63;
+  font-weight: 700;
+}
+
+.taskPhaseTrack {
+  position: relative;
+  display: block;
+  min-height: 14px;
+  border: 1px solid #d8e0e8;
+  border-radius: 999px;
+  background: #f5f8fb;
+}
+
+.taskPhaseBar {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 8px;
+  border-radius: 999px;
+  background: #52708f;
+}
+
 .taskProgressFacts div {
   min-width: 0;
   display: inline-flex;
@@ -3137,6 +3211,10 @@ button.selectedAction {
 
   .taskGanttRows {
     min-width: 640px;
+  }
+
+  .taskPhaseRows {
+    min-width: 720px;
   }
 
   .taskGanttDetails {

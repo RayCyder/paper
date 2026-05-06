@@ -69,6 +69,11 @@ export type TaskRecord = {
     phase?: string;
     [key: string]: unknown;
   };
+  progress_events?: Array<{
+    at?: string;
+    phase?: string;
+    [key: string]: unknown;
+  }>;
   has_result?: boolean;
   result?: unknown;
   error?: {

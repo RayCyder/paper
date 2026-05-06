@@ -4846,3 +4846,28 @@ backend/scripts/setup_backend.sh --check
 3. React/Vite 在顶部任务看板展示选中任务的阶段条，帮助用户判断解析、规则检查、修复复查、生成复核是否卡在哪个阶段。
 4. 对缺少多阶段事件的任务，前端只显示已有事件，不模拟阶段。
 5. workflow smoke 固定 `progress_events` 消费边界和阶段事实展示。
+
+### 2026-05-07 前端阶段级甘特图结果
+
+本轮完成顶部任务看板的任务内阶段级甘特图：
+
+1. `TaskRecord` 类型新增 `progress_events`，与后端 timeline 和单 task 查询返回一致。
+2. `TaskStatusPanel` 在任务级甘特图下展示选中任务的阶段时间线，阶段起止来自相邻 `progress_events.at`，最后阶段以任务结束或当前时间为终点。
+3. 阶段行展示阶段标签、起止时间、耗时，以及 provider、prompt、超时、内容块、结构项、章节和图表对象等事实。
+4. 对只有一个事件或缺少细分事件的任务，只显示已存在事件，不补虚拟阶段。
+5. 移动端保持横向滚动，避免阶段 facts 挤压全局任务看板。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 9 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
+
+二次分析：阶段级甘特图把后端已持久化的 `progress_events` 变成可恢复的可视状态，刷新和分享链接恢复后仍能看到任务卡在哪个阶段。业务结论仍来自结构确认、规则报告、修复复跑和生成稿对比，不由前端根据阶段名推断。

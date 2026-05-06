@@ -4015,3 +4015,25 @@ npm run build
 3. 阶段详情展示 `provider`、`prompt_type`、超时和对象计数等 facts。
 4. 移动端继续横向滚动阶段条，避免挤压顶部看板。
 5. `workflow-ui-smoke` 固定前端只消费 `progress_events`，不自行推断规则或修复语义。
+
+### 2026-05-07 阶段级甘特图结果
+
+已完成：
+
+1. `TaskRecord.progress_events` 类型已补齐。
+2. 顶部任务看板新增 `任务内阶段甘特图`，选中任务后展示阶段条。
+3. 阶段条使用相邻事件时间计算耗时，最后阶段使用任务完成时间或当前时间。
+4. 阶段 facts 展示 provider、prompt、超时、内容块、结构项、章节、图表对象和待复核数量。
+5. workflow smoke 固定 `buildPhaseGanttRows`、`progress_events` 和 `.taskPhaseGantt`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
+
+二次分析：前端这次只消费后端恢复出来的事件列表。缺少阶段事件的任务不会被前端补阶段，后续如果需要更细粒度，应继续在后端 action 或 `paper-formater` callback 源头补事实。
