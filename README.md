@@ -452,6 +452,32 @@ backend/scripts/setup_backend.sh --check
 
 结果：后端 4 项契约测试通过；部署脚本 check-only 通过。
 
+### 2026-05-06 解析进度 HTTP Smoke 结果
+
+本轮补齐真实 DOCX 解析期间的进度轮询和恢复验证：
+
+1. 新增 `backend/scripts/smoke_parse_progress.py`，使用 `PAPER_WEB_TASK_BACKEND=thread` 上传真实 `.docx` 并发起解析。
+2. smoke 验证 `/api/tasks/{task_id}` 可轮询 parse progress，完成后最终阶段为 `parse_artifacts_ready`。
+3. smoke 验证 `/api/sessions/{session_id}/tasks` 默认 timeline 会保留 progress 且隐藏 result。
+4. smoke 验证 `include_result=true` 时同一条 parse task 可恢复完整 result，同时 progress 与 task 详情一致。
+5. 运行过程中发现 thread 后端并发读写 task JSON 时可能读到空文件，已把 `backend/app/storage/filesystem.py::write_json` 改为临时文件写入后原子 replace。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.2
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+```
+
+结果：解析进度 smoke 通过；最终 progress 包含 `manifest_path`、`content_map_path`、`chapter_map_path`、batch 产物路径和 `use_ai=false`；相关任务契约测试 4 项通过。
+
+二次分析：
+
+1. Web 后端现在能证明真实解析期间的 progress 可通过 task 详情和 session timeline 恢复，不再只依赖 mocked progress 单测。
+2. 原子写修复属于 Web 编排层基础设施，不改变 `paper-formater` 的解析、规则、修复 DSL 或模板生成逻辑。
+3. 当前 smoke 使用模板 DOCX 回退样本；有 `out/<学生姓名>/` 样本时会优先使用学生论文。
+
 ## 当前进展
 
 已落地：

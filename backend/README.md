@@ -2464,3 +2464,30 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。后端仍只持久化引擎上报的 progress，不在 API 层推断 content/chapter AI 是否完成。
+
+### 2026-05-06 解析进度 HTTP Smoke 结果
+
+本轮新增 `scripts/smoke_parse_progress.py`，专门验证异步解析任务的 progress 可观测性：
+
+1. 使用 `PAPER_WEB_TASK_BACKEND=thread` 和真实 `.docx` 输入触发解析。
+2. 通过 `/api/tasks/{task_id}` 轮询解析阶段，确认最终 progress 是解析相关阶段。
+3. 通过 `/api/sessions/{session_id}/tasks` 恢复 session timeline，确认默认隐藏 result 但保留 progress。
+4. 通过 `include_result=true` 恢复 parse result，确认 result 与 progress 同时可用。
+5. 修复 `storage/filesystem.py` 的 JSON 写入方式，改为临时文件写入后原子替换，避免 thread 后端并发读写 task 记录时读到空文件。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.2
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：解析进度 smoke 通过；任务契约测试通过；部署脚本 check-only 通过。
+
+结果分析：
+
+1. 这次验证的是 FastAPI 编排层的异步任务记录、token 校验和 timeline 恢复，不替代引擎解析语义测试。
+2. progress 来源仍是 `paper-formater` 的 `parse_document(progress_callback=...)`；后端只负责持久化和透传。
+3. 原子写修复对 document、session、task 和 artifact JSON 都生效，降低后续 thread 任务读取半写入文件的风险。
