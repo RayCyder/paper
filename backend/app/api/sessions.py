@@ -11,7 +11,7 @@ from app.api.session_utils import (
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, TASK_TIMEOUT_SECONDS
 from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
-from app.services.ai_options import ai_runtime_summary, default_ai_options
+from app.services.ai_options import ai_runtime_summary, default_ai_options, default_parse_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
 from app.services.tasks import (
@@ -141,7 +141,7 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
                     docx_path=Path(document["path"]),
                     results_dir=artifacts_dir,
                     student=current_session.get("student") or Path(document["filename"]).stem,
-                    ai_options=default_ai_options(),
+                    ai_options=default_parse_ai_options(),
                     progress_callback=on_progress,
                 )
                 current_session.update(

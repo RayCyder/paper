@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
-from app.services.ai_options import ai_runtime_summary, default_ai_options
+from app.services.ai_options import ai_runtime_summary, default_parse_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import TaskTimeoutError, submit_tracked_task, update_task_progress
 from app.storage.filesystem import (
@@ -110,7 +110,7 @@ def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]
                 docx_path=Path(document["path"]),
                 results_dir=artifacts_dir,
                 student=Path(document["filename"]).stem,
-                ai_options=default_ai_options(),
+                ai_options=default_parse_ai_options(),
                 progress_callback=on_progress,
             )
             current_session.update(

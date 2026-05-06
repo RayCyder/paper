@@ -22,6 +22,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
         docx_path = document_dir / "progress.docx"
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            self.assertFalse(ai_options.use_ai)
             for phase in (
                 "manifest_ready",
                 "content_map_running",
@@ -133,6 +134,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
         docx_path = document_dir / "resume.docx"
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            self.assertFalse(ai_options.use_ai)
             lock_path = session_dir / ".parse-runtime.lock"
             self.assertTrue(lock_path.exists())
             self.assertTrue(lock_path.read_text(encoding="utf-8").splitlines()[0].startswith("task:"))

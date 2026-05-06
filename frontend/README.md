@@ -147,6 +147,15 @@ npm run build
 6. 移动端优先横向滚动时间轴；窄屏下可降级为“任务名称 + 状态 + 耗时”的纵向列表。
 7. 阶段级甘特图作为后续增强，等后端有 `progress_events` 后再把一个 task 展开为多个阶段条。
 
+### 2026-05-06 结构解析超时前端判断
+
+本轮后端已将上传/恢复解析默认改为不启用解析 AI。前端侧不需要新增解析逻辑，但任务状态展示应按以下方式解释：
+
+1. `parse_document` final progress 中 `use_ai=false` 是默认稳定路径，不代表系统 AI 功能关闭。
+2. 如果用户显式启用解析 AI，顶部任务状态仍会显示 `provider`、`prompt_type`、`timeout`、`elapsed_seconds` 等 progress facts。
+3. 如果再次出现 `TaskTimeoutError` 且 `prompt_type` 以 `prose_span:` 开头，应提示这是内容理解型 AI 解析超时，建议关闭解析 AI 或提高后端任务上限。
+4. 甘特图改造时应把 `task_timeout` 作为失败条展示，并保留最后一次 `prompt_type`，让用户能看到卡在 AI prose span 而不是 DOCX 基础解析。
+
 验证：
 
 ```bash

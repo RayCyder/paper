@@ -264,6 +264,32 @@ backend/scripts/setup_backend.sh --check
 3. 如果要展示解析、AI provider、生成、验收等阶段耗时，后续应在 task 记录中增加 `progress_events`，每次 progress callback 追加 `{phase, started_at|at, ended_at?, metadata}`。
 4. `GET /api/sessions/{session_id}/tasks` 可继续作为甘特图数据入口，默认隐藏大型 result，必要时只返回轻量 progress event。
 
+### 2026-05-06 结构解析超时止血方案
+
+本轮排查发现最近失败的 `parse_document` 任务均为 `use_ai=true`，provider 为 `deepseek-api`，卡点集中在 `prose_span:*` 内容理解解析。由于后端 task deadline 默认 600 秒，而单篇论文的多个 prose span AI 调用累计可能超过该上限，结构解析会稳定落为 `TaskTimeoutError`。
+
+本轮后端改动：
+
+1. 新增 `PAPER_WEB_PARSE_AI_ENABLED`，默认 `false`。
+2. `default_ai_options()` 继续服务规则检查、AI 审计和 AI 修复。
+3. 新增 `default_parse_ai_options()` 专门服务上传解析和恢复解析。
+4. `ai_runtime_summary()` 增加 `parse_use_ai`，便于前端或诊断页显示解析 AI 是否启用。
+5. 解析入口测试固定默认 `ai_options.use_ai == false`。
+
+配置建议：
+
+```bash
+# 默认稳定路径：结构解析不跑 AI
+PAPER_WEB_PARSE_AI_ENABLED=0
+
+# 需要 AI 内容理解解析时显式打开，并同步调大任务上限
+PAPER_WEB_PARSE_AI_ENABLED=1
+PAPER_WEB_TASK_TIMEOUT_SECONDS=1800
+PAPER_WEB_AI_TIMEOUT=120
+```
+
+后续如果要默认启用解析 AI，应先补三项工程能力：progress event 历史、AI 调用预算/限流、可强制取消的进程级 worker。
+
 ### 2026-05-06 修复复跑 HTTP Smoke 结果
 
 已完成：

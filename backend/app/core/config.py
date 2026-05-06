@@ -60,3 +60,4 @@ AI_DEEPSEEK_API_KEY = os.getenv("PAPER_WEB_DEEPSEEK_API_KEY") or os.getenv("DEEP
 AI_DEEPSEEK_BASE_URL = os.getenv("PAPER_WEB_DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 AI_DEEPSEEK_MODEL = os.getenv("PAPER_WEB_DEEPSEEK_MODEL", "deepseek-v4-pro")
 AI_TIMEOUT = _env_int("PAPER_WEB_AI_TIMEOUT", 300)
+PARSE_AI_ENABLED = _env_bool("PAPER_WEB_PARSE_AI_ENABLED", False)

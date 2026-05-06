@@ -11,6 +11,7 @@ from app.core.config import (
     AI_GEMINI_COMMAND,
     AI_PROVIDERS,
     AI_TIMEOUT,
+    PARSE_AI_ENABLED,
     TASK_TIMEOUT_SECONDS,
 )
 
@@ -18,11 +19,19 @@ from paper_formater import AiOptions
 
 
 def default_ai_options() -> AiOptions:
+    return build_ai_options(use_ai=AI_ENABLED)
+
+
+def default_parse_ai_options() -> AiOptions:
+    return build_ai_options(use_ai=PARSE_AI_ENABLED)
+
+
+def build_ai_options(*, use_ai: bool) -> AiOptions:
     provider_timeout = AI_TIMEOUT
     if TASK_TIMEOUT_SECONDS > 0:
         provider_timeout = min(provider_timeout, TASK_TIMEOUT_SECONDS)
     return AiOptions(
-        use_ai=AI_ENABLED,
+        use_ai=use_ai,
         providers=AI_PROVIDERS,
         codex_command=AI_CODEX_COMMAND,
         gemini_command=AI_GEMINI_COMMAND,
@@ -40,6 +49,7 @@ def ai_runtime_summary() -> dict[str, Any]:
         "deepseek_base_url": AI_DEEPSEEK_BASE_URL,
         "deepseek_model": AI_DEEPSEEK_MODEL,
         "deepseek_api_key_configured": bool(AI_DEEPSEEK_API_KEY),
+        "parse_use_ai": PARSE_AI_ENABLED,
         "timeout": min(AI_TIMEOUT, TASK_TIMEOUT_SECONDS) if TASK_TIMEOUT_SECONDS > 0 else AI_TIMEOUT,
         "configured_timeout": AI_TIMEOUT,
         "task_timeout_seconds": TASK_TIMEOUT_SECONDS,

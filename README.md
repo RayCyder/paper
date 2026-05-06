@@ -270,6 +270,37 @@ backend/scripts/setup_backend.sh --check
 4. 任务条点击后展示原有 progress facts、错误、AI provider、Prompt 类型和计数字段，保留现有可诊断信息。
 5. 前端只展示后端 task/timeline 数据，不推断论文结构、规则结果或修复语义。
 
+### 2026-05-06 结构解析任务超时分析与止血
+
+本轮排查本地 `backend/.data/tasks` 中最近的 `parse_document` 失败记录，确认失败集中在 `use_ai=true` 且 provider 为 `deepseek-api` 的结构解析任务。失败 progress 多数停在 `prose_span:*`，例如 `prose_span:abstract_zh`、`prose_span:section:3.3`、`prose_span:references`，说明 DOCX 基础解析不是主因，主要耗时来自上传后默认执行的内容理解型 AI prose span 识别。
+
+解决方案分两层：
+
+1. 立即止血：上传和恢复解析默认不启用解析 AI，让结构页先稳定产出 `content-map` 与 `chapter-map`。
+2. 可配置启用：新增 `PAPER_WEB_PARSE_AI_ENABLED`，需要更细内容理解时再显式打开。
+3. 保留 AI 能力：规则检查、AI 审计、AI 修复仍继续使用原有 AI 配置，不因结构解析止血而整体关停。
+4. 后续治理：如果要让解析 AI 成为默认能力，应增加阶段级 progress event、每篇论文 AI 调用预算、单 prompt 限流和可取消的进程级 worker。
+
+本轮实现：
+
+1. 后端新增 `PAPER_WEB_PARSE_AI_ENABLED`，默认 `false`。
+2. `POST /api/documents/{document_id}/parse` 和 `POST /api/sessions/{session_id}/parse/resume` 改用 `default_parse_ai_options()`。
+3. 后端解析契约测试固定默认 parse `ai_options.use_ai == false`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-parse-ai-config-pycache conda run -n base python -m py_compile backend/app/core/config.py backend/app/services/ai_options.py backend/app/api/documents.py backend/app/api/sessions.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=thread PAPER_WEB_TASK_THREAD_WORKERS=1 conda run -n base python backend/scripts/smoke_parse_progress.py --timeout 300 --poll 0.2
+backend/scripts/setup_backend.sh --check
+```
+
+结果：9 项后端 parse/task 契约测试通过；语法检查通过；真实 DOCX 解析 progress smoke 通过，最终 progress 为 `parse_artifacts_ready` 且 `use_ai=false`；后端部署脚本 check-only 通过。
+
+二次分析：这不是放弃 AI 解析，而是把 AI 从“进入结构页前的默认阻塞路径”移到“可配置/可审计路径”。当前最重要的是结构解析主流程稳定，内容理解型修正应通过结构确认、AI 审计或后续显式 AI 复核进入。
+
 ### 2026-05-06 修复 DSL 执行契约 Web 展示计划
 
 本轮 sibling `../paper-formater` 新增 `fix-dsl-execution-contract`，用于说明纯文档修复方案如何从 Markdown 编译、校验、预览、审批、应用并形成后置复跑计划。Web 仓库的任务是透传和展示该契约，而不是解释 Markdown 表格或重写修复执行器。
