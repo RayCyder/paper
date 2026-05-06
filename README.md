@@ -3775,3 +3775,31 @@ backend/scripts/setup_backend.sh --check
 3. 与 `--apply-preview-ready` 组合运行，覆盖解析、规则报告、AI lane audit、修复 preview、批准修复、后置复跑计划、生成后对比、预览和下载。
 4. 不调用外部 AI provider，不解释规则 DSL，不改变正式规则库或修复库。
 5. 完成后运行后端测试、后端部署脚本和组合 full workflow smoke，并把结果写回 README。
+
+### 2026-05-06 AI 车道与修复复跑组合 Smoke 结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 在 `--audit-ai-lanes` 开启时，会在下载完成后再次恢复 `GET /api/sessions/{session_id}/ai-audits`。
+2. smoke 断言最终恢复的 `ai_lane_audit.lanes` 数量与首次审计结果一致。
+3. 摘要新增 `ai_lane_final_audit`，用于对比修复复跑、生成、验收、预览和下载之后的 AI 车道恢复状态。
+4. 本轮没有修改 `paper-formater` 引擎规则、修复 DSL、AI provider 或前端页面。
+
+验证：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-combined-smoke-pycache python -m py_compile backend/scripts/smoke_full_workflow.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --audit-ai-lanes --apply-preview-ready --timeout 300 --poll 0.5
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：脚本语法检查通过；后端 8 项测试通过；组合 full workflow smoke 通过。回退样本为 `../paper-formater/广州科技职业技术大学.docx`，解析 117 个内容块、2 个章节，规则报告 19 个问题；AI lane audit 首次和最终均恢复 4 条 lane；批准并应用 1 项 `preview_ready` 修复；后置复跑计划 `status=ready`，生成和验收通过，下载 DOCX 可用。
+
+二次分析：
+
+1. 这轮证明 AI lane audit 是 session artifact，可跨修复复跑和生成下载链路恢复，不需要重新运行 AI 审计。
+2. `template_fill_repair` 仍为 `needs_review`，符合当前设计：内容理解型修复必须经过 preview、用户确认和后置复查。
+3. 当前组合 smoke 使用模板 DOCX 回退样本，真实学生论文样本的批量差异仍应放到后续样本回放或 nightly smoke。

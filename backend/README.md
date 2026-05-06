@@ -2291,3 +2291,31 @@ backend/scripts/setup_backend.sh --check
 3. 与 `--apply-preview-ready` 组合运行，覆盖解析、规则报告、AI lane audit、修复 preview、批准修复、后置复跑计划、生成后对比、预览和下载。
 4. 不调用外部 AI provider，不解释规则 DSL，不改变正式规则库或修复库。
 5. 完成后运行后端测试、后端部署脚本和组合 full workflow smoke，并把结果写回 README。
+
+### 2026-05-06 AI 车道与修复复跑组合 Smoke 结果
+
+已完成：
+
+1. `scripts/smoke_full_workflow.py` 在 `--audit-ai-lanes` 开启时，会在下载完成后再次恢复 session AI 审计。
+2. 最终恢复的 `ai_lane_audit.lanes` 数量必须与规则检查后首次审计结果一致，否则 smoke 失败。
+3. smoke 摘要新增 `ai_lane_final_audit`，用于确认修复复跑、生成、验收、预览和下载没有覆盖 AI lane artifact。
+4. 与 `--apply-preview-ready` 组合运行后，同时覆盖后置复跑计划、生成后对比和下载。
+
+验证：
+
+```bash
+cd paper
+PYTHONPYCACHEPREFIX=/tmp/paper-web-combined-smoke-pycache python -m py_compile backend/scripts/smoke_full_workflow.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --audit-ai-lanes --apply-preview-ready --timeout 300 --poll 0.5
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：脚本语法检查通过；后端 8 项测试通过；组合 full workflow smoke 通过；部署脚本 check-only 通过。组合 smoke 首次和最终均恢复 4 条 AI lane，批准并应用 1 项 DSL 修复，生成、验收、预览和下载均可用。
+
+二次分析：
+
+1. FastAPI 仍只负责任务编排、artifact 持久化和 token 恢复，不解释 AI lane 语义。
+2. AI lane audit 可作为规则检查后的一次审计产物，被后续修复和生成流程稳定复用。
+3. 后续如果要重新计算修复后的 AI lane 风险，应新增显式复跑任务，而不是让下载或预览隐式触发。
