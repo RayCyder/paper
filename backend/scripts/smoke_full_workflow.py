@@ -111,6 +111,8 @@ def _task_result(task: dict[str, Any], *, label: str) -> dict[str, Any]:
 
 
 def _generation_summary(result: dict[str, Any]) -> dict[str, Any]:
+    if "generation" in result and isinstance(result.get("generation"), dict):
+        result = result["generation"]
     summary = result.get("summary") or {}
     generated_paths = [
         item.get("generated_docx_path")
