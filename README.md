@@ -425,6 +425,16 @@ backend/scripts/setup_backend.sh --check
 2. `fix_post_check_plan` 的来源仍是 `paper-formater` 引擎应用产物，FastAPI 只保存和恢复，不解释修复 DSL 或规则定义。
 3. 剩余风险仍是样本覆盖：当前使用模板 DOCX 回退样本，真实学生论文批量回放仍应在 `out/<学生姓名>/` 可用时执行。
 
+### 2026-05-06 修复页 DSL 诊断接入计划
+
+上一轮 `fix-dsl-execution-contract` 已经进入规则库辅助页，但修复处理页仍只能看到 catalog/audit 的计数，不能在用户逐项确认修复时说明审批门禁和后置复查来源。本轮把该契约接入修复处理页诊断区：
+
+1. `FixesPage` 只读接收 `engineContract.fix_dsl_contract`，展示状态、预览后应用、AI 审批、人工审批、审批策略和 post-check 分布。
+2. 诊断区继续作为折叠高级信息，不把规则库维护动作放回主修复流程。
+3. 前端不解析 `docs/fix-rule-definition.md`，不推断规则或修复语义，只消费后端 `/api/engine-contract` 摘要。
+4. Workflow smoke 固定该展示边界，防止主修复页以后丢失修复 DSL 审批与复查来源。
+5. 完成后运行前端 smoke/build、后端测试和 `backend/scripts/setup_backend.sh --check`。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。
