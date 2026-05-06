@@ -1882,3 +1882,24 @@ backend/scripts/setup_backend.sh --check
 
 1. 增加 service/HTTP smoke，断言 `fix_post_check_plan` 会随 session 持久化。
 2. 前端修复处理页可展示本次修复后将复跑的规则和审计项。
+
+## 2026-05-06 后置复跑计划前端消费同步
+
+本轮后端代码未改，继续保持上一轮边界：`apply-preview-and-rerun` 只保存引擎返回的 `fix_post_check_plan`，不在 FastAPI 路由中解释修复 DSL 或格式规则。Web 前端已开始消费该 session 字段，并在修复处理页展示规则复查项、审计复查项和学生范围。
+
+验证：
+
+```bash
+cd paper/backend
+python3 -m unittest discover -s test
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端契约测试 2 项通过；部署脚本 check-only 通过。
+
+二次分析：
+
+1. 当前后端仍只负责把引擎应用产物落盘为 session 状态。
+2. 前端展示不会增加后端业务判断，但后续 HTTP smoke 应覆盖 session 恢复后的 `fix_post_check_plan` 可见性。

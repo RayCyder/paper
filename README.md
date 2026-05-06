@@ -193,6 +193,37 @@ backend/scripts/setup_backend.sh --check
 1. 该测试守住的是 Web 前端展示层证据不丢失，不替代后端 HTTP smoke 或真实 DOCX 回放。
 2. 生成页仍只消费后端 comparison payload，不解释格式规则、不执行修复、不读取服务器本地路径。
 
+### 2026-05-06 修复后置复跑计划前端展示
+
+本轮把上一轮已落盘到 session 的 `fix_post_check_plan` 推进到修复处理页展示。执行计划是：先读取 `paper-formater` README 和自动化记忆确认后置复跑计划已由引擎产出，再让 React 只消费后端 session/task result，不在前端解释规则或修复 DSL。
+
+已完成：
+
+1. `frontend/src/types/workflow.ts` 新增 `FixPostCheckPlanPayload`，并把 `session.fix_post_check_plan` 与修复复跑 task result 中的 `application.post_check_plan` 类型化。
+2. `FixesPage` 新增“后置复跑计划”区域，展示计划状态、涉及学生、规则复查项、审计复查项和跳过来源提示。
+3. `App` 优先传入 session 中持久化的 `fix_post_check_plan`，没有恢复 session 时回退到当前修复复跑 task result。
+4. Workflow smoke 增加后置复跑计划源码契约检查，防止该展示再次从修复页消失。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+python3 -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 14 项通过，React/Vite 生产构建通过，后端契约测试 2 项通过，后端部署脚本 check-only 通过。
+
+二次分析：
+
+1. 前端展示的复跑范围完全来自引擎 DSL 应用产物和后端 session，不反推格式规则。
+2. 修复页现在能回答“应用后会复查什么”，但实际复跑执行仍由后端既有应用、生成、验收和生成后规则对比任务负责。
+3. 剩余缺口是真实 DOCX HTTP smoke：需要断言 `fix_post_check_plan` 从应用任务落盘后，刷新/分享 session 仍能在修复页恢复展示。
+
 ## 当前进展
 
 已落地：

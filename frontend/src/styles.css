@@ -957,6 +957,78 @@ button.selectedAction {
   grid-template-columns: repeat(4, minmax(110px, 1fr));
 }
 
+.postCheckPlanPanel {
+  display: grid;
+  gap: 12px;
+}
+
+.postCheckGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.postCheckList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.postCheckList span {
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.postCheckList p,
+.postCheckList ul {
+  margin: 0;
+}
+
+.postCheckList ul {
+  display: grid;
+  gap: 5px;
+  padding-left: 18px;
+}
+
+.postCheckList li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.postCheckStudents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.postCheckStudents article {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #f9fbfc;
+}
+
+.postCheckStudents strong,
+.postCheckStudents span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.postCheckStudents span {
+  color: #42576b;
+  font-size: 13px;
+}
+
 .structureOverview {
   display: grid;
   grid-template-columns: minmax(240px, 0.9fr) minmax(320px, 1.2fr) minmax(260px, 0.9fr);
@@ -2396,6 +2468,8 @@ button.selectedAction {
   .ruleWorkflowConsole,
   .uploadWorkflowConsole,
   .repairProgress,
+  .postCheckGrid,
+  .postCheckStudents,
   .catalogBoundary,
   .catalogOverview,
   .governanceFlow,

@@ -4,6 +4,7 @@ import type {
   FixDefinitionCatalogItem,
   FixDefinitionCatalogPayload,
   FixExecutionAuditPayload,
+  FixPostCheckPlanPayload,
   FixPreviewPayload,
   FixQueuePayload,
   RepairRerunPayload
@@ -15,6 +16,7 @@ export function FixesPage({
   queue,
   preview,
   selectedPreviewIds,
+  postCheckPlan,
   repairRerun,
   onPreview,
   onReloadCatalog,
@@ -28,6 +30,7 @@ export function FixesPage({
   queue: FixQueuePayload | null;
   preview: FixPreviewPayload | null;
   selectedPreviewIds: string[];
+  postCheckPlan: FixPostCheckPlanPayload | null;
   repairRerun: RepairRerunPayload | null;
   onPreview: () => void;
   onReloadCatalog: () => void;
@@ -52,6 +55,7 @@ export function FixesPage({
   const repairableRows = fixRows.filter((item) => item.repairable);
   const blockedRows = fixRows.filter((item) => !item.repairable);
   const queueCount = fixRows.length || Number(queue?.queue.queue_count ?? 0);
+  const visiblePostCheckPlan = postCheckPlan ?? repairRerun?.application?.post_check_plan ?? null;
 
   return (
     <div className="panel">
@@ -105,6 +109,8 @@ export function FixesPage({
       {queue && previews.length === 0 && (
         <div className="notice">待修复任务已生成。点击“生成一键修复预览”后，可修复项会显示 before/after，无法修复项会置灰。</div>
       )}
+
+      <PostCheckPlanPanel plan={visiblePostCheckPlan} />
 
       <section className="subpanel">
         <div className="panelHeader">
@@ -165,6 +171,79 @@ export function FixesPage({
           <SummaryCard title="验收" value={repairRerun.validation} />
           <SummaryCard title="复跑" value={repairRerun.comparison} />
         </div>
+      )}
+    </div>
+  );
+}
+
+function PostCheckPlanPanel({ plan }: { plan: FixPostCheckPlanPayload | null }) {
+  if (!plan) {
+    return (
+      <section className="subpanel postCheckPlanPanel">
+        <div className="panelHeader">
+          <div>
+            <h3>后置复跑计划</h3>
+            <p className="panelLead">应用修复并复跑后，这里展示由修复 DSL 生成的规则复查和审计复查范围。</p>
+          </div>
+        </div>
+        <div className="notice">尚未生成后置复跑计划。先选择可修复项并执行“应用已确认修复并复跑”。</div>
+      </section>
+    );
+  }
+
+  const ruleChecks = plan.rule_checks ?? [];
+  const auditChecks = plan.audit_checks ?? [];
+  const students = plan.students ?? [];
+  const skipped = plan.skipped_post_check_sources ?? [];
+
+  return (
+    <section className="subpanel postCheckPlanPanel">
+      <div className="panelHeader">
+        <div>
+          <h3>后置复跑计划</h3>
+          <p className="panelLead">复跑范围来自引擎修复 DSL 的 post_checks；前端只展示计划，不自行判断规则。</p>
+        </div>
+      </div>
+      <div className="metrics compactMetrics">
+        <Metric label="计划状态" value={plan.status ?? "-"} />
+        <Metric label="涉及学生" value={plan.student_count ?? students.length} />
+        <Metric label="规则复查" value={ruleChecks.length} />
+        <Metric label="审计复查" value={auditChecks.length} />
+      </div>
+      <div className="postCheckGrid">
+        <PostCheckList title="规则复查项" items={ruleChecks} emptyText="暂无规则复查项" />
+        <PostCheckList title="审计复查项" items={auditChecks} emptyText="暂无审计复查项" />
+      </div>
+      {students.length > 0 && (
+        <div className="postCheckStudents" aria-label="后置复跑学生范围">
+          {students.slice(0, 6).map((item, index) => (
+            <article key={`${item.student ?? "student"}-${index}`}>
+              <strong>{item.student || "未命名学生"}</strong>
+              <span>修复预览：{(item.preview_ids ?? []).join(", ") || "-"}</span>
+              <span>关联规则：{(item.format_rule_ids ?? []).join(", ") || "-"}</span>
+            </article>
+          ))}
+        </div>
+      )}
+      {skipped.length > 0 && (
+        <div className="notice warningNotice">有 {skipped.length} 个修复来源未进入复跑计划，请查看应用诊断。</div>
+      )}
+    </section>
+  );
+}
+
+function PostCheckList({ title, items, emptyText }: { title: string; items: string[]; emptyText: string }) {
+  return (
+    <div className="postCheckList">
+      <span>{title}</span>
+      {items.length === 0 ? (
+        <p>{emptyText}</p>
+      ) : (
+        <ul>
+          {items.slice(0, 12).map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       )}
     </div>
   );

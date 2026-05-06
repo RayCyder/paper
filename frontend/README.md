@@ -3229,3 +3229,35 @@ npm run build
 1. 该测试补上了“源码存在”之外的行为验证，能更早发现生成后问题列表失去章节、题注或块号证据。
 2. 测试仍是前端 payload 级 smoke，不替代真实 DOCX 从生成、验收、规则复跑到下载的端到端 HTTP smoke。
 3. 后续应继续用真实样本验证旧 comparison payload 缺少 `failure_details` 时的兜底展示。
+
+## 2026-05-06 后置复跑计划展示结果
+
+执行计划：
+
+1. 让修复处理页展示后端 session 中保存的 `fix_post_check_plan`。
+2. 当前任务刚完成但 session 尚未重新加载时，从 `repairRerun.application.post_check_plan` 回退展示。
+3. 页面只展示计划状态、规则复查项、审计复查项和学生范围，不解释规则 DSL。
+4. Workflow smoke 增加契约检查。
+
+已完成：
+
+1. `SessionState` 新增 `fix_post_check_plan`，`RepairRerunPayload.application` 新增 `post_check_plan`。
+2. `FixesPage` 新增“后置复跑计划”子面板；未生成计划时明确提示先应用已确认修复并复跑。
+3. 新增 `.postCheckPlanPanel`、`.postCheckGrid` 和 `.postCheckStudents` 样式，移动端改为单列。
+4. App shell 把 session 持久化计划和当前 task result 统一传入修复页。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 14 项通过，React/Vite 生产构建通过。
+
+二次分析：
+
+1. 这是展示层补齐，不改变修复 preview、用户确认、应用修复或生成下载 API。
+2. 前端只消费 `post_checks` 已编译后的 JSON 计划，不读取或解释 `paper-formater/docs/fix-rule-definition.md`。
+3. 下一步应补 HTTP smoke，确认刷新恢复 session 后仍能展示 `fix_post_check_plan`。

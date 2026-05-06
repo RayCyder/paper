@@ -215,6 +215,7 @@ export default function App() {
             queue={workflow.fixQueue}
             preview={workflow.fixPreview}
             selectedPreviewIds={workflow.selectedPreviewIds}
+            postCheckPlan={workflow.session?.fix_post_check_plan ?? workflow.repairRerun?.application?.post_check_plan ?? null}
             repairRerun={workflow.repairRerun}
             onPreview={workflow.previewFixes}
             onReloadCatalog={() => {

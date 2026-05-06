@@ -24,6 +24,7 @@ export type SessionState = {
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   generated_rule_comparison?: GeneratedRuleComparisonPayload;
+  fix_post_check_plan?: FixPostCheckPlanPayload;
 };
 
 export type SessionHistoryItem = {
@@ -251,10 +252,26 @@ export type FixExecutionAuditPayload = {
 };
 
 export type RepairRerunPayload = {
-  application?: Record<string, unknown>;
+  application?: Record<string, unknown> & {
+    post_check_plan?: FixPostCheckPlanPayload;
+  };
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   comparison?: GeneratedRuleComparisonPayload;
+};
+
+export type FixPostCheckPlanPayload = {
+  status?: string;
+  student_count?: number;
+  rule_checks?: Array<string>;
+  audit_checks?: Array<string>;
+  students?: Array<{
+    student?: string;
+    preview_ids?: Array<string>;
+    format_rule_ids?: Array<string>;
+    post_checks?: Array<string>;
+  }>;
+  skipped_post_check_sources?: Array<Record<string, unknown>>;
 };
 
 export type GeneratedRuleComparisonPayload = {

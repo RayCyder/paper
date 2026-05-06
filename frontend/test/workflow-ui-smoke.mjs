@@ -231,6 +231,14 @@ const checks = [
       assertIncludes(files.fixesPage, "生成一键修复预览");
       assertIncludes(files.fixesPage, "应用已确认修复并复跑");
       assertIncludes(files.fixesPage, "生成论文");
+      assertIncludes(files.fixesPage, "后置复跑计划");
+      assertIncludes(files.fixesPage, "post_checks");
+      assertIncludes(files.fixesPage, "规则复查项");
+      assertIncludes(files.fixesPage, "审计复查项");
+      assertIncludes(files.fixesPage, "skipped_post_check_sources");
+      assertIncludes(files.app, "fix_post_check_plan");
+      assertIncludes(files.styles, ".postCheckPlanPanel");
+      assertIncludes(files.styles, ".postCheckGrid");
       if (files.fixesPage.includes("AI 证据审计") || files.fixesPage.includes("预览 AI 建议")) {
         throw new Error("AI repair controls returned to the main repair page");
       }
