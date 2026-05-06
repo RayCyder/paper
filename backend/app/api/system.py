@@ -23,12 +23,14 @@ def _validation_summary(validation: dict[str, Any] | None) -> dict[str, Any]:
 def build_engine_contract() -> dict[str, Any]:
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
+    ai_contract = formatter_service.get_ai_capability_contract()
     fix_validation = formatter_service.validate_fix_definition()
     fix_catalog = formatter_service.get_fix_definition_catalog()
     fix_audit = formatter_service.audit_fix_execution()
 
     format_summary = format_catalog.get("summary") or {}
     template_summary = template_catalog.get("summary") or {}
+    ai_summary = ai_contract.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
     fix_validation_summary = _validation_summary(fix_validation)
     fix_catalog_summary = fix_catalog.get("summary") or {}
@@ -69,6 +71,20 @@ def build_engine_contract() -> dict[str, Any]:
             "analysis_lane_counts": format_summary.get("analysis_lane_counts") or {},
             "fix_intent_lane_counts": format_summary.get("fix_intent_lane_counts") or {},
             "post_check_policy_counts": format_summary.get("post_check_policy_counts") or {},
+        },
+        "ai_capability": {
+            "definition_id": ai_contract.get("definition_id"),
+            "version": ai_contract.get("version"),
+            "status": ai_contract.get("status"),
+            "structure_lane_count": ai_summary.get("structure_lane_count"),
+            "format_rule_count": ai_summary.get("format_rule_count"),
+            "ai_rule_count": ai_summary.get("ai_rule_count"),
+            "ai_primary_rule_count": ai_summary.get("ai_primary_rule_count"),
+            "ai_template_fill_lane_count": ai_summary.get("ai_template_fill_lane_count"),
+            "analysis_lane_counts": ai_summary.get("analysis_lane_counts") or {},
+            "ai_usage_counts": ai_summary.get("ai_usage_counts") or {},
+            "readiness_counts": ai_summary.get("readiness_counts") or {},
+            "template_fill_lane_counts": ai_summary.get("template_fill_lane_counts") or {},
         },
         "fix_definition": {
             "definition_id": fix_validation.get("definition_id"),

@@ -195,6 +195,20 @@ export type EngineContractPayload = {
     fix_intent_lane_counts?: Record<string, unknown>;
     post_check_policy_counts?: Record<string, unknown>;
   };
+  ai_capability?: {
+    definition_id?: string;
+    version?: string;
+    status?: string;
+    structure_lane_count?: number;
+    format_rule_count?: number;
+    ai_rule_count?: number;
+    ai_primary_rule_count?: number;
+    ai_template_fill_lane_count?: number;
+    analysis_lane_counts?: Record<string, unknown>;
+    ai_usage_counts?: Record<string, unknown>;
+    readiness_counts?: Record<string, unknown>;
+    template_fill_lane_counts?: Record<string, unknown>;
+  };
   fix_definition?: {
     rule_count?: number;
     validation?: {

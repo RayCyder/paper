@@ -3920,3 +3920,29 @@ git diff --check
 结果：后端 8 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；部署脚本 check-only 通过。
 
 二次分析：这次没有改变上传、解析、规则检查、修复或生成 API 的业务行为，只把模板生成前置条件和后置验收从引擎契约层透出。后续如果生成页要展示“为何暂不能生成”，应消费该契约和 session 状态，而不是在 React 里解释模板规则。
+
+### 2026-05-06 AI 能力契约可见化结果
+
+本轮接入 sibling `../paper-formater` 新增的 `ai-capability-contract`。该契约是静态设计目录，不调用外部 AI provider，也不读取当前论文样本；它用于说明结构解析、格式规则判定、模板填充修复三条主线中 AI 与传统规则的职责边界。
+
+已完成：
+
+1. 后端 `/api/engine-contract` 新增 `ai_capability` 摘要。
+2. 后端契约测试固定结构解析 3 条车道、AI 规则数、AI primary 规则数和 AI 填充修复车道。
+3. 前端规则库辅助页新增“AI 能力契约”，展示结构车道、AI 规则、AI 主判定和 AI 填充修复。
+4. 前端新增 AI 能力判定车道、使用方式和就绪状态分布。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+cd frontend && npm run smoke:workflow && npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：后端 8 项测试通过；前端 workflow smoke 16 项通过；React/Vite build 通过；部署脚本 check-only 通过。
+
+二次分析：Web 现在能展示 AI/规则分工，但仍只消费引擎摘要。结构确认、规则报告、修复 preview、用户审批和生成后对比仍是执行闭环，不能被该契约替代。

@@ -100,10 +100,22 @@ export function RuleCatalogPage({
               <Metric label="构建步骤" value={engineContract?.template?.construction_step_count} />
             </div>
           </div>
+          <div className="subpanel">
+            <h3>AI 能力契约</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="结构车道" value={engineContract?.ai_capability?.structure_lane_count} />
+              <Metric label="AI 规则" value={engineContract?.ai_capability?.ai_rule_count} />
+              <Metric label="AI 主判定" value={engineContract?.ai_capability?.ai_primary_rule_count} />
+              <Metric label="AI 填充修复" value={engineContract?.ai_capability?.ai_template_fill_lane_count} />
+            </div>
+          </div>
           <CatalogDistribution title="修复风险分布" items={catalogEntries(engineContract?.fix_catalog?.risk_counts)} />
           <CatalogDistribution title="修复执行车道" items={catalogEntries(engineContract?.fix_execution?.execution_lane_counts)} />
           <CatalogDistribution title="规则判定车道" items={catalogEntries(engineContract?.format_rules?.analysis_lane_counts)} />
           <CatalogDistribution title="规则修复意图" items={catalogEntries(engineContract?.format_rules?.fix_intent_lane_counts)} />
+          <CatalogDistribution title="AI 能力判定车道" items={catalogEntries(engineContract?.ai_capability?.analysis_lane_counts)} />
+          <CatalogDistribution title="AI 能力使用方式" items={catalogEntries(engineContract?.ai_capability?.ai_usage_counts)} />
+          <CatalogDistribution title="AI 能力就绪状态" items={catalogEntries(engineContract?.ai_capability?.readiness_counts)} />
           <CatalogDistribution title="模板填充车道" items={catalogEntries(engineContract?.template?.fill_lane_counts)} />
           <CatalogDistribution title="模板生成门禁" items={catalogEntries(engineContract?.template?.gate_policy_counts)} />
         </div>

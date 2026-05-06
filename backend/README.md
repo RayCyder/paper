@@ -2376,3 +2376,34 @@ backend/scripts/setup_backend.sh --check
 结果：后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
 
 结果分析：模板生成与填充的可见性补到了后端契约层，但执行权仍在 `paper-formater`。后续生成页可消费该摘要提示“为什么需要先确认结构、批准修复并复跑生成后规则”。
+
+### 2026-05-06 AI 能力契约透传计划
+
+本轮接入 sibling `paper-formater` 的静态 AI 能力契约。后端目标是只透传摘要，不读取规则 JSON，不解释 AI lane，不调用外部 AI provider。
+
+执行计划：
+
+1. `/api/engine-contract` 增加 `ai_capability` 摘要。
+2. 摘要只包含结构解析车道数、格式规则数、AI 规则数、AI primary 规则数、AI 模板填充修复车道和分布计数。
+3. 后端契约测试确认 AI primary 分布可见，并继续检查响应中不暴露本地 docs 路径。
+4. 调整后继续运行后端测试和 `scripts/setup_backend.sh --check`。
+
+### 2026-05-06 AI 能力契约透传结果
+
+已完成：
+
+1. `/api/engine-contract` 现在透传 `ai-capability-contract` 摘要。
+2. `backend/test/test_engine_contract.py` 覆盖结构车道、AI 规则、AI primary 规则、AI 填充修复和判定车道。
+3. 后端仍只通过 `formatter_service.get_ai_capability_contract()` 调用引擎，不读取 `paper-formater/docs`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -v -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 8 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`。
+
+结果分析：该接口现在同时暴露规则、修复、模板和 AI 能力四类健康摘要。FastAPI 仍是编排层，不能因为有 `ai_capability` 摘要就在路由里决定语义规则是否通过或修复是否可自动应用。

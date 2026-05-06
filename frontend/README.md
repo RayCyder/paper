@@ -3430,3 +3430,26 @@ npm run build
 结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
 
 二次分析：前端现在能说明模板生成为什么需要确认结构、审批修复和复跑验收，但执行仍由后端任务和 `paper-formater` 引擎完成。真实浏览器下仍需检查规则库页新增分布卡片在移动宽度下的换行。
+
+## 2026-05-06 AI 能力契约展示计划与结果
+
+本轮继续扩展“格式规则库”辅助页的只读诊断。后端已透传 `ai-capability-contract`，前端只展示摘要，不读取规则 JSON、不执行 AI、不判断当前论文合规。
+
+已完成：
+
+1. `EngineContractPayload.ai_capability` 增加结构车道、AI 规则、AI primary 规则、AI 填充修复和分布计数字段。
+2. 规则库辅助页新增“AI 能力契约”摘要，展示三条主线里的 AI/规则职责边界。
+3. 同页新增“AI 能力判定车道”“AI 能力使用方式”“AI 能力就绪状态”分布。
+4. Workflow smoke 固定这些展示，防止规则库页退回到只展示规则条目。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
+
+二次分析：前端现在能说明哪些能力需要 AI 复核、哪些仍由确定性规则判定，但用户动作仍回到主流程的结构确认、规则检查、修复审批和生成下载。真实浏览器下仍需检查规则库页新增分布卡片在移动宽度下的排布。
