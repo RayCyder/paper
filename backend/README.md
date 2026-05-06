@@ -3486,3 +3486,15 @@ PYTHONPYCACHEPREFIX=/tmp/paper-fix-rerun-worker-pycache PYTHONPATH=backend conda
 结果：task timeline 契约测试 19 项通过；语法检查通过。
 
 结果分析：修复复跑已经从 endpoint 内部闭包迁移为可重放 action。API 仍是唯一鉴权入口；worker message 只表示“执行已授权 session 的复跑任务”，不携带 token、prompt、密钥或 artifact 路径。
+
+### 2026-05-07 生成与生成稿复查 worker action 计划
+
+目标：把 `generate_document` 与 `review_generated_document` 迁移成可由文件 worker 重放的 session 绑定 action，同时保持模板生成、DOCX 校验和生成稿规则对比仍由 `paper-formater` 提供。
+
+实施点：
+
+1. 新增 `GENERATE_DOCUMENT_ACTION` 与 `REVIEW_GENERATED_DOCUMENT_ACTION`，并注册到 task action registry。
+2. 将生成执行体抽成共享函数，API 只负责鉴权、保存生成请求和提交 task。
+3. 生成请求保存到 session，dispatch payload 只包含 `session_id`，不保存 template 路径、token、prompt、密钥或 artifact 路径。
+4. 生成稿复查使用独立共享 handler，在 session lock 内执行 validate 和 compare，并写入失败状态。
+5. 扩展 `backend/test/test_task_timeline_contract.py`，固定 worker claim、result 恢复、阶段事件和脱敏边界。

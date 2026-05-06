@@ -5419,3 +5419,15 @@ PYTHONPYCACHEPREFIX=/tmp/paper-fix-rerun-worker-pycache PYTHONPATH=backend conda
 结果：task timeline 契约测试 19 项通过；语法检查通过。
 
 二次分析：修复复跑现在和解析、规则检查一样具备文件 worker 重放路径。修复 DSL、模板生成、生成稿验证和规则对比语义仍由 `paper-formater` 执行；Web 后端只负责已授权 session 的任务编排、阶段事件、session 写回和失败恢复。
+
+### 2026-05-07 生成与生成稿复查 worker action 计划
+
+本轮继续迁移会写 session 的长任务，覆盖 `generate_document` 与 `review_generated_document`。目标不是改变模板填充、DOCX 校验或生成稿规则对比，而是让“生成论文 -> 生成稿复查”可以通过文件 worker 重放。
+
+执行计划：
+
+1. 为生成任务和生成稿复查任务注册显式 action，API 与 worker 共用后端执行函数。
+2. API 入口继续负责 token 校验，并把本次生成选项保存到 session；worker dispatch payload 只保存 `session_id`。
+3. 生成执行函数在 session lock 内读取 `artifacts_dir`、结构修正覆盖和已保存生成选项，不信任 dispatch 中的路径字段。
+4. 生成成功后仍提交生成稿复查任务；复查任务也写入显式 dispatch，可被文件 worker 单独 claim/replay。
+5. 后端测试覆盖 worker 文件 message 路径、生成/复查 session 写回、阶段事件、失败状态和 dispatch 脱敏。
