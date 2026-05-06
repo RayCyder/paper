@@ -1359,6 +1359,219 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_generate_document_worker_action_writes_session_and_sanitizes_dispatch(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"generate-worker-doc-{uuid4().hex[:8]}"
+        session_id = f"generate-worker-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "generate-worker.docx",
+                    "sha256": "7" * 64,
+                    "path": str(document_dir / "generate-worker.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_applied",
+                    "student": "generate-worker",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "structure_application": {"status": "structure_applied"},
+                    "generation_request": {
+                        "strict": True,
+                        "strict_level": "standard",
+                        "table_fill_mode": "preserve",
+                        "template_docx": "/tmp/private-template.docx",
+                    },
+                },
+            )
+            task = create_task(
+                sessions.GENERATE_DOCUMENT_ACTION,
+                context={"session_id": session_id, "document_id": document_id, "share_token": token},
+                dispatch={
+                    "action": sessions.GENERATE_DOCUMENT_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "share_token": token,
+                        "template_docx_path": "/tmp/private-template.docx",
+                        "prompt": "private prompt",
+                    },
+                },
+                phase=sessions.GENERATE_DOCUMENT_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            self.assertIn(sessions.GENERATE_DOCUMENT_ACTION, registered_task_actions())
+            self.assertIn(sessions.REVIEW_GENERATED_DOCUMENT_ACTION, registered_task_actions())
+            queued_message = read_json(task_message_path(task_id))
+            self.assertEqual(queued_message["handler_status"], "registered")
+            self.assertNotIn(token, str(queued_message))
+            self.assertNotIn("/tmp/private-template.docx", str(queued_message))
+            self.assertNotIn("private prompt", str(queued_message))
+
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(
+                    sessions.formatter_service,
+                    "generate_document",
+                    return_value={"status": "generated", "generated_docx_batch_path": "generated-batch.json"},
+                ),
+                patch.object(sessions.formatter_service, "validate_document", return_value={"status": "validated"}),
+                patch.object(
+                    sessions.formatter_service,
+                    "compare_generated_rules",
+                    return_value={"status": "generated_rules_ready"},
+                ),
+            ):
+                worker_result = run_task_worker_once(worker_id="worker:generate-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "completed")
+            self.assertEqual(task_payload["execution"]["worker_id"], "worker:generate-test")
+            self.assertEqual(task_payload["dispatch"]["handler_status"], "registered")
+            self.assertNotIn(token, str(task_payload["dispatch"]))
+            self.assertNotIn("/tmp/private-template.docx", str(task_payload["dispatch"]))
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("task_claimed", phases)
+            self.assertIn("generate_document_running", phases)
+            self.assertIn("generate_document_done", phases)
+            self.assertIn("generate_review_task_submitted", phases)
+
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["generation"]["status"], "generated")
+            self.assertEqual(saved_session["validation"]["status"], "validated")
+            self.assertEqual(saved_session["generated_rule_comparison"]["status"], "generated_rules_ready")
+
+            review_tasks = []
+            for task_path in TASKS_DIR.glob("*.json"):
+                payload = read_json(task_path)
+                if (payload.get("context") or {}).get("session_id") == session_id and payload.get("kind") == sessions.REVIEW_GENERATED_DOCUMENT_ACTION:
+                    review_tasks.append(payload)
+            self.assertEqual(len(review_tasks), 1)
+            review_task = review_tasks[0]
+            self.assertEqual(review_task["status"], "completed")
+            self.assertEqual(review_task["dispatch"]["handler_status"], "registered")
+            review_phases = [event["phase"] for event in review_task["progress_events"]]
+            self.assertIn("generated_validate_document_running", review_phases)
+            self.assertIn("generated_compare_rules_done", review_phases)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True) if "task_id" in locals() else None
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_review_generated_document_worker_action_marks_session_failed_on_error(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"review-worker-fail-doc-{uuid4().hex[:8]}"
+        session_id = f"review-worker-fail-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "review-worker-fail.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "review-worker-fail.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated",
+                    "student": "review-worker-fail",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "generation": {"status": "generated"},
+                },
+            )
+            task = create_task(
+                sessions.REVIEW_GENERATED_DOCUMENT_ACTION,
+                context={"session_id": session_id, "document_id": document_id, "share_token": token},
+                dispatch={
+                    "action": sessions.REVIEW_GENERATED_DOCUMENT_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "share_token": token,
+                        "artifact_path": str(artifacts_dir / "private.json"),
+                    },
+                },
+                phase=sessions.REVIEW_GENERATED_DOCUMENT_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+            self.assertNotIn(token, str(read_json(task_message_path(task_id))))
+            self.assertNotIn(str(artifacts_dir), str(read_json(task_message_path(task_id))))
+
+            with patch.object(sessions.formatter_service, "validate_document", side_effect=RuntimeError("boom")):
+                worker_result = run_task_worker_once(worker_id="worker:review-fail-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["failed"]})
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "failed")
+            self.assertEqual(task_payload["dispatch"]["handler_status"], "registered")
+            self.assertEqual(read_json(session_dir / "session.json")["status"], "generated_review_failed")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True) if "task_id" in locals() else None
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_ai_repair_preview_exposes_provider_stage_events(self) -> None:
         try:
             from fastapi.testclient import TestClient

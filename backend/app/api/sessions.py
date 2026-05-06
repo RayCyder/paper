@@ -19,6 +19,7 @@ from app.services.tasks import (
     accepted_task_payload,
     find_active_session_task,
     list_session_tasks,
+    register_task_action,
     run_tracked_task,
     session_task_lock,
     submit_tracked_task,
@@ -37,6 +38,22 @@ from app.storage.filesystem import (
 )
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
+
+GENERATE_DOCUMENT_ACTION = "generate_document"
+REVIEW_GENERATED_DOCUMENT_ACTION = "review_generated_document"
+
+
+def _request_payload(payload: GenerationRequest) -> dict[str, Any]:
+    if hasattr(payload, "model_dump"):
+        return payload.model_dump()
+    return payload.dict()
+
+
+def _generation_request_from_session(session: dict[str, Any]) -> GenerationRequest:
+    raw_request = session.get("generation_request")
+    if not isinstance(raw_request, dict):
+        raw_request = {}
+    return GenerationRequest(**raw_request)
 
 
 @router.get("/{session_id}")
@@ -285,33 +302,48 @@ def export_structure_revision_marks(
 
 
 def _review_generated_document_action(session_id: str, task_id: str | None = None) -> dict[str, Any]:
-    current_session = get_session(session_id)
-    current_session["status"] = "validating_after_generation"
-    save_session(current_session)
-    if task_id:
-        update_task_progress(task_id, {"phase": "generated_validate_document_running"})
-    validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
-    if task_id:
-        update_task_progress(task_id, {"phase": "generated_validate_document_done", "status": validation.get("status")})
-    current_session["validation"] = validation
-    current_session["status"] = "comparing_generated_rules"
-    save_session(current_session)
-    if task_id:
-        update_task_progress(task_id, {"phase": "generated_compare_rules_running"})
-    comparison = formatter_service.compare_generated_rules(
-        results_dir=Path(current_session["artifacts_dir"]),
-        ai_options=default_ai_options(),
-    )
-    if task_id:
-        update_task_progress(task_id, {"phase": "generated_compare_rules_done", "status": comparison.get("status")})
-    current_session["generated_rule_comparison"] = comparison
-    current_session["status"] = comparison["status"]
-    save_session(current_session)
-    return {
-        "status": comparison["status"],
-        "validation": validation,
-        "comparison": comparison,
-    }
+    with session_task_lock(session_id, "generated-review-runtime", owner=f"task:{task_id or 'inline'}"):
+        try:
+            current_session = get_session(session_id)
+            current_session["status"] = "validating_after_generation"
+            save_session(current_session)
+            if task_id:
+                update_task_progress(task_id, {"phase": "generated_validate_document_running"})
+            validation = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+            if task_id:
+                update_task_progress(task_id, {"phase": "generated_validate_document_done", "status": validation.get("status")})
+            current_session["validation"] = validation
+            current_session["status"] = "comparing_generated_rules"
+            save_session(current_session)
+            if task_id:
+                update_task_progress(task_id, {"phase": "generated_compare_rules_running"})
+            comparison = formatter_service.compare_generated_rules(
+                results_dir=Path(current_session["artifacts_dir"]),
+                ai_options=default_ai_options(),
+            )
+            if task_id:
+                update_task_progress(task_id, {"phase": "generated_compare_rules_done", "status": comparison.get("status")})
+            current_session["generated_rule_comparison"] = comparison
+            current_session["status"] = comparison["status"]
+            save_session(current_session)
+            return {
+                "status": comparison["status"],
+                "validation": validation,
+                "comparison": comparison,
+            }
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "generated_review_failed"
+            save_session(failed_session)
+            raise
+
+
+def handle_review_generated_document_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("review_generated_document dispatch requires session_id")
+    return _review_generated_document_action(session_id, task_id=task_id)
 
 
 def _submit_generated_review_task(session_id: str, session: dict[str, Any]) -> dict[str, Any]:
@@ -328,10 +360,14 @@ def _submit_generated_review_task(session_id: str, session: dict[str, Any]) -> d
             raise
 
     submitted = submit_tracked_task(
-        "review_generated_document",
+        REVIEW_GENERATED_DOCUMENT_ACTION,
         guarded_action,
         context=task_context_for_session(session),
-        phase="review_generated_document",
+        dispatch={
+            "action": REVIEW_GENERATED_DOCUMENT_ACTION,
+            "payload": {"session_id": session_id},
+        },
+        phase=REVIEW_GENERATED_DOCUMENT_ACTION,
     )
     return {
         "review_task_id": submitted.task["task_id"],
@@ -339,63 +375,76 @@ def _submit_generated_review_task(session_id: str, session: dict[str, Any]) -> d
     }
 
 
-@router.post("/{session_id}/generate")
-def generate_document(session_id: str, payload: GenerationRequest | None = None, token: str | None = None) -> dict[str, Any]:
-    session = get_authorized_session(session_id, token=token)
-    payload = payload or GenerationRequest()
-    session["status"] = "generate_queued"
-    save_session(session)
-
-    def action(task_id: str) -> dict[str, Any]:
-        current_session = get_session(session_id)
-        current_session["status"] = "generating"
-        save_session(current_session)
-        update_task_progress(task_id, {"phase": "generate_document_running"})
-        result = formatter_service.generate_document(
-            results_dir=Path(current_session["artifacts_dir"]),
-            template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
-            generation_options=GenerationOptions(
-                strict=payload.strict,
-                strict_level=payload.strict_level,
-                table_fill_mode=payload.table_fill_mode,
-            ),
-            content_map_overrides=current_content_map_overrides(current_session),
-        )
-        update_task_progress(
-            task_id,
-            {
-                "phase": "generate_document_done",
-                "status": result.get("status"),
-                "generated_docx_batch_path": result.get("generated_docx_batch_path"),
-            },
-        )
-        current_session["status"] = result["status"]
-        current_session["generation"] = result
-        save_session(current_session)
-        response = {
-            "status": result["status"],
-            "generation": result,
-        }
-        if result["status"] == "generated":
-            update_task_progress(task_id, {"phase": "generate_review_task_submitting"})
-            response.update(_submit_generated_review_task(session_id, current_session))
-            update_task_progress(task_id, {"phase": "generate_review_task_submitted"})
-        return response
-
-    def guarded_action(task_id: str) -> dict[str, Any]:
+def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    with session_task_lock(session_id, "generate-runtime", owner=f"task:{task_id}"):
         try:
-            return action(task_id)
+            current_session = get_session(session_id)
+            payload = _generation_request_from_session(current_session)
+            current_session["status"] = "generating"
+            save_session(current_session)
+            update_task_progress(task_id, {"phase": "generate_document_running"})
+            result = formatter_service.generate_document(
+                results_dir=Path(current_session["artifacts_dir"]),
+                template_docx=Path(payload.template_docx or DEFAULT_TEMPLATE_DOCX),
+                generation_options=GenerationOptions(
+                    strict=payload.strict,
+                    strict_level=payload.strict_level,
+                    table_fill_mode=payload.table_fill_mode,
+                ),
+                content_map_overrides=current_content_map_overrides(current_session),
+            )
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "generate_document_done",
+                    "status": result.get("status"),
+                    "generated_docx_batch_path": result.get("generated_docx_batch_path"),
+                },
+            )
+            current_session["status"] = result["status"]
+            current_session["generation"] = result
+            save_session(current_session)
+            response = {
+                "status": result["status"],
+                "generation": result,
+            }
+            if result["status"] == "generated":
+                update_task_progress(task_id, {"phase": "generate_review_task_submitting"})
+                response.update(_submit_generated_review_task(session_id, current_session))
+                update_task_progress(task_id, {"phase": "generate_review_task_submitted"})
+            return response
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "generate_failed"
             save_session(failed_session)
             raise
 
+
+def handle_generate_document_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("generate_document dispatch requires session_id")
+    return _generate_document_for_session(session_id, task_id)
+
+
+@router.post("/{session_id}/generate")
+def generate_document(session_id: str, payload: GenerationRequest | None = None, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    payload = payload or GenerationRequest()
+    session["status"] = "generate_queued"
+    session["generation_request"] = _request_payload(payload)
+    save_session(session)
+
     submitted = submit_tracked_task(
-        "generate_document",
-        guarded_action,
+        GENERATE_DOCUMENT_ACTION,
+        lambda task_id: _generate_document_for_session(session_id, task_id),
         context=task_context_for_session(session),
-        phase="generate_document",
+        dispatch={
+            "action": GENERATE_DOCUMENT_ACTION,
+            "payload": {"session_id": session_id},
+        },
+        phase=GENERATE_DOCUMENT_ACTION,
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
@@ -409,6 +458,10 @@ def review_generated_document(session_id: str, token: str | None = None) -> dict
         "task_id": submitted["review_task_id"],
         "result": submitted["review_task"],
     }
+
+
+register_task_action(GENERATE_DOCUMENT_ACTION, handle_generate_document_dispatch)
+register_task_action(REVIEW_GENERATED_DOCUMENT_ACTION, handle_review_generated_document_dispatch)
 
 
 @router.post("/{session_id}/validate")

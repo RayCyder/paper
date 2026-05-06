@@ -5431,3 +5431,26 @@ PYTHONPYCACHEPREFIX=/tmp/paper-fix-rerun-worker-pycache PYTHONPATH=backend conda
 3. 生成执行函数在 session lock 内读取 `artifacts_dir`、结构修正覆盖和已保存生成选项，不信任 dispatch 中的路径字段。
 4. 生成成功后仍提交生成稿复查任务；复查任务也写入显式 dispatch，可被文件 worker 单独 claim/replay。
 5. 后端测试覆盖 worker 文件 message 路径、生成/复查 session 写回、阶段事件、失败状态和 dispatch 脱敏。
+
+### 2026-05-07 生成与生成稿复查 worker action 结果
+
+已完成：
+
+1. `backend/app/api/sessions.py` 新增 `GENERATE_DOCUMENT_ACTION` 与 `REVIEW_GENERATED_DOCUMENT_ACTION`，并注册到 task action registry。
+2. `generate_document` endpoint 现在只负责 token 校验、保存 `generation_request` 和提交 task；API 与 worker 共用 `_generate_document_for_session()`。
+3. 生成 worker dispatch payload 只保存 `session_id`，不保存 share token、template 路径、prompt、密钥或 artifact 路径。
+4. 生成成功后仍提交独立 `review_generated_document` task，复查 task 也带显式 dispatch，可被 worker 单独重放。
+5. `_review_generated_document_action()` 增加 `generated-review-runtime` session lock 和失败状态写回。
+6. `backend/test/test_task_timeline_contract.py` 新增生成 worker 成功路径和复查 worker 失败路径契约。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-generate-worker-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_task_timeline_contract.py
+```
+
+结果：task timeline 契约测试 21 项通过；语法检查通过。
+
+二次分析：解析、规则检查、修复复跑、生成和生成稿复查都已具备文件 worker action 路径。下一步如果继续 worker 化，应优先评估用户标记治理链路的各 action 是否也需要跨进程重放，而不是再增加前端推断。
