@@ -3886,3 +3886,26 @@ npm run build
 ```
 
 结果：workflow smoke 16 项通过；React/Vite build 通过。
+
+### 2026-05-07 结构确认两步交互澄清结果
+
+本轮继续收敛结构解析页主流程按钮的语义。
+
+已完成：
+
+1. `StructurePage` 将第一步按钮改为 `接受全部并生成确认记录`，明确它只是创建确认记录。
+2. 第二步按钮改为 `应用确认并进入规则检查`，明确后续流程从这里开始消费确认结果。
+3. `confirmStructure()` 提交成功后不再自动 `setStage("rules")`，避免用户误以为“提交确认”已经完成应用。
+4. 只有 `applyStructureConfirmation()` 在应用结果 `ready` 后进入规则检查。
+5. `TaskStatusPanel` 与 workflow smoke 同步更新文案和防回归检查。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite build 通过。
+
+二次分析：本轮不改 API、不改确认产物、不改后端 session 写入。前端只是把两步门禁的用户心智拉直：先生成确认记录，再应用到规则检查和模板生成链路。

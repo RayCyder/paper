@@ -81,7 +81,11 @@ export function StructurePage({
   const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
   const canResumeParse = Boolean(parseTask && parseTask.kind === "parse_document" && parseTask.status === "failed" && !structure);
   const showParseMaintenance = !structure || canResumeParse || parseTask?.status === "failed";
-  const canSubmitConfirmation = canConfirm && allConfirmableItems.length > 0 && application?.gate_status !== "ready" && application?.gate_status !== "applied";
+  const canSubmitConfirmation = canConfirm
+    && allConfirmableItems.length > 0
+    && confirmation?.gate_status !== "ready"
+    && application?.gate_status !== "ready"
+    && application?.gate_status !== "applied";
   const canApplyConfirmation = canConfirm && confirmation?.gate_status === "ready";
   const canExportRevisionMarks = canConfirm && Boolean(confirmation) && needsRevisionCount > 0;
   const statusText = structureStatusText({
@@ -119,7 +123,7 @@ export function StructurePage({
             loading={loadingActions["structure.confirm"]}
             loadingLabel="提交中"
           >
-            接受全部并提交确认
+            接受全部并生成确认记录
           </LoadingButton>
           <LoadingButton
             type="button"
@@ -128,7 +132,7 @@ export function StructurePage({
             loading={loadingActions["structure.apply"]}
             loadingLabel="应用中"
           >
-            应用确认结果
+            应用确认并进入规则检查
           </LoadingButton>
         </div>
       </div>

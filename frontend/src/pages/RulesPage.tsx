@@ -229,7 +229,7 @@ function buildRuleWorkflowSteps({
         kicker: "检查输入",
         title: "先完成结构确认",
         detail: "规则检查依赖章节、图表、摘要、签名页等结构定位。",
-        nextAction: "回到结构解析页提交并应用确认结果。",
+        nextAction: "回到结构解析页生成确认记录，并应用到后续流程。",
         tone: "attention"
       };
 

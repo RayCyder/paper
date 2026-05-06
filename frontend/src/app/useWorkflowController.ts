@@ -680,16 +680,13 @@ export function useWorkflowController() {
         ),
       {
         actionId: "structure.confirm",
-        label: "正在提交结构确认"
+        label: "正在生成结构确认记录"
       }
     );
     if (confirmed) {
       await rememberTask(confirmed.task_id);
       setStructureConfirmation(confirmed.result as StructureConfirmationPayload);
       setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
-      if ((confirmed.result as Record<string, unknown>).gate_status === "ready") {
-        setStage("rules");
-      }
     }
   }
 
@@ -702,7 +699,7 @@ export function useWorkflowController() {
         ),
       {
         actionId: "structure.apply",
-        label: "正在应用确认结果"
+        label: "正在应用确认并进入规则检查"
       }
     );
     if (applied) {

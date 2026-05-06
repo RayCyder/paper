@@ -4692,3 +4692,30 @@ backend/scripts/setup_backend.sh --check
 7. 任务可靠性依赖 `idempotency_key`、worker heartbeat、lock lease/TTL 和 checkpoint/resume；线程内 timeout 与 lockfile 只作为本地开发兜底。
 
 下一步实现顺序：先抽象 task backend 为 `inline/thread/worker` 三种模式，再实现文件型 worker claim + heartbeat，最后引入 Redis/DB 队列与锁租约。
+
+### 2026-05-07 结构确认两步交互澄清结果
+
+本轮修复结构解析页中“提交确认”和“应用确认”容易混淆的问题。
+
+已完成：
+
+1. 页头主按钮改为 `接受全部并生成确认记录` 与 `应用确认并进入规则检查`。
+2. 提交确认后不再自动跳转到规则检查页，用户会留在结构解析页完成第二步应用。
+3. 当确认记录已经 `ready` 但尚未应用时，提交按钮禁用，只保留应用动作，避免重复提交。
+4. 任务状态文案同步区分“生成结构确认记录”和“应用确认到流程”。
+5. workflow smoke 固定该交互边界，防止后续又把提交确认当作完成闭环。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：后端仍保留两个门禁接口，前端只把操作语义讲清楚。第一步生成可审计确认记录，第二步才把确认结果写入后续规则检查和生成下载可用的结构层。

@@ -180,7 +180,11 @@ const checks = [
       assertIncludes(files.controller, "session not found or expired");
       assertIncludes(files.controller, "当前解析会话不存在或已过期");
       assertIncludes(files.app, "onResumeParse={workflow.resumeParse}");
-      assertIncludes(files.structurePage, "接受全部并提交确认");
+      assertIncludes(files.structurePage, "接受全部并生成确认记录");
+      assertIncludes(files.structurePage, "应用确认并进入规则检查");
+      if (files.controller.includes('(confirmed.result as Record<string, unknown>).gate_status === "ready"')) {
+        throw new Error("structure confirmation should not jump to rules before apply");
+      }
       assertIncludes(files.structurePage, "structureMaintenanceActions");
       assertIncludes(files.structurePage, "structureGovernanceAction");
       assertIncludes(files.structurePage, "退修项转标记");
