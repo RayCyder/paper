@@ -3212,3 +3212,13 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：task timeline 契约测试 11 项通过。
 
 结果分析：后端 worker 控制面现在具备 task JSON、message 文件、lease claim 和 action registry 四个基础事实。当前还没有独立进程的文件消息消费循环，inline/thread 后端仍保留 callable 兼容路径；下一步应实现 worker scan/claim/heartbeat 循环，并优先选择解析、规则检查、修复复跑这类长任务注册为可重放 handler。
+
+### 2026-05-07 文件 worker tick 计划
+
+本轮补文件型 worker 的单次扫描执行能力，目标是把已有 dispatch message、lease claim 和 action registry 连成可测试的控制面闭环：
+
+1. `app/services/tasks.py` 提供 `run_task_worker_once()`，扫描 `.data/task_messages/*.json` 中 `queued` 与 `interrupted` 消息。
+2. 每条消息对应的 task 必须先通过 `claim_task_lease()`，不能绕过 worker lease。
+3. 执行只走已注册 action handler；未注册 action 明确失败，不动态 import，不解释业务语义。
+4. handler 成功后写 task/result 和 message `completed`；异常后写 task/error 和 message `failed`。
+5. 本轮不启动常驻进程、不引入 RabbitMQ，也不迁移具体解析/规则/修复路由；先用契约测试固定 worker tick 行为。

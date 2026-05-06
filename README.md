@@ -5141,3 +5141,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：11 项 task timeline 契约测试通过。
 
 二次分析：本轮把文件型 task message 从“可读取的调度描述”推进到“可绑定 handler 的调度描述”。这仍不是完整独立 worker；现有业务路由仍通过 inline/thread callable 执行。下一步若继续 worker 化，应补文件消息扫描、claim/reclaim 循环和周期 heartbeat，再逐步把高价值长任务注册为可重放 action。
+
+### 2026-05-07 文件 worker tick 计划
+
+本轮继续推进后端 worker 化的最小可执行闭环。上一轮已经有 task message、lease claim 和 action registry，但缺少一个从 `.data/task_messages` 扫描消息、claim task、调用注册 handler 并回写完成/失败状态的 worker tick。
+
+执行计划：
+
+1. 在 `backend/app/services/tasks.py` 增加文件 worker tick，只处理 `queued` 与 `interrupted` message。
+2. worker tick 先刷新过期 lease，再按 message/task 的 dispatch 状态 claim task。
+3. claim 成功后通过 action registry 执行 handler，成功写 `completed`，失败写 `failed`，未注册 action 使用明确错误。
+4. 保持 inline/thread callable 路径兼容；本轮只补文件型 worker 控制面，不把具体论文业务路由迁移进 worker。
+5. 新增后端契约测试，固定扫描顺序、执行结果、失败状态、未注册 action 阻断和消息脱敏。
