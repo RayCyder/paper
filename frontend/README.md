@@ -3191,3 +3191,41 @@ git diff --check
 ```
 
 二次分析：该改动只收敛列表信息密度，不改变生成后对比、章节证据提取、右侧论文定位或下载逻辑。
+
+## 2026-05-06 生成后验证映射测试计划
+
+生成下载页已经把生成后对比 payload 的解析下沉到 `src/lib/generation.ts`，但此前主要依赖 workflow smoke 的源码契约检查。为降低后续后端 comparison payload 字段扩展时的回归风险，本轮补一个真实调用纯函数的前端测试。
+
+执行计划：
+
+1. 新增 `test/generation-lib-smoke.mjs`，通过 TypeScript 编译器临时转译并调用 `src/lib/generation.ts`。
+2. 构造包含 `resolved_rules`、`unresolved_rules`、`new_failed_rules` 的生成后对比 payload。
+3. 验证章节、小节、题注、文本片段、角色、失败说明和 block index 都能进入下载前验证行。
+4. 新增 `npm run smoke:generation`，与现有 `npm run smoke:workflow` 分离，避免 workflow smoke 继续膨胀。
+5. 不改 React 页面、后端 API、生成任务编排、下载 URL 或 `paper-formater` 引擎逻辑。
+
+## 2026-05-06 生成后验证映射测试结果
+
+已完成：
+
+1. `test/generation-lib-smoke.mjs` 已落地，直接调用 `buildGeneratedVerificationRows` 和 `labelComparisonStatus`。
+2. 测试覆盖仍未解决、新增问题和已自动解决三类行。
+3. 测试确认章节、小节、题注、角色中文化、失败实际值/期望值和块号证据不会在前端映射层丢失。
+4. `package.json` 新增 `smoke:generation` 脚本，后续生成页或 comparison payload 变更可单独运行。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:generation
+npm run smoke:workflow
+npm run build
+```
+
+结果：三组前端验证通过。`smoke:generation` 输出 `generation lib smoke passed`，workflow smoke 14 项通过，React/Vite 生产构建通过。
+
+二次分析：
+
+1. 该测试补上了“源码存在”之外的行为验证，能更早发现生成后问题列表失去章节、题注或块号证据。
+2. 测试仍是前端 payload 级 smoke，不替代真实 DOCX 从生成、验收、规则复跑到下载的端到端 HTTP smoke。
+3. 后续应继续用真实样本验证旧 comparison payload 缺少 `failure_details` 时的兜底展示。

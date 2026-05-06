@@ -167,6 +167,32 @@ backend/scripts/setup_backend.sh --check
 
 结果：后端部署脚本 check-only 通过，FastAPI、Uvicorn、multipart 和 `app.main` 均可导入。
 
+### 2026-05-06 生成后验证前端映射测试记录
+
+本轮不改 FastAPI API、React 页面和 `paper-formater` 引擎逻辑，只给生成下载闭环补前端行为 smoke：
+
+1. `paper/frontend/test/generation-lib-smoke.mjs` 直接调用 `src/lib/generation.ts`，验证生成后规则对比 payload 会被转换为下载前验证行。
+2. 测试覆盖已自动解决、仍未解决和新增问题，重点检查章节、小节、题注、文本片段、角色和块号证据。
+3. `paper/frontend/package.json` 新增 `npm run smoke:generation`，与 workflow smoke 分离，便于后续单独验证生成页纯函数边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:generation
+npm run smoke:workflow
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端生成映射 smoke、workflow smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：
+
+1. 该测试守住的是 Web 前端展示层证据不丢失，不替代后端 HTTP smoke 或真实 DOCX 回放。
+2. 生成页仍只消费后端 comparison payload，不解释格式规则、不执行修复、不读取服务器本地路径。
+
 ## 当前进展
 
 已落地：

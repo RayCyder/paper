@@ -1,0 +1,126 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import ts from "typescript";
+
+const root = new URL("..", import.meta.url);
+const sourcePath = new URL("src/lib/generation.ts", root);
+const source = readFileSync(sourcePath, "utf8");
+const compiled = ts.transpileModule(source, {
+  compilerOptions: {
+    module: ts.ModuleKind.ES2022,
+    target: ts.ScriptTarget.ES2022,
+    verbatimModuleSyntax: false
+  }
+}).outputText;
+
+const outDir = join(tmpdir(), "paper-web-frontend-generation-smoke");
+mkdirSync(outDir, { recursive: true });
+const modulePath = join(outDir, "generation.mjs");
+writeFileSync(modulePath, compiled);
+
+const { buildGeneratedVerificationRows, labelComparisonStatus } = await import(`file://${modulePath}?t=${Date.now()}`);
+
+const rows = buildGeneratedVerificationRows({
+  status: "generated_rules_new_failures",
+  summary: {
+    results: [
+      {
+        student: "张三",
+        comparison: {
+          unresolved_rules: [
+            {
+              rule_id: "table.caption.font",
+              generated: {
+                rule_id: "table.caption.font",
+                failure_count: 2,
+                failure_details: [
+                  {
+                    block_index: 18,
+                    chapter_title: "第三章 系统设计",
+                    section_title: "3.2 数据表设计",
+                    caption_text: "表3-1 用户信息表",
+                    text: "表3-1 用户信息表",
+                    role: "table_caption"
+                  }
+                ],
+                failures: ["rule:table.caption.font:block:18:actual=小四:expected=五号"]
+              }
+            }
+          ],
+          new_failed_rules: [
+            {
+              rule_id: "figure.reference",
+              failure_count: 1,
+              chapter_title: "第四章 系统实现",
+              failure_details: [
+                {
+                  block_index: 27,
+                  section_title: "4.1 登录实现",
+                  caption_text: "图4-1 登录流程图",
+                  text: "图4-1 登录流程图",
+                  role: "figure_caption"
+                }
+              ],
+              failures: ["rule:figure.reference:block:27:text=缺少正文引用"]
+            }
+          ],
+          resolved_rules: [
+            {
+              rule_id: "abstract.keyword.count",
+              failure_count: 1,
+              failure_details: [
+                {
+                  line_number: 6,
+                  chapter_title: "摘要",
+                  text: "关键词数量不足",
+                  role: "section_body"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+});
+
+assert(rows.length === 3, `expected 3 verification rows, got ${rows.length}`);
+
+const unresolved = rows.find((item) => item.status === "仍未解决");
+assert(unresolved, "missing unresolved row");
+assertIncludes(unresolved.target, "章节：第三章 系统设计");
+assertIncludes(unresolved.target, "小节：3.2 数据表设计");
+assertIncludes(unresolved.target, "题注：表3-1 用户信息表");
+assertIncludes(unresolved.target, "角色：表标题");
+assertIncludes(unresolved.description, "实际「小四」");
+assertIncludes(unresolved.description, "期望「五号」");
+assert(unresolved.blockIndexes.includes(18), "unresolved row should keep block index 18");
+
+const created = rows.find((item) => item.status === "新增问题");
+assert(created, "missing new failure row");
+assertIncludes(created.target, "章节：第四章 系统实现");
+assertIncludes(created.target, "小节：4.1 登录实现");
+assertIncludes(created.target, "题注：图4-1 登录流程图");
+assertIncludes(created.target, "角色：图标题");
+assert(created.blockIndexes.includes(27), "new failure row should keep block index 27");
+
+const resolved = rows.find((item) => item.status === "已自动解决");
+assert(resolved, "missing resolved row");
+assertIncludes(resolved.target, "章节：摘要");
+assertIncludes(resolved.target, "角色：正文段落");
+
+assert(labelComparisonStatus("generated_rules_compared", 0) === "已完成", "expected compared status to be complete");
+assert(labelComparisonStatus("generated_rules_new_failures", 1) === "有待处理", "expected blocking risk to take precedence");
+
+console.log("generation lib smoke passed");
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function assertIncludes(value, expected) {
+  assert(String(value).includes(expected), `expected ${JSON.stringify(value)} to include ${JSON.stringify(expected)}`);
+}
