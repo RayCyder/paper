@@ -55,7 +55,7 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔。
 6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
-8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-chat`。
+8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-v4-pro`。
 9. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
 10. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
 11. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
@@ -871,7 +871,7 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
     "use_ai": true,
     "providers": ["deepseek-api"],
     "deepseek_base_url": "https://api.deepseek.com",
-    "deepseek_model": "deepseek-chat",
+    "deepseek_model": "deepseek-v4-pro",
     "deepseek_api_key_configured": false,
     "timeout": 300
   }
