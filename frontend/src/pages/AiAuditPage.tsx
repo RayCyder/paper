@@ -1,4 +1,5 @@
 import { JsonPreview, Metric, SummaryCard } from "../components/common";
+import { filterActionableAiRuleReadinessItems } from "../lib/rules";
 import type {
   AiEvidenceAuditPayload,
   AiLaneAuditPayload,
@@ -27,9 +28,7 @@ export function AiAuditPage({
   const ruleSummary = aiRuleReadiness?.summary ?? {};
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const laneSummary = aiLaneAudit?.summary ?? {};
-  const notReadyRules = (aiRuleReadiness?.rules ?? [])
-    .filter((item) => item.readiness && item.readiness !== "ready")
-    .slice(0, 20);
+  const actionableRules = filterActionableAiRuleReadinessItems(aiRuleReadiness?.rules).slice(0, 20);
 
   return (
     <div className="panel">
@@ -106,11 +105,11 @@ export function AiAuditPage({
         </section>
       )}
 
-      {notReadyRules.length > 0 && (
+      {actionableRules.length > 0 && (
         <section className="summaryCard">
           <h3>需处理的 AI 规则</h3>
           <div className="table">
-            {notReadyRules.map((item) => (
+            {actionableRules.map((item) => (
               <div className="row" key={String(item.rule_id ?? item.node_id)}>
                 <span>{String(item.readiness ?? "")}</span>
                 <span>{String(item.rule_id ?? "")}</span>

@@ -15,6 +15,8 @@ const files = {
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
+  aiAuditPage: read("src/pages/AiAuditPage.tsx"),
+  rulesLib: read("src/lib/rules.ts"),
   fixesPage: read("src/pages/FixesPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
@@ -169,6 +171,20 @@ const checks = [
       assertIncludes(files.rulesPage, "AiRuleReadinessSummary");
       assertIncludes(files.rulesPage, "逐项修复交给修复处理页");
       assertOrder(files.rulesPage, "诊断与高级操作", "<AiRuleReadinessSummary readiness={aiRuleReadiness} />");
+    }
+  },
+  {
+    name: "AI audit only flags actionable rule readiness",
+    run: () => {
+      assertIncludes(files.aiAuditPage, "filterActionableAiRuleReadinessItems");
+      assertIncludes(files.aiAuditPage, "actionableRules");
+      assertIncludes(files.aiAuditPage, "需处理的 AI 规则");
+      assertIncludes(files.rulesLib, "filterActionableAiRuleReadinessItems");
+      assertIncludes(files.rulesLib, 'readiness === "needs_rule_design_repair"');
+      assertIncludes(files.rulesLib, "issueCount > 0 || warningCount > 0");
+      if (files.aiAuditPage.includes('readiness !== "ready"')) {
+        throw new Error("AI audit page should not treat every ready_for_* readiness as not ready");
+      }
     }
   },
   {

@@ -3261,3 +3261,38 @@ npm run build
 1. 这是展示层补齐，不改变修复 preview、用户确认、应用修复或生成下载 API。
 2. 前端只消费 `post_checks` 已编译后的 JSON 计划，不读取或解释 `paper-formater/docs/fix-rule-definition.md`。
 3. 下一步应补 HTTP smoke，确认刷新恢复 session 后仍能展示 `fix_post_check_plan`。
+
+## 2026-05-06 AI 审计待处理规则筛选结果
+
+执行计划：
+
+1. 修正 AI 审计页“需处理的 AI 规则”筛选逻辑。
+2. 保持前端只消费 `paper-formater` 的 readiness、issues 和 warnings，不解释正式规则 JSON。
+3. 把筛选函数下沉到 `src/lib/rules.ts`，页面只负责展示。
+4. Workflow smoke 增加负向检查，防止再次把 `ready_for_*` 状态误判为需处理。
+
+已完成：
+
+1. `filterActionableAiRuleReadinessItems` 只把 `needs_rule_design_repair`、存在 issues 或存在 warnings 的规则列入待处理。
+2. `AiAuditPage` 改为使用 `actionableRules`，不再用 `readiness !== "ready"` 粗略判断。
+3. Workflow smoke 新增“AI audit only flags actionable rule readiness”契约检查。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+python3 -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 15 项通过，React/Vite 生产构建通过，后端契约测试 2 项通过，后端部署脚本 check-only 通过。
+
+二次分析：
+
+1. 该问题属于 Web 展示层语义错误，不是引擎规则判定错误。
+2. AI 规则 readiness 的“可执行”状态可能是 `ready_for_ai_primary_judgement` 或 `ready_for_ai_assisted_review`，不能按是否等于 `ready` 判断。
+3. 前端仍不改变 AI primary 阻断、人工确认、修复审批或 provider 配置逻辑。

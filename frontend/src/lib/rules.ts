@@ -41,6 +41,15 @@ export type AiRuntimeWarning = {
   providerErrors: string[];
 };
 
+export function filterActionableAiRuleReadinessItems(items: AiRuleReadinessItem[] = []) {
+  return items.filter((item) => {
+    const readiness = String(item.readiness ?? "");
+    const issueCount = (item.issues ?? []).length;
+    const warningCount = (item.warnings ?? []).length;
+    return readiness === "needs_rule_design_repair" || issueCount > 0 || warningCount > 0;
+  });
+}
+
 export function blockedCount(counts: Record<string, unknown>) {
   return Object.entries(counts)
     .filter(([key]) => key.startsWith("blocked_"))

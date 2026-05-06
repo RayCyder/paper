@@ -224,6 +224,40 @@ backend/scripts/setup_backend.sh --check
 2. 修复页现在能回答“应用后会复查什么”，但实际复跑执行仍由后端既有应用、生成、验收和生成后规则对比任务负责。
 3. 剩余缺口是真实 DOCX HTTP smoke：需要断言 `fix_post_check_plan` 从应用任务落盘后，刷新/分享 session 仍能在修复页恢复展示。
 
+### 2026-05-06 AI 审计待处理规则筛选同步
+
+本轮聚焦 AI 相关能力的 Web 展示准确性。`paper-formater` 已经把 AI 规则 readiness、issues 和 warnings 明确返回给后端；Web 前端此前用 `readiness !== "ready"` 判断待处理规则，会把 `ready_for_ai_primary_judgement`、`ready_for_ai_assisted_review` 等健康状态误列为需处理。
+
+已完成：
+
+1. `paper/frontend/src/lib/rules.ts` 新增 `filterActionableAiRuleReadinessItems`。
+2. `AiAuditPage` 只展示 `needs_rule_design_repair`、存在 issues 或存在 warnings 的 AI 规则。
+3. Workflow smoke 增加契约检查，确保前端不再把所有 `ready_for_*` readiness 当成异常。
+4. 本轮不修改 FastAPI API、`paper-formater` 规则定义、AI provider 调用、修复 DSL 或生成下载链路。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+python3 -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+
+cd ../paper-formater
+PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test_fix_dsl.py
+```
+
+结果：前端 workflow smoke 15 项通过，React/Vite build 通过，后端契约测试 2 项通过，后端部署脚本 check-only 通过，引擎规则契约和修复 DSL 相关测试 5 项通过。
+
+二次分析：
+
+1. “规则判定是否需要 AI”仍由 `paper-formater` 的 execution policy 和 readiness audit 决定。
+2. Web 只修正展示筛选，避免用户在 AI 审计页处理无需处理的规则。
+3. 下一步更有价值的是补真实 HTTP smoke，确认 AI readiness、AI evidence audit 和 AI lane audit 在 session 恢复后保持一致。
+
 ## 当前进展
 
 已落地：
