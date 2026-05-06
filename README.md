@@ -554,6 +554,39 @@ git diff --check
 5. smoke 只验证 Web 编排、session 恢复和任务时间线，不在 FastAPI 中解释候选规则、修复 DSL 或 AI 输出。
 6. 完成后运行新增 smoke、后端测试、前端 smoke/build 和 `backend/scripts/setup_backend.sh --check`。
 
+### 2026-05-06 主动标记真实报告 HTTP Smoke 结果
+
+已完成：
+
+1. 新增 `backend/scripts/smoke_user_mark_governance.py`。
+2. smoke 默认复用“学生论文优先、模板 DOCX 回退”样本策略；本轮使用 `../paper-formater/广州科技职业技术大学.docx`。
+3. 脚本完成上传、解析、规则检查、规则报告读取，并从真实 `issue_view` 选择 `cover_major_class.value.non_empty` 问题创建用户标记。
+4. 引擎生成 1 条规则候选和 1 条 AI 修复候选；脚本通过 HTTP endpoint 接受两条候选。
+5. 导出草案、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门均通过 Web endpoint 执行，并验证 session 与 task timeline 可恢复。
+
+本轮 smoke 摘要：
+
+1. 规则报告问题 19 个：结构阻断 1 个、内容风险 12 个、可规则修复 6 个。
+2. 候选类型：`semantic_rule` + `ai_fix`。
+3. 样本回放 2 项均为 `ready_for_patch`，patch 预览生成 1 条规则 patch 和 1 条修复 patch。
+4. 晋级计划中规则候选被阻断，原因是 `check_method still uses candidate_requires_implementation`。
+5. 验收门状态为 `blocked`，阻断项包括晋级计划仍有 blocked item，以及下一版修复定义未通过 DSL 校验。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_user_mark_governance.py --timeout 300 --poll 0.5
+```
+
+结果：主动标记真实报告 HTTP smoke 通过。
+
+二次分析：
+
+1. Web 后端现在能证明“规则报告问题 -> 用户标记 -> 候选治理 -> 合并验收门”的编排链路可恢复。
+2. 验收门阻断是合理结果：AI/用户候选不能因为 Web 端审核通过就直接进入正式规则库或修复库。
+3. 下一步应把候选规则的 `candidate_requires_implementation` 设计成专门的实现队列，避免用户误解为验收门故障。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。

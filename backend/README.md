@@ -328,6 +328,31 @@ backend/scripts/setup_backend.sh --check
 4. 验证 session 恢复字段和 `include_result=true` 的 task timeline，确认治理结果可在刷新或分享链接后恢复。
 5. 脚本不调用外部 AI provider，不修改正式 `format-rule-definition.json` 或 `fix-rule-definition.md`。
 
+### 2026-05-06 主动标记真实报告 HTTP Smoke 结果
+
+已新增 `scripts/smoke_user_mark_governance.py`：
+
+1. 使用 FastAPI TestClient 上传真实 `.docx`，运行解析和规则检查。
+2. 从 `issue_view` 选取带定位的真实规则问题，并提交到 `POST /api/sessions/{session_id}/user-marks`。
+3. 使用引擎返回的 `rule_candidate.candidate_id` 和 `fix_candidate.candidate_id` 进行 HTTP 审核，不在脚本里构造假候选。
+4. 依次执行导出草案、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+5. 验证 session 恢复包含全部治理阶段字段，任务时间线 `include_result=true` 能恢复验收门结果。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_user_mark_governance.py --timeout 300 --poll 0.5
+```
+
+结果：通过。本轮回退样本规则报告有 19 个问题；主动标记生成 `semantic_rule` 与 `ai_fix` 候选，回放与 patch 预览可执行，验收门按预期阻断未实现的候选规则和未达标修复 DSL。
+
+结果分析：
+
+1. 该 smoke 覆盖 Web 编排和恢复，不替代引擎侧候选语义测试。
+2. 验收门阻断说明候选治理边界有效：候选不会因为用户接受就绕过实现、DSL 校验和 coverage gate。
+3. 后端仍只保存 session、task 和 artifact 摘要，未解释候选规则或修复方案。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：
