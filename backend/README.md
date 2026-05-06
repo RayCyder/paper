@@ -2005,3 +2005,14 @@ backend/scripts/setup_backend.sh --check
 
 1. AI evidence audit 和 AI lane audit 已具备 session 恢复测试。
 2. AI readiness 当前是全局规则库审计，不应被误建模为论文 session 内状态；后续若需要恢复最近一次 readiness，应新增全局只读恢复接口。
+
+## 2026-05-06 后置复跑计划任务时间线契约计划
+
+当前 `fix_post_check_plan` 已经能随 session 恢复，但前端还存在另一条恢复路径：刚完成 `apply_preview_fixes_and_rerun` 后，页面可能先从任务 timeline 的 `result.application.post_check_plan` 展示后置复跑计划，再等待 session 重新加载。
+
+本轮计划：
+
+1. 在 `backend/test` 增加任务时间线契约测试，覆盖 `include_result=true` 时能恢复修复复跑任务的 `application.post_check_plan`。
+2. 保持默认 timeline 不返回完整 result，只暴露 `has_result`，避免列表接口默认变重。
+3. 不改 FastAPI API schema、不改 `paper-formater` 引擎、不解释修复 DSL，只守住 Web 编排层对引擎产物的持久化与恢复。
+4. 完成后运行后端测试和部署脚本，并把结果分析写回 README。
