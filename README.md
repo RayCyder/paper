@@ -511,7 +511,35 @@ backend/scripts/setup_backend.sh --check
 git diff --check
 ```
 
+### 2026-05-06 结构页状态展示去重结果
+
+用户反馈结构解析页面同时存在顶部阶段展示、全局任务状态、页面内解析任务状态，形成重复的主流程和任务状态表达。本轮继续做 UI 减法：
+
+1. App shell 删除“当前阶段说明”和“推荐操作顺序”两块顶部提示，只保留顶部主流程导航作为唯一主流程入口。
+2. `TaskStatusPanel` 删除内部五步 `workflowProgress`，只展示当前/最近任务、任务进度事实和历史任务记录。
+3. `StructurePage` 删除页面内独立“解析任务状态”卡片，解析运行中/失败/完成但未加载的标题继续合并到结构概览“当前状态”。
+4. Workflow smoke 改为防回归检查，确保主流程不再在 App shell 和任务面板中重复展示，结构页不再渲染第二个解析任务状态卡片。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
 结果：前端 workflow smoke 16 项通过，Vite build 通过；后端 10 项测试通过；部署脚本 check-only 通过并输出 `engine contract: ok`；diff 空白检查通过。
+
+二次分析：
+
+1. 结构解析页现在只有一个页面状态入口：结构概览中的“当前状态”；任务进度事实统一交给全局任务面板。
+2. 删除重复的阶段说明后，顶部主流程导航成为唯一的主流程跳转控件，减少上传、结构、规则、修复、生成之间的说明噪音。
+3. 该改动不改变 FastAPI API、任务 schema、`paper-formater` 结构解析、规则检查、修复 DSL 或模板生成逻辑。
 
 ### 2026-05-06 后端会话恢复 Smoke 计划
 

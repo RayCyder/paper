@@ -107,10 +107,7 @@ const checks = [
       assertIncludes(files.workflow, "outOfScope:");
       assertIncludes(files.workflow, "handoff:");
       assertIncludes(files.workflow, "actionOrder:");
-      assertIncludes(files.app, 'className="actionOrder"');
-      assertIncludes(files.app, "推荐操作顺序");
-      assertIncludes(files.app, "currentStage.actionOrder.map");
-      for (const removedWidget of ["stepBoundary", "当前步骤边界", "WorkflowEntryReadiness", "主流程进入条件"]) {
+      for (const removedWidget of ["stepBoundary", "当前步骤边界", "WorkflowEntryReadiness", "主流程进入条件", "stageGuide", "actionOrder", "推荐操作顺序"]) {
         if (files.app.includes(removedWidget)) {
           throw new Error(`removed top workflow widget returned: ${removedWidget}`);
         }
@@ -132,8 +129,6 @@ const checks = [
       assertIncludes(files.app, 'currentStage.group === "support"');
       assertIncludes(files.app, "<summary>辅助工作区</summary>");
       assertIncludes(files.app, "supportStageButtons");
-      assertIncludes(files.app, 'currentStage.group === "main"');
-      assertIncludes(files.taskStatusPanel, "workflowSteps");
       assertIncludes(files.workflow, 'id: "aiRepair"');
       assertIncludes(files.workflow, 'label: "AI 修复"');
       assertIncludes(files.app, "AiRepairPage");
@@ -142,11 +137,8 @@ const checks = [
   {
     name: "task status emphasizes current workflow state",
     run: () => {
-      assertIncludes(files.taskStatusPanel, "workflowSteps");
       assertIncludes(files.taskStatusPanel, "当前执行：");
-      assertIncludes(files.taskStatusPanel, "workflowProgress");
       assertIncludes(files.taskStatusPanel, "历史任务记录");
-      assertIncludes(files.taskStatusPanel, "describeWorkflowStep");
       assertIncludes(files.taskStatusPanel, "review_generated_document");
       assertIncludes(files.taskStatusPanel, "taskProgressFacts");
       assertIncludes(files.taskStatusPanel, "buildProgressFacts");
@@ -159,9 +151,13 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "chapter_count");
       assertIncludes(files.taskStatusPanel, "non_body_item_count");
       assertIncludes(files.taskStatusPanel, "progressFacts.map");
-      assertIncludes(files.app, "currentStage={workflow.stage}");
       assertIncludes(files.styles, ".taskProgressFacts");
       assertIncludes(files.styles, ".taskTimeline small");
+      for (const removedWorkflowProgress of ["workflowSteps", "workflowProgress", "describeWorkflowStep", "currentStage={workflow.stage}"]) {
+        if (files.taskStatusPanel.includes(removedWorkflowProgress) || files.app.includes(removedWorkflowProgress)) {
+          throw new Error(`duplicated task workflow progress returned: ${removedWorkflowProgress}`);
+        }
+      }
       for (const removedRefreshControl of ["刷新任务", "刷新时间线", "onRefreshHistory", "onRefresh={() => workflow.loadTask()}"]) {
         if (files.taskStatusPanel.includes(removedRefreshControl) || files.app.includes(removedRefreshControl)) {
           throw new Error(`manual task refresh control returned: ${removedRefreshControl}`);
@@ -183,14 +179,11 @@ const checks = [
       assertIncludes(files.structurePage, "structureOverview");
       assertIncludes(files.structurePage, "论文阅读区和结构树");
       assertIncludes(files.structurePage, "parseTaskStatus?.title");
-      assertIncludes(files.structurePage, "解析任务状态");
       assertIncludes(files.structurePage, "latestTaskByKind(\"parse_document\"");
       assertIncludes(files.structurePage, "解析任务仍在运行");
       assertIncludes(files.structurePage, "content_map_running");
       assertIncludes(files.structurePage, "chapter_map_running");
       assertIncludes(files.structurePage, "ai_provider_call_start");
-      assertIncludes(files.structurePage, "Prompt 类型");
-      assertIncludes(files.structurePage, "AI provider");
       assertIncludes(files.structurePage, "buildParseProgressCountFacts");
       assertIncludes(files.structurePage, "content_block_count");
       assertIncludes(files.structurePage, "content_item_count");
@@ -200,14 +193,10 @@ const checks = [
       assertIncludes(files.structurePage, "activeTaskStaleMinutes");
       assertIncludes(files.structurePage, "这不是正常短暂等待");
       assertIncludes(files.structurePage, "解析任务失败");
-      assertIncludes(files.structurePage, "最后更新");
       assertIncludes(files.structurePage, "autoRefresh");
       assertIncludes(files.app, "lastTask={workflow.lastTask}");
       assertIncludes(files.app, "taskHistory={workflow.taskHistory}");
       assertIncludes(files.app, "autoRefresh={workflow.isTaskPolling}");
-      assertIncludes(files.styles, ".parseTaskStatus");
-      assertIncludes(files.styles, ".parseTaskStatus.failed");
-      assertIncludes(files.styles, ".parseTaskFacts");
       assertIncludes(files.structurePage, "先审阅论文阅读区和结构树，再确认结构是否可用于规则检查和生成下载");
       if (files.structurePage.includes("StructureReviewList") || files.structurePage.includes("待复核解析项")) {
         throw new Error("structure page still renders the review-item list");
@@ -219,6 +208,9 @@ const checks = [
       }
       if (files.structurePage.includes("原始结构 JSON") || files.structurePage.includes("<JsonPreview value={structure?.chapter_map")) {
         throw new Error("structure page still renders raw structure JSON");
+      }
+      if (files.structurePage.includes('aria-label="解析任务状态"') || files.structurePage.includes('className={`parseTaskStatus')) {
+        throw new Error("structure page still renders a duplicate parse task status panel");
       }
     }
   },
@@ -494,7 +486,7 @@ const checks = [
       assertIncludes(files.readme, "辅助工作区改为折叠入口");
       assertIncludes(files.readme, "五步主流程取代早期四步方案");
       assertIncludes(files.readme, "普通生成后验证契约");
-      assertIncludes(files.readme, "推荐操作顺序");
+      assertIncludes(files.readme, "结构页状态展示去重");
       assertIncludes(files.readme, "移除顶部流程说明小部件");
       assertIncludes(files.readme, "规则与修复主流程拆页计划");
       assertIncludes(files.readme, "上传 -> 等待解析 -> 确认结构 -> 运行规则 -> 生成待修复任务 -> 修复处理");

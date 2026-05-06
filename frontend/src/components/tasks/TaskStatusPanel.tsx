@@ -1,61 +1,19 @@
-import type { Stage, TaskRecord } from "../../types/workflow";
+import type { TaskRecord } from "../../types/workflow";
 
 type Props = {
   task: TaskRecord | null;
   taskId: string;
   history: TaskRecord[];
-  currentStage: Stage;
   autoRefresh: boolean;
 };
 
-type WorkflowStep = {
-  id: "upload" | "structure" | "rules" | "fixes" | "generate";
-  label: string;
-  kinds: string[];
-  nextHint: string;
-};
-
-const workflowSteps: WorkflowStep[] = [
-  {
-    id: "upload",
-    label: "上传解析",
-    kinds: ["parse_document"],
-    nextHint: "上传 Word 并等待解析完成"
-  },
-  {
-    id: "structure",
-    label: "结构解析",
-    kinds: ["confirm_structure", "apply_structure_confirmation", "export_structure_revision_marks"],
-    nextHint: "审阅解析结果并提交结构确认"
-  },
-  {
-    id: "rules",
-    label: "规则检查",
-    kinds: ["run_rules", "audit_ai_rule_readiness"],
-    nextHint: "运行论文格式检查"
-  },
-  {
-    id: "fixes",
-    label: "修复处理",
-    kinds: ["propose_fixes", "preview_fixes", "preview_ai_suggestion_fixes", "apply_preview_fixes", "apply_preview_fixes_and_rerun"],
-    nextHint: "生成修复预览并确认采用"
-  },
-  {
-    id: "generate",
-    label: "生成下载",
-    kinds: ["generate_document", "review_generated_document", "validate_document"],
-    nextHint: "生成、预览并下载 DOCX"
-  }
-];
-
-export function TaskStatusPanel({ task, taskId, history, currentStage, autoRefresh }: Props) {
+export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
   if (!taskId && history.length === 0) return null;
   const taskFeed = mergeTasks(task, history);
   const activeTask = taskFeed.find(isTaskActive);
   const currentTask = activeTask ?? task ?? taskFeed[0] ?? null;
   const current = describeTask(currentTask, taskId);
   const currentProgressFacts = buildProgressFacts(currentTask);
-  const workflowItems = workflowSteps.map((step) => describeWorkflowStep(step, taskFeed, currentStage));
 
   return (
     <section className="taskStatus" aria-label="工作流任务状态">
@@ -83,18 +41,6 @@ export function TaskStatusPanel({ task, taskId, history, currentStage, autoRefre
           ))}
         </dl>
       )}
-      <ol className="workflowProgress" aria-label="主流程执行状态">
-        {workflowItems.map((item, index) => (
-          <li className={`${item.statusClass} ${item.isCurrentStage ? "currentStageStep" : ""}`} key={item.id}>
-            <span className="workflowStepIndex">{index + 1}</span>
-            <div>
-              <strong>{item.label}</strong>
-              <span>{item.summary}</span>
-            </div>
-            <em>{item.statusText}</em>
-          </li>
-        ))}
-      </ol>
       {history.length > 0 && (
         <details className="taskHistoryDetails">
           <summary>历史任务记录（{history.length}）</summary>
@@ -129,29 +75,6 @@ function mergeTasks(task: TaskRecord | null, history: TaskRecord[]) {
     byId.set(item.task_id || `${item.kind}-${item.created_at}`, item);
   }
   return Array.from(byId.values()).sort((a, b) => taskTime(b) - taskTime(a));
-}
-
-function describeWorkflowStep(step: WorkflowStep, taskFeed: TaskRecord[], currentStage: Stage) {
-  const latest = taskFeed.find((item) => step.kinds.includes(String(item.kind ?? ""))) ?? null;
-  if (!latest) {
-    return {
-      id: step.id,
-      label: step.label,
-      statusText: currentStage === step.id ? "查看中" : "未开始",
-      statusClass: currentStage === step.id ? "running" : "unknown",
-      summary: step.nextHint,
-      isCurrentStage: currentStage === step.id
-    };
-  }
-  const display = describeTask(latest, latest.task_id);
-  return {
-    id: step.id,
-    label: step.label,
-    statusText: display.statusText,
-    statusClass: display.statusClass,
-    summary: display.summary,
-    isCurrentStage: currentStage === step.id
-  };
 }
 
 function describeTask(task: TaskRecord | null, fallbackId = "") {

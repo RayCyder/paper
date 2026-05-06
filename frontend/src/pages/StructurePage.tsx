@@ -180,29 +180,6 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {parseTaskStatus && (
-        <section className={`parseTaskStatus ${parseTaskStatus.tone}`} aria-label="解析任务状态">
-          <div>
-            <span className="eyebrow">解析任务状态</span>
-            <strong>{parseTaskStatus.title}</strong>
-            <p>{parseTaskStatus.detail}</p>
-          </div>
-          <div className="parseTaskFacts">
-            <span>阶段：{parseTaskStatus.phase}</span>
-            {parseTaskStatus.provider && <span>AI provider：{parseTaskStatus.provider}</span>}
-            {parseTaskStatus.promptType && <span>Prompt 类型：{parseTaskStatus.promptType}</span>}
-            {parseTaskStatus.timeout && <span>超时：{parseTaskStatus.timeout} 秒</span>}
-            {parseTaskStatus.countFacts.map((fact) => (
-              <span key={fact.label}>
-                {fact.label}：{fact.value}
-              </span>
-            ))}
-            <span>最后更新：{parseTaskStatus.updatedAt}</span>
-            <span>任务 ID：{parseTaskStatus.taskId}</span>
-          </div>
-          {parseTaskStatus.error && <p className="parseTaskError">{parseTaskStatus.error}</p>}
-        </section>
-      )}
       <div className="structureReaderLayout">
         <PaperMarkdownPreview
           nodes={structureTree}

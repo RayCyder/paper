@@ -47,7 +47,6 @@ export default function App() {
         task={workflow.lastTask}
         taskId={workflow.lastTaskId}
         history={workflow.taskHistory}
-        currentStage={workflow.stage}
         autoRefresh={workflow.isTaskPolling}
       />
 
@@ -88,33 +87,6 @@ export default function App() {
           </div>
         </details>
       </nav>
-
-      <section className="stageGuide" aria-label="当前阶段说明">
-        <div>
-          <span>{currentStage.group === "main" ? "主流程阶段" : "辅助工作区"}</span>
-          <h2>{currentStage.label}</h2>
-          <p>{currentStage.description}</p>
-        </div>
-        <dl>
-          <div>
-            <dt>当前目标</dt>
-            <dd>{currentStage.goal}</dd>
-          </div>
-          <div>
-            <dt>建议下一步</dt>
-            <dd>{currentStage.nextAction}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="actionOrder" aria-label="推荐操作顺序">
-        <span>推荐操作顺序</span>
-        <ol>
-          {currentStage.actionOrder.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ol>
-      </section>
 
       {workflow.error && <div className="error">{workflow.error}</div>}
 
