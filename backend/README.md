@@ -3383,3 +3383,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 结果：新增 smoke 真实执行通过，`processed_count=1`、`failed_count=0`、`rule_count=102`；后端全量测试 31 项通过。
 
 结果分析：该 smoke 让 worker action registry 的第一条业务 action 从“单测可重放”升级为“脚本可验证”。它仍然是全局只读审计任务，不涉及 session 状态写回；迁移 `run_rules` 前还需要补 session payload、重复执行幂等性和失败后恢复策略。
+
+### 2026-05-07 规则检查 worker action 计划
+
+本轮把 `run_rules` 迁移为第一条 session 绑定 worker action。后端仍只负责编排，规则检查语义继续由 `formatter_service.run_rules()` 和 `paper-formater` 规则库提供。
+
+执行计划：
+
+1. 新增 `RUN_RULES_ACTION` 与共享 handler，API submit 和 worker dispatch 走同一套函数。
+2. 规则检查执行前从 session 读取 `artifacts_dir`、结构修正覆盖和默认 AI options，不从 dispatch 读取路径。
+3. 使用 `session_task_lock(session_id, "rules-runtime")` 包住运行和写回，避免重复 worker 同时写同一 session。
+4. dispatch payload 仅保留 `session_id`，并继续由 task 服务层脱敏 token、prompt、key 和路径字段。
+5. 增加后端契约测试，固定 worker claim 后能完成规则检查、保存 session.rules、恢复 result，并在异常时落为 `rules_failed`。

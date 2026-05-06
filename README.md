@@ -5313,3 +5313,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 结果：worker action smoke 真实执行通过，规则数 `102`，审计结果 `ready_with_warnings`；新增脚本测试和 worker 聚焦测试 19 项通过；后端全量测试 31 项通过。
 
 二次分析：这次补的是 worker 化样板的真实文件路径验证，仍没有把 `run_rules`、解析、修复复跑或生成复查迁移到 worker。下一步迁移 session 任务前，应先定义可序列化 payload、幂等写回、token 边界和失败恢复策略。
+
+### 2026-05-07 规则检查 worker action 计划
+
+本轮继续推进后端 worker 化，选择第一条绑定 session 的长任务：`run_rules`。目标不是改变规则判定，而是让规则检查具备可由文件 worker claim/replay 的 dispatch 边界。
+
+执行计划：
+
+1. 将 `/api/sessions/{session_id}/rules/run` 的规则检查逻辑抽成共享 handler，API 与文件 worker 共用同一套 session 写回和 progress events。
+2. dispatch payload 只保存 `session_id` 和轻量 flags，不保存 share token、prompt、密钥、artifact 绝对路径或 provider 响应。
+3. session 写回必须在后端 task lock 内完成，失败时把 session 标记为 `rules_failed`，成功时保存 `session.rules` 和规则状态。
+4. API 入口继续执行 token 校验；worker 重放不携带 token，只根据已授权 API 创建的 session task 执行。
+5. 在 `paper/backend/test` 增加 worker action 契约，覆盖注册状态、文件 worker 执行、幂等写回、token 脱敏和失败恢复。
