@@ -70,6 +70,69 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 3. 支持生成 DOCX、规则复跑、在线预览和下载。
 4. 支持用户主动标记问题，并把问题转成规则候选和修复候选。
 
+## 2026-05-06 Web 改造总计划
+
+本仓库不再把“做一个 Web 页面”视为目标，而是把 `paper-formater` 引擎能力产品化为受控工作流。后续实施拆成两个并行工作面：
+
+1. 主流程工作面：上传论文、解析结构、用户确认、规则检查、修复处理、生成下载。
+2. 治理工作面：规则库只读目录、AI 审计、主动标记候选治理、规则/修复晋级与验收门。
+
+对应的仓库边界固定为：
+
+1. `paper/backend`：FastAPI 编排层，只处理 API、任务、artifact、审批记录、预览和下载。
+2. `paper/frontend`：React + Vite 工作台，只处理交互、展示、确认和 handoff。
+3. `../paper-formater`：解析、规则、修复 DSL、模板生成、生成稿验收和 AI 审计引擎。
+
+### 第一优先级：规则与修复设计优先
+
+Web 改造先依赖引擎层稳定，而不是先堆页面。优先顺序固定为：
+
+1. 规则目标、证据契约、执行策略稳定。
+2. 修复方案文档 DSL、preview/apply、post-check 稳定。
+3. 后端只消费稳定引擎 API。
+4. 前端再围绕这些 API 组织流程和状态。
+
+### 第二优先级：前后端与引擎分离
+
+约束如下：
+
+1. FastAPI 路由不解释格式规则，不写 OOXML，不解析 Markdown 修复表格。
+2. React 页面不判定规则通过/失败，不生成修复补丁，不绕过审批。
+3. 与论文结构、规则、修复、模板相关的正式定义都保留在 `paper-formater/docs/`。
+
+### 第三优先级：测试落点固定
+
+后续测试统一保留在各项目目录下：
+
+1. `paper-formater/tests`
+2. `paper/backend/test`
+3. `paper/frontend/test`
+
+每轮实现必须至少补一项对应层级的自动验证，并把简要结果写回相关 README。
+
+## 2026-05-06 本轮执行记录
+
+本轮没有新增新的业务页面或后端接口，先完成了产品化收束：
+
+1. 统一了 `paper-formater`、`paper/backend`、`paper/frontend` 的职责说明。
+2. 明确“规则与修复设计优先于 Web 页面继续扩张”的实施顺序。
+3. 固定测试目录落点，补后端测试入口，为后续 HTTP smoke 和服务契约测试留出位置。
+4. 继续要求每轮实现完成后在 README 记录简要日志，并独立提交 commit。
+
+本轮分析：
+
+1. 当前代码最不缺的是页面和命令，最缺的是阶段边界持续保持一致。
+2. 只要 `paper-formater` 的规则 DSL 与修复 DSL 稳定，FastAPI 和 React 可以持续重构而不伤主业务。
+3. 如果边界不先固定，后续加入在线预览、下载、候选治理和 AI 修复时，复杂度会继续落到前端页面与路由函数上。
+
+本轮验证：
+
+1. `PYTHONPATH=paper-formater/src python3 -m unittest paper-formater/tests/test_fix_definition_markdown_contract.py paper-formater/tests/test_fix_dsl.py`
+2. `cd paper/backend && python3 -m unittest discover -s test`
+3. `cd paper/frontend && npm run smoke:workflow`
+
+结果：三组验证通过；前端 workflow smoke 14 项通过。当前仍未执行真实浏览器截图 smoke 和后端 HTTP 联调 smoke。
+
 ## 当前进展
 
 已落地：

@@ -67,6 +67,43 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 3. 长任务后续接入队列前，仍以 task JSON 记录状态，避免把任务状态藏在内存变量中。
 4. 开发环境可用本地文件系统；生产环境迁移数据库和对象存储时保持 API schema 不变。
 
+## 2026-05-06 本轮后端完善计划
+
+后端当前阶段的重点不是继续增加业务逻辑，而是稳固“编排层”身份。后续优先级固定如下：
+
+1. 保持 `app/services/formatter.py` 作为唯一引擎适配入口。
+2. 把 session/task/artifact 的路径和状态继续收敛到 `storage/` 与 `services/`，避免散落到 router。
+3. 为高风险写接口继续补 Pydantic schema 和契约测试。
+4. 在 `backend/test` 下补本仓库自己的结构/契约测试，再逐步增加真实 HTTP smoke。
+
+本仓库测试目录固定为 `paper/backend/test`。后续后端验证优先顺序：
+
+1. 结构/目录契约测试。
+2. schema 和 service 级单测。
+3. 本地文件系统集成测试。
+4. 真实 DOCX HTTP smoke。
+
+## 2026-05-06 本轮执行记录
+
+本轮先完成后端层面的最小收束：
+
+1. README 补充后端阶段目标、测试目录和验证优先级。
+2. 新增 `backend/test` 测试入口，固定“后端必须有自己的测试落点”这一约束。
+
+结果分析：
+
+1. 当前后端已经基本遵守“路由薄、service 调引擎”的方向，下一步应该优先补契约测试，而不是让更多业务判断回流到 API 层。
+2. 当前最值得守住的是 `formatter_service` 适配层这一单一入口，否则 FastAPI 很容易开始直接 import 引擎内部模块。
+
+验证：
+
+```bash
+cd paper/backend
+python3 -m unittest discover -s test
+```
+
+结果：通过。当前覆盖的是仓库边界和引擎适配入口契约，后续再继续补 service 和 HTTP smoke。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：
