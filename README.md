@@ -3868,6 +3868,33 @@ git diff --check
 
 二次分析：按钮 loading 只表达“前端动作正在提交”，后台长任务仍由 task panel 展示进度和结果。这个拆法避免前端猜测规则检查、修复复跑或生成验收是否成功。
 
+### 2026-05-06 全局按钮点击转圈阴影结果
+
+本轮继续补前端按钮反馈的最后一层：所有未禁用普通按钮点击后，都有短暂转圈和阴影背景。
+
+已完成：
+
+1. `frontend/src/app/App.tsx` 新增 `markClickedButton`，通过 `onClickCapture` 统一捕获按钮点击。
+2. `frontend/src/styles.css` 新增 `clickSpinning`、`clickShadowFade` 和按钮阴影背景。
+3. 已处于 `isLoading` 的异步按钮不会重复叠加短点击动画。
+4. workflow smoke 固定全局点击反馈契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+
+cd ..
+backend/scripts/setup_backend.sh --check
+git diff --check
+```
+
+结果：前端 workflow smoke 16 项通过；React/Vite build 通过；后端部署脚本 check-only 通过。
+
+二次分析：这次覆盖的是“点击已收到”的体感反馈，不改变任何 API、任务状态、规则判定或修复执行逻辑。真实耗时仍由 `LoadingButton` 与任务面板负责。
+
 ### 2026-05-06 模板填充契约可见化结果
 
 本轮补齐三条主线里的“模板生成与内容填充”可见性。`../paper-formater` 新增模板填充契约目录，Web 后端只透传摘要，前端只在规则库辅助页只读展示。

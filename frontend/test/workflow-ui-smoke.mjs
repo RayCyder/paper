@@ -36,6 +36,9 @@ const checks = [
       assertIncludes(files.common, "LoadingButton");
       assertIncludes(files.common, "Spinner");
       assertIncludes(files.common, 'aria-busy={loading || undefined}');
+      assertIncludes(files.app, "onClickCapture={markClickedButton}");
+      assertIncludes(files.app, "markClickedButton");
+      assertIncludes(files.app, "clickSpinning");
       assertIncludes(files.controller, "activeActions");
       assertIncludes(files.controller, "activeActionLabel");
       assertIncludes(files.controller, "loadingActions");
@@ -43,6 +46,10 @@ const checks = [
       assertIncludes(files.app, "activeActionStatus");
       assertIncludes(files.app, "loadingBar");
       assertIncludes(files.styles, ".spinner");
+      assertIncludes(files.styles, "button.clickSpinning:not(:disabled)::before");
+      assertIncludes(files.styles, "button.clickSpinning:not(:disabled)::after");
+      assertIncludes(files.styles, "clickShadowFade");
+      assertIncludes(files.styles, "box-shadow:");
       assertIncludes(files.styles, "@keyframes spin");
       assertIncludes(files.styles, ".loadingBar");
       assertIncludes(files.styles, "@keyframes loadingBarSlide");

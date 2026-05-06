@@ -3386,6 +3386,28 @@ npm run build
 2. 后台长任务仍由任务面板负责；按钮 spinner 只覆盖用户点击后的即时等待。
 3. 剩余视觉风险是真实浏览器下检查 spinner、顶部 loading bar 和长按钮文案在移动宽度下的排布。
 
+### 2026-05-06 全局按钮点击转圈阴影结果
+
+本轮在统一 loading 能力之上，补齐所有按钮的即时点击反馈：
+
+1. App shell 增加 `onClickCapture={markClickedButton}`，捕获所有未禁用的普通按钮点击。
+2. 被点击按钮短暂添加 `clickSpinning` class，560ms 后自动移除。
+3. `styles.css` 新增 `button.clickSpinning::before/::after`，展示居中转圈和带阴影的浅色背景。
+4. 已处于 `isLoading` 的异步按钮不重复触发短动画，避免两个 spinner 混在一起。
+5. workflow smoke 增加契约检查，固定全局点击捕获、阴影背景和短 spinner 动画。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；React/Vite 生产构建通过。
+
+二次分析：短点击动画负责“我点到了”的即时反馈，`LoadingButton` 负责真实异步等待。两者分层后，导航、切换、结构树选择等普通按钮也会有转圈阴影，而规则检查、生成论文等长动作仍显示持续 loading。
+
 ## 2026-05-06 模板填充契约展示计划与结果
 
 本轮继续完善辅助工作区的引擎契约健康检查。后端已经从 `paper-formater` 透传模板填充契约，前端只把它展示为只读摘要，不解释模板 DOCX、不判断当前论文是否能生成。

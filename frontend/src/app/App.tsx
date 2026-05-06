@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { AiAuditPage } from "../pages/AiAuditPage";
 import { AiRepairPage } from "../pages/AiRepairPage";
 import { TaskStatusPanel } from "../components/tasks/TaskStatusPanel";
@@ -37,7 +37,7 @@ export default function App() {
   }, [currentStage.group]);
 
   return (
-    <main className="shell">
+    <main className="shell" onClickCapture={markClickedButton}>
       <header className="topbar">
         <div>
           <h1>论文格式化工作台</h1>
@@ -291,6 +291,18 @@ export default function App() {
       )}
     </main>
   );
+}
+
+function markClickedButton(event: MouseEvent<HTMLElement>) {
+  const target = event.target instanceof Element ? event.target : null;
+  const button = target?.closest("button");
+  if (!button || button.disabled) return;
+  if (button.classList.contains("isLoading")) return;
+  button.classList.remove("clickSpinning");
+  window.requestAnimationFrame(() => {
+    button.classList.add("clickSpinning");
+    window.setTimeout(() => button.classList.remove("clickSpinning"), 560);
+  });
 }
 
 function WorkflowHandoff({
