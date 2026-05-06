@@ -5289,3 +5289,27 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 校验 dispatch/message 中不包含 token、prompt、密钥或本地 artifact 路径。
 4. 在 `paper/backend/test` 增加脚本级测试，使用 mock 引擎结果固定 smoke 断言边界。
 5. 本轮仍不迁移 `run_rules`，避免在 session 幂等写回和失败恢复边界未补齐前扩大风险。
+
+### 2026-05-07 worker action smoke 结果
+
+已完成：
+
+1. 新增 `backend/scripts/smoke_task_worker_action.py`，默认创建 `audit_ai_rule_readiness` queued task，并写入显式 dispatch message。
+2. smoke 通过 `run_task_worker_once()` 执行真实文件 worker 路径，覆盖 message -> claim -> action registry handler -> completed task/message。
+3. smoke 校验 `task_claimed`、`ai_rule_readiness_inputs_ready`、`ai_rule_readiness_engine_running`、`ai_rule_readiness_engine_done`、`ai_rule_readiness_audit_persisted` 和 `ai_rule_readiness_ready` 阶段事件。
+4. smoke 校验 result 可恢复、worker id 落盘、message `handler_status=registered`、dispatch 不包含 token、prompt、密钥或本地 artifact 路径。
+5. 新增 `backend/test/test_task_worker_action_smoke.py`，用 mock 引擎结果固定脚本级断言和清理行为。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_worker_action_smoke.py backend/test/test_task_worker_script.py backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-worker-action-smoke-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/scripts/smoke_task_worker_action.py backend/test/test_task_worker_action_smoke.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_task_worker_action.py --json
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+```
+
+结果：worker action smoke 真实执行通过，规则数 `102`，审计结果 `ready_with_warnings`；新增脚本测试和 worker 聚焦测试 19 项通过；后端全量测试 31 项通过。
+
+二次分析：这次补的是 worker 化样板的真实文件路径验证，仍没有把 `run_rules`、解析、修复复跑或生成复查迁移到 worker。下一步迁移 session 任务前，应先定义可序列化 payload、幂等写回、token 边界和失败恢复策略。

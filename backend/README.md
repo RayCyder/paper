@@ -3360,3 +3360,26 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. 验证 `progress_events` 包含 AI 规则就绪审计阶段，result 可恢复，message 状态为 `completed`。
 4. 验证 dispatch/message 不包含 token、prompt、密钥和本地 artifact 路径。
 5. 新增 `backend/test` 测试覆盖 smoke 断言与清理行为；本轮不改前端、不改引擎语义。
+
+### 2026-05-07 worker action smoke 结果
+
+已完成：
+
+1. `scripts/smoke_task_worker_action.py` 新增为文件 worker action smoke 入口。
+2. smoke 创建 `audit_ai_rule_readiness` queued task，写入 `paper_web_task_dispatch.v1` message，然后调用 `run_task_worker_once()`。
+3. smoke 校验 task/message 均完成、worker id 写入 execution、result 摘要可恢复、阶段事件完整。
+4. smoke 在 queued message 和 completed dispatch/message 两个时点检查脱敏，防止 token、prompt、密钥或本地 artifact 路径进入 worker message。
+5. `test/test_task_worker_action_smoke.py` 固定脚本行为；测试使用 mocked `formatter_service.audit_ai_rule_readiness`，不依赖真实规则库审计耗时。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_worker_action_smoke.py backend/test/test_task_worker_script.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_task_worker_action.py --json
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+```
+
+结果：新增 smoke 真实执行通过，`processed_count=1`、`failed_count=0`、`rule_count=102`；后端全量测试 31 项通过。
+
+结果分析：该 smoke 让 worker action registry 的第一条业务 action 从“单测可重放”升级为“脚本可验证”。它仍然是全局只读审计任务，不涉及 session 状态写回；迁移 `run_rules` 前还需要补 session payload、重复执行幂等性和失败后恢复策略。
