@@ -30,6 +30,10 @@ class TaskLockTimeoutError(RuntimeError):
     pass
 
 
+class TaskLeaseClaimError(RuntimeError):
+    pass
+
+
 def create_task(
     kind: str,
     *,
@@ -92,6 +96,48 @@ def start_task(task_id: str) -> dict[str, Any]:
             "error": None,
         }
     )
+    write_json(task_record_path(task_id), task)
+    return task
+
+
+def claim_task_lease(task_id: str, *, worker_id: str | None = None) -> dict[str, Any] | None:
+    task = expire_task_if_timed_out(read_json(task_record_path(task_id)))
+    if task.get("status") == "running":
+        if not _lease_exceeded(task):
+            return None
+        task = _mark_task_lease_expired(task)
+    if task.get("status") not in {"queued", "interrupted"}:
+        return None
+
+    now = now_iso()
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    timeout_seconds = int(execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
+    execution.update(
+        {
+            "timeout_seconds": timeout_seconds,
+            "deadline_at": _deadline_at(timeout_seconds),
+            "timeout_enforced_by": "worker_deadline",
+        }
+    )
+    _touch_execution_heartbeat(execution, at=now, worker_id=worker_id)
+    task.update(
+        {
+            "status": "running",
+            "updated_at": now,
+            "completed_at": None,
+            "execution": execution,
+            "error": None,
+        }
+    )
+    progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+    progress.update(
+        {
+            "phase": "task_claimed",
+            "claimed_by": execution.get("worker_id"),
+        }
+    )
+    task["progress"] = progress
+    _append_progress_event(task, progress, at=now)
     write_json(task_record_path(task_id), task)
     return task
 
@@ -186,6 +232,24 @@ def expire_task_if_timed_out(task: dict[str, Any]) -> dict[str, Any]:
     return _mark_task_timeout(task)
 
 
+def recover_task_execution_state(task: dict[str, Any]) -> dict[str, Any]:
+    task = expire_task_if_timed_out(task)
+    if task.get("status") == "running" and _lease_exceeded(task):
+        return _mark_task_lease_expired(task)
+    return task
+
+
+def interrupt_expired_task_leases(*, limit: int | None = None) -> list[dict[str, Any]]:
+    interrupted: list[dict[str, Any]] = []
+    for path in sorted(TASKS_DIR.glob("*.json")):
+        task = recover_task_execution_state(read_json(path))
+        if task.get("status") == "interrupted" and task.get("progress", {}).get("phase") == "task_lease_expired":
+            interrupted.append(summarize_task(task, include_result=True))
+            if limit is not None and len(interrupted) >= limit:
+                break
+    return interrupted
+
+
 def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
     task_id = str(task.get("task_id") or "")
     if _is_timeout_failure(task):
@@ -219,9 +283,43 @@ def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
     return task
 
 
+def _mark_task_lease_expired(task: dict[str, Any]) -> dict[str, Any]:
+    task_id = str(task.get("task_id") or "")
+    if task.get("status") != "running":
+        return task
+    if _deadline_exceeded(task):
+        return _mark_task_timeout(task)
+    now = now_iso()
+    task.update(
+        {
+            "status": "interrupted",
+            "updated_at": now,
+            "completed_at": None,
+            "result": None,
+            "error": {
+                "type": "TaskLeaseExpiredError",
+                "message": "task worker lease expired before completion; another worker may claim it",
+                "status_code": None,
+            },
+        }
+    )
+    progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+    progress.update(
+        {
+            "phase": "task_lease_expired",
+            "lease_expired_at": (task.get("execution") or {}).get("lease_expires_at"),
+            "lease_enforced_by": "worker_lease",
+        }
+    )
+    task["progress"] = progress
+    _append_progress_event(task, progress, at=now)
+    write_json(task_record_path(task_id), task)
+    return task
+
+
 def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dict[str, Any]:
     """Return the stable task shape used by timeline views."""
-    task = expire_task_if_timed_out(task)
+    task = recover_task_execution_state(task)
     if include_result:
         return task
 
@@ -253,8 +351,7 @@ def list_session_tasks(
 ) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     for path in sorted(TASKS_DIR.glob("*.json")):
-        task = read_json(path)
-        task = expire_task_if_timed_out(task)
+        task = recover_task_execution_state(read_json(path))
         context = task.get("context") or {}
         if context.get("session_id") == session_id:
             tasks.append(task)
@@ -264,9 +361,9 @@ def list_session_tasks(
 
 def find_active_session_task(session_id: str, kind: str) -> dict[str, Any] | None:
     for path in sorted(TASKS_DIR.glob("*.json")):
-        task = expire_task_if_timed_out(read_json(path))
+        task = recover_task_execution_state(read_json(path))
         context = task.get("context") or {}
-        if context.get("session_id") == session_id and task.get("kind") == kind and task.get("status") in {"queued", "running"}:
+        if context.get("session_id") == session_id and task.get("kind") == kind and task.get("status") in {"queued", "running", "interrupted"}:
             return summarize_task(task, include_result=True)
     return None
 
@@ -340,7 +437,8 @@ class TaskExecutionBackend:
     name = "inline"
 
     def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
-        start_task(task_id)
+        if claim_task_lease(task_id, worker_id=_default_worker_id()) is None:
+            raise TaskLeaseClaimError(f"could not claim task lease for {task_id}")
         try:
             ensure_task_not_timed_out(task_id)
             complete_task(task_id, _call_task_action(action, task_id))
@@ -359,7 +457,9 @@ class ThreadTaskExecutionBackend(TaskExecutionBackend):
 
     @staticmethod
     def _run(task_id: str, action: Callable[[], dict[str, Any]]) -> None:
-        start_task(task_id)
+        if claim_task_lease(task_id, worker_id=_default_worker_id()) is None:
+            fail_task(task_id, TaskLeaseClaimError(f"could not claim task lease for {task_id}"))
+            return
         try:
             ensure_task_not_timed_out(task_id)
             complete_task(task_id, _call_task_action(action, task_id))
@@ -414,7 +514,7 @@ def submit_tracked_task(
         fail_task(task["task_id"], error)
         raise
     current = read_json(task_record_path(task["task_id"]))
-    current = expire_task_if_timed_out(current)
+    current = recover_task_execution_state(current)
     return SubmittedTask(
         task=current,
         accepted={
@@ -516,6 +616,22 @@ def _deadline_exceeded(task: dict[str, Any]) -> bool:
     if parsed_deadline.tzinfo is None:
         parsed_deadline = parsed_deadline.replace(tzinfo=timezone.utc)
     return datetime.now(timezone.utc) > parsed_deadline
+
+
+def _lease_exceeded(task: dict[str, Any]) -> bool:
+    if task.get("status") != "running":
+        return False
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    lease_expires_at = str(execution.get("lease_expires_at") or "")
+    if not lease_expires_at:
+        return False
+    try:
+        parsed = datetime.fromisoformat(lease_expires_at)
+    except ValueError:
+        return False
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) > parsed
 
 
 def _is_stale_lock(lock_path: Any, *, stale_seconds: float) -> bool:

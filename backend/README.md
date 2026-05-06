@@ -3122,3 +3122,25 @@ backend/scripts/setup_backend.sh --check
 3. 新增 lease 过期扫描，超过 `lease_expires_at` 但未到 deadline 的 running task 标记为 `interrupted`，追加 `task_lease_expired` 事件。
 4. thread/inline backend 都复用 claim 入口，避免任务执行绕过 worker lease 事实。
 5. 本轮仍不引入 RabbitMQ 或外部 broker；broker 后端继续保留接口占位。
+
+### 2026-05-07 任务 lease claim 与中断恢复结果
+
+已完成：
+
+1. `app/services/tasks.py` 新增 `TaskLeaseClaimError`、`claim_task_lease()`、`recover_task_execution_state()` 和 `interrupt_expired_task_leases()`。
+2. queued/interrupted task 可被 worker claim；running task 在 lease 未过期时拒绝二次 claim。
+3. running task 超过 `lease_expires_at` 且未超过 deadline 时标记为 `interrupted`，写入 `TaskLeaseExpiredError`、`task_lease_expired` 和 `lease_enforced_by=worker_lease`。
+4. 重新 claim 会清除 interrupted error，刷新 worker lease，并追加新的 `task_claimed` 事件。
+5. `TaskExecutionBackend` 与 `ThreadTaskExecutionBackend` 都通过 claim 入口启动任务。
+6. `test_task_timeline_contract.py` 新增 `test_task_lease_claim_interrupt_and_reclaim_are_recoverable`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+```
+
+结果：9 项 task timeline 契约测试通过。
+
+结果分析：该实现补齐的是文件型 task 控制面的 claim/reclaim 事实，不改变结构解析、规则检查、修复 DSL、AI 建议或模板生成语义。由于当前 task action 仍是进程内 callable，lease interrupted 后只能表达“可恢复”，还不能跨进程自动重放 action；真正 worker 化需要后续补可序列化任务 payload 或 broker 消息。

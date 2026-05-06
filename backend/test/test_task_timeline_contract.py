@@ -179,6 +179,56 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_task_lease_claim_interrupt_and_reclaim_are_recoverable(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import claim_task_lease, create_task, interrupt_expired_task_leases
+            from app.storage.filesystem import read_json, task_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        task = create_task(
+            "lease_recovery",
+            context={"session_id": f"lease-session-{uuid4().hex[:8]}"},
+            phase="lease_recovery",
+            execution_mode="thread",
+            status="queued",
+        )
+        task_id = task["task_id"]
+
+        try:
+            claimed = claim_task_lease(task_id, worker_id="worker-a")
+            self.assertIsNotNone(claimed)
+            self.assertEqual(claimed["status"], "running")
+            self.assertEqual(claimed["execution"]["worker_id"], "worker-a")
+            self.assertEqual(claimed["progress_events"][-1]["phase"], "task_claimed")
+
+            blocked_claim = claim_task_lease(task_id, worker_id="worker-b")
+            self.assertIsNone(blocked_claim)
+
+            stale_task = read_json(task_record_path(task_id))
+            stale_task["execution"]["lease_expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            write_json(task_record_path(task_id), stale_task)
+
+            interrupted = interrupt_expired_task_leases()
+            interrupted_ids = {item["task_id"] for item in interrupted}
+            self.assertIn(task_id, interrupted_ids)
+
+            interrupted_task = read_json(task_record_path(task_id))
+            self.assertEqual(interrupted_task["status"], "interrupted")
+            self.assertEqual(interrupted_task["error"]["type"], "TaskLeaseExpiredError")
+            self.assertEqual(interrupted_task["progress_events"][-1]["phase"], "task_lease_expired")
+            self.assertEqual(interrupted_task["progress_events"][-1]["lease_enforced_by"], "worker_lease")
+
+            reclaimed = claim_task_lease(task_id, worker_id="worker-b")
+            self.assertIsNotNone(reclaimed)
+            self.assertEqual(reclaimed["status"], "running")
+            self.assertEqual(reclaimed["execution"]["worker_id"], "worker-b")
+            self.assertEqual(reclaimed["error"], None)
+            self.assertEqual(reclaimed["progress_events"][-1]["phase"], "task_claimed")
+        finally:
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+
     def test_active_task_times_out_and_updates_session_status(self) -> None:
         try:
             from fastapi.testclient import TestClient
