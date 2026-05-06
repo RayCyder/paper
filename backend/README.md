@@ -3293,3 +3293,25 @@ backend/scripts/setup_backend.sh --check
 3. 支持 `--worker-id`、`--limit`、`--idle-sleep`、`--keep-last-ticks` 和 `--json`。
 4. 输出 loop/tick 汇总，不输出 share token、prompt、密钥或本地 artifact 路径。
 5. 新增 `backend/test` 覆盖脚本参数解析和 loop 调用边界。
+
+### 2026-05-07 文件 worker 启动入口结果
+
+已完成：
+
+1. `backend/scripts/run_task_worker.py` 作为薄 CLI 入口，启动时把 `backend` 加入 `sys.path` 后调用 `app.services.tasks.run_task_worker_loop()`。
+2. 默认无参数等价于 `--once`，即 `max_ticks=1`；`--forever` 使用 `threading.Event` 并安装 SIGINT/SIGTERM handler。
+3. `--forever` 与 `--max-ticks` 互斥，`--limit`、`--keep-last-ticks` 等参数做最小边界校验。
+4. `--json` 输出完整 loop 汇总，普通模式输出一行 processed/failed/skipped 摘要。
+5. `backend/test/test_task_worker_script.py` 使用 mock 固定 CLI 到 loop 的参数映射，不依赖真实 worker message。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_worker_script.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend conda run -n base python backend/scripts/run_task_worker.py --once --json
+```
+
+结果：17 项聚焦测试通过；脚本 smoke 返回 `tick_count=1`、`idle_ticks=1`、`processed_count=0`。
+
+结果分析：worker 入口现在可被开发命令或后续进程管理配置直接调用，但业务 action 仍未迁移。后续接入具体长任务时，应先定义每个 action 的可序列化 payload、session 写回策略、重复执行幂等性和失败恢复策略。

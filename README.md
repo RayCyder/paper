@@ -5222,3 +5222,25 @@ backend/scripts/setup_backend.sh --check
 3. 参数暴露 `worker_id`、每轮 limit、空闲 sleep、保留 tick 数和 JSON 输出，便于后续 systemd/supervisor 接入。
 4. 本轮不迁移具体解析、规则检查、修复复跑或生成复查 action，仍只补 worker 管理入口。
 5. 新增后端测试固定 CLI 参数到 loop 参数的映射，避免脚本绕开 action registry 或自己解释 task message。
+
+### 2026-05-07 文件 worker 启动入口结果
+
+已完成：
+
+1. 新增 `backend/scripts/run_task_worker.py`，作为文件型 worker 的后端脚本入口。
+2. 脚本默认执行一次 bounded tick；`--max-ticks` 可执行有限循环，`--forever` 会创建 stop event 并响应 SIGINT/SIGTERM。
+3. 支持 `--worker-id`、`--limit`、`--idle-sleep`、`--keep-last-ticks` 和 `--json`，输出的是 `run_task_worker_loop()` 汇总。
+4. 新增 `backend/test/test_task_worker_script.py`，固定默认单轮、常驻 stop event、参数映射和非法参数阻断。
+5. 本轮没有迁移任何具体业务 action；脚本仍只通过既有 action registry 执行 dispatch handler。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_worker_script.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend conda run -n base python backend/scripts/run_task_worker.py --once --json
+```
+
+结果：worker 脚本测试与 task timeline 契约测试共 17 项通过；脚本单次运行成功，当前无待处理 message，返回 idle tick。
+
+二次分析：后端现在具备可由命令行或进程管理器启动的文件 worker 入口。它仍是控制面能力，不代表解析、规则检查、修复复跑或生成复查已经可跨进程重放；下一步应先登记业务 action 的 payload 与幂等边界，再逐个迁移。
