@@ -3725,3 +3725,15 @@ npm run smoke:workflow
 1. 这次让 Web 能看到“哪些规则走本地判定、哪些规则走 AI 判定、哪些修复必须用户确认”，但 Web 仍不执行这些规则。
 2. AI 内容修复仍必须走建议、preview、用户确认和复跑，不允许因页面展示了 AI 车道就自动应用。
 3. 下一步可把真实 DOCX full workflow smoke 与该规则分层摘要一起纳入部署报告。
+
+## 2026-05-06 AI 车道全流程 Smoke 计划
+
+本轮继续补“AI 用在哪里、由谁执行、如何恢复展示”的闭环验证。已有单元契约能证明 `/api/sessions/{session_id}/ai-audits` 可恢复 AI lane audit，但完整上传到下载 smoke 还没有把 AI 车道审计纳入同一条论文会话。
+
+执行计划：
+
+1. 扩展 `backend/scripts/smoke_full_workflow.py`，增加可选 `--audit-ai-lanes`。
+2. 在上传、解析、规则检查之后触发 `POST /api/sessions/{session_id}/ai/lane-audit`，不调用 AI provider，只运行引擎本地 lane audit。
+3. 校验审计任务完成后，`GET /api/sessions/{session_id}/ai-audits` 能按 token 恢复 `lanes`。
+4. 在 smoke 摘要中输出 AI lane status、lane count 和风险分布，便于部署报告一眼看到 AI 分层状态。
+5. 保持 FastAPI 只负责编排和恢复，不解释 lane 的 gate、approval、risk 或 next_action。

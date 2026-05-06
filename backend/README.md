@@ -2241,3 +2241,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 结果：后端引擎契约测试通过，确认摘要包含规则判定分层且不泄露本地路径。
 
 二次分析：后端现在能向前端说明“规则库治理状态”，但当前论文是否违规仍必须由规则检查任务生成报告；修复是否可应用仍必须由修复 preview 与审批流决定。
+
+## 2026-05-06 AI 车道全流程 Smoke 计划
+
+当前 AI evidence/lane audit 已有恢复契约测试，但真实论文流程 smoke 还缺少一个可选分支，证明同一 session 在完成解析和规则检查后可以运行 AI lane audit，并通过 token 恢复展示。
+
+执行计划：
+
+1. `backend/scripts/smoke_full_workflow.py` 增加 `--audit-ai-lanes` 参数。
+2. 参数开启时调用 `POST /api/sessions/{session_id}/ai/lane-audit`，等待 `audit_ai_lanes` task 完成。
+3. 读取 `GET /api/sessions/{session_id}/ai-audits`，断言 `ai_lane_audit.lanes` 非空。
+4. smoke 摘要输出 lane 总数、状态分布、风险分布和 task 状态。
+5. 该 smoke 不调用 AI provider、不解释规则 DSL、不修改生成链路，只验证 FastAPI 编排层与引擎产物恢复。
