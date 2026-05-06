@@ -5039,3 +5039,15 @@ backend/scripts/setup_backend.sh --check
 结果：task timeline 契约测试 8 项通过；后端全量测试 20 项通过；任务服务与配置语法检查通过；后端部署脚本 check-only 通过，engine contract ok。
 
 二次分析：任务记录现在能回答“哪个 worker 最近什么时候还活着、lease 到何时失效”。下一步若要真正支持独立 worker 恢复，应在文件/队列型 backend 中实现 claim、周期 heartbeat、lease 过期重入队或标记 interrupted；Web 层仍只读取 task 状态，不直接管理 worker。
+
+### 2026-05-07 任务 lease claim 与中断恢复计划
+
+本轮继续完善 FastAPI 后端任务恢复控制面。上一轮已经持久化 `worker_id`、`heartbeat_at`、`lease_seconds` 和 `lease_expires_at`，但任务启动仍直接写 running，缺少可审计的 claim 边界；worker 失联后也只能等 deadline timeout，无法在任务看板中区分“执行超时”和“lease 过期、可由 worker 恢复”。
+
+执行计划：
+
+1. 在 `paper/backend/app/services/tasks.py` 增加 task lease claim 入口，只有 queued/interrupted 或 lease 已过期的 running task 可被 worker claim。
+2. claim 成功后刷新 heartbeat/lease、写入 worker id，并追加 `task_claimed` 阶段事件。
+3. 增加 lease 过期中断扫描：running task 超过 `lease_expires_at` 但尚未超过 deadline 时标记为 `interrupted`，追加 `task_lease_expired` 事件，保留 task result 为空，供后续 worker 重新 claim。
+4. inline/thread 后端执行入口改为先 claim，再执行 action；deadline timeout 仍负责最终失败。
+5. 新增后端契约测试，固定 claim、lease 过期 interrupted、重新 claim 和 timeline 恢复行为。

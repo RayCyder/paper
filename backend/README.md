@@ -3112,3 +3112,13 @@ backend/scripts/setup_backend.sh --check
 结果：8 项 task timeline 契约测试、20 项后端全量测试、语法检查和后端部署脚本均通过。
 
 结果分析：当前实现先补可恢复的 heartbeat/lease 事实，不改变任务失败策略。真正的 worker 中断恢复仍需要独立 claim/requeue 机制，避免在 Web 线程模式下误判长时间 provider 调用。
+
+### 2026-05-07 任务 lease claim 与中断恢复计划
+
+本轮在后端任务服务层补 task lease 的执行控制语义：
+
+1. 新增 claim 入口，queued/interrupted task 或 lease 已过期的 running task 才能被 worker 接管。
+2. claim 成功后写入 `task_claimed` progress event，并刷新 `worker_id`、`heartbeat_at`、`lease_expires_at`。
+3. 新增 lease 过期扫描，超过 `lease_expires_at` 但未到 deadline 的 running task 标记为 `interrupted`，追加 `task_lease_expired` 事件。
+4. thread/inline backend 都复用 claim 入口，避免任务执行绕过 worker lease 事实。
+5. 本轮仍不引入 RabbitMQ 或外部 broker；broker 后端继续保留接口占位。
