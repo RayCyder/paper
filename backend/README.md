@@ -180,6 +180,31 @@ backend/scripts/setup_backend.sh --check
 3. 继续用 `PAPER_WEB_TASK_BACKEND=inline` 和 `PAPER_WEB_AI_ENABLED=0`，避免依赖外部任务队列或 AI provider。
 4. 验证后运行 `python -m unittest discover -s backend/test` 与 `backend/scripts/setup_backend.sh --check`。
 
+### 2026-05-06 全流程 HTTP Smoke 可复现结果
+
+已完成：
+
+1. `scripts/smoke_full_workflow.py` 的默认样本发现改为 `out/*/*.docx` 优先，`../../paper-formater` 模板 DOCX 回退。
+2. 生成结果摘要现在兼容 `/generate` task result 的外层 `{status, generation}` 包装，避免生成成功但统计显示 0 份 DOCX。
+3. 本轮默认运行使用 `../../paper-formater/广州科技职业技术大学.docx`，完成上传、解析、结构读取、规则检查、修复 preview、生成、校验、预览和下载。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --timeout 300 --poll 0.5
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：全流程 smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过。
+
+结果分析：
+
+1. 后端主流程的 token、task、artifact、preview/download 编排能在无外部 AI、无任务队列环境下完整恢复。
+2. 本轮验证的是模板 DOCX 回退样本；真实学生论文批量差异、结构确认人工决策和修复应用复跑仍需要后续样本回放。
+3. 后续可把 `--apply-preview-ready` 纳入 nightly smoke，专门覆盖 DSL 修复应用、生成后规则对比和 `fix_post_check_plan`。
+
 ## 产品化编排边界
 
 FastAPI 后端的职责是“接收请求、创建任务、保存状态、转发引擎结果”。任何新增功能都先判断属于哪一层：

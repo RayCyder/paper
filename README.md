@@ -269,6 +269,39 @@ PYTHONPATH=src python3 -m unittest tests/test_format_rule_contract.py tests/test
 3. smoke 覆盖上传、解析、结构读取、规则检查、修复 preview、生成、校验、在线预览和下载。
 4. README 记录本轮结果和剩余风险；后端部署脚本继续作为每轮调整后的必跑检查。
 
+### 2026-05-06 全流程 HTTP Smoke 可复现结果
+
+已完成：
+
+1. `backend/scripts/smoke_full_workflow.py` 默认样本选择改为“学生论文优先、模板 DOCX 回退”。
+2. 无 `out` 目录时，本轮自动回退到 `../paper-formater/广州科技职业技术大学.docx`，仍通过 FastAPI TestClient 上传真实 `.docx` 文件。
+3. smoke 已跑通上传、解析、结构读取、规则检查、修复 preview、生成、校验、在线预览和下载。
+4. 修正 smoke 生成结果摘要，正确识别 `/generate` task result 中嵌套的 `generation.summary`。
+
+本轮 smoke 结果摘要：
+
+1. 解析内容块 117 个，章节 2 个。
+2. 规则报告 1 份，问题 19 个，其中结构阻断 1 个、内容风险 12 个、可规则修复 6 个。
+3. 修复 preview 3 项，其中 `preview_ready` 1 项、`blocked` 2 项，修复定义有效。
+4. 生成 1 份 DOCX，校验 1 份有效，预览 `download_ready=true`，下载返回 953244 字节。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --timeout 300 --poll 0.5
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：全流程 smoke 通过；后端 6 项测试通过；部署脚本 check-only 通过。
+
+二次分析：
+
+1. 该 smoke 现在能在没有学生样本的干净工作区复现 Web 后端主流程。
+2. 模板 DOCX 回退只能证明 FastAPI 编排和真实 DOCX I/O 可用，不替代 10 名学生样本批量回放。
+3. 下一步应在可访问 `out/<学生姓名>/` 样本的环境运行同一脚本，并考虑增加 `--apply-preview-ready` 覆盖修复应用复跑分支。
+
 ### 2026-05-06 后端会话恢复 Smoke 计划
 
 本轮继续补 Web 后端恢复链路验证。目标不是新增业务 API，而是把已有 session、task、AI audit 和修复后置复跑计划的恢复行为做成可重复 smoke。
