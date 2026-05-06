@@ -4871,3 +4871,14 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke 9 项通过；移动布局 smoke 5 项通过；React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
 
 二次分析：阶段级甘特图把后端已持久化的 `progress_events` 变成可恢复的可视状态，刷新和分享链接恢复后仍能看到任务卡在哪个阶段。业务结论仍来自结构确认、规则报告、修复复跑和生成稿对比，不由前端根据阶段名推断。
+
+### 2026-05-07 长任务阶段事件源头计划
+
+本轮继续补齐后端长任务的阶段事实源头，让顶部全局任务看板能展示规则检查、规则/格式修复、生成稿复查等任务内部阶段，而不是只看到任务开始和结束。
+
+范围边界：
+
+1. `paper-formater` 仍负责规则检查、修复 DSL、模板生成和生成稿复查语义。
+2. FastAPI action 只在调用引擎前后写入 `progress_events`，记录正在读取规则、应用修复、生成 DOCX、验证输出、复查生成稿等阶段事实。
+3. React/Vite 本轮不改 UI；已有阶段级甘特图会自动消费新增事件。
+4. 验证重点放在 `apply-preview-and-rerun` 与 `generate/review` 任务的 timeline 恢复契约。

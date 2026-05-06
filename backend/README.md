@@ -2950,3 +2950,13 @@ backend/scripts/setup_backend.sh --check
 结果：10 项聚焦后端 task/parse 契约测试通过；17 项后端全量测试通过；前端 workflow smoke 9 项、移动布局 smoke 5 项和 React/Vite build 通过；后端部署脚本 check-only 通过，engine contract ok。
 
 二次分析：这次只补任务状态持久化面，不改变 `paper-formater` 的进度回调语义，也不要求前端现在立刻改 UI。后续顶部全局任务看板可以从 `progress_events` 直接绘制任务内阶段级甘特图；如果某个长任务还没有细分回调，应在对应后端 action 或引擎 callback 源头补事件，而不是让前端猜阶段。
+
+### 2026-05-07 长任务阶段事件源头计划
+
+本轮在 FastAPI 长任务 action 源头补阶段事件：
+
+1. 规则检查任务记录规则输入准备、引擎规则执行和报告持久化。
+2. 生成任务记录模板生成启动、生成完成、自动提交生成稿复查。
+3. 生成稿复查任务记录文档验证与生成稿规则对比。
+4. 修复并复跑任务记录应用修复、生成修复稿、验证修复稿和生成稿规则对比。
+5. 新增后端 timeline 契约测试，确保这些事件能通过 session task timeline 恢复。
