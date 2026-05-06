@@ -138,6 +138,7 @@ export function useWorkflowController() {
   const [error, setError] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
+  const autoRuleParseTasks = useRef<Set<string>>(new Set());
   const restoringWorkflow = useRef(true);
 
   const canUseSession = Boolean(session?.session_id);
@@ -266,7 +267,14 @@ export function useWorkflowController() {
   useEffect(() => {
     if (lastTask?.kind !== "parse_document" || lastTask.status !== "completed") return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
-    void loadStructure(contextSessionId || session?.session_id, { silent: true });
+    const targetSessionId = contextSessionId || session?.session_id || "";
+    if (!targetSessionId || autoRuleParseTasks.current.has(lastTask.task_id)) return;
+    autoRuleParseTasks.current.add(lastTask.task_id);
+    void (async () => {
+      await loadStructure(targetSessionId, { silent: true });
+      setStage("rules");
+      await runRules(targetSessionId);
+    })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -788,12 +796,14 @@ export function useWorkflowController() {
     });
   }
 
-  async function runRules() {
-    if (!session) return;
-    if (runningActions.current.has("run_rules")) return;
+  async function runRules(sessionId = session?.session_id) {
+    if (!sessionId) return;
+    const actionKey = `run_rules:${sessionId}`;
+    if (runningActions.current.has(actionKey)) return;
     runningActions.current.add("run_rules");
+    runningActions.current.add(actionKey);
     const result = await run(
-      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${session.session_id}/rules/run`),
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${sessionId}/rules/run`),
       {
         actionId: "rules.run",
         label: "正在运行规则"
@@ -801,10 +811,11 @@ export function useWorkflowController() {
     );
     try {
       if (result) {
-        await rememberTask(result.task_id);
+        await rememberTask(result.task_id, sessionId);
       }
     } finally {
       runningActions.current.delete("run_rules");
+      runningActions.current.delete(actionKey);
     }
   }
 

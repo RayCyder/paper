@@ -4058,3 +4058,25 @@ npm run build
 结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
 
 二次分析：403 本身来自后端 token 保护，是正确的安全边界；问题在于前端从缓存恢复时没有先恢复 token。hook 崩溃则是纯 React 渲染规则问题，与 403 不是同一个根因，但两者在刷新恢复场景中会一起出现。
+
+### 2026-05-07 解析完成自动运行规则结果
+
+本轮按产品流程修正上传后的自动交接：用户上传论文并完成结构解析后，前端不再停在“需要手动运行规则”的状态，而是自动进入规则检查。
+
+已完成：
+
+1. `useWorkflowController` 新增 `autoRuleParseTasks`，记录已经触发过自动规则检查的 parse task，避免同一个解析完成事件重复提交规则任务。
+2. `parse_document` 任务变为 `completed` 后，controller 会按顺序执行 `loadStructure(targetSessionId)`、`setStage("rules")`、`runRules(targetSessionId)`。
+3. `runRules()` 支持显式 `sessionId`，自动流程和按钮手动流程共用同一个规则检查入口。
+4. `workflow-ui-smoke` 固定自动交接顺序：先加载结构，再运行规则。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+结果：9 项 workflow smoke 和 React/Vite build 均通过。
+
+二次分析：本轮只改变前端编排，不改变后端规则检查 API，也不把规则判定搬到 React。后端仍通过 `/api/sessions/{session_id}/rules/run` 调用 `paper-formater` 执行正式规则检查。
