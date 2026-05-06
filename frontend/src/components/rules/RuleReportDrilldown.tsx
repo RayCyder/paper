@@ -90,6 +90,11 @@ export function RuleReportDrilldown({
             {hasFixQueue ? "进入论文修复" : "开始修复"}
           </button>
         </div>
+        {issueGroups.length === 0 && (
+          <div className="emptyState">
+            {reportReady ? "当前报告暂无可展开的问题，左侧仍可查看论文全文。" : "规则检查运行中，左侧论文全文和目录保持可见。"}
+          </div>
+        )}
         {issueGroups.map((group) => (
           <div className="issueGroup" key={group.label}>
             <div className="issueGroupHeader">

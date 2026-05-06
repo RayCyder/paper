@@ -4080,3 +4080,27 @@ npm run build
 结果：9 项 workflow smoke 和 React/Vite build 均通过。
 
 二次分析：本轮只改变前端编排，不改变后端规则检查 API，也不把规则判定搬到 React。后端仍通过 `/api/sessions/{session_id}/rules/run` 调用 `paper-formater` 执行正式规则检查。
+
+### 2026-05-07 规则检查论文三栏阅读结果
+
+本轮按规则检查页阅读体验调整：规则检查运行中也必须能看到论文，且论文正文左侧必须保留论文目录。
+
+已完成：
+
+1. `RulesPage` 不再只在 `ruleIssues.length > 0` 时展示报告工作台；只要已有结构树或报告状态，就展示阅读区。
+2. `RuleReportDrilldown` 在问题列表为空时显示规则检查中/暂无问题提示，但左侧仍挂载 `PaperMarkdownPreview`。
+3. `PaperMarkdownPreview` 继续保持内部两栏：左侧 `paperOutlineNav` 目录，右侧论文正文。
+4. `ruleReportLayout` 桌面列宽调整为论文阅读区优先，右侧问题列表固定为较窄工作列。
+5. workflow smoke 固定“规则检查运行中左侧论文和目录可见”的契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
+
+二次分析：这是前端布局和挂载条件调整，不改变规则检查 API。规则问题列表还没出来时，用户也可以先阅读左侧论文和目录；规则任务完成后，右侧再填充问题列表并支持点击定位。

@@ -97,6 +97,7 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "ruleReportLayout");
       assertIncludes(files.ruleDrilldown, "PaperMarkdownPreview");
       assertIncludes(files.ruleDrilldown, "问题列表");
+      assertIncludes(files.ruleDrilldown, "规则检查运行中，左侧论文全文和目录保持可见");
       assertIncludes(files.ruleDrilldown, "进入论文修复");
       assertIncludes(files.ruleDrilldown, "修复此问题");
       assertIncludes(files.ruleDrilldown, "复核结构");
@@ -106,7 +107,9 @@ const checks = [
       assertIncludes(files.paperPreview, "headerActions");
       assertIncludes(files.paperPreview, "paperTitleActions");
       assertIncludes(files.styles, ".ruleReportLayout");
+      assertIncludes(files.styles, "minmax(620px, 1fr) minmax(320px, 420px)");
       assertIncludes(files.styles, ".paperTitleActions");
+      assertIncludes(files.rulesPage, "structureTree.length > 0 || reportReady");
     }
   },
   {

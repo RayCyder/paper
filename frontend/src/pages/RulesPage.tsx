@@ -76,6 +76,7 @@ export function RulesPage({
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const queuedFixCount = fixQueue?.queue.queue_count ?? fixQueue?.queue.items?.length ?? 0;
+  const reportReady = Boolean(report);
   const repairSummary = summarizeRepairReadiness(ruleIssues);
   const workflowSteps = buildRuleWorkflowSteps({
     hasStructure: Boolean(structure),
@@ -193,7 +194,7 @@ export function RulesPage({
           {aiRuntimeWarning.providerErrors.length > 0 && `错误：${aiRuntimeWarning.providerErrors.join("；")}`}
         </div>
       )}
-      {ruleIssues.length > 0 && (
+      {(structureTree.length > 0 || reportReady) && (
         <RuleReportDrilldown
           issueGroups={issueGroups}
           selectedIssue={selectedIssue}
