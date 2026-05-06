@@ -8,6 +8,7 @@ import {
   type ApiResult,
   type ApplyPreviewAndRerunRequest,
   type GenerationRequest,
+  type StructureAiReviewRequest,
   type StructureConfirmationRequest,
   type StructureRevisionMarksRequest,
   type UserMarkCreateRequest,
@@ -60,6 +61,7 @@ import type {
   SessionRestorePayload,
   SessionState,
   Stage,
+  StructureAiReviewPayload,
   StructureApplicationPayload,
   StructureConfirmationPayload,
   StructureDecision,
@@ -736,6 +738,44 @@ export function useWorkflowController() {
     }
   }
 
+  async function reviewStructureItem(item: StructureReviewItem) {
+    if (!session) return;
+    const target = {
+      source: item.source,
+      path: item.path,
+      review_id: item.review_id,
+      target_type: item.object_type,
+      index: item.index,
+      evidence: item.evidence
+    };
+    const reviewed = await run(
+      () =>
+        apiPost<ApiResult<StructureAiReviewPayload>, StructureAiReviewRequest>(
+          `/api/sessions/${session.session_id}/structure/ai-review`,
+          { target }
+        ),
+      {
+        actionId: `structure.aiReview.${item.review_id}`,
+        label: "正在 AI 复核结构"
+      }
+    );
+    if (reviewed) {
+      await rememberTask(reviewed.task_id);
+      setSession((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          status: "structure_ai_reviewed",
+          structure_ai_reviews: {
+            ...(current.structure_ai_reviews ?? {}),
+            [item.review_id]: reviewed.result
+          }
+        };
+      });
+      setStage("structure");
+    }
+  }
+
   function updateStructureDecision(item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) {
     setStructureDecisions((current) => {
       const next = { ...current };
@@ -1312,6 +1352,7 @@ export function useWorkflowController() {
     structureRevisionMarks,
     togglePreview,
     updateStructureDecision,
+    reviewStructureItem,
     acceptAllStructureReviewItems,
     upload,
     startParse,

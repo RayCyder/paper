@@ -16,6 +16,10 @@ class StructureRevisionMarksRequest(BaseModel):
     created_by: str = "web-user"
 
 
+class StructureAiReviewRequest(BaseModel):
+    target: dict[str, Any]
+
+
 class GenerationRequest(BaseModel):
     template_docx: str | None = None
     strict: bool = False

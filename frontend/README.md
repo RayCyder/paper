@@ -156,6 +156,26 @@ npm run build
 3. 如果再次出现 `TaskTimeoutError` 且 `prompt_type` 以 `prose_span:` 开头，应提示这是内容理解型 AI 解析超时，建议关闭解析 AI 或提高后端任务上限。
 4. 甘特图改造时应把 `task_timeout` 作为失败条展示，并保留最后一次 `prompt_type`，让用户能看到卡在 AI prose span 而不是 DOCX 基础解析。
 
+### 2026-05-06 结构页 AI 复核替代退修
+
+本轮结构页把结构树节点的“退修”主动作替换为“AI复核”：
+
+1. 二级正文和三级正文节点在结构树中触发 `AI复核`。
+2. 表格和图像在论文阅读区块内触发行内 `AI复核`。
+3. 复核结果保存到 `session.structure_ai_reviews` 并在结构页展示摘要。
+4. 顶部任务面板识别 `review_structure_item` 为“AI 复核结构项”。
+5. AI 复核结果不会自动修改结构；用户仍需确认或后续采用建议。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 16 项通过；生产构建通过。
+
 验证：
 
 ```bash

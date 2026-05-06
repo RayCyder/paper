@@ -10,7 +10,7 @@ from app.api.session_utils import (
     current_content_map_overrides,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, TASK_TIMEOUT_SECONDS
-from app.schemas.requests import GenerationRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
+from app.schemas.requests import GenerationRequest, StructureAiReviewRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.ai_options import ai_runtime_summary, default_ai_options, default_parse_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.preview import build_session_preview
@@ -216,6 +216,45 @@ def get_structure_confirmation(session_id: str, token: str | None = None) -> dic
     session = get_authorized_session(session_id, token=token)
     result = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
     return {"session": session, "result": result}
+
+
+@router.post("/{session_id}/structure/ai-review")
+def review_structure_item(
+    session_id: str,
+    payload: StructureAiReviewRequest,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+
+    def action() -> dict[str, Any]:
+        result = formatter_service.review_structure_item(
+            results_dir=Path(session["artifacts_dir"]),
+            target=payload.target,
+            ai_options=default_ai_options(),
+        )
+        review_id = str(payload.target.get("review_id") or result.get("suggestion", {}).get("review_id") or "")
+        reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}
+        if review_id:
+            reviews[review_id] = {
+                "status": result.get("status"),
+                "suggestion_path": result.get("suggestion_path"),
+                "task_path": result.get("task_path"),
+                "target": result.get("suggestion", {}).get("target") or payload.target,
+                "suggestion": result.get("suggestion") or {},
+                "updated_at": now_iso(),
+            }
+            session["structure_ai_reviews"] = reviews
+        session["status"] = "structure_ai_reviewed"
+        save_session(session)
+        return result
+
+    task, result = run_tracked_task(
+        "review_structure_item",
+        action,
+        context=task_context_for_session(session),
+        phase="review_structure_item",
+    )
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/structure-confirmations/apply")

@@ -21,6 +21,7 @@ export type SessionState = {
   status?: string;
   document_id?: string;
   structure_application?: StructureApplicationPayload;
+  structure_ai_reviews?: Record<string, StructureAiReviewPayload>;
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   generated_rule_comparison?: GeneratedRuleComparisonPayload;
@@ -714,4 +715,25 @@ export type StructureRevisionMarksPayload = {
   blockers?: Array<string>;
   created_marks?: Array<Record<string, unknown>>;
   skipped_decisions?: Array<Record<string, unknown>>;
+};
+
+export type StructureAiReviewPayload = {
+  status?: string;
+  task_path?: string;
+  suggestion_path?: string;
+  task?: Record<string, unknown>;
+  suggestion?: {
+    review_id?: string;
+    target?: Record<string, unknown>;
+    status?: string;
+    verdict?: string;
+    confidence?: string;
+    suggested_updates?: Record<string, unknown>;
+    evidence_used?: Array<string>;
+    reason?: string;
+    requires_user_confirmation?: boolean;
+    selected_provider?: string;
+    provider_results?: Array<Record<string, unknown>>;
+  };
+  requires_user_confirmation?: boolean;
 };

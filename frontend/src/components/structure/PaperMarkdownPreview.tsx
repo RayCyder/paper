@@ -1,5 +1,5 @@
 import type React from "react";
-import type { PaperContentItem, PaperStructureNode } from "../../types/workflow";
+import type { PaperContentItem, PaperStructureNode, StructureAiReviewPayload, StructureReviewItem } from "../../types/workflow";
 import {
   formatStructureHeading,
   fullStructureText,
@@ -20,7 +20,10 @@ export function PaperMarkdownPreview({
   nodeRefs,
   blockRefs,
   title = "论文内容",
-  onSelectNode
+  onSelectNode,
+  onAiReview,
+  aiReviews = {},
+  loadingActions = {}
 }: {
   nodes: PaperStructureNode[];
   activeNodeId: string;
@@ -29,6 +32,9 @@ export function PaperMarkdownPreview({
   blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
   title?: string;
   onSelectNode: (nodeId: string) => void;
+  onAiReview?: (item: StructureReviewItem) => void;
+  aiReviews?: Record<string, StructureAiReviewPayload>;
+  loadingActions?: Record<string, boolean>;
 }) {
   return (
     <section className="paperMarkdownPane">
@@ -47,6 +53,9 @@ export function PaperMarkdownPreview({
               nodeRefs={nodeRefs}
               blockRefs={blockRefs}
               onSelectNode={onSelectNode}
+              onAiReview={onAiReview}
+              aiReviews={aiReviews}
+              loadingActions={loadingActions}
             />
           ))
         ) : (
@@ -63,7 +72,10 @@ function PaperMarkdownNode({
   activeBlockIndexes,
   nodeRefs,
   blockRefs,
-  onSelectNode
+  onSelectNode,
+  onAiReview,
+  aiReviews,
+  loadingActions
 }: {
   node: PaperStructureNode;
   activeNodeId: string;
@@ -71,6 +83,9 @@ function PaperMarkdownNode({
   nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
   blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
   onSelectNode: (nodeId: string) => void;
+  onAiReview?: (item: StructureReviewItem) => void;
+  aiReviews: Record<string, StructureAiReviewPayload>;
+  loadingActions: Record<string, boolean>;
 }) {
   const headingLevel = Math.min(node.level + 1, 3);
   const title = formatStructureHeading(node);
@@ -98,6 +113,9 @@ function PaperMarkdownNode({
           item={item}
           active={item.block_index !== undefined && activeBlockIndexes?.has(item.block_index)}
           blockRefs={blockRefs}
+          onAiReview={onAiReview}
+          aiReviews={aiReviews}
+          loadingActions={loadingActions}
         />
       ))}
       {node.children.map((child) => (
@@ -109,6 +127,9 @@ function PaperMarkdownNode({
           nodeRefs={nodeRefs}
           blockRefs={blockRefs}
           onSelectNode={onSelectNode}
+          onAiReview={onAiReview}
+          aiReviews={aiReviews}
+          loadingActions={loadingActions}
         />
       ))}
     </section>
@@ -148,11 +169,17 @@ function normalizeHeadingForPreview(text: string) {
 function PaperMarkdownBlock({
   item,
   active,
-  blockRefs
+  blockRefs,
+  onAiReview,
+  aiReviews,
+  loadingActions
 }: {
   item: PaperContentItem;
   active?: boolean;
   blockRefs?: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onAiReview?: (item: StructureReviewItem) => void;
+  aiReviews: Record<string, StructureAiReviewPayload>;
+  loadingActions: Record<string, boolean>;
 }) {
   const blockClass = `paperBlock ${active ? "activeIssueBlock" : ""}`.trim();
   const blockRef = (element: HTMLElement | null) => {
@@ -170,9 +197,18 @@ function PaperMarkdownBlock({
   }
   const tableRows = tableRowsFromContentItem(item);
   if (tableRows.length > 0) {
+    const review = contentReviewItem(item, "table");
     return (
       <div className={`${blockClass} paperTableBlock`} data-block-index={item.block_index} ref={blockRef}>
-        <div className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "table"}</div>
+        <div className="paperBlockMeta">
+          #{item.block_index ?? "-"} · {item.role || item.kind || "table"}
+          <AiReviewInlineButton
+            item={review}
+            onAiReview={onAiReview}
+            review={aiReviews[review.review_id]}
+            loading={loadingActions[`structure.aiReview.${review.review_id}`]}
+          />
+        </div>
         <div className="paperTableScroll">
           <table>
             <tbody>
@@ -234,8 +270,18 @@ function PaperMarkdownBlock({
     );
   }
   if (isFigureLikeContent(item)) {
+    const review = contentReviewItem(item, "figure");
     return (
       <figure className={`${blockClass} paperFigureBlock`} data-block-index={item.block_index} ref={blockRef}>
+        <div className="paperBlockMeta">
+          #{item.block_index ?? "-"} · {item.role || item.kind || "figure"}
+          <AiReviewInlineButton
+            item={review}
+            onAiReview={onAiReview}
+            review={aiReviews[review.review_id]}
+            loading={loadingActions[`structure.aiReview.${review.review_id}`]}
+          />
+        </div>
         <div className="figurePlaceholder">图</div>
         <figcaption>{item.text || summarizeStructureText(item.raw) || "图片或图注"}</figcaption>
       </figure>
@@ -263,6 +309,53 @@ function PaperMarkdownBlock({
       <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "text"}</span>
       {text}
     </p>
+  );
+}
+
+function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure"): StructureReviewItem {
+  return {
+    review_id: `content_map:${item.path}`,
+    source: "content_map",
+    path: item.path,
+    index: item.block_index,
+    object_type: targetType,
+    confidence: item.confidence,
+    needs_review: item.needs_review,
+    reason: `AI 复核${targetType === "table" ? "表格" : "图像"}结构归属与题注证据。`,
+    text: item.text || summarizeStructureText(item.raw),
+    evidence: {
+      source: "paper_markdown_preview",
+      block_index: item.block_index,
+      role: item.role,
+      kind: item.kind
+    }
+  };
+}
+
+function AiReviewInlineButton({
+  item,
+  onAiReview,
+  review,
+  loading
+}: {
+  item: StructureReviewItem;
+  onAiReview?: (item: StructureReviewItem) => void;
+  review?: StructureAiReviewPayload;
+  loading?: boolean;
+}) {
+  if (!onAiReview) return null;
+  return (
+    <button
+      type="button"
+      className={`inlineAiReviewButton ${review ? "selectedAction" : ""}`}
+      disabled={loading}
+      onClick={(event) => {
+        event.stopPropagation();
+        onAiReview(item);
+      }}
+    >
+      {loading ? "复核中" : review ? "已AI复核" : "AI复核"}
+    </button>
   );
 }
 

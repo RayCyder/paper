@@ -5,6 +5,7 @@ import { StructureTree } from "../components/structure/StructureTree";
 import { allStructureConfirmableItems, buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
 import type {
   StructureApplicationPayload,
+  StructureAiReviewPayload,
   StructureConfirmationPayload,
   StructureDecision,
   StructurePayload,
@@ -23,7 +24,9 @@ export function StructurePage({
   onApplyConfirmation,
   onExportRevisionMarks,
   onDraftMark,
+  onAiReview,
   decisions,
+  aiReviews,
   confirmation,
   application,
   revisionMarks,
@@ -42,7 +45,9 @@ export function StructurePage({
   onApplyConfirmation: () => void;
   onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
+  onAiReview: (item: StructureReviewItem) => void;
   decisions: Record<string, StructureDecision>;
+  aiReviews: Record<string, StructureAiReviewPayload>;
   confirmation: StructureConfirmationPayload | null;
   application: StructureApplicationPayload | null;
   revisionMarks: StructureRevisionMarksPayload | null;
@@ -64,6 +69,7 @@ export function StructurePage({
   const confirmationSummary = confirmation?.summary ?? {};
   const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
   const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
+  const aiReviewCount = Object.keys(aiReviews).length;
   const confirmedSeparatorCount = Object.values(decisions).filter(
     (item) => item.review_status === "accepted" && item.target?.source === "chapter_map"
   ).length;
@@ -171,7 +177,7 @@ export function StructurePage({
           <Metric label="内容块" value={contentSummary.block_count} />
           <Metric label="章节数" value={chapterSummary.chapter_count} />
           <Metric label="待复核" value={totalReviewCount} />
-          <Metric label="需退修" value={needsRevisionCount} />
+          <Metric label="AI复核" value={aiReviewCount} />
         </div>
         <div className="structureDetailPanel">
           <div>
@@ -198,17 +204,29 @@ export function StructurePage({
           activeNodeId={activeNodeId}
           nodeRefs={paperNodeRefs}
           onSelectNode={focusTreeNode}
+          onAiReview={onAiReview}
+          aiReviews={aiReviews}
+          loadingActions={loadingActions}
         />
         <StructureTree
           nodes={structureTree}
           decisions={decisions}
+          aiReviews={aiReviews}
           activeNodeId={activeNodeId}
           nodeRefs={treeNodeRefs}
           onFocusPaperNode={focusPaperNode}
           onDecisionChange={onDecisionChange}
+          onAiReview={onAiReview}
           onDraftMark={onDraftMark}
+          loadingActions={loadingActions}
         />
       </div>
+      {aiReviewCount > 0 && (
+        <div className="split">
+          <SummaryCard title="AI 结构复核摘要" value={{ review_count: aiReviewCount }} />
+          <SummaryCard title="最近 AI 结构复核" value={Object.values(aiReviews).slice(-1)[0]} />
+        </div>
+      )}
       {revisionMarks && (
         <div className="split">
           <SummaryCard title="退修标记摘要" value={revisionMarks.summary} />

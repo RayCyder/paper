@@ -290,6 +290,34 @@ PAPER_WEB_AI_TIMEOUT=120
 
 后续如果要默认启用解析 AI，应先补三项工程能力：progress event 历史、AI 调用预算/限流、可强制取消的进程级 worker。
 
+### 2026-05-06 单项结构 AI 复核 API
+
+本轮新增结构页单项 AI 复核编排接口：
+
+```text
+POST /api/sessions/{session_id}/structure/ai-review
+```
+
+请求只接受一个 target：
+
+```json
+{
+  "target": {
+    "source": "chapter_map",
+    "path": "chapters[0].sections[0]",
+    "review_id": "chapter_map:chapters[0].sections[0]",
+    "target_type": "section"
+  }
+}
+```
+
+后端边界：
+
+1. FastAPI 不解释结构语义，只把 target 交给 `formatter_service.review_structure_item()`。
+2. 结果保存到 session 的 `structure_ai_reviews`，供刷新和分享链接恢复。
+3. task kind 为 `review_structure_item`，可进入顶部任务时间线。
+4. AI 建议不自动写入 `structure-confirmation`，必须等待后续用户确认动作。
+
 ### 2026-05-06 修复复跑 HTTP Smoke 结果
 
 已完成：

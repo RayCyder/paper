@@ -18,6 +18,10 @@ export type StructureRevisionMarksRequest = {
   created_by?: string;
 };
 
+export type StructureAiReviewRequest = {
+  target: JsonObject;
+};
+
 export type GenerationRequest = {
   template_docx?: string | null;
   strict?: boolean;

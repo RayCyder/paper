@@ -116,7 +116,9 @@ export default function App() {
             onApplyConfirmation={workflow.applyStructureConfirmation}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}
             onDraftMark={workflow.draftRuleUserMark}
+            onAiReview={workflow.reviewStructureItem}
             decisions={workflow.structureDecisions}
+            aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             confirmation={workflow.structureConfirmation}
             application={workflow.structureApplication}
             revisionMarks={workflow.structureRevisionMarks}

@@ -284,6 +284,106 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_single_structure_ai_review_persists_on_session(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"single-review-doc-{uuid4().hex[:8]}"
+        session_id = f"single-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "review.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parsed",
+                    "student": "review",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                },
+            )
+
+            def review_side_effect(*, results_dir, target, ai_options):
+                self.assertTrue(ai_options.use_ai)
+                self.assertEqual(target["target_type"], "section")
+                return {
+                    "status": "suggested",
+                    "task_path": str(session_dir / "artifacts" / "single.task.json"),
+                    "suggestion_path": str(session_dir / "artifacts" / "single.json"),
+                    "suggestion": {
+                        "review_id": target["review_id"],
+                        "target": target,
+                        "verdict": "keep_current",
+                        "confidence": "high",
+                        "requires_user_confirmation": True,
+                    },
+                    "requires_user_confirmation": True,
+                }
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(sessions.formatter_service, "review_structure_item", side_effect=review_side_effect),
+            ):
+                response = client.post(
+                    f"/api/sessions/{session_id}/structure/ai-review",
+                    params={"token": token},
+                    json={
+                        "target": {
+                            "source": "chapter_map",
+                            "path": "chapters[0].sections[0]",
+                            "review_id": "chapter_map:chapters[0].sections[0]",
+                            "target_type": "section",
+                        }
+                    },
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+
+            self.assertEqual(payload["result"]["status"], "suggested")
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["kind"], "review_structure_item")
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["status"], "structure_ai_reviewed")
+            stored = session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]
+            self.assertEqual(stored["status"], "suggested")
+            self.assertEqual(stored["suggestion"]["verdict"], "keep_current")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_resume_parse_reports_missing_session_without_artifact_path(self) -> None:
         try:
             from fastapi.testclient import TestClient

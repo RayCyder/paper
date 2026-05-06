@@ -182,6 +182,14 @@ const checks = [
       assertIncludes(files.app, "onResumeParse={workflow.resumeParse}");
       assertIncludes(files.structurePage, "接受全部可确认项");
       assertIncludes(files.structurePage, "提交结构确认");
+      assertIncludes(files.structurePage, "onAiReview");
+      assertIncludes(files.structurePage, "AI 结构复核摘要");
+      assertIncludes(files.structurePage, "AI复核");
+      assertIncludes(files.controller, "structure.aiReview");
+      assertIncludes(files.controller, "/structure/ai-review");
+      assertIncludes(files.controller, "reviewStructureItem");
+      assertIncludes(files.taskStatusPanel, "AI 复核结构项");
+      assertIncludes(files.common, "LoadingButton");
       assertIncludes(files.structurePage, "structureOverview");
       assertIncludes(files.structurePage, "论文阅读区和结构树");
       assertIncludes(files.structurePage, "parseTaskStatus?.title");

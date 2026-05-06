@@ -301,6 +301,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：这不是放弃 AI 解析，而是把 AI 从“进入结构页前的默认阻塞路径”移到“可配置/可审计路径”。当前最重要的是结构解析主流程稳定，内容理解型修正应通过结构确认、AI 审计或后续显式 AI 复核进入。
 
+### 2026-05-06 结构页单项 AI 复核实现
+
+本轮按新需求把结构页“退修”主动作改为“AI复核”。复核不是整篇论文级任务，而是单个结构对象：二级正文、三级正文、表格或图像。
+
+已完成：
+
+1. sibling `../paper-formater` 新增单项结构复核 service，限制目标类型并构造局部 evidence packet。
+2. 后端新增 `POST /api/sessions/{session_id}/structure/ai-review`，调用 `formatter_service.review_structure_item()` 并把结果保存到 session 的 `structure_ai_reviews`。
+3. 前端结构树把“退修”按钮替换为“AI复核”，只允许二级/三级正文节点触发。
+4. 前端论文阅读区对表格和图像块新增行内“AI复核”按钮。
+5. 前端展示 AI 复核摘要和最近结果；AI 建议只展示，不自动应用结构。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+cd frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：10 项后端 parse/task 测试通过；workflow smoke 16 项通过；React/Vite build 通过。
+
+二次分析：`AI复核` 现在替代了结构树里的退修入口，但旧的 `needs_revision` 数据模型和退修转标记接口暂时保留，用于兼容历史确认记录。下一步应实现“采用 AI 建议”审批，把 `suggested_updates` 转成结构确认 `field_updates` 或专门 overlay。
+
 ### 2026-05-06 修复 DSL 执行契约 Web 展示计划
 
 本轮 sibling `../paper-formater` 新增 `fix-dsl-execution-contract`，用于说明纯文档修复方案如何从 Markdown 编译、校验、预览、审批、应用并形成后置复跑计划。Web 仓库的任务是透传和展示该契约，而不是解释 Markdown 表格或重写修复执行器。
