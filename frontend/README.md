@@ -4436,3 +4436,19 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 修复问题分组折叠崩溃
+
+用户反馈：报告页打开时报 `Cannot read properties of null (reading 'open')`。定位为 `RuleReportDrilldown` 在 `onToggle` 中把 React 事件对象传入 state updater，updater 执行时 `event.currentTarget` 已失效。本轮修复：
+
+1. 在 `onToggle` 回调同步读取 `const nextOpen = event.currentTarget.open`。
+2. state updater 只使用局部布尔值 `nextOpen`，不再读取事件对象。
+3. `workflow-ui-smoke` 增加该模式断言，避免回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```

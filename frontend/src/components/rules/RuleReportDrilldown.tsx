@@ -96,7 +96,8 @@ export function RuleReportDrilldown({
               key={group.label}
               open={open}
               onToggle={(event) => {
-                setGroupOpen((current) => ({ ...current, [group.label]: event.currentTarget.open }));
+                const nextOpen = event.currentTarget.open;
+                setGroupOpen((current) => ({ ...current, [group.label]: nextOpen }));
               }}
             >
               <summary className="issueGroupHeader">

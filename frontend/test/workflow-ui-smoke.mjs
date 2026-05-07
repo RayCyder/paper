@@ -138,6 +138,9 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "groupOpen");
       assertIncludes(files.ruleDrilldown, "defaultIssueGroupOpen");
       assertIncludes(files.ruleDrilldown, 'label !== "内容风险"');
+      assertIncludes(files.ruleDrilldown, "const nextOpen = event.currentTarget.open");
+      assertIncludes(files.ruleDrilldown, "[group.label]: nextOpen");
+      assertNotIncludes(files.ruleDrilldown, "[group.label]: event.currentTarget.open");
       assertIncludes(files.ruleDrilldown, "收起");
       assertIncludes(files.ruleDrilldown, "展开");
       assertIncludes(files.ruleDrilldown, "格式问题在修复页统一处理");
