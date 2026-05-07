@@ -220,7 +220,7 @@ def create_task(
         "timeout_enforced_by": "worker_deadline",
         "worker_id": None,
         "heartbeat_at": None,
-        "lease_seconds": TASK_HEARTBEAT_LEASE_SECONDS,
+        "lease_seconds": _task_lease_seconds({"timeout_seconds": timeout_seconds}),
         "lease_expires_at": None,
     }
     if status == "running":
@@ -884,11 +884,19 @@ def _touch_execution_heartbeat(
     at: str,
     worker_id: str | None = None,
 ) -> None:
-    lease_seconds = int(execution.get("lease_seconds") or TASK_HEARTBEAT_LEASE_SECONDS)
+    lease_seconds = _task_lease_seconds(execution)
     execution["worker_id"] = worker_id or str(execution.get("worker_id") or _default_worker_id())
     execution["heartbeat_at"] = at
     execution["lease_seconds"] = lease_seconds
     execution["lease_expires_at"] = _iso_after(at, lease_seconds) if lease_seconds > 0 else None
+
+
+def _task_lease_seconds(execution: dict[str, Any]) -> int:
+    timeout_seconds = int(execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
+    requested_lease_seconds = int(execution.get("lease_seconds") or TASK_HEARTBEAT_LEASE_SECONDS)
+    if timeout_seconds <= 0:
+        return requested_lease_seconds
+    return max(requested_lease_seconds, TASK_HEARTBEAT_LEASE_SECONDS, timeout_seconds)
 
 
 def _default_worker_id() -> str:

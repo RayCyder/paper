@@ -3665,3 +3665,27 @@ PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scrip
 结果：聚焦测试 25 项通过；语法检查通过；真实 full workflow file backend smoke 通过，生成稿可预览并下载。
 
 二次分析：`validate_document` 现在和解析、规则检查、修复复跑、生成/复查保持同一 worker action 模型。完整流程 smoke 可验证 API 排队、文件 worker claim、result 恢复和最终下载，不需要把任何 engine 语义搬到 Web 后端。
+
+### 2026-05-07 规则检查 worker lease 修复结果
+
+用户反馈：论文结构解析后运行规则时报错 `task worker lease expired before completion; another worker may claim it`。定位结果：file worker claim 任务时默认 lease 为 120 秒，而规则检查可能超过 120 秒；任务自身 timeout 为 600 秒，前端轮询或 worker 扫描会在 timeout 前把仍在执行的规则检查误标为 `interrupted`。
+
+已完成：
+
+1. `app/services/tasks.py` 新增统一的 `_task_lease_seconds()`，worker lease 至少覆盖任务 `timeout_seconds`。
+2. `create_task()` 与 `_touch_execution_heartbeat()` 共用该计算，避免长规则检查在默认 120 秒 lease 下误中断。
+3. 保留真正的任务超时边界，仍由 `TASK_TIMEOUT_SECONDS` 和 `worker_deadline` 控制。
+4. `backend/test/test_task_timeline_contract.py` 新增长规则检查契约，确保 `timeout=600`、`heartbeat lease=120` 时 claim 后 lease 至少为 600。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-task-lease-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：task timeline 契约测试 24 项通过；语法检查通过；部署脚本 check-only 通过，engine contract ok。
+
+二次分析：该错误属于 Web task 控制面的租约策略问题，不是规则检查引擎失败。长任务恢复仍由 timeout 负责；lease 不再早于 timeout 抢先打断正在运行的规则检查。

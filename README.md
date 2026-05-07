@@ -5669,3 +5669,25 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：本轮只收敛 Web 展示层。修复页主区现在把“要确认什么”放在最前面，把任务时间线交给顶部任务看板，把规则库和 DSL 细节放到折叠诊断，结构解析、规则判定、修复 DSL 和模板生成语义仍归 `paper-formater`。
+
+### 2026-05-07 规则检查 worker lease 修复结果
+
+用户反馈：结构解析后运行规则时报错 `task worker lease expired before completion; another worker may claim it`。定位为 Web task 控制面租约过短：file worker 默认 lease 为 120 秒，但规则检查可能运行超过 120 秒；任务 timeout 为 600 秒，导致任务还没到真正超时就被轮询恢复逻辑标记为 `interrupted`。
+
+已完成：
+
+1. `backend/app/services/tasks.py` 让任务 lease 至少覆盖 `timeout_seconds`，避免长规则检查被 120 秒默认 lease 提前打断。
+2. `backend/test/test_task_timeline_contract.py` 增加长规则检查契约，固定 `timeout=600`、`lease=120` 时 claim 后实际 lease 至少为 600。
+3. `backend/README.md` 记录定位、修复和验证结果。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-task-lease-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py backend/test/test_task_timeline_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：task timeline 契约测试 24 项通过；语法检查通过；后端部署脚本 check-only 通过，engine contract ok。
+
+二次分析：这是 Web worker lease 策略问题，不是规则库或 `paper-formater` 规则引擎失败。真正超时仍由 `TASK_TIMEOUT_SECONDS` 控制。

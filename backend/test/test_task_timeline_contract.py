@@ -757,6 +757,37 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_task_lease_covers_worker_timeout_for_long_rule_runs(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services import tasks
+            from app.storage.filesystem import task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with (
+            patch.object(tasks, "TASK_TIMEOUT_SECONDS", 600),
+            patch.object(tasks, "TASK_HEARTBEAT_LEASE_SECONDS", 120),
+        ):
+            task = tasks.create_task(
+                "run_rules",
+                context={"session_id": f"rules-session-{uuid4().hex[:8]}"},
+                dispatch={"action": "run_rules", "payload": {"session_id": "rules-session"}},
+                phase="run_rules",
+                execution_mode="file",
+                status="queued",
+            )
+            task_id = task["task_id"]
+            try:
+                claimed = tasks.claim_task_lease(task_id, worker_id="worker:long-rules")
+                self.assertIsNotNone(claimed)
+                execution = claimed["execution"]
+                self.assertEqual(execution["timeout_seconds"], 600)
+                self.assertGreaterEqual(execution["lease_seconds"], execution["timeout_seconds"])
+            finally:
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+
     def test_submitted_task_writes_sanitized_dispatch_message(self) -> None:
         try:
             from app.core.config import TASKS_DIR
