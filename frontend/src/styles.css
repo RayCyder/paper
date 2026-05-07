@@ -2260,6 +2260,7 @@ button.selectedAction {
   font-size: 15px;
   line-height: 1.75;
   margin: 0 0 12px;
+  white-space: pre-wrap;
 }
 
 .paperCodeBlock {

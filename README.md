@@ -6714,6 +6714,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：AI 单条复核的“展示”和“采纳”必须使用同一份分段事实。否则用户在弹窗里看到的是正确 AI 结构，采纳时却只执行空的 `proposed_segments`，论文内容区就不会变化。
 
+### 2026-05-07 混合正文列表证据分析与修正结果
+
+用户提供的复核对象显示：`selected_text` 保留了完整原文，但 `selected_list_items` 把“用户发布帖子ER图对应的关系模型：”“管理员发布公告 ER 图对应的关系模型：”这类普通说明行也纳入了有序列表项，导致单条复核前展示和 AI 证据都把混合正文块错误理解成单一列表。
+
+复盘原因：`listBlockFromContentItem()` 只要识别到 `body_list_group` 或至少两个列表标记，就把整块按列表渲染，并对所有行执行 `stripListMarker()`。这会误伤“列表项 + 普通说明句 + 列表项”的混合正文块。
+
+已完成：
+
+1. `listBlockFromContentItem()` 增加混合块保护：只有所有非空行都有明确列表标记时，才生成 `paperListBlock` 和 `selected_list_items`。
+2. 含普通说明行的混合正文块不再生成 `selected_list_items`，AI 单条复核会收到完整 `selected_text/selected_paragraph_texts`，让 AI 重新判断结构分段。
+3. `.paperParagraph` 增加 `white-space: pre-wrap`，混合正文块回退为普通正文展示时仍保留原始换行。
+4. `workflow-ui-smoke` 固定 `markerCount < lines.length` 的混合块保护，避免后续再次把说明行强行列表化。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这种块不是“纯列表”，而是正文结构里嵌套了多个局部列表。前端不应在复核前提前把它压成一个 ordered list；正确做法是保留原文换行和段落证据，让 AI 复核输出更细的结构划分。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6751,6 +6777,7 @@ backend/scripts/setup_backend.sh --check
 31. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
 32. 单条 AI 复核左侧状态栏已移除：对象类型、块号、AI 状态和用户确认不再占用主对比区空间。
 33. 单条 AI 复核采纳链路已补 task 分段写回兜底：弹窗中可见的 AI 后结构，在点击“采用AI结果”后会同步替换论文内容展示。
+34. 混合正文块不再强制转为单一有序列表：普通说明行不会进入 `selected_list_items`，原文换行会保留给 AI 复核重新分段。
 
 回归验证建议：
 

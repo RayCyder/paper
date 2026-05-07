@@ -283,6 +283,7 @@ const checks = [
       assertIncludes(files.structureLib, "canAiReviewStructureItem");
       assertIncludes(files.structureLib, 'node.kind === "section" || node.kind === "subsection"');
       assertIncludes(files.structureLib, '["section", "subsection", "table", "figure", "image"]');
+      assertIncludes(files.structureLib, "markerCount < lines.length");
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");

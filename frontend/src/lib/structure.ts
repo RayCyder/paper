@@ -755,6 +755,7 @@ export function listBlockFromContentItem(item: PaperContentItem): PaperListBlock
     arrayValue(item.raw.list_num_ids).length > 0;
   const markerCount = lines.filter((line) => listMarkerKind(line)).length;
   if (!explicitList && markerCount < 2) return null;
+  if (markerCount < lines.length) return null;
   const ordered = explicitKind.includes("ordered") || lines.filter((line) => listMarkerKind(line) === "ordered").length >= markerCount;
   return {
     ordered,
