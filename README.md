@@ -6907,3 +6907,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：`paper-formater` 全量测试 87 项通过；后端部署脚本 check-only 通过，engine contract ok。
+### 2026-05-07 Times New Roman 规则 ID 同步记录
+
+本轮 sibling `paper-formater` 删除旧的 `*.style.latin_font_template_derived` 规则 ID，并改为清晰的 `*.style.latin_font_times_new_roman` 规则 ID。Web 层只同步规则编辑器测试引用，不解释规则语义。
+
+同步边界：
+
+1. 旧规则 ID 不再出现在规则定义、规则描述或后端规则编辑器测试中。
+2. 新规则 ID 保持原覆盖区域：章引导正文、节正文、小节正文、正文列表、中文摘要正文、英文摘要正文、英文摘要关键词。
+3. 判定逻辑仍来自引擎：英文/数字实际字体为 `Times New Roman`，且 run 字体设置不得与样式定义冲突。
+
+同步验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端规则编辑器测试 3 项通过；部署脚本 check-only 通过，engine contract ok。

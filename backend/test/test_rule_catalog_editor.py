@@ -16,11 +16,11 @@ class RuleCatalogEditorTests(unittest.TestCase):
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
 
         client = TestClient(app)
-        response = client.get("/api/rules/catalog/abstract_zh_body.style.latin_font_template_derived")
+        response = client.get("/api/rules/catalog/abstract_zh_body.style.latin_font_times_new_roman")
         self.assertEqual(response.status_code, 200, response.text)
 
         payload = response.json()
-        self.assertEqual(payload["rule_id"], "abstract_zh_body.style.latin_font_template_derived")
+        self.assertEqual(payload["rule_id"], "abstract_zh_body.style.latin_font_times_new_roman")
         self.assertEqual(payload["rule"]["node_id"], "abstract_zh_body")
         self.assertEqual(payload["rule"]["check_method"]["type"], "latin_run_font")
         self.assertEqual(payload["rule_validation_issues"], [])
@@ -41,12 +41,12 @@ class RuleCatalogEditorTests(unittest.TestCase):
             rules.formatter_service = PaperFormatterService(docs_dir=docs_dir)
             try:
                 client = TestClient(app)
-                detail = client.get("/api/rules/catalog/abstract_zh_body.style.latin_font_template_derived").json()
+                detail = client.get("/api/rules/catalog/abstract_zh_body.style.latin_font_times_new_roman").json()
                 updated_rule = copy.deepcopy(detail["rule"])
                 updated_rule["notes"] = list(updated_rule.get("notes") or []) + ["Backend editor test note."]
 
                 response = client.put(
-                    "/api/rules/catalog/abstract_zh_body.style.latin_font_template_derived",
+                    "/api/rules/catalog/abstract_zh_body.style.latin_font_times_new_roman",
                     json={"rule": updated_rule},
                 )
                 self.assertEqual(response.status_code, 200, response.text)
@@ -58,14 +58,14 @@ class RuleCatalogEditorTests(unittest.TestCase):
                 stored_rule = next(
                     item
                     for item in stored["minimal_rule_set_seed"]
-                    if item["id"] == "abstract_zh_body.style.latin_font_template_derived"
+                    if item["id"] == "abstract_zh_body.style.latin_font_times_new_roman"
                 )
                 self.assertIn("Backend editor test note.", stored_rule["notes"])
 
                 invalid_rule = copy.deepcopy(updated_rule)
                 invalid_rule.pop("selector", None)
                 invalid = client.put(
-                    "/api/rules/catalog/abstract_zh_body.style.latin_font_template_derived",
+                    "/api/rules/catalog/abstract_zh_body.style.latin_font_times_new_roman",
                     json={"rule": invalid_rule},
                 )
                 self.assertEqual(invalid.status_code, 422, invalid.text)
