@@ -4233,6 +4233,23 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 论文内容导航中文化
+
+用户反馈：论文内容导航中不应显示英文技术 role。本轮只调整 `PaperMarkdownPreview` 的左侧内容导航标题：
+
+1. 新增 `formatPaperOutlineTitle()`，当节点标题是 `references`、`acknowledgements`、`abstract_zh` 等技术 role 时，只展示已有中文 label。
+2. 正文渲染继续使用 `formatStructureHeading()`，不改变结构解析数据和正文内容。
+3. 更新 `workflow-ui-smoke`，防止导航标题回退为直接展示技术 role。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
 ### 2026-05-07 上传页处理台去冗余计划
 
 当前主流程入口已经固定为“论文上传、论文检查、论文修复”，顶部任务看板负责展示解析、规则检查、修复复跑和生成任务状态。上传页继续保留三段 `uploadWorkflowConsole` 会重复说明论文记录、解析流程和报告交接，挤占历史检查报告入口。

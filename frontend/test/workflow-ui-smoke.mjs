@@ -136,6 +136,8 @@ const checks = [
     name: "paper preview has collapsible outline navigation",
     run: () => {
       assertIncludes(files.paperPreview, "buildPaperOutline");
+      assertIncludes(files.paperPreview, "formatPaperOutlineTitle");
+      assertIncludes(files.paperPreview, "TECHNICAL_OUTLINE_TITLES");
       assertIncludes(files.paperPreview, "maxLevel = 3");
       assertIncludes(files.paperPreview, "内容导航");
       assertIncludes(files.paperPreview, "默认折叠 · 点击展开");

@@ -149,6 +149,23 @@ type PaperOutlineItem = {
   hasChildren: boolean;
 };
 
+const TECHNICAL_OUTLINE_TITLES = new Set([
+  "cover",
+  "originality_commitment",
+  "copyright_authorization",
+  "abstract_zh",
+  "abstract_en",
+  "toc",
+  "references",
+  "acknowledgements",
+  "appendix",
+  "front_matter",
+  "back_matter",
+  "chapter",
+  "section",
+  "subsection"
+]);
+
 function buildPaperOutline(nodes: PaperStructureNode[], maxLevel = 3): PaperOutlineItem[] {
   const items: PaperOutlineItem[] = [];
   function walk(node: PaperStructureNode, ancestorIds: string[]) {
@@ -156,7 +173,7 @@ function buildPaperOutline(nodes: PaperStructureNode[], maxLevel = 3): PaperOutl
     if (level <= maxLevel) {
       items.push({
         nodeId: node.node_id,
-        title: formatStructureHeading(node),
+        title: formatPaperOutlineTitle(node),
         level,
         ancestorIds,
         hasChildren: node.children.length > 0 && level < maxLevel
@@ -166,6 +183,15 @@ function buildPaperOutline(nodes: PaperStructureNode[], maxLevel = 3): PaperOutl
   }
   nodes.forEach((node) => walk(node, []));
   return items;
+}
+
+function formatPaperOutlineTitle(node: PaperStructureNode) {
+  const label = node.label.trim();
+  const title = node.title.trim();
+  if (label && TECHNICAL_OUTLINE_TITLES.has(title)) {
+    return label;
+  }
+  return formatStructureHeading(node);
 }
 
 function PaperMarkdownNode({
