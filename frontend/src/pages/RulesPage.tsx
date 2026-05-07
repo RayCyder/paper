@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { JsonPreview, LoadingButton, Metric } from "../components/common";
+import { JsonPreview, LoadingButton } from "../components/common";
 import { AiRuleReadinessSummary } from "../components/rules/AiRuleReadinessSummary";
 import { RuleReportDrilldown } from "../components/rules/RuleReportDrilldown";
 import {
@@ -163,14 +163,6 @@ export function RulesPage({
           已加载 {catalog.summary?.rule_count ?? catalog.rule_count ?? "-"} 条格式规则。规则库详情已移到只读页面，当前页聚焦论文检查结果。
         </div>
       )}
-      <div className="metrics">
-        <Metric label="通过" value={counts.passed} />
-        <Metric label="失败" value={counts.failed} />
-        <Metric label="阻断" value={blockedCount(counts)} />
-        <Metric label="不适用" value={counts.not_applicable_no_target} />
-        <Metric label="待修复任务" value={queuedFixCount || "-"} />
-        <Metric label="处理入口" value={fixQueue ? "已生成" : "未生成"} />
-      </div>
       <details className="rawStructure">
         <summary>诊断与高级操作</summary>
         <div className="actions ruleRepairActions">

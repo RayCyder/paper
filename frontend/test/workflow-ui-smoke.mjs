@@ -91,6 +91,9 @@ const checks = [
       assertIncludes(files.rulesPage, "进入内容修复");
       assertIncludes(files.rulesPage, "开始自动修复并生成");
       assertIncludes(files.rulesPage, "复核结构并刷新报告");
+      assertNotIncludes(files.rulesPage, 'Metric label="通过"');
+      assertNotIncludes(files.rulesPage, 'Metric label="待修复任务"');
+      assertNotIncludes(files.rulesPage, 'Metric label="处理入口"');
       assertNotIncludes(files.rulesPage, "onSkipFixes");
       assertNotIncludes(files.rulesPage, "disabled={!structureApplied || !report}");
       assertIncludes(files.styles, ".reportRepairSummary");
