@@ -1,38 +1,30 @@
 import { useRef, useState } from "react";
 import { PaperMarkdownPreview } from "../structure/PaperMarkdownPreview";
-import { buildRuleMarkDraft, type RuleIssue, type RuleIssueGroup } from "../../lib/rules";
+import type { RuleIssue, RuleIssueGroup } from "../../lib/rules";
 import type {
-  AiRuleReadinessItem,
   PaperStructureNode,
   StructureAiReviewPayload,
-  StructureReviewItem,
-  UserMarkDraft
+  StructureReviewItem
 } from "../../types/workflow";
 
 export function RuleReportDrilldown({
   issueGroups,
   selectedIssue,
-  selectedRule,
-  evidenceSummary,
   structureTree,
   highlightedBlocks,
   onSelectIssue,
   onAiReview,
   aiReviews,
-  onDraftMark,
   loadingActions,
   reportReady
 }: {
   issueGroups: RuleIssueGroup[];
   selectedIssue: RuleIssue | null;
-  selectedRule: AiRuleReadinessItem | null;
-  evidenceSummary: Record<string, unknown>;
   structureTree: PaperStructureNode[];
   highlightedBlocks: Set<number>;
   onSelectIssue: (issue: RuleIssue) => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
-  onDraftMark: (draft: UserMarkDraft) => void;
   loadingActions: Record<string, boolean>;
   reportReady: boolean;
 }) {
@@ -140,59 +132,6 @@ export function RuleReportDrilldown({
             </details>
           );
         })}
-        <div className="selectedIssueDetail">
-          <div className="sectionHeader">
-            <h3>处理建议</h3>
-            <div className="actions compactActions">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!selectedIssue) return;
-                  onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
-                }}
-                disabled={!selectedIssue}
-              >
-                转为标记
-              </button>
-            </div>
-          </div>
-          {selectedIssue ? (
-            <div className="issueDetailGrid">
-              <span>问题</span>
-              <strong>{selectedIssue.title}</strong>
-              <span>位置</span>
-              <strong>{selectedIssue.location}</strong>
-              <span>期望</span>
-              <p>{selectedIssue.expected}</p>
-              <span>当前</span>
-              <p>{selectedIssue.actual}</p>
-              <span>证据</span>
-              <p>{selectedIssue.evidence}</p>
-              {selectedIssue.coverage_evidence && (
-                <>
-                  <span>覆盖证据</span>
-                  <KeywordCoverageEvidencePanel issue={selectedIssue} />
-                </>
-              )}
-              <span>原因</span>
-              <p>{selectedIssue.reason}</p>
-              <span>建议动作</span>
-              <p>{selectedIssue.suggested_action}</p>
-              <span>AI/修复</span>
-              <p>
-                {selectedIssue.fixability} ·{" "}
-                {selectedRule ? `${selectedRule.readiness ?? "未审计"} · ${selectedRule.ai_usage ?? "none"}` : "未运行 AI 规则审计"}
-              </p>
-              <span>原始规则</span>
-              <details className="issueRawDetail">
-                <summary>{String(selectedIssue.rule_id ?? "未命名规则")}</summary>
-                <p>{selectedIssue.raw_failure || String(selectedIssue.rule_description ?? "")}</p>
-              </details>
-            </div>
-          ) : (
-            <div className="emptyState">运行规则后显示可读检查报告。</div>
-          )}
-        </div>
       </section>
     </div>
   );
@@ -200,49 +139,6 @@ export function RuleReportDrilldown({
 
 function defaultIssueGroupOpen(label: string) {
   return label !== "内容风险";
-}
-
-function KeywordCoverageEvidencePanel({ issue }: { issue: RuleIssue }) {
-  const evidence = issue.coverage_evidence;
-  const covered = evidence?.covered_keywords ?? [];
-  const uncovered = evidence?.uncovered_keywords ?? [];
-  return (
-    <div className="keywordCoverageEvidence">
-      <div className="keywordCoverageHeader">
-        <strong>AI 关键词覆盖证据</strong>
-        {evidence?.provider ? <span>provider：{String(evidence.provider)}</span> : null}
-      </div>
-      {covered.length > 0 && (
-        <div>
-          <span className="coverageLabel">已覆盖</span>
-          <ul>
-            {covered.map((item, index) => (
-              <li key={`covered-${index}`}>
-                <strong>{String(item.keyword ?? "-")}</strong>
-                <span>{String(item.coverage_type ?? "semantic")}</span>
-                {item.evidence ? <p>{String(item.evidence)}</p> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {uncovered.length > 0 && (
-        <div>
-          <span className="coverageLabel warning">未充分覆盖</span>
-          <ul>
-            {uncovered.map((item, index) => (
-              <li key={`uncovered-${index}`}>
-                <strong>{String(item.keyword ?? "-")}</strong>
-                {item.reason ? <p>{String(item.reason)}</p> : null}
-                {item.needed_evidence ? <em>{String(item.needed_evidence)}</em> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {evidence?.reason ? <p className="coverageReason">{String(evidence.reason)}</p> : null}
-    </div>
-  );
 }
 
 function reportHint(issue: RuleIssue) {

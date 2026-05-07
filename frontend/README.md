@@ -5382,3 +5382,28 @@ npm run smoke:workflow
 npm run smoke:mobile-layout
 npm run build
 ```
+### 2026-05-07 报告页底部处理建议移除结果
+
+用户要求去掉报告页面右侧问题列表最下面的“处理建议”。该区域与问题卡片、修复页入口和顶部任务看板重复，且会拉长右侧问题列表。
+
+已完成：
+
+1. `RuleReportDrilldown` 删除右侧问题列表底部 `selectedIssueDetail` 区块。
+2. 同步移除该区块专用的 `selectedRule`、`evidenceSummary` 和 `onDraftMark` 传参。
+3. `RulesPage` 与 `App` 不再为报告 drilldown 准备处理建议数据。
+4. `workflow-ui-smoke` 增加负向检查，防止 `处理建议`、`建议动作` 和 `AI 关键词覆盖证据` 回到报告页问题列表底部。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：报告页右侧现在只承担问题列表与定位；具体修复仍从“进入论文修复”进入修复页，主动标记仍保留在结构页/其他专用入口，避免报告页底部再堆一个小型处理台。

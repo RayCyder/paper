@@ -6926,3 +6926,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：后端规则编辑器测试 3 项通过；部署脚本 check-only 通过，engine contract ok。
+### 2026-05-07 报告页底部处理建议移除记录
+
+本轮按用户反馈收敛报告页右侧问题列表：移除列表底部“处理建议”详情区，只保留问题列表与定位能力。
+
+同步边界：
+
+1. 报告页不再在问题列表底部展示问题详情、建议动作、AI/修复状态、原始规则和转为标记按钮。
+2. 修复动作仍通过报告页顶部“进入论文修复”交接到修复页。
+3. 前端 smoke 固定该区域不再回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。

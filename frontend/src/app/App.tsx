@@ -160,7 +160,6 @@ export default function App() {
             report={workflow.ruleReport}
             structure={workflow.structure}
             aiRuleReadiness={workflow.aiRuleReadiness}
-            aiEvidenceAudit={workflow.aiEvidenceAudit}
             fixQueue={workflow.fixQueue}
             onRun={workflow.runRules}
             onRunAi={workflow.runAiRules}
@@ -170,7 +169,6 @@ export default function App() {
             onOpenFixes={() => workflow.setStage("fixes")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
-            onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}

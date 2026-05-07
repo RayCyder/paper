@@ -10,15 +10,13 @@ import {
 } from "../lib/rules";
 import { buildPaperStructureTree } from "../lib/structure";
 import type {
-  AiEvidenceAuditPayload,
   AiRuleReadinessPayload,
   FixQueuePayload,
   FormatRuleCatalogPayload,
   RuleReportPayload,
   StructureAiReviewPayload,
   StructurePayload,
-  StructureReviewItem,
-  UserMarkDraft
+  StructureReviewItem
 } from "../types/workflow";
 
 type RulesPageProps = {
@@ -26,7 +24,6 @@ type RulesPageProps = {
   report: RuleReportPayload | null;
   structure: StructurePayload | null;
   aiRuleReadiness: AiRuleReadinessPayload | null;
-  aiEvidenceAudit: AiEvidenceAuditPayload | null;
   fixQueue: FixQueuePayload | null;
   onRun: () => void;
   onRunAi: () => void;
@@ -36,7 +33,6 @@ type RulesPageProps = {
   onOpenFixes: () => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
-  onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
   busy: boolean;
   rulesRunning: boolean;
@@ -50,7 +46,6 @@ export const RulesPage = memo(function RulesPage({
   report,
   structure,
   aiRuleReadiness,
-  aiEvidenceAudit,
   fixQueue,
   onRun,
   onRunAi,
@@ -60,7 +55,6 @@ export const RulesPage = memo(function RulesPage({
   onOpenFixes,
   onAiReview,
   aiReviews,
-  onDraftMark,
   canRun,
   busy,
   rulesRunning,
@@ -73,15 +67,9 @@ export const RulesPage = memo(function RulesPage({
   const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(ruleIssues), [ruleIssues]);
   const aiRuntimeWarning = useMemo(() => summarizeAiRuntimeWarnings(report), [report]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
-  const readinessByRuleId = useMemo(() => {
-    return new Map((aiRuleReadiness?.rules ?? []).map((item) => [String(item.rule_id ?? ""), item]));
-  }, [aiRuleReadiness]);
   const selectedIssue = selectedIssueId
     ? ruleIssues.find((item) => item.issue_id === selectedIssueId) ?? null
     : ruleIssues[0] ?? null;
-  const selectedRuleId = String(selectedIssue?.rule_id ?? "");
-  const selectedRule = selectedRuleId ? readinessByRuleId.get(selectedRuleId) ?? null : null;
-  const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const reportReady = Boolean(report);
   const ruleRunLabel = rulesRunning ? "检查中" : reportReady ? "再次检查" : "开始检查";
@@ -156,14 +144,11 @@ export const RulesPage = memo(function RulesPage({
         <RuleReportDrilldown
           issueGroups={issueGroups}
           selectedIssue={selectedIssue}
-          selectedRule={selectedRule}
-          evidenceSummary={evidenceSummary}
           structureTree={structureTree}
           highlightedBlocks={highlightedBlocks}
           onSelectIssue={(issue: RuleIssue) => setSelectedIssueId(issue.issue_id)}
           onAiReview={onAiReview}
           aiReviews={aiReviews}
-          onDraftMark={onDraftMark}
           loadingActions={loadingActions}
           reportReady={Boolean(report)}
         />
@@ -182,7 +167,6 @@ function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) 
     previous.report === next.report &&
     previous.structure === next.structure &&
     previous.aiRuleReadiness === next.aiRuleReadiness &&
-    previous.aiEvidenceAudit === next.aiEvidenceAudit &&
     previous.fixQueue === next.fixQueue &&
     previous.aiReviews === next.aiReviews &&
     previous.loadingActions === next.loadingActions &&
