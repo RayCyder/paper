@@ -6740,6 +6740,40 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：这种块不是“纯列表”，而是正文结构里嵌套了多个局部列表。前端不应在复核前提前把它压成一个 ordered list；正确做法是保留原文换行和段落证据，让 AI 复核输出更细的结构划分。
 
+### 2026-05-07 第5章标题丢失与代码块误判修正结果
+
+用户反馈：session `6cfb7b43-1cfb-444d-846b-2e63d204964e` 中 `4.9` 识别错误，丢失了 `第5章 系统测试`，问题在于代码框被错误识别为图片。
+
+复盘原因：真实产物中 block 392 同时包含 SQL 代码和 `第5章 系统测试`，并带 `has_drawing=true`。旧规则把整个 block 判为 `figure_body`，章节骨架只看到后续 `5.1/5.2/5.3`，但没有看到第5章标题，于是把这些二级标题挂到第4章下面。
+
+已完成：
+
+1. `paper-formater` 将 SQL/代码文本优先识别为 `code_table`，避免被 `has_drawing` 强制判为 `figure_body`。
+2. 引擎支持同一 Word 段落内的标题 run 拆分：block 392 会产出 `code_table(section:4.9)` 与 `chapter_heading(chapter:5)`。
+3. 章节骨架识别支持段落内嵌标题 run，`第5章 系统测试` 不再依赖整段文本以标题开头。
+4. 回归测试覆盖带 drawing 的代码段和代码段后嵌入章标题两种场景。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_content_map_heading.py
+cd ../paper
+PYTHONPATH=../paper-formater/src python3 - <<'PY'
+from pathlib import Path
+from paper_formater.content_map import build_content_map
+from paper_formater.ai_chapter_map import build_rule_chapter_map
+p = Path('backend/.data/documents/b7586963a5a96dc0/202241010112-黄信霖-计算机应用工程本科9班-基于SpringBoot的深圳龙田停车场系统设计与实现(定稿)(1).docx')
+cm = build_content_map(p, 'sample')
+ch = build_rule_chapter_map(p, 'sample', content_map=cm)
+print([(c['number'], c['title'], c['start_block'], c['end_block'], [s['number'] for s in c.get('sections', [])]) for c in ch['chapters']])
+PY
+cd paper
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：旧 session 产物不会自动变化，需要重新解析该论文后才会刷新 `content-map.json/chapter-map.json`。修正后的结果里，第4章结束于 block 391，第5章从 block 392 开始，`5.1/5.2/5.3` 归入第5章。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6778,6 +6812,7 @@ backend/scripts/setup_backend.sh --check
 32. 单条 AI 复核左侧状态栏已移除：对象类型、块号、AI 状态和用户确认不再占用主对比区空间。
 33. 单条 AI 复核采纳链路已补 task 分段写回兜底：弹窗中可见的 AI 后结构，在点击“采用AI结果”后会同步替换论文内容展示。
 34. 混合正文块不再强制转为单一有序列表：普通说明行不会进入 `selected_list_items`，原文换行会保留给 AI 复核重新分段。
+35. `4.9` 后嵌入代码段的 `第5章 系统测试` 不再丢失：SQL 代码块不会被 `has_drawing` 强制判为图片，段落内标题 run 会进入章节骨架。
 
 回归验证建议：
 
