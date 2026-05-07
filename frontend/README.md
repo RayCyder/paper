@@ -5031,3 +5031,26 @@ npm run build
 ```
 
 二次分析：弹窗组件是否挂在 App 底部不够，遮罩本身也必须脱离文档流。否则报告页内容越长，弹窗越容易被排到不可见位置。
+
+### 2026-05-07 问题列表恢复入口回到标题操作区结果
+
+用户要求问题列表收起后，恢复按钮放在原“标记问题”按钮所在位置，不要悬浮，并取消之前顶部的“标记问题”按钮。
+
+已完成：
+
+1. `RuleReportDrilldown` 的 `headerActions` 不再常驻渲染“标记问题”。
+2. 当 `issuePaneCollapsed=true` 时，`headerActions` 在同一位置显示“展开问题列表”。
+3. `.issuePaneRestore` 去掉 `position: fixed`、右上角坐标和高层级样式。
+4. 右侧详情区的“转为标记”保留，避免丢失针对当前问题创建标记的主动作。
+5. smoke 固定恢复按钮在标题操作区内，并禁止顶部“标记问题”文本回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：收起问题列表是阅读布局切换，恢复入口放在论文标题操作区更符合用户视线；顶部标记入口和右侧详情标记入口重复，取消顶部入口后主流程更干净。

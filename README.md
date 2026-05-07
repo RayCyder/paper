@@ -6379,3 +6379,28 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：单条复核是局部弹窗，不应该进入页面文档流。只要它跟随正文流排版，长论文场景就会再次出现“点了但没弹出”的错觉。
+
+### 2026-05-07 问题列表恢复入口回到标题操作区结果
+
+用户反馈：问题列表收起后，恢复入口建议放在原“标记问题”按钮所在位置，不要悬浮；同时取消之前的顶部“标记问题”按钮展示。
+
+已完成：
+
+1. `RuleReportDrilldown` 移除标题区的“标记问题”按钮。
+2. 问题列表收起后，在论文内容标题操作区显示“展开问题列表”。
+3. `.issuePaneRestore` 取消固定悬浮定位，恢复为标题操作区内的普通按钮。
+4. 右侧问题详情里的“转为标记”保留，作为针对当前选中问题的处理入口。
+5. `workflow-ui-smoke` 固定恢复按钮位于 `headerActions` 内，并禁止顶部“标记问题”按钮回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：报告页顶部操作区应该只保留当前阅读布局相关的控制。主动标记问题属于选中问题的处理动作，继续放在右侧详情区更清晰。

@@ -53,16 +53,6 @@ export function RuleReportDrilldown({
 
   return (
     <div className={`ruleReportLayout ${issuePaneCollapsed ? "issuePaneCollapsed" : ""}`}>
-      {issuePaneCollapsed ? (
-        <button
-          type="button"
-          className="issuePaneRestore"
-          onClick={() => setIssuePaneCollapsed(false)}
-          aria-label="展开右侧问题列表"
-        >
-          展开问题列表
-        </button>
-      ) : null}
       {structureTree.length > 0 ? (
         <PaperMarkdownPreview
           nodes={structureTree}
@@ -72,18 +62,16 @@ export function RuleReportDrilldown({
           blockRefs={blockRefs}
           title="论文内容"
           headerActions={(
-            <>
+            issuePaneCollapsed ? (
               <button
                 type="button"
-                onClick={() => {
-                  if (!selectedIssue) return;
-                  onDraftMark(buildRuleMarkDraft(selectedIssue, selectedRule, evidenceSummary));
-                }}
-                disabled={!selectedIssue}
+                className="issuePaneRestore"
+                onClick={() => setIssuePaneCollapsed(false)}
+                aria-label="展开右侧问题列表"
               >
-                标记问题
+                展开问题列表
               </button>
-            </>
+            ) : null
           )}
           onSelectNode={() => undefined}
           onAiReview={onAiReview}

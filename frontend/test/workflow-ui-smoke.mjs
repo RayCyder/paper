@@ -153,7 +153,7 @@ const checks = [
       assertNotIncludes(files.ruleDrilldown, "修复此问题");
       assertNotIncludes(files.ruleDrilldown, "AI复核结构");
       assertNotIncludes(files.ruleDrilldown, "复核结构");
-      assertIncludes(files.ruleDrilldown, "标记问题");
+      assertNotIncludes(files.ruleDrilldown, ">标记问题<");
       assertIncludes(files.ruleDrilldown, "reportHint");
       assertIncludes(files.ruleDrilldown, "groupOpen");
       assertIncludes(files.ruleDrilldown, "defaultIssueGroupOpen");
@@ -162,7 +162,8 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "展开问题列表");
       assertIncludes(files.ruleDrilldown, "className=\"issuePaneRestore\"");
       assertIncludes(files.ruleDrilldown, "aria-label=\"展开右侧问题列表\"");
-      assertOrder(files.ruleDrilldown, "className=\"issuePaneRestore\"", "<PaperMarkdownPreview");
+      assertOrder(files.ruleDrilldown, "headerActions", "className=\"issuePaneRestore\"");
+      assertOrder(files.ruleDrilldown, "className=\"issuePaneRestore\"", "onSelectNode");
       assertIncludes(files.ruleDrilldown, 'label !== "内容风险"');
       assertIncludes(files.ruleDrilldown, "const nextOpen = event.currentTarget.open");
       assertIncludes(files.ruleDrilldown, "[group.label]: nextOpen");
@@ -182,8 +183,7 @@ const checks = [
       assertIncludes(files.styles, ".ruleReportLayout");
       assertIncludes(files.styles, ".ruleReportLayout.issuePaneCollapsed");
       assertIncludes(files.styles, ".issuePaneRestore");
-      assertIncludes(files.styles, "position: fixed");
-      assertIncludes(files.styles, "z-index: 35");
+      assertNotIncludes(files.styles, "z-index: 35");
       assertIncludes(files.styles, "minmax(620px, 1fr) minmax(320px, 420px)");
       assertIncludes(files.styles, ".ruleReportLayout .paperMarkdown");
       assertIncludes(files.styles, "max-height: none");

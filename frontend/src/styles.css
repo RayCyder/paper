@@ -3585,12 +3585,7 @@ button.selectedAction {
 }
 
 .issuePaneRestore {
-  box-shadow: 0 10px 24px rgba(23, 43, 61, 0.18);
   justify-self: end;
-  position: fixed;
-  right: 22px;
-  top: 152px;
-  z-index: 35;
 }
 
 .ruleReportLayout .paperMarkdown {
@@ -3925,12 +3920,6 @@ button.selectedAction {
     max-height: none;
     overflow: visible;
     position: static;
-  }
-
-  .issuePaneRestore {
-    bottom: 16px;
-    right: 16px;
-    top: auto;
   }
 
   .taskError {
