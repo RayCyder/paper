@@ -161,6 +161,8 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "setIssuePaneCollapsed");
       assertIncludes(files.ruleDrilldown, "展开问题列表");
       assertIncludes(files.ruleDrilldown, "className=\"issuePaneRestore\"");
+      assertIncludes(files.ruleDrilldown, "aria-label=\"展开右侧问题列表\"");
+      assertOrder(files.ruleDrilldown, "className=\"issuePaneRestore\"", "<PaperMarkdownPreview");
       assertIncludes(files.ruleDrilldown, 'label !== "内容风险"');
       assertIncludes(files.ruleDrilldown, "const nextOpen = event.currentTarget.open");
       assertIncludes(files.ruleDrilldown, "[group.label]: nextOpen");
@@ -180,6 +182,8 @@ const checks = [
       assertIncludes(files.styles, ".ruleReportLayout");
       assertIncludes(files.styles, ".ruleReportLayout.issuePaneCollapsed");
       assertIncludes(files.styles, ".issuePaneRestore");
+      assertIncludes(files.styles, "position: fixed");
+      assertIncludes(files.styles, "z-index: 35");
       assertIncludes(files.styles, "minmax(620px, 1fr) minmax(320px, 420px)");
       assertIncludes(files.styles, ".ruleReportLayout .paperMarkdown");
       assertIncludes(files.styles, "max-height: none");

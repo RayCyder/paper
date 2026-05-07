@@ -6331,3 +6331,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：关闭弹窗是 UI 层状态，不应该刷新报告阅读区。报告页只应在报告、结构、AI 复核结果或加载状态真正变化时刷新。
+
+### 2026-05-07 问题列表收起后可恢复结果
+
+用户反馈：报告页右侧问题列表点击“收起”后，列表消失且找不到恢复入口。
+
+已完成：
+
+1. `RuleReportDrilldown` 将“展开问题列表”按钮移动到折叠布局首位，不再排在长论文内容之后。
+2. 恢复按钮增加 `aria-label="展开右侧问题列表"`，明确它恢复右侧问题列表。
+3. `.issuePaneRestore` 改为固定浮层，桌面端固定在右侧，移动端固定在底部右侧。
+4. `workflow-ui-smoke` 固定恢复按钮必须在论文预览之前渲染，并具备固定浮层样式。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：收起右侧列表不能把恢复入口放在论文正文流之后。恢复入口应是稳定可见的控制按钮，否则长论文场景下用户会以为功能丢失。

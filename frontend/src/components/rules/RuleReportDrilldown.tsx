@@ -53,6 +53,16 @@ export function RuleReportDrilldown({
 
   return (
     <div className={`ruleReportLayout ${issuePaneCollapsed ? "issuePaneCollapsed" : ""}`}>
+      {issuePaneCollapsed ? (
+        <button
+          type="button"
+          className="issuePaneRestore"
+          onClick={() => setIssuePaneCollapsed(false)}
+          aria-label="展开右侧问题列表"
+        >
+          展开问题列表
+        </button>
+      ) : null}
       {structureTree.length > 0 ? (
         <PaperMarkdownPreview
           nodes={structureTree}
@@ -91,11 +101,6 @@ export function RuleReportDrilldown({
           </article>
         </section>
       )}
-      {issuePaneCollapsed ? (
-        <button type="button" className="issuePaneRestore" onClick={() => setIssuePaneCollapsed(false)}>
-          展开问题列表
-        </button>
-      ) : null}
       <section className="ruleIssuePane" aria-hidden={issuePaneCollapsed}>
         <div className="sectionHeader">
           <h3>问题列表</h3>
