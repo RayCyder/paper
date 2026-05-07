@@ -5766,3 +5766,14 @@ cd paper/frontend && npm run smoke:workflow
 结果：引擎分类测试 2 项通过；后端用户标记治理契约测试 4 项通过；前端 workflow smoke 9 项通过。
 
 二次分析：这一步把“标记问题”变成可审阅的规则增补候选，不改变正式入库门禁。后续可以继续补真实 AI provider 的分类解释，但当前字段结构已经能支撑前端确认和后端恢复。
+
+### 2026-05-07 规则增补包实施计划
+
+本轮继续补规则增补流程的阅读和恢复体验。目标是用户提交标记后，前端看到一条完整“规则增补包”，后端能恢复增补包 summary，解析流程仍由 `paper-formater` 负责。
+
+计划：
+
+1. `paper-formater` 在候选 store 中增加 `supplement_packages`，组合用户标记、分类结果、规则候选、修复候选和下一步治理动作。
+2. 后端 `user_mark_candidates.summary` 保存引擎返回的 `supplement_summary`，task 阶段事件记录 `supplement_package_count`。
+3. 前端主动标记页增加“增补解析结果”区域，展示规则类型分布、修复策略分布、风险分布和最新增补包。
+4. 不改变正式入库链路；审核、回放、patch、合并包和验收门继续沿用现有治理动作。

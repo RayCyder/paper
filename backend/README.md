@@ -184,6 +184,17 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 
 二次分析：后端只把分类事实作为 task 观测字段和候选恢复字段透传，不解释 `format_rule/content_rule/ai_judgement_rule` 的语义，也不绕过 `paper-formater` 的候选治理产物。
 
+### 2026-05-07 规则增补包实施计划
+
+本轮继续把用户标记候选从“数组恢复”推进到“增补包恢复”。后端仍不组合业务语义，只透传引擎 summary 和阶段事实。
+
+计划：
+
+1. `_summary_facts()` 增加 `supplement_package_count`，用于 task timeline。
+2. `session.user_mark_candidates.summary` 保存引擎返回的完整 summary，包括 `rule_type_counts`、`fix_strategy_counts`、`risk_counts` 和 `supplement_package_count`。
+3. `GET /user-marks` 继续直接返回引擎 store，前端从 `supplement_packages` 展示最新解析结果。
+4. 后端测试固定 HTTP 与 worker action 都能恢复增补包统计，同时保持 dispatch 脱敏边界。
+
 ### 2026-05-07 AI 规则检查拆分为独立任务
 
 当前 `paper-formater` 规则库中有 5 条 AI 规则。为避免普通格式检查被 AI provider 调用拖慢，本轮后端拆分规则检查：
