@@ -81,8 +81,9 @@ const checks = [
       assertIncludes(files.controller, "cached.documentRecord?.share_token");
       assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId)");
       assertIncludes(files.controller, "autoRuleParseTasks");
-      assertIncludes(files.controller, 'await runRules(targetSessionId)');
-      assertOrder(files.controller, "await loadStructure(targetSessionId", 'await runRules(targetSessionId)');
+      assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
+      assertNotIncludes(files.controller, 'await runRules(targetSessionId)');
+      assertOrder(files.controller, "await loadStructure(targetSessionId", "await loadTaskHistory(targetSessionId");
       assertIncludes(files.controller, 'setStage("rules")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "rules" })');
     }

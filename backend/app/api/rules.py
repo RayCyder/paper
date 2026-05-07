@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from app.api.session_utils import structure_chapter_map_overrides, structure_content_map_overrides
-from app.core.config import DATA_ROOT
+from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS
 from app.services.ai_options import default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import (
@@ -65,7 +65,12 @@ def handle_ai_rule_readiness_dispatch(dispatch: dict[str, Any], task_id: str) ->
 
 
 def _run_rules_for_session(session_id: str, task_id: str) -> dict[str, Any]:
-    with session_task_lock(session_id, "rules-runtime", owner=f"task:{task_id}"):
+    with session_task_lock(
+        session_id,
+        "parse-rules-runtime",
+        owner=f"task:{task_id}",
+        stale_seconds=max(float(max(PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS) + 60), 60.0),
+    ):
         current_session = get_session(session_id)
         try:
             current_session["status"] = "rules_running"
@@ -135,6 +140,14 @@ register_task_action(RUN_RULES_ACTION, handle_run_rules_dispatch)
 def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     with session_task_lock(session_id, "rules"):
+        active_parse_task = find_active_session_task(session_id, "parse_document")
+        if active_parse_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_parse_task["task_id"],
+                "result": accepted_task_payload(active_parse_task, deduplicated=True),
+                "blocked_by": "parse_document",
+            }
         active_task = find_active_session_task(session_id, RUN_RULES_ACTION)
         if active_task:
             return {
@@ -155,6 +168,7 @@ def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
                 },
             },
             phase=RUN_RULES_ACTION,
+            timeout_seconds=RULES_TASK_TIMEOUT_SECONDS,
         )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 

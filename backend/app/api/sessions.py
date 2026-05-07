@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from app.api.session_utils import (
     current_content_map_overrides,
 )
-from app.core.config import DEFAULT_TEMPLATE_DOCX
+from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
 from app.schemas.requests import GenerationRequest, StructureAiReviewRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
 from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
@@ -138,6 +138,9 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
     get_document(str(session["document_id"]), token=token)
 
     with session_task_lock(session_id, "parse"):
+        active_rules_task = find_active_session_task(session_id, "run_rules")
+        if active_rules_task:
+            raise HTTPException(status_code=409, detail="rule check task is active; wait for it before parsing again")
         active_task = find_active_session_task(session_id, "parse_document")
         if active_task:
             return {
@@ -158,6 +161,7 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
                 },
             },
             phase="parse_document",
+            timeout_seconds=PARSE_TASK_TIMEOUT_SECONDS,
         )
     return {"session_id": session_id, "parse_run_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 

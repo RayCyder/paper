@@ -115,6 +115,105 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 if payload.get("document_id") == document_id:
                     rmtree(session_path.parent, ignore_errors=True)
 
+    def test_parse_success_auto_submits_independent_rules_task(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import documents, rules
+            from app.services import parse_tasks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"parse-auto-rules-doc-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        docx_path = document_dir / "auto-rules.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            output_dir = results_dir / student
+            content_map_path = output_dir / "content-map.json"
+            chapter_map_path = output_dir / "chapter-map.json"
+            write_json(content_map_path, {"items": []})
+            write_json(chapter_map_path, {"chapters": []})
+            progress_callback({"phase": "chapter_map_done", "content_block_count": 0, "chapter_count": 0})
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "content_map_path": str(content_map_path),
+                "chapter_map_path": str(chapter_map_path),
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        rules_result = {
+            "status": "rules_ready",
+            "format_check_batch_path": str(document_dir / "format-check-batch.json"),
+            "summary": {"failed": 0},
+        }
+
+        try:
+            docx_path.parent.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "7" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(documents, "PARSE_TASK_TIMEOUT_SECONDS", 111),
+                patch.object(parse_tasks, "RULES_TASK_TIMEOUT_SECONDS", 222),
+                patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
+            ):
+                response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+                parse_task_id = payload["task_id"]
+                session_id = payload["session_id"]
+
+            run_rules.assert_called_once()
+            session = read_json(SESSIONS_DIR / session_id / "session.json")
+            self.assertEqual(session["status"], "rules_ready")
+            self.assertEqual(session["rules"]["status"], "rules_ready")
+
+            parse_task = read_json(TASKS_DIR / f"{parse_task_id}.json")
+            self.assertEqual(parse_task["execution"]["timeout_seconds"], 111)
+            auto_rules_task_id = parse_task["result"]["auto_rules_task_id"]
+            rules_task = read_json(TASKS_DIR / f"{auto_rules_task_id}.json")
+            self.assertEqual(rules_task["kind"], "run_rules")
+            self.assertEqual(rules_task["status"], "completed")
+            self.assertEqual(rules_task["execution"]["timeout_seconds"], 222)
+            self.assertEqual(rules_task["context"]["trigger"], "auto_after_parse")
+            self.assertNotEqual(parse_task_id, auto_rules_task_id)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            for session_path in SESSIONS_DIR.glob("*/session.json"):
+                try:
+                    payload = read_json(session_path)
+                except Exception:
+                    continue
+                if payload.get("document_id") == document_id:
+                    rmtree(session_path.parent, ignore_errors=True)
+
     def test_resume_parse_reuses_existing_session(self) -> None:
         try:
             from fastapi.testclient import TestClient
@@ -135,7 +234,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
             self.assertFalse(ai_options.use_ai)
-            lock_path = session_dir / ".parse-runtime.lock"
+            lock_path = session_dir / ".parse-rules-runtime.lock"
             self.assertTrue(lock_path.exists())
             self.assertTrue(lock_path.read_text(encoding="utf-8").splitlines()[0].startswith("task:"))
             progress_callback({"phase": "ai_provider_call_skipped", "prompt_type": "prose_span:abstract_en", "resume_reused": True})
@@ -193,7 +292,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "parsed")
             self.assertEqual(session["parse"]["status"], "parsed")
-            self.assertFalse((session_dir / ".parse-runtime.lock").exists())
+            self.assertFalse((session_dir / ".parse-rules-runtime.lock").exists())
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -304,7 +403,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
             self.assertFalse(ai_options.use_ai)
             self.assertEqual(results_dir, artifacts_dir)
-            lock_path = session_dir / ".parse-runtime.lock"
+            lock_path = session_dir / ".parse-rules-runtime.lock"
             self.assertTrue(lock_path.exists())
             progress_callback(
                 {

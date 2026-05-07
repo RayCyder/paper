@@ -4333,3 +4333,21 @@ npm run build
 结果：workflow smoke 9 项通过，移动端布局 smoke 5 项通过，Vite build 通过。
 
 二次分析：修复页主工作区现在只表达内容修复确认状态，不再重复展示一套指标卡。顶部任务看板继续承担异步任务状态，折叠诊断继续承担修复库和 DSL 可诊断事实。
+
+### 2026-05-07 解析后规则检查改由后端自动接续
+
+用户要求：论文解析与规则检查是两个独立任务，解析完成后自动发起规则检查，同时避免同一 session 下解析和规则检查并发写同一工作目录。本轮前端配合后端编排调整：
+
+1. 解析任务完成后，前端只刷新结构、刷新 task history，并进入 `论文检查` 页。
+2. 前端不再主动调用 `runRules(targetSessionId)`，避免和后端自动提交的 `run_rules` task 形成重复触发。
+3. 手工“运行规则”入口仍保留；后端会在有 active 解析任务时返回解析任务并标记阻塞。
+4. `workflow-ui-smoke` 更新为检查解析完成后刷新 task history，而不是再次调用规则接口。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```

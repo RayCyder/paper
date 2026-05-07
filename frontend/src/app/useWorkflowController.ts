@@ -280,8 +280,8 @@ export function useWorkflowController() {
     autoRuleParseTasks.current.add(lastTask.task_id);
     void (async () => {
       await loadStructure(targetSessionId, { silent: true });
+      await loadTaskHistory(targetSessionId, { silent: true });
       setStage("rules");
-      await runRules(targetSessionId);
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 

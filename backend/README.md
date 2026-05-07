@@ -3689,3 +3689,27 @@ backend/scripts/setup_backend.sh --check
 结果：task timeline 契约测试 24 项通过；语法检查通过；部署脚本 check-only 通过，engine contract ok。
 
 二次分析：该错误属于 Web task 控制面的租约策略问题，不是规则检查引擎失败。长任务恢复仍由 timeout 负责；lease 不再早于 timeout 抢先打断正在运行的规则检查。
+
+### 2026-05-07 解析与规则检查任务编排结果
+
+用户要求：论文解析与规则检查必须是两个独立任务；每个任务可配置运行超时；解析完成后自动发起规则检查；用户也可手工发起规则检查；但同一 session/artifacts 工作目录下，规则检查不能与再次解析并发执行。
+
+已完成：
+
+1. 新增 `PAPER_WEB_PARSE_TASK_TIMEOUT_SECONDS` 与 `PAPER_WEB_RULES_TASK_TIMEOUT_SECONDS`，分别配置解析任务和规则检查任务 timeout，默认继承 `PAPER_WEB_TASK_TIMEOUT_SECONDS`。
+2. `submit_tracked_task()` / `create_task()` 支持传入 task 级 timeout，任务 execution 中会记录各自 `timeout_seconds`。
+3. 解析成功并确认 `content-map.json`、`chapter-map.json` 已落盘后，后端自动提交独立的 `run_rules` task，触发来源记录为 `auto_after_parse`。
+4. 前端不再在解析完成后主动调用 `/rules/run`；解析完成后只刷新结构、刷新 task history 并进入论文检查页，由后端自动规则任务接续。
+5. 解析 runtime 与规则 runtime 共用 `parse-rules-runtime` session lock，避免同一 session/artifacts 目录并发写。
+6. 手工运行规则时，如果发现当前 session 仍有 active `parse_document` task，会返回该解析任务并标记 `blocked_by=parse_document`，不再提交并发规则任务。
+7. 恢复解析时，如果当前 session 有 active `run_rules` task，则返回 409，要求等待规则检查结束后再解析。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-parse-rules-task-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/core/config.py backend/app/services/tasks.py backend/app/services/parse_tasks.py backend/app/api/documents.py backend/app/api/sessions.py backend/app/api/rules.py backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```

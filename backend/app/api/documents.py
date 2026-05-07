@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+from app.core.config import DOCUMENTS_DIR, PARSE_TASK_TIMEOUT_SECONDS, SESSIONS_DIR
 from app.services.ai_options import ai_runtime_summary
 from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_session
 from app.services.tasks import submit_tracked_task
@@ -108,6 +108,7 @@ def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]
             },
         },
         phase="parse_document",
+        timeout_seconds=PARSE_TASK_TIMEOUT_SECONDS,
     )
     return {
         "session_id": session_id,

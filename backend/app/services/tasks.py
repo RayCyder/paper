@@ -209,9 +209,10 @@ def create_task(
     phase: str | None = None,
     execution_mode: str = "inline",
     status: str = "running",
+    timeout_seconds: int | None = None,
 ) -> dict[str, Any]:
     now = now_iso()
-    timeout_seconds = TASK_TIMEOUT_SECONDS
+    timeout_seconds = int(timeout_seconds or TASK_TIMEOUT_SECONDS)
     initial_progress = {"phase": phase or kind}
     execution = {
         "mode": execution_mode,
@@ -710,6 +711,7 @@ def submit_tracked_task(
     context: dict[str, Any] | None = None,
     dispatch: dict[str, Any] | None = None,
     phase: str | None = None,
+    timeout_seconds: int | None = None,
 ) -> SubmittedTask:
     backend = _task_backend()
     task = create_task(
@@ -719,6 +721,7 @@ def submit_tracked_task(
         phase=phase,
         execution_mode=backend.name,
         status="queued",
+        timeout_seconds=timeout_seconds,
     )
     try:
         backend.submit(task["task_id"], action)

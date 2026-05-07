@@ -788,6 +788,74 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                 (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
                 task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_run_rules_returns_active_parse_task_instead_of_parallel_execution(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"rules-blocked-doc-{uuid4().hex[:8]}"
+        session_id = f"rules-blocked-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "blocked.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "blocked.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_running",
+                    "student": "blocked",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": None,
+                },
+            )
+            parse_task = create_task(
+                "parse_document",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="parse_document",
+                status="queued",
+            )
+
+            client = TestClient(app)
+            response = client.post(f"/api/sessions/{session_id}/rules/run", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["task_id"], parse_task["task_id"])
+            self.assertEqual(payload["blocked_by"], "parse_document")
+            self.assertTrue(payload["result"]["deduplicated"])
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            from shutil import rmtree
+
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_submitted_task_writes_sanitized_dispatch_message(self) -> None:
         try:
             from app.core.config import TASKS_DIR

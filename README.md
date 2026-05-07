@@ -5691,3 +5691,11 @@ backend/scripts/setup_backend.sh --check
 结果：task timeline 契约测试 24 项通过；语法检查通过；后端部署脚本 check-only 通过，engine contract ok。
 
 二次分析：这是 Web worker lease 策略问题，不是规则库或 `paper-formater` 规则引擎失败。真正超时仍由 `TASK_TIMEOUT_SECONDS` 控制。
+
+### 2026-05-07 解析与规则检查任务编排结果
+
+本轮按“解析任务”和“规则检查任务”分离的要求调整 Web 编排：解析和规则检查各自拥有 task timeout 配置；解析完成且结构产物落盘后，后端自动提交独立的规则检查 task；用户仍可手工发起规则检查。
+
+并发保护：解析 runtime 与规则 runtime 共用 `parse-rules-runtime` session lock。手工运行规则时若解析仍 active，则不提交并发规则任务；恢复解析时若规则检查仍 active，则返回 409。这样可以避免同一 session 的 artifacts 工作目录被解析和规则检查同时写入。
+
+验证：后端 parse/task timeline 契约测试通过，前端 workflow/mobile smoke 与 build 通过，`backend/scripts/setup_backend.sh --check` 通过。
