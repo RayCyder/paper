@@ -171,7 +171,9 @@ export function applyStructureReviewSuggestionToStructure(
       applied_at: new Date().toISOString(),
       proposed_segment_count: proposedSegments.length,
       block_role_update_count: blockRoleUpdates.length,
-      chapter_map_updated: chapterMapUpdated
+      chapter_map_updated: chapterMapUpdated,
+      applied_block_start: proposedRange?.start,
+      applied_block_end: proposedRange?.end
     }
   };
   return cloned;
@@ -389,8 +391,9 @@ function applyChapterMapReviewRange(
   if (!target) return false;
   target.start_block = range.start;
   target.end_block = range.end;
-  if (item.index !== undefined) {
-    target.title_block = item.index;
+  const titleBlock = numericValue(item.evidence?.title_block ?? target.title_block);
+  if (titleBlock !== undefined) {
+    target.title_block = titleBlock;
   }
   for (const ancestor of resolveChapterMapAncestorRecords(chapterMap, item.path)) {
     const currentStart = numericValue(ancestor.start_block);

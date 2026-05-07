@@ -6472,7 +6472,7 @@ backend/scripts/setup_backend.sh --check
 8. `/fixes` 缺失 `approved-content-fixes.json` 时的恢复链路已处理，避免直接暴露 artifact not found。
 9. `/api/sessions/[object Object]/rules/run` 这类事件对象误传 URL 的问题已修复，前端 handler 改为显式零参数调用。
 10. 单条 AI 复核结果已展示 AI 返回的结构划分：`proposed_segments`、`block_role_updates`、`caption_bindings`、`structure_findings` 都进入主界面。
-11. 采纳 AI 结构复核后，当前论文内容展示会立即应用 AI 建议划分，并同步更新对应 `chapter_map` 节点范围；底层 artifact 仍走结构确认与规则复跑流程。
+11. 采纳 AI 结构复核后，当前论文内容展示会立即应用 AI 建议划分，并同步更新对应 `chapter_map` 节点范围；正文块号不会覆盖章节标题块；底层 artifact 仍走结构确认与规则复跑流程。
 12. 报告页已取消全局 `AI复核结构` 按钮，保留论文内容旁的局部单条复核入口。
 13. 从报告页点击单条 `AI复核` 后，右侧问题列表不再切换为论文结构树。
 14. 单条 AI 复核弹窗关闭后不再刷新论文内容页面，不重置目录、滚动和阅读状态。
@@ -6483,6 +6483,7 @@ backend/scripts/setup_backend.sh --check
 19. README 维护约定已补充：后续用户反馈型 bug 修复后，必须同步写入“用户反馈已解决问题列表”，避免修复只存在于提交记录中。
 20. 2.1.1 单条 AI 复核采纳后未整合进论文本身结构划分的问题已修复：采纳时会把 AI 建议的 block 范围写入对应小节 `chapter_map.start_block/end_block`，并向上扩展父级章节范围。
 21. README 维护约定已扩展：后续功能细化、功能增补和交互调整也必须同步写入 README，避免只有 bug 才进入回归清单。
+22. 采纳 AI 后同步更新论文内容展示的链路已收紧：正文块复核携带的 block index 仅作为选中内容证据，不再写成 `chapter_map.title_block`，避免采纳后结构标题和内容归属异常。
 22. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
 
 回归验证建议：

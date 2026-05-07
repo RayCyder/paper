@@ -328,6 +328,8 @@ const checks = [
       assertIncludes(files.structureLib, "applyChapterMapReviewRange");
       assertIncludes(files.structureLib, "resolveChapterMapRecord");
       assertIncludes(files.structureLib, "chapter_map_updated");
+      assertIncludes(files.structureLib, "item.evidence?.title_block ?? target.title_block");
+      assertIncludes(files.structureLib, "applied_block_start");
       assertIncludes(files.structureLib, "ai_review_display_override");
       assertIncludes(files.styles, ".structureProposalPanel");
       assertIncludes(files.styles, ".reviewContentPreview");
