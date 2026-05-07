@@ -5478,3 +5478,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：论文正文和内容导航不应该分别解释结构节点名。展示层只应暴露用户能理解的论文区域名，内部 role 仍留在解析数据和调试信息里。
+
+### 2026-05-07 检查报告双折叠恢复面板结果
+
+用户确认论文内容和问题列表都折叠后采用中间恢复面板方案，避免报告页出现空白或只剩边缘入口。
+
+已完成：
+
+1. `RuleReportDrilldown` 增加 `allPanesCollapsed` 双折叠状态。
+2. 双折叠时渲染 `reportRestorePanel`，展示“论文检查报告”和“论文内容已收起 · 问题列表已收起”。
+3. 恢复面板只提供两个动作：`展开论文`、`展开问题列表`。
+4. 双折叠时不再显示桌面左侧论文竖向恢复按钮，避免恢复入口分散。
+5. `workflow-ui-smoke` 与 `mobile-layout-smoke` 增加恢复面板契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：双折叠是恢复态，不是报告详情态。面板不承载处理建议、规则摘要或修复入口，只负责把用户带回论文或问题列表。

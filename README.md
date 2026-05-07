@@ -6949,6 +6949,30 @@ backend/scripts/setup_backend.sh --check
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
+### 2026-05-07 检查报告双折叠恢复面板记录
+
+本轮按用户确认实现检查报告双折叠恢复态：论文内容和问题列表都折叠后，不留空白页面，也不只依赖边缘竖条，而是展示中间恢复面板。
+
+同步边界：
+
+1. 双折叠状态显示“论文检查报告”恢复面板。
+2. 面板只提示“论文内容已收起 · 问题列表已收起”。
+3. 面板只提供 `展开论文` 和 `展开问题列表` 两个恢复动作。
+4. 不新增处理建议、规则报告摘要或修复入口，保持报告页主流程简洁。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
 ### 2026-05-07 检查报告正文标题与导航一致记录
 
 本轮按用户反馈调整论文检查报告正文标题展示：正文区不再直接展示 `cover` 等内部结构名，而是与内容导航使用同一套标题显示规则。

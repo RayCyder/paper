@@ -3632,7 +3632,7 @@ button.selectedAction {
 }
 
 .ruleReportLayout.paperCollapsed.issuePaneCollapsed {
-  grid-template-columns: 44px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ruleReportLayout.issuePaneCollapsed .ruleIssuePane {
@@ -3666,6 +3666,28 @@ button.selectedAction {
 
 .paperPaneRestoreInline {
   display: none;
+}
+
+.reportRestorePanel {
+  align-content: center;
+  background: #ffffff;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  min-height: 240px;
+  padding: 28px;
+  text-align: center;
+}
+
+.reportRestorePanel h3,
+.reportRestorePanel p {
+  margin: 0;
+}
+
+.reportRestorePanel p {
+  color: #607286;
 }
 
 .ruleReportLayout .paperMarkdown {

@@ -97,8 +97,13 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "paperPaneRestoreInline");
       assertIncludes(files.ruleDrilldown, "展开论文");
       assertIncludes(files.ruleDrilldown, "收起论文");
+      assertIncludes(files.ruleDrilldown, "allPanesCollapsed");
+      assertIncludes(files.ruleDrilldown, "reportRestorePanel");
+      assertIncludes(files.ruleDrilldown, "展开问题列表");
       assertIncludes(files.styles, ".ruleReportLayout .paperMarkdown");
       assertIncludes(files.styles, ".ruleReportLayout.paperCollapsed");
+      assertIncludes(files.styles, ".ruleReportLayout.paperCollapsed.issuePaneCollapsed");
+      assertIncludes(files.styles, ".reportRestorePanel");
       assertIncludes(files.styles, ".paperPaneRestore");
       assertIncludes(mobileCss, ".ruleReportLayout.paperCollapsed");
       assertIncludes(mobileCss, "grid-template-columns: 1fr");

@@ -33,6 +33,7 @@ export function RuleReportDrilldown({
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
   const [issuePaneCollapsed, setIssuePaneCollapsed] = useState(false);
   const [paperCollapsed, setPaperCollapsed] = useState(() => defaultPaperCollapsed());
+  const allPanesCollapsed = paperCollapsed && issuePaneCollapsed;
 
   function selectIssue(issue: RuleIssue) {
     onSelectIssue(issue);
@@ -46,7 +47,17 @@ export function RuleReportDrilldown({
 
   return (
     <div className={`ruleReportLayout ${issuePaneCollapsed ? "issuePaneCollapsed" : ""} ${paperCollapsed ? "paperCollapsed" : ""}`}>
-      {paperCollapsed ? (
+      {allPanesCollapsed ? (
+        <section className="reportRestorePanel">
+          <h3>论文检查报告</h3>
+          <p>论文内容已收起 · 问题列表已收起</p>
+          <div className="actions">
+            <button type="button" onClick={() => setPaperCollapsed(false)}>展开论文</button>
+            <button type="button" onClick={() => setIssuePaneCollapsed(false)}>展开问题列表</button>
+          </div>
+        </section>
+      ) : null}
+      {paperCollapsed && !allPanesCollapsed ? (
         <button
           type="button"
           className="paperPaneRestore"
