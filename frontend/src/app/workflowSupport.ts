@@ -18,7 +18,7 @@ export type StageDefinition = {
 export const stages: Array<StageDefinition> = [
   {
     id: "upload",
-    label: "论文检查",
+    label: "论文上传",
     group: "main",
     order: 1,
     description: "建立论文记录并选择历史检查报告。",
@@ -44,7 +44,7 @@ export const stages: Array<StageDefinition> = [
   },
   {
     id: "rules",
-    label: "检查报告",
+    label: "论文检查",
     group: "main",
     order: 3,
     description: "聚焦当前论文的问题报告和处理路径。",

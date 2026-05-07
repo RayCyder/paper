@@ -24,8 +24,10 @@ export default function App() {
     }
   }, [currentStage.group]);
 
-  const checkActive = workflow.stage === "upload" || workflow.stage === "structure" || workflow.stage === "rules";
+  const uploadActive = workflow.stage === "upload";
+  const checkActive = workflow.stage === "structure" || workflow.stage === "rules";
   const repairActive = workflow.stage === "fixes" || workflow.stage === "generate";
+  const canOpenCheck = Boolean(workflow.ruleReport || workflow.session);
   const canOpenRepair = Boolean(workflow.session);
 
   return (
@@ -58,11 +60,22 @@ export default function App() {
           <span>主流程</span>
           <div className="stageButtons primaryFlowButtons">
             <button
-              className={checkActive ? "active" : ""}
-              onClick={() => workflow.setStage(workflow.ruleReport || workflow.session ? "rules" : "upload")}
+              className={uploadActive ? "active" : ""}
+              onClick={() => workflow.setStage("upload")}
+              title="进入论文上传和历史检查报告页面，当前解析结果会保留。"
               type="button"
             >
               <strong>1</strong>
+              论文上传
+            </button>
+            <button
+              className={checkActive ? "active" : ""}
+              disabled={!canOpenCheck}
+              onClick={() => workflow.setStage("rules")}
+              title={!canOpenCheck ? "请先上传论文并新建或选择检查报告。" : undefined}
+              type="button"
+            >
+              <strong>2</strong>
               论文检查
             </button>
             <button
@@ -72,16 +85,8 @@ export default function App() {
               title={!canOpenRepair ? "请先上传论文并生成检查报告。" : undefined}
               type="button"
             >
-              <strong>2</strong>
+              <strong>3</strong>
               论文修复
-            </button>
-            <button
-              className="returnUploadButton"
-              onClick={() => workflow.setStage("upload")}
-              title="返回论文上传和历史检查报告页面，当前解析结果会保留。"
-              type="button"
-            >
-              返回上传
             </button>
           </div>
         </div>

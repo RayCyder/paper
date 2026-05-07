@@ -44,22 +44,26 @@ const checks = [
     }
   },
   {
-    name: "main navigation is two-step workflow",
+    name: "main navigation is three-step workflow",
     run: () => {
+      assertIncludes(files.app, "论文上传");
       assertIncludes(files.app, "论文检查");
       assertIncludes(files.app, "论文修复");
-      assertIncludes(files.app, "返回上传");
       assertIncludes(files.app, 'workflow.setStage("upload")');
-      assertIncludes(files.app, "returnUploadButton");
       assertIncludes(files.app, "primaryFlowButtons");
-      assertIncludes(files.app, 'workflow.setStage(workflow.ruleReport || workflow.session ? "rules" : "upload")');
+      assertIncludes(files.app, "canOpenCheck");
+      assertIncludes(files.app, "请先上传论文并新建或选择检查报告。");
+      assertIncludes(files.app, 'workflow.setStage("rules")');
       assertIncludes(files.app, 'workflow.setStage("fixes")');
+      assertNotIncludes(files.app, "返回上传");
+      assertNotIncludes(files.app, "returnUploadButton");
       assertNotIncludes(files.app, "mainStages.map");
       assertNotIncludes(files.app, "canOpenMainStage");
+      assertIncludes(files.workflow, 'label: "论文上传"');
       assertIncludes(files.workflow, 'label: "论文检查"');
       assertIncludes(files.workflow, 'label: "论文修复"');
       assertIncludes(files.styles, ".primaryFlowButtons");
-      assertIncludes(files.styles, ".returnUploadButton");
+      assertNotIncludes(files.styles, ".returnUploadButton");
     }
   },
   {
