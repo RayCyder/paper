@@ -188,7 +188,8 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                         json=payload,
                     )
                     self.assertEqual(response.status_code, 200, response.text)
-                    self.assertEqual(response.json()["result"]["status"], expected_status)
+                    self.assertEqual(response.json()["result"]["status"], "completed")
+                    self.assertEqual(response.json()["result"]["dispatch"]["handler_status"], "registered")
 
             restored = client.get(f"/api/sessions/{session_id}", params={"token": token})
             self.assertEqual(restored.status_code, 200, restored.text)
@@ -470,6 +471,220 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             self.assertEqual(saved_session["status"], "user_mark_candidate_failed")
         finally:
             if task_id:
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_user_mark_governance_stage_worker_actions_write_session_and_sanitize_dispatch(self) -> None:
+        try:
+            from app.api import user_marks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"mark-stage-worker-doc-{uuid4().hex[:8]}"
+        session_id = f"mark-stage-worker-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        private_path = str(artifacts_dir / "private-candidate-path.json")
+        task_ids: list[str] = []
+
+        stage_payloads = {
+            "export": {
+                "status": "candidate_drafts_exported",
+                "drafts_dir": str(artifacts_dir / "candidate-drafts"),
+                "rule_draft_count": 1,
+                "fix_draft_count": 1,
+            },
+            "replay": {
+                "status": "candidate_drafts_replayed",
+                "replay_path": str(artifacts_dir / "candidate-drafts" / "candidate-draft-replay.json"),
+            },
+            "preview": {
+                "status": "candidate_patch_preview_ready",
+                "preview_path": str(artifacts_dir / "candidate-drafts" / "candidate-patch-preview.json"),
+            },
+            "package": {
+                "status": "candidate_review_package_ready",
+                "package_path": str(artifacts_dir / "candidate-drafts" / "review-package.json"),
+            },
+            "plan": {
+                "status": "candidate_promotion_plan_ready",
+                "plan_path": str(artifacts_dir / "candidate-drafts" / "promotion-plan.json"),
+            },
+            "merge": {
+                "status": "candidate_merge_package_ready",
+                "package_path": str(artifacts_dir / "candidate-drafts" / "merge-package.json"),
+            },
+            "gate": {
+                "status": "candidate_merge_acceptance_ready",
+                "gate_path": str(artifacts_dir / "candidate-drafts" / "acceptance-gate.json"),
+            },
+        }
+        action_cases = [
+            (
+                user_marks.EXPORT_USER_MARK_CANDIDATE_DRAFTS_ACTION,
+                "user_mark_draft_export",
+                "user_mark_draft_export_done",
+                "user_mark_draft_export_request",
+                {"include_statuses": ["accepted"], "drafts_dir": private_path},
+                "export_user_mark_candidate_drafts",
+                stage_payloads["export"],
+            ),
+            (
+                user_marks.REPLAY_USER_MARK_CANDIDATE_DRAFTS_ACTION,
+                "user_mark_draft_replay",
+                "user_mark_draft_replay_done",
+                "user_mark_draft_replay_request",
+                {"drafts_dir": private_path},
+                "replay_user_mark_candidate_drafts",
+                stage_payloads["replay"],
+            ),
+            (
+                user_marks.PREVIEW_USER_MARK_CANDIDATE_PATCHES_ACTION,
+                "user_mark_patch_preview",
+                "user_mark_patch_preview_done",
+                "user_mark_patch_preview_request",
+                {"drafts_dir": private_path, "replay_path": private_path},
+                "preview_user_mark_candidate_patches",
+                stage_payloads["preview"],
+            ),
+            (
+                user_marks.EXPORT_USER_MARK_PATCH_REVIEW_PACKAGE_ACTION,
+                "user_mark_review_package",
+                "user_mark_review_package_done",
+                "user_mark_review_package_request",
+                {"drafts_dir": private_path, "replay_path": private_path, "preview_path": private_path},
+                "export_user_mark_patch_review_package",
+                stage_payloads["package"],
+            ),
+            (
+                user_marks.PLAN_USER_MARK_PATCH_PROMOTION_ACTION,
+                "user_mark_promotion_plan",
+                "user_mark_promotion_plan_done",
+                "user_mark_promotion_plan_request",
+                {
+                    "drafts_dir": private_path,
+                    "replay_path": private_path,
+                    "preview_path": private_path,
+                    "package_path": private_path,
+                },
+                "plan_user_mark_patch_promotion",
+                stage_payloads["plan"],
+            ),
+            (
+                user_marks.BUILD_USER_MARK_PATCH_MERGE_PACKAGE_ACTION,
+                "user_mark_merge_package",
+                "user_mark_merge_package_done",
+                "user_mark_merge_package_request",
+                {
+                    "drafts_dir": private_path,
+                    "replay_path": private_path,
+                    "preview_path": private_path,
+                    "package_path": private_path,
+                    "plan_path": private_path,
+                },
+                "build_user_mark_patch_merge_package",
+                stage_payloads["merge"],
+            ),
+            (
+                user_marks.GATE_USER_MARK_MERGE_ACCEPTANCE_ACTION,
+                "user_mark_merge_acceptance_gate",
+                "user_mark_merge_acceptance_done",
+                "user_mark_merge_acceptance_request",
+                {"drafts_dir": private_path, "plan_path": private_path, "merge_package_path": private_path},
+                "gate_user_mark_merge_acceptance",
+                stage_payloads["gate"],
+            ),
+        ]
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "mark-stage-worker.docx",
+                    "sha256": "a" * 64,
+                    "path": str(document_dir / "mark-stage-worker.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            session_payload = {
+                "session_id": session_id,
+                "document_id": document_id,
+                "status": "user_mark_candidates_ready",
+                "student": "mark-stage-worker",
+                "created_at": now_iso(),
+                "updated_at": now_iso(),
+                "artifacts_dir": str(artifacts_dir),
+                "parse": {},
+                "user_mark_draft_replay": {"replay_path": private_path},
+                "user_mark_patch_preview": {"preview_path": private_path},
+                "user_mark_review_package": {"package_path": private_path},
+                "user_mark_promotion_plan": {"plan_path": private_path},
+                "user_mark_merge_package": {"package_path": private_path},
+            }
+            for _action, _result_key, _done_phase, request_key, request_payload, _method_name, _result in action_cases:
+                session_payload[request_key] = request_payload
+            write_json(session_dir / "session.json", session_payload)
+
+            registered = registered_task_actions()
+            for action_name, *_rest in action_cases:
+                self.assertIn(action_name, registered)
+                task = create_task(
+                    action_name,
+                    context={"session_id": session_id, "document_id": document_id, "share_token": token},
+                    dispatch={
+                        "action": action_name,
+                        "payload": {
+                            "session_id": session_id,
+                            "share_token": token,
+                            "candidate_store_path": private_path,
+                            "prompt": "private prompt",
+                        },
+                    },
+                    phase=action_name,
+                    execution_mode="broker",
+                    status="queued",
+                )
+                task_ids.append(task["task_id"])
+                queued_message = read_json(task_message_path(task["task_id"]))
+                self.assertEqual(queued_message["handler_status"], "registered")
+                self.assertNotIn(token, str(queued_message))
+                self.assertNotIn("private prompt", str(queued_message))
+                self.assertNotIn(str(artifacts_dir), str(queued_message))
+
+            patchers = [
+                patch.object(user_marks.formatter_service, method_name, return_value=result)
+                for *_prefix, method_name, result in action_cases
+            ]
+            for patcher in patchers:
+                patcher.start()
+            try:
+                worker_result = run_task_worker_once(worker_id="worker:user-mark-stage-test", limit=20)
+            finally:
+                for patcher in reversed(patchers):
+                    patcher.stop()
+
+            self.assertEqual(len(worker_result["processed"]), len(action_cases))
+            saved_session = read_json(session_dir / "session.json")
+            for task_id, (_action, result_key, done_phase, *_rest) in zip(task_ids, action_cases):
+                task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+                self.assertEqual(task_payload["status"], "completed")
+                self.assertEqual(task_payload["execution"]["worker_id"], "worker:user-mark-stage-test")
+                phases = [event["phase"] for event in task_payload["progress_events"]]
+                self.assertIn("task_claimed", phases)
+                self.assertIn(done_phase, phases)
+                self.assertEqual(saved_session[result_key]["status"], task_payload["result"]["status"])
+
+        finally:
+            for task_id in task_ids:
                 (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
                 task_message_path(task_id).unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)

@@ -3569,3 +3569,28 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 3. worker dispatch payload 只包含 `session_id`，不保存 token、prompt、密钥、artifact 路径、drafts/replay/preview/package/plan/merge 路径。
 4. 共享 handler 从 session 读取 request snapshot 与上游产物路径，在 `session_task_lock` 内串行写回结果。
 5. 扩展 `backend/test/test_user_mark_governance_contract.py`，固定成功链路、失败恢复和 dispatch 脱敏。
+
+### 2026-05-07 用户标记治理后半段 worker action 结果
+
+已完成：
+
+1. `user_marks.py` 新增并注册 7 个 action：草案导出、草案回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+2. 这些 endpoint 统一保存 request snapshot 到 session，再通过 `submit_tracked_task()` 写入显式 dispatch。
+3. 文件 worker dispatch payload 只保留 `session_id`；task 服务继续脱敏 token、prompt、key 和所有路径字段。
+4. 每个共享 handler 都在独立 `session_task_lock` 内读取 session 上游产物并写回 `user_mark_*` 结果，异常时写入对应失败状态。
+5. `test_user_mark_governance_contract.py` 覆盖后半段 worker action 注册、文件 worker 执行、result 恢复、阶段事件和 dispatch 脱敏。
+6. `smoke_user_mark_governance.py` 适配 accepted task 响应，从 `/api/tasks/{task_id}` 恢复真实治理结果。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-user-mark-governance-worker-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/user_marks.py backend/test/test_user_mark_governance_contract.py backend/scripts/smoke_user_mark_governance.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：用户标记治理聚焦测试 4 项通过；后端全量测试 41 项通过；部署脚本 check-only 通过，engine contract ok。
+
+结果分析：用户标记治理剩余阶段已经从路由闭包迁移为可重放 action。worker 不携带路径或密钥，只代表“对已授权 session 执行指定治理阶段”；具体候选、草案、patch 和验收语义仍由 `formatter_service` 进入 `paper-formater`。

@@ -4126,3 +4126,21 @@ npm run build
 结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
 
 二次分析：前端没有重新识别正文标题，只消费 `paper-formater` 的 `chapter-map`。这能保证规则检查页、结构页和生成页的论文目录都使用同一份结构事实。
+
+### 2026-05-07 用户标记治理异步结果恢复
+
+本轮配合后端把用户标记治理后半段迁移为 worker action，前端只做结果恢复适配：
+
+1. `useWorkflowController` 新增 `readTaskSummary()`，优先从完成后的 task result 读取治理阶段 summary。
+2. 草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门按钮不再依赖 endpoint 立即返回业务 summary。
+3. 前端仍不解释候选治理语义，只展示后端 task result 中的引擎产物摘要。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：9 项 workflow smoke 和 React/Vite build 通过。

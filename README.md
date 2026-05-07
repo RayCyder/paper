@@ -5502,3 +5502,30 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 3. 共享执行函数在 session lock 内读取请求快照和上游 session 结果，不信任 dispatch 中的路径字段。
 4. 成功时写回对应 `user_mark_*` session 字段，失败时写入可恢复失败状态。
 5. 后端测试覆盖文件 worker claim、阶段事件、session 写回、result 恢复和 dispatch 脱敏。
+
+### 2026-05-07 用户标记治理后半段 worker action 结果
+
+已完成：
+
+1. `backend/app/api/user_marks.py` 新增 7 个治理阶段 action，并注册到 task action registry。
+2. 草案导出、草案回放、patch 预览、审阅包、晋级计划、合并包和验收门 endpoint 现在只负责鉴权、保存请求快照和提交 task。
+3. API 与文件 worker 共用后端执行函数；worker dispatch payload 只包含 `session_id`，不携带 token、prompt、密钥或候选产物路径。
+4. 共享 handler 从 session 读取请求快照、上游治理产物和 `artifacts_dir`，在 session lock 内写回对应 `user_mark_*` 结果。
+5. 前端用户标记治理按钮改为从完成后的 task result 读取 summary，适配默认 thread 后端和文件 worker 异步路径。
+6. `backend/test/test_user_mark_governance_contract.py` 新增治理后半段 worker action 契约；`smoke_user_mark_governance.py` 同步从 task result 恢复阶段结果。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-user-mark-governance-worker-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/user_marks.py backend/test/test_user_mark_governance_contract.py backend/scripts/smoke_user_mark_governance.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+cd paper/frontend && npm run smoke:workflow
+cd paper/frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+结果：用户标记治理聚焦测试 4 项通过；后端全量测试 41 项通过；前端 workflow smoke 9 项和 React/Vite build 通过；部署脚本 check-only 通过，engine contract ok。
+
+二次分析：用户主动标记治理链路现在从候选创建、审核到草案/patch/晋级/合并/验收门都具备文件 worker 重放路径。规则候选与修复候选语义仍归 `paper-formater`，Web 后端只保留已授权 session 的编排、请求快照、阶段事件和失败恢复。

@@ -185,6 +185,15 @@ def _post_stage(
     result = accepted.get("result")
     if not isinstance(result, dict) or not result.get("status"):
         raise RuntimeError(f"user mark {endpoint} response missing status result: {accepted}")
+    if result.get("status") == "completed" and accepted.get("task_id"):
+        task = _wait_task(
+            client,
+            str(accepted["task_id"]),
+            token=token,
+            timeout_seconds=30,
+            poll_seconds=0.5,
+        )
+        return _task_result(task, label=f"user mark {endpoint}")
     return result
 
 

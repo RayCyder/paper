@@ -76,6 +76,14 @@ import type {
 
 export { stages } from "./workflowSupport";
 
+function readTaskSummary<T>(task: TaskRecord | null, fallback: { result?: { summary?: T } }): T | undefined {
+  if (task?.result && typeof task.result === "object" && !Array.isArray(task.result)) {
+    const summary = (task.result as { summary?: unknown }).summary;
+    if (summary && typeof summary === "object" && !Array.isArray(summary)) return summary as T;
+  }
+  return fallback.result?.summary;
+}
+
 function normalizeStructureConfirmation(
   value: StructurePayload["structure_confirmation"]
 ): StructureConfirmationPayload | null {
@@ -1141,8 +1149,9 @@ export function useWorkflowController() {
       }
     );
     if (exported) {
-      await rememberTask(exported.task_id);
-      if (exported.result.summary) setCandidateDraftExport(exported.result.summary);
+      const task = await rememberTask(exported.task_id);
+      const summary = readTaskSummary<CandidateDraftExportPayload>(task, exported);
+      if (summary) setCandidateDraftExport(summary);
     }
   }
 
@@ -1160,8 +1169,9 @@ export function useWorkflowController() {
       }
     );
     if (replayed) {
-      await rememberTask(replayed.task_id);
-      if (replayed.result.summary) setCandidateDraftReplay(replayed.result.summary);
+      const task = await rememberTask(replayed.task_id);
+      const summary = readTaskSummary<CandidateDraftReplayPayload>(task, replayed);
+      if (summary) setCandidateDraftReplay(summary);
     }
   }
 
@@ -1179,8 +1189,9 @@ export function useWorkflowController() {
       }
     );
     if (preview) {
-      await rememberTask(preview.task_id);
-      if (preview.result.summary) setCandidatePatchPreview(preview.result.summary);
+      const task = await rememberTask(preview.task_id);
+      const summary = readTaskSummary<CandidatePatchPreviewPayload>(task, preview);
+      if (summary) setCandidatePatchPreview(summary);
     }
   }
 
@@ -1198,8 +1209,9 @@ export function useWorkflowController() {
       }
     );
     if (exported) {
-      await rememberTask(exported.task_id);
-      if (exported.result.summary) setCandidateReviewPackage(exported.result.summary);
+      const task = await rememberTask(exported.task_id);
+      const summary = readTaskSummary<CandidateReviewPackagePayload>(task, exported);
+      if (summary) setCandidateReviewPackage(summary);
     }
   }
 
@@ -1217,8 +1229,9 @@ export function useWorkflowController() {
       }
     );
     if (planned) {
-      await rememberTask(planned.task_id);
-      if (planned.result.summary) setCandidatePromotionPlan(planned.result.summary);
+      const task = await rememberTask(planned.task_id);
+      const summary = readTaskSummary<CandidatePromotionPlanPayload>(task, planned);
+      if (summary) setCandidatePromotionPlan(summary);
     }
   }
 
@@ -1236,8 +1249,9 @@ export function useWorkflowController() {
       }
     );
     if (built) {
-      await rememberTask(built.task_id);
-      if (built.result.summary) setCandidateMergePackage(built.result.summary);
+      const task = await rememberTask(built.task_id);
+      const summary = readTaskSummary<CandidateMergePackagePayload>(task, built);
+      if (summary) setCandidateMergePackage(summary);
     }
   }
 
@@ -1255,8 +1269,9 @@ export function useWorkflowController() {
       }
     );
     if (gated) {
-      await rememberTask(gated.task_id);
-      if (gated.result.summary) setCandidateMergeAcceptance(gated.result.summary);
+      const task = await rememberTask(gated.task_id);
+      const summary = readTaskSummary<CandidateMergeAcceptancePayload>(task, gated);
+      if (summary) setCandidateMergeAcceptance(summary);
     }
   }
 
