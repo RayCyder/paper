@@ -6613,6 +6613,28 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：桌面端适合三栏并排，移动端不应压缩成三列。移动端的正确形态是稳定纵向阅读流，每一栏内部可滚动，用户仍能按同一顺序完成原文、当前划分、AI 建议的判断。
 
+### 2026-05-07 引擎保留 Word 正文列表编号标签结果
+
+用户反馈：`paper-formater` 对下属内容划分仍有问题，`（一）用户`、`（1）用户特征：` 这类正文多级列表被错误展示/划分为 `用户`、`用户特征：`，说明 Word 编号标签在解析证据中丢失。
+
+已完成：
+
+1. `paper-formater` 的 `normalized_text_view` 改为合并 `list_label`，让规则猜测和 AI 复核证据能看到 `（一）用户`、`（1）用户特征：`。
+2. `content_map` 对正文列表项保留带编号文本，并新增 `body_list_label/body_list_marker_kind` 标签定义。
+3. 聚合后的 `body_list_group` 记录 `body_list_labels/body_list_marker_kinds`，多级列表组保留各层编号证据。
+4. `paper-formater` 新增 Word 自动编号场景测试，防止正文列表标签再次被剥离。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest discover -s tests
+cd ../paper
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 三栏复核中的“论文原文”必须依赖引擎保留真实编号标签，而不是前端猜测。旧 session 仍需重新解析后才能刷新这些结构证据。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6646,6 +6668,7 @@ backend/scripts/setup_backend.sh --check
 27. 单条 AI 复核弹窗已改为视口级对比工作台：桌面接近全屏，宽屏下复核前与 AI 复核后并排展示。
 28. 单条 AI 复核界面已改为三栏对比：论文原文保留换行，复核前展示正则划分结构，AI 复核后展示建议结构。
 29. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
+30. `paper-formater` 已保留 Word 正文列表编号标签：`（一）用户`、`（1）用户特征：` 不再因 `list_label` 位于 OOXML numbering 而被展示成无编号文本。
 
 回归验证建议：
 
