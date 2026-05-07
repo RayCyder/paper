@@ -2783,6 +2783,55 @@ button.selectedAction {
   background: #fffaf0;
 }
 
+.structureProposalPanel {
+  background: #f7fbff;
+}
+
+.structureProposalList {
+  display: grid;
+  gap: 8px;
+}
+
+.structureRecordCard {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d8e7f5;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.structureRecordCard strong {
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.structureRecordCard dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.structureRecordCard dl div {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(72px, 110px) minmax(0, 1fr);
+}
+
+.structureRecordCard dt {
+  color: #607286;
+  font-size: 12px;
+}
+
+.structureRecordCard dd {
+  min-width: 0;
+  margin: 0;
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .reviewAdvancedPanel {
   background: #ffffff;
 }

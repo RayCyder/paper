@@ -4894,3 +4894,26 @@ npm run build
 ```
 
 二次分析：前端要准确表达引擎能力边界。结构复核是结构确认辅助入口，内容表达问题应在规则报告、内容修复或用户主动标记中处理。
+
+### 2026-05-07 单条复核展示 AI 建议划分结果
+
+用户反馈 AI 复核返回了段落划分，但单条复核界面没有展示。当前弹窗主区域只展示结论和结构疑点，建议划分、角色调整、题注绑定只能从高级 JSON 中看。
+
+已完成：
+
+1. `StructureReviewPage` 读取 `proposed_segments` 并展示“AI 建议划分”。
+2. 兼容旧结果：如果没有 `proposed_segments`，但有 `suggested_updates`，也在主区域展示建议更新。
+3. 新增“结构调整建议”，展示 `block_role_updates`、`caption_bindings` 和 `structure_findings`。
+4. 高级信息指标增加建议划分、角色调整和题注绑定数量。
+5. 新增结构建议卡片样式，避免用户只能读原始 JSON。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：结构复核弹窗的主任务是让用户确认 AI 划分结果，建议划分必须成为主界面内容，而不是藏在高级信息里。

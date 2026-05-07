@@ -6233,3 +6233,25 @@ cd .. && backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：结构复核和内容规则/内容修复必须分开。结构复核只产生“结构解析是否需要调整”的建议，正文内容表达问题应进入规则报告、AI 内容规则或用户主动标记链路。
+
+### 2026-05-07 单条复核展示 AI 建议划分结果
+
+用户反馈 AI 复核已返回段落划分，但单条复核界面没有展示。复盘发现前端主界面只展示 `content_segment_findings`，其它结构建议只能在高级 JSON 里查看；引擎归一化也未明确保留 `proposed_segments` 等字段。
+
+已完成：
+
+1. `paper-formater` 结构复核 schema 新增并持久化 `proposed_segments`、`block_role_updates`、`caption_bindings`。
+2. 单条复核弹窗新增“AI 建议划分”，展示 AI 建议的结构片段、角色、归属、块范围、列表层级和原因。
+3. 弹窗新增“结构调整建议”，展示块角色调整、图题/表题绑定和结构发现。
+4. 前端类型补充结构复核建议字段，`workflow-ui-smoke` 固定展示契约。
+
+验证：
+
+```bash
+cd paper-formater && PYTHONPATH=src python3 -m unittest -v tests/test_structure_single_review.py
+cd ../paper/frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：单条复核页面应把 AI 建议划分作为主结果展示，而不是要求用户展开原始 JSON。旧结果如果没有 `proposed_segments`，仍会展示 `suggested_updates` 作为兼容。

@@ -289,6 +289,13 @@ const checks = [
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
       assertIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
+      assertIncludes(files.structureReviewPage, "AI 建议划分");
+      assertIncludes(files.structureReviewPage, "proposed_segments");
+      assertIncludes(files.structureReviewPage, "block_role_updates");
+      assertIncludes(files.structureReviewPage, "caption_bindings");
+      assertIncludes(files.structureReviewPage, "StructureRecordCard");
+      assertIncludes(files.styles, ".structureProposalPanel");
+      assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");
       assertIncludes(files.structureReviewPage, "分段发现");

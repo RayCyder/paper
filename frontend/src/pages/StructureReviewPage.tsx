@@ -35,6 +35,12 @@ export function StructureReviewPage({
 
   const suggestion = review?.suggestion;
   const findings = suggestion?.content_segment_findings ?? [];
+  const proposedSegments = suggestion?.proposed_segments ?? [];
+  const blockRoleUpdates = suggestion?.block_role_updates ?? [];
+  const captionBindings = suggestion?.caption_bindings ?? [];
+  const structureFindings = suggestion?.structure_findings ?? [];
+  const suggestedUpdates = suggestion?.suggested_updates ?? {};
+  const suggestedUpdateEntries = Object.entries(suggestedUpdates);
   const actionableFindings = findings.filter(hasActionableFinding);
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
@@ -99,6 +105,75 @@ export function StructureReviewPage({
               </p>
             </section>
 
+            {(proposedSegments.length > 0 || suggestedUpdateEntries.length > 0) && (
+              <section className="reviewFindingPanel structureProposalPanel" aria-label="AI 建议段落划分">
+                <div className="sectionHeader">
+                  <h3>AI 建议划分</h3>
+                  <span className="issueMeta">
+                    {proposedSegments.length > 0 ? `${proposedSegments.length} 个结构片段` : `${suggestedUpdateEntries.length} 条建议更新`}
+                  </span>
+                </div>
+                {proposedSegments.length > 0 ? (
+                  <div className="structureProposalList">
+                    {proposedSegments.map((segment, index) => (
+                      <StructureRecordCard
+                        key={`${segment.segment_id ?? segment.block_start ?? index}`}
+                        title={formatSegmentTitle(segment, index)}
+                        record={segment}
+                        preferredKeys={["role", "owner", "block_start", "block_end", "list_level", "caption_target", "reason", "text"]}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="structureProposalList">
+                    {suggestedUpdateEntries.map(([key, value]) => (
+                      <div className="structureRecordCard" key={key}>
+                        <strong>{key}</strong>
+                        <p>{formatUnknownValue(value)}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {(blockRoleUpdates.length > 0 || captionBindings.length > 0 || structureFindings.length > 0) && (
+              <section className="reviewFindingPanel structureProposalPanel" aria-label="结构调整与题注绑定建议">
+                <div className="sectionHeader">
+                  <h3>结构调整建议</h3>
+                  <span className="issueMeta">
+                    {blockRoleUpdates.length} 个块角色，{captionBindings.length} 个题注绑定，{structureFindings.length} 条结构发现
+                  </span>
+                </div>
+                <div className="structureProposalList">
+                  {blockRoleUpdates.map((update, index) => (
+                    <StructureRecordCard
+                      key={`role-${update.block_index ?? index}`}
+                      title={`块 ${String(update.block_index ?? index + 1)} 角色建议`}
+                      record={update}
+                      preferredKeys={["current_role", "suggested_role", "reason"]}
+                    />
+                  ))}
+                  {captionBindings.map((binding, index) => (
+                    <StructureRecordCard
+                      key={`caption-${binding.caption_block ?? index}`}
+                      title={`题注 ${String(binding.caption_block ?? index + 1)} 绑定建议`}
+                      record={binding}
+                      preferredKeys={["caption_type", "object_block", "binding_status", "reason"]}
+                    />
+                  ))}
+                  {structureFindings.map((finding, index) => (
+                    <StructureRecordCard
+                      key={`finding-${finding.segment_id ?? index}`}
+                      title={String(finding.segment_id ?? `结构发现 ${index + 1}`)}
+                      record={finding}
+                      preferredKeys={["issue_type", "severity", "suggested_action", "reason", "evidence_text"]}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {findings.length > 0 && (
               <section className="reviewFindingPanel" aria-label="结构分段复核发现">
                 <div className="sectionHeader">
@@ -129,6 +204,9 @@ export function StructureReviewPage({
               <summary>高级信息</summary>
               <div className="metrics compactMetrics">
                 <Metric label="分段数" value={findings.length} />
+                <Metric label="建议划分" value={proposedSegments.length} />
+                <Metric label="角色调整" value={blockRoleUpdates.length} />
+                <Metric label="题注绑定" value={captionBindings.length} />
                 <Metric label="可处理发现" value={actionableFindings.length} />
                 <Metric label="保存后" value="返回结构页后统一提交" />
               </div>
@@ -163,4 +241,67 @@ function hasActionableFinding(finding: Record<string, unknown>) {
 
 function findingText(finding: Record<string, unknown>) {
   return String(finding.issue ?? finding.reason ?? finding.description ?? finding.evidence_text ?? "需要人工复核");
+}
+
+function StructureRecordCard({
+  title,
+  record,
+  preferredKeys
+}: {
+  title: string;
+  record: Record<string, unknown>;
+  preferredKeys: string[];
+}) {
+  const keys = [...preferredKeys, ...Object.keys(record).filter((key) => !preferredKeys.includes(key))];
+  return (
+    <div className="structureRecordCard">
+      <strong>{title}</strong>
+      <dl>
+        {keys
+          .filter((key) => record[key] !== undefined && record[key] !== null && record[key] !== "")
+          .map((key) => (
+            <div key={key}>
+              <dt>{formatStructureKey(key)}</dt>
+              <dd>{formatUnknownValue(record[key])}</dd>
+            </div>
+          ))}
+      </dl>
+    </div>
+  );
+}
+
+function formatSegmentTitle(segment: Record<string, unknown>, index: number) {
+  const segmentId = segment.segment_id ? String(segment.segment_id) : `segment-${index + 1}`;
+  const role = segment.role ? ` · ${String(segment.role)}` : "";
+  return `${segmentId}${role}`;
+}
+
+function formatStructureKey(key: string) {
+  const labels: Record<string, string> = {
+    block_start: "起始块",
+    block_end: "结束块",
+    block_index: "块号",
+    role: "建议角色",
+    owner: "归属",
+    list_level: "列表层级",
+    caption_target: "题注对象",
+    current_role: "当前角色",
+    suggested_role: "建议角色",
+    caption_type: "题注类型",
+    object_block: "对象块",
+    binding_status: "绑定状态",
+    issue_type: "疑点类型",
+    severity: "等级",
+    suggested_action: "建议动作",
+    reason: "原因",
+    text: "文本",
+    evidence_text: "证据"
+  };
+  return labels[key] ?? key;
+}
+
+function formatUnknownValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(formatUnknownValue).join("；");
+  if (value && typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }
