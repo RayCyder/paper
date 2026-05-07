@@ -3642,3 +3642,26 @@ PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scrip
 3. file backend 下完成的 task 必须带预期 `worker_id`，否则 smoke 失败。
 4. 继续只在 dispatch payload 中保存 session id，避免 token、prompt、密钥、template 路径或 artifacts 路径进入 message。
 5. 增加测试固定 smoke helper 的 file backend 行为，再运行真实 file backend full workflow smoke。
+
+### 2026-05-07 完整流程 file backend smoke 结果
+
+已完成：
+
+1. 新增 `VALIDATE_DOCUMENT_ACTION = "validate_document"`，并注册 `handle_validate_document_dispatch()`。
+2. `validate_document` endpoint 现在只负责鉴权、设置 queued 状态和提交显式 dispatch；共享执行函数 `_validate_document_for_session()` 负责 session lock、阶段事件、验证调用和失败恢复。
+3. `smoke_full_workflow.py` 增加 `--task-backend`、`--worker-id`，file backend 轮询 task 时调用 `run_task_worker_once(worker_id=..., limit=1)`。
+4. file backend 下 smoke 要求 completed task 带预期 `execution.worker_id`。
+5. 新增 `backend/test/test_full_workflow_smoke_script.py`，并在 task timeline 契约中覆盖 `validate_document` worker action 脱敏和 session 写回。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_full_workflow_smoke_script.py backend/test/test_task_timeline_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-full-file-smoke-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/scripts/smoke_full_workflow.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --task-backend file --timeout 300 --poll 0.05
+```
+
+结果：聚焦测试 25 项通过；语法检查通过；真实 full workflow file backend smoke 通过，生成稿可预览并下载。
+
+二次分析：`validate_document` 现在和解析、规则检查、修复复跑、生成/复查保持同一 worker action 模型。完整流程 smoke 可验证 API 排队、文件 worker claim、result 恢复和最终下载，不需要把任何 engine 语义搬到 Web 后端。

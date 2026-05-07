@@ -41,6 +41,7 @@ router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
 GENERATE_DOCUMENT_ACTION = "generate_document"
 REVIEW_GENERATED_DOCUMENT_ACTION = "review_generated_document"
+VALIDATE_DOCUMENT_ACTION = "validate_document"
 
 
 def _request_payload(payload: GenerationRequest) -> dict[str, Any]:
@@ -464,36 +465,58 @@ register_task_action(GENERATE_DOCUMENT_ACTION, handle_generate_document_dispatch
 register_task_action(REVIEW_GENERATED_DOCUMENT_ACTION, handle_review_generated_document_dispatch)
 
 
-@router.post("/{session_id}/validate")
-def validate_document(session_id: str, token: str | None = None) -> dict[str, Any]:
-    session = get_authorized_session(session_id, token=token)
-    session["status"] = "validate_queued"
-    save_session(session)
-
-    def action() -> dict[str, Any]:
-        current_session = get_session(session_id)
-        current_session["status"] = "validating"
-        save_session(current_session)
-        result = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
-        current_session["status"] = result["status"]
-        current_session["validation"] = result
-        save_session(current_session)
-        return result
-
-    def guarded_action() -> dict[str, Any]:
+def _validate_document_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    with session_task_lock(session_id, "validate-runtime", owner=f"task:{task_id}"):
         try:
-            return action()
+            current_session = get_session(session_id)
+            current_session["status"] = "validating"
+            save_session(current_session)
+            update_task_progress(task_id, {"phase": "validate_document_running"})
+            result = formatter_service.validate_document(results_dir=Path(current_session["artifacts_dir"]))
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "validate_document_done",
+                    "status": result.get("status"),
+                },
+            )
+            current_session["status"] = result["status"]
+            current_session["validation"] = result
+            save_session(current_session)
+            return result
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "validate_failed"
             save_session(failed_session)
             raise
 
+
+def handle_validate_document_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("validate_document dispatch requires session_id")
+    return _validate_document_for_session(session_id, task_id)
+
+
+register_task_action(VALIDATE_DOCUMENT_ACTION, handle_validate_document_dispatch)
+
+
+@router.post("/{session_id}/validate")
+def validate_document(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    session["status"] = "validate_queued"
+    save_session(session)
+
     submitted = submit_tracked_task(
-        "validate_document",
-        guarded_action,
+        VALIDATE_DOCUMENT_ACTION,
+        lambda task_id: _validate_document_for_session(session_id, task_id),
         context=task_context_for_session(session),
-        phase="validate_document",
+        dispatch={
+            "action": VALIDATE_DOCUMENT_ACTION,
+            "payload": {"session_id": session_id},
+        },
+        phase=VALIDATE_DOCUMENT_ACTION,
     )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 

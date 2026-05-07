@@ -1645,6 +1645,103 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_validate_document_worker_action_writes_session_and_sanitizes_dispatch(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"validate-worker-doc-{uuid4().hex[:8]}"
+        session_id = f"validate-worker-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "validate-worker.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "validate-worker.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated",
+                    "student": "validate-worker",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "generation": {"status": "generated"},
+                },
+            )
+            task = create_task(
+                sessions.VALIDATE_DOCUMENT_ACTION,
+                context={"session_id": session_id, "document_id": document_id, "share_token": token},
+                dispatch={
+                    "action": sessions.VALIDATE_DOCUMENT_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "share_token": token,
+                        "artifact_path": str(artifacts_dir / "private.json"),
+                    },
+                },
+                phase=sessions.VALIDATE_DOCUMENT_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            self.assertIn(sessions.VALIDATE_DOCUMENT_ACTION, registered_task_actions())
+            queued_message = read_json(task_message_path(task_id))
+            self.assertEqual(queued_message["handler_status"], "registered")
+            self.assertNotIn(token, str(queued_message))
+            self.assertNotIn(str(artifacts_dir), str(queued_message))
+
+            with patch.object(
+                sessions.formatter_service,
+                "validate_document",
+                return_value={"status": "validated", "summary": {"valid_count": 1}},
+            ) as validate_document:
+                worker_result = run_task_worker_once(worker_id="worker:validate-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            validate_document.assert_called_once()
+            self.assertEqual(validate_document.call_args.kwargs["results_dir"], artifacts_dir)
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "completed")
+            self.assertEqual(task_payload["execution"]["worker_id"], "worker:validate-test")
+            self.assertEqual(task_payload["dispatch"]["handler_status"], "registered")
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("task_claimed", phases)
+            self.assertIn("validate_document_running", phases)
+            self.assertIn("validate_document_done", phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["validation"]["status"], "validated")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True) if "task_id" in locals() else None
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_ai_repair_preview_exposes_provider_stage_events(self) -> None:
         try:
             from fastapi.testclient import TestClient

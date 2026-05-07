@@ -5574,3 +5574,26 @@ PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scrip
 3. file backend 下 smoke 校验完成 task 的 `execution.worker_id`，确保结果来自文件 worker claim/replay。
 4. 保持 dispatch payload 脱敏边界：worker message 只保存已授权 session id，不保存 token、prompt、密钥或本地路径。
 5. 增加后端测试覆盖 full workflow smoke 的 file backend 轮询与 worker id 校验。
+
+### 2026-05-07 完整流程 file backend smoke 结果
+
+已完成：
+
+1. `validate_document` 注册为显式 worker action，API 与文件 worker 共用 session 写回函数。
+2. `smoke_full_workflow.py` 支持 `--task-backend file` 与 `--worker-id`，等待 task 时主动调用文件 worker tick。
+3. file backend 下完成的解析、规则检查、生成和验证 task 都校验 `execution.worker_id`。
+4. 完整 smoke 在 file backend 下跑通上传、解析、规则检查、修复预览、生成、验证、在线预览和下载。
+5. 规则检查页移除重复的三段处理台，页面主体收敛为标题动作区、折叠诊断、论文阅读区和问题列表，避免和顶部任务看板/报告 drilldown 重复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_full_workflow_smoke_script.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_full_workflow.py --task-backend file --timeout 300 --poll 0.05
+cd frontend && npm run smoke:workflow && npm run build
+```
+
+结果：后端聚焦测试 25 项通过；完整 file backend smoke 通过，样本结构项 `117`、章节 `2`、规则问题 `19`、生成 DOCX 可下载；前端 workflow smoke 9 项和 Vite build 通过。
+
+二次分析：完整主流程现在不仅能 inline/thread 执行，也能通过文件 worker 的 queued message 路径恢复 task result。UI 收敛不改变后端接口，只减少规则页重复说明，把执行状态交给顶部任务看板，把问题阅读交给报告工作台。

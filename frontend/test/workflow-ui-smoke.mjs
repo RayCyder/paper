@@ -84,9 +84,13 @@ const checks = [
     run: () => {
       assertIncludes(files.rulesPage, "论文检查报告");
       assertIncludes(files.rulesPage, "结构复核是报告里的回退动作");
-      assertIncludes(files.rulesPage, "进入内容修复");
+      assertIncludes(files.rulesPage, "进入论文修复");
       assertIncludes(files.rulesPage, "复核结构并刷新报告");
       assertIncludes(files.rulesPage, 'onClick={fixQueue ? onOpenFixes : onFixes}');
+      assertNotIncludes(files.rulesPage, "ruleWorkflowConsole");
+      assertNotIncludes(files.rulesPage, "buildRuleWorkflowSteps");
+      assertNotIncludes(files.styles, ".ruleWorkflowConsole");
+      assertNotIncludes(files.styles, ".ruleWorkflowStep");
       assertNotIncludes(files.rulesPage, "reportRepairSummary");
       assertNotIncludes(files.rulesPage, "需内容确认");
       assertNotIncludes(files.rulesPage, "自动规则修复");

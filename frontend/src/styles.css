@@ -1228,14 +1228,12 @@ button.clickSpinning:not(:disabled)::before {
   max-width: 560px;
 }
 
-.ruleWorkflowConsole,
 .uploadWorkflowConsole {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
-.ruleWorkflowStep,
 .uploadWorkflowStep {
   min-width: 0;
   display: grid;
@@ -1247,31 +1245,26 @@ button.clickSpinning:not(:disabled)::before {
   padding: 12px;
 }
 
-.ruleWorkflowStep.ready,
 .uploadWorkflowStep.ready {
   border-color: #b8d8c5;
   background: #f5fbf6;
 }
 
-.ruleWorkflowStep.waiting,
 .uploadWorkflowStep.waiting {
   border-color: #c5d5ea;
   background: #f3f7fc;
 }
 
-.ruleWorkflowStep.attention,
 .uploadWorkflowStep.attention {
   border-color: #ead4af;
   background: #fff9ed;
 }
 
-.ruleWorkflowStep span,
 .uploadWorkflowStep span {
   color: #607286;
   font-size: 12px;
 }
 
-.ruleWorkflowStep strong,
 .uploadWorkflowStep strong {
   color: #172b3d;
   font-size: 15px;
@@ -1279,8 +1272,6 @@ button.clickSpinning:not(:disabled)::before {
   overflow-wrap: anywhere;
 }
 
-.ruleWorkflowStep p,
-.ruleWorkflowStep em,
 .uploadWorkflowStep p,
 .uploadWorkflowStep em {
   margin: 0;
@@ -1290,7 +1281,6 @@ button.clickSpinning:not(:disabled)::before {
   line-height: 1.45;
 }
 
-.ruleWorkflowStep em,
 .uploadWorkflowStep em {
   color: #18324a;
   font-weight: 700;
@@ -3107,7 +3097,6 @@ button.selectedAction {
 
   .workflowNav,
   .stageGuide,
-  .ruleWorkflowConsole,
   .uploadWorkflowConsole,
   .repairProgress,
   .postCheckGrid,

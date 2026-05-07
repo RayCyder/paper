@@ -81,19 +81,33 @@ def _wait_task(
     token: str | None,
     timeout_seconds: float,
     poll_seconds: float,
+    task_backend: str,
+    worker_id: str,
 ) -> dict[str, Any]:
     deadline = time.monotonic() + timeout_seconds
     last_task: dict[str, Any] | None = None
+    worker_tick_count = 0
     while time.monotonic() < deadline:
         task = _json_response(client.get(f"/api/tasks/{task_id}", params=_token_params(token)), label=f"task {task_id}")
         last_task = task
         status = task.get("status")
         if status == "completed":
+            if task_backend == "file":
+                execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+                if execution.get("worker_id") != worker_id:
+                    raise RuntimeError(f"task {task_id} completed without expected worker id {worker_id}: {execution}")
             return task
         if status == "failed":
             raise RuntimeError(f"task {task_id} failed: {json.dumps(task.get('error'), ensure_ascii=False)}")
+        if task_backend == "file":
+            from app.services.tasks import run_task_worker_once
+
+            run_task_worker_once(worker_id=worker_id, limit=1)
+            worker_tick_count += 1
         time.sleep(poll_seconds)
-    raise TimeoutError(f"task {task_id} did not complete in {timeout_seconds}s: {last_task}")
+    raise TimeoutError(
+        f"task {task_id} did not complete in {timeout_seconds}s after {worker_tick_count} worker ticks: {last_task}"
+    )
 
 
 def _require_task_id(payload: dict[str, Any], *, label: str) -> str:
@@ -213,6 +227,8 @@ def _run_ai_lane_audit(
     timeout_seconds: float,
     poll_seconds: float,
     label: str,
+    task_backend: str,
+    worker_id: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     accepted = _json_response(
         client.post(f"/api/sessions/{session_id}/ai/lane-audit", params=_token_params(token)),
@@ -224,6 +240,8 @@ def _run_ai_lane_audit(
         token=token,
         timeout_seconds=timeout_seconds,
         poll_seconds=poll_seconds,
+        task_backend=task_backend,
+        worker_id=worker_id,
     )
     result = _task_result(task, label=label)
     if not result.get("lanes"):
@@ -248,6 +266,8 @@ def run_smoke(
     apply_preview_ready: bool = False,
     audit_ai_lanes: bool = False,
     rerun_ai_lanes_after_repair: bool = False,
+    task_backend: str = "inline",
+    worker_id: str = "paper-worker:full-workflow-smoke",
 ) -> dict[str, Any]:
     _check_dependencies()
     if rerun_ai_lanes_after_repair and not audit_ai_lanes:
@@ -257,7 +277,7 @@ def run_smoke(
 
     backend_root = _backend_root()
     sys.path.insert(0, str(backend_root))
-    os.environ.setdefault("PAPER_WEB_TASK_BACKEND", "inline")
+    os.environ["PAPER_WEB_TASK_BACKEND"] = task_backend
     os.environ.setdefault("PAPER_WEB_AI_ENABLED", "0")
 
     from fastapi.testclient import TestClient
@@ -303,6 +323,8 @@ def run_smoke(
             token=str(share_token),
             timeout_seconds=timeout_seconds,
             poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
         )
 
         structure = _json_response(
@@ -324,6 +346,8 @@ def run_smoke(
             token=str(share_token),
             timeout_seconds=timeout_seconds,
             poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
         )
 
         report = _json_response(
@@ -347,6 +371,8 @@ def run_smoke(
                 timeout_seconds=timeout_seconds,
                 poll_seconds=poll_seconds,
                 label="audit AI lanes",
+                task_backend=task_backend,
+                worker_id=worker_id,
             )
 
         preview_accepted = _json_response(
@@ -379,6 +405,8 @@ def run_smoke(
                 token=str(share_token),
                 timeout_seconds=timeout_seconds,
                 poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
             )
             fix_rerun_result = _task_result(fix_rerun_task, label="apply preview fixes and rerun")
             application_summary = _application_summary(fix_rerun_result.get("application") or {})
@@ -429,6 +457,8 @@ def run_smoke(
                 token=str(share_token),
                 timeout_seconds=timeout_seconds,
                 poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
             )
             generation_result = _task_result(generation_task, label="generate document")
 
@@ -442,6 +472,8 @@ def run_smoke(
                 token=str(share_token),
                 timeout_seconds=timeout_seconds,
                 poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
             )
             validation_result = _task_result(validation_task, label="validate document")
 
@@ -489,6 +521,8 @@ def run_smoke(
                 timeout_seconds=timeout_seconds,
                 poll_seconds=poll_seconds,
                 label="rerun AI lanes after repair",
+                task_backend=task_backend,
+                worker_id=worker_id,
             )
             expected_lanes = (final_ai_lane_audit or ai_lane_audit or {}).get("lanes") or []
             if len(rerun_ai_lane_audit.get("lanes") or []) != len(expected_lanes):
@@ -496,6 +530,8 @@ def run_smoke(
 
         summary = {
             "sample": str(docx_path),
+            "task_backend": task_backend,
+            "worker_id": worker_id if task_backend == "file" else None,
             "document_id": document_id,
             "session_id": session_id,
             "parse_task_status": parse_task.get("status"),
@@ -550,6 +586,13 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=240.0, help="Per-task timeout in seconds.")
     parser.add_argument("--poll", type=float, default=0.5, help="Task polling interval in seconds.")
     parser.add_argument(
+        "--task-backend",
+        choices=("inline", "thread", "file"),
+        default=os.getenv("PAPER_WEB_TASK_BACKEND", "inline"),
+        help="Task backend used by the TestClient app. Use file to exercise task_messages worker replay.",
+    )
+    parser.add_argument("--worker-id", default="paper-worker:full-workflow-smoke", help="Worker id used in file backend mode.")
+    parser.add_argument(
         "--apply-preview-ready",
         action="store_true",
         help="Approve all DSL preview_ready fixes, then run apply -> generate -> validate -> generated-format compare.",
@@ -580,6 +623,8 @@ def main() -> int:
         apply_preview_ready=args.apply_preview_ready,
         audit_ai_lanes=args.audit_ai_lanes,
         rerun_ai_lanes_after_repair=args.rerun_ai_lanes_after_repair,
+        task_backend=args.task_backend,
+        worker_id=args.worker_id,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
