@@ -80,6 +80,21 @@ def _fix_rerun_request_from_session(session: dict[str, Any]) -> ApplyPreviewAndR
     return ApplyPreviewAndRerunRequest(**raw_request)
 
 
+def _empty_fix_queue(session: dict[str, Any], queue_path: Path) -> dict[str, Any]:
+    return {
+        "artifact": "approved_content_fixes",
+        "status": "approval_queue_missing",
+        "results_dir": str(session["artifacts_dir"]),
+        "approval_queue_path": str(queue_path),
+        "queue_count": 0,
+        "pending_ai_suggestion_count": 0,
+        "pending_human_approval_count": 0,
+        "approved_count": 0,
+        "items": [],
+        "message": "content fix approval queue has not been generated",
+    }
+
+
 def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) -> dict[str, Any]:
     with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
         current_session = get_session(session_id)
@@ -208,6 +223,8 @@ def get_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     queue = session.get("fix_queue") or {}
     queue_path = Path(queue.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
+    if not queue_path.exists():
+        return {"session": session, "queue": _empty_fix_queue(session, queue_path)}
     return {"session": session, "queue": read_json(queue_path)}
 
 

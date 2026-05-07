@@ -6143,3 +6143,25 @@ cd .. && backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：只隐藏按钮不够，单页应用可能保留旧选中对象。AI 复核必须在“展示入口、打开入口、执行请求”三层都校验目标类型。
+
+### 2026-05-07 修复队列缺失空态结果
+
+用户访问 `GET /api/sessions/{session_id}/fixes` 时返回 `{"detail":"artifact not found: approved-content-fixes.json"}`。复盘发现该接口默认读取 `approved-content-fixes.json`，但该文件只有生成修复队列后才会存在；早期 session 或尚未生成修复建议的 session 不应报 404。
+
+已完成：
+
+1. `GET /api/sessions/{session_id}/fixes` 在审批队列文件不存在时返回稳定空队列。
+2. 空队列状态为 `approval_queue_missing`，`queue_count/pending/approved` 均为 0，`items` 为空数组。
+3. 接口不修改 session 状态，不伪造修复队列产物。
+4. 新增后端契约测试，覆盖未生成 `approved-content-fixes.json` 的 session 可正常打开修复页。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_fixes_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：修复页需要能承载“尚未生成队列”的初始状态。缺失 `approved-content-fixes.json` 是流程状态，不是 artifact 异常。

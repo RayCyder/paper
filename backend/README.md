@@ -3925,3 +3925,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：FastAPI 仍不解释结构语义，只把引擎拒绝转换为 HTTP 层可读错误；具体支持类型继续由 `paper-formater` 定义。
+
+### 2026-05-07 修复队列缺失空态结果
+
+用户访问 `GET /api/sessions/{session_id}/fixes` 命中 `artifact not found: approved-content-fixes.json`。该 artifact 是内容修复审批队列，只有运行 `fixes/propose` 或 AI 修复建议后才应存在。
+
+已完成：
+
+1. `GET /api/sessions/{session_id}/fixes` 检测审批队列路径是否存在。
+2. 文件不存在时返回 `approval_queue_missing` 空队列，而不是调用 `read_json()` 抛 404。
+3. 空队列保持与真实队列相同的计数字段和 `items` 字段，前端可直接读取。
+4. 接口不写 session，不把未生成状态持久化为真实 `fix_queue`。
+5. `backend/test/test_fixes_contract.py` 覆盖未生成队列的 session 返回 200。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_fixes_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：缺失修复队列是正常流程空态，应由 API 表达为可恢复状态；真正的 artifact 404 仍留给已经声明存在但读取失败的其它产物。
