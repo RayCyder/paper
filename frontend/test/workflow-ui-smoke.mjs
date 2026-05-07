@@ -125,12 +125,15 @@ const checks = [
     }
   },
   {
-    name: "paper preview has default three-level outline navigation",
+    name: "paper preview has collapsible outline navigation",
     run: () => {
       assertIncludes(files.paperPreview, "buildPaperOutline");
       assertIncludes(files.paperPreview, "maxLevel = 3");
       assertIncludes(files.paperPreview, "内容导航");
-      assertIncludes(files.paperPreview, "默认三级标题");
+      assertIncludes(files.paperPreview, "默认折叠 · 点击展开");
+      assertIncludes(files.paperPreview, "expandedOutlineIds");
+      assertIncludes(files.paperPreview, "visibleOutlineItems");
+      assertIncludes(files.paperPreview, "aria-expanded");
       assertIncludes(files.paperPreview, "paperReaderLayout");
       assertIncludes(files.paperPreview, "paperOutlineNav");
       assertIncludes(files.paperPreview, "outlineLevel");
@@ -139,6 +142,7 @@ const checks = [
       assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "chapter", 0, "章")');
       assertIncludes(files.styles, ".paperReaderLayout");
       assertIncludes(files.styles, ".paperOutlineNav");
+      assertIncludes(files.styles, ".outlineToggleIcon");
       assertIncludes(files.styles, ".outlineLevel2");
       assertIncludes(files.styles, ".outlineLevel3");
       assertIncludes(files.styles, "max-height: 220px");

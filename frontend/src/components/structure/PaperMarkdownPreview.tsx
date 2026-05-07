@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import type React from "react";
 import type { PaperContentItem, PaperStructureNode, StructureAiReviewPayload, StructureReviewItem } from "../../types/workflow";
 import {
@@ -38,13 +39,44 @@ export function PaperMarkdownPreview({
   aiReviews?: Record<string, StructureAiReviewPayload>;
   loadingActions?: Record<string, boolean>;
 }) {
-  const outlineItems = buildPaperOutline(nodes);
+  const outlineItems = useMemo(() => buildPaperOutline(nodes), [nodes]);
+  const [expandedOutlineIds, setExpandedOutlineIds] = useState<Set<string>>(new Set());
+  const activeOutlineItem = outlineItems.find((item) => item.nodeId === activeNodeId);
+  const visibleOutlineItems = outlineItems.filter(
+    (item) => item.level === 1 || item.ancestorIds.every((ancestorId) => expandedOutlineIds.has(ancestorId))
+  );
+
+  useEffect(() => {
+    if (!activeOutlineItem?.ancestorIds.length) {
+      return;
+    }
+    setExpandedOutlineIds((current) => {
+      const next = new Set(current);
+      activeOutlineItem.ancestorIds.forEach((ancestorId) => next.add(ancestorId));
+      return next.size === current.size ? current : next;
+    });
+  }, [activeOutlineItem]);
 
   function jumpToNode(nodeId: string) {
     onSelectNode(nodeId);
     window.setTimeout(() => {
       nodeRefs.current[nodeId]?.scrollIntoView({ block: "start", behavior: "smooth" });
     }, 0);
+  }
+
+  function handleOutlineClick(item: PaperOutlineItem) {
+    if (item.hasChildren) {
+      setExpandedOutlineIds((current) => {
+        const next = new Set(current);
+        if (next.has(item.nodeId)) {
+          next.delete(item.nodeId);
+        } else {
+          next.add(item.nodeId);
+        }
+        return next;
+      });
+    }
+    jumpToNode(item.nodeId);
   }
 
   return (
@@ -57,13 +89,24 @@ export function PaperMarkdownPreview({
         <nav className="paperOutlineNav" aria-label="论文内容导航">
           <div className="paperOutlineHeader">
             <strong>内容导航</strong>
-            <span>默认三级标题</span>
+            <span>默认折叠 · 点击展开</span>
           </div>
           {outlineItems.length > 0 ? (
             <ol>
-              {outlineItems.map((item) => (
-                <li key={item.nodeId} className={`outlineLevel${item.level} ${activeNodeId === item.nodeId ? "active" : ""}`}>
-                  <button type="button" onClick={() => jumpToNode(item.nodeId)} title={item.title}>
+              {visibleOutlineItems.map((item) => (
+                <li
+                  key={item.nodeId}
+                  className={`outlineLevel${item.level} ${item.hasChildren ? "hasChildren" : "leaf"} ${
+                    expandedOutlineIds.has(item.nodeId) ? "expanded" : "collapsed"
+                  } ${activeNodeId === item.nodeId ? "active" : ""}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleOutlineClick(item)}
+                    title={item.title}
+                    aria-expanded={item.hasChildren ? expandedOutlineIds.has(item.nodeId) : undefined}
+                  >
+                    {item.hasChildren ? <span className="outlineToggleIcon" aria-hidden="true" /> : null}
                     {item.title}
                   </button>
                 </li>
@@ -102,22 +145,26 @@ type PaperOutlineItem = {
   nodeId: string;
   title: string;
   level: number;
+  ancestorIds: string[];
+  hasChildren: boolean;
 };
 
 function buildPaperOutline(nodes: PaperStructureNode[], maxLevel = 3): PaperOutlineItem[] {
   const items: PaperOutlineItem[] = [];
-  function walk(node: PaperStructureNode) {
+  function walk(node: PaperStructureNode, ancestorIds: string[]) {
     const level = Math.min(node.level + 1, 3);
     if (level <= maxLevel) {
       items.push({
         nodeId: node.node_id,
         title: formatStructureHeading(node),
-        level
+        level,
+        ancestorIds,
+        hasChildren: node.children.length > 0 && level < maxLevel
       });
     }
-    node.children.forEach(walk);
+    node.children.forEach((child) => walk(child, level <= maxLevel ? [...ancestorIds, node.node_id] : ancestorIds));
   }
-  nodes.forEach(walk);
+  nodes.forEach((node) => walk(node, []));
   return items;
 }
 

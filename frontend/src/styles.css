@@ -2143,12 +2143,30 @@ button.selectedAction {
   background: transparent;
   border-color: transparent;
   color: #314a63;
+  display: flex;
+  gap: 6px;
   justify-content: flex-start;
   min-height: 30px;
   overflow-wrap: anywhere;
   padding: 5px 7px;
   text-align: left;
   width: 100%;
+}
+
+.outlineToggleIcon {
+  align-self: center;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid #607286;
+  border-top: 4px solid transparent;
+  flex: 0 0 auto;
+  height: 0;
+  margin-top: 1px;
+  transition: transform 0.16s ease;
+  width: 0;
+}
+
+.paperOutlineNav li.expanded .outlineToggleIcon {
+  transform: rotate(90deg);
 }
 
 .paperOutlineNav li.active button,
@@ -2159,13 +2177,13 @@ button.selectedAction {
 }
 
 .paperOutlineNav .outlineLevel2 button {
-  padding-left: 18px;
+  padding-left: 22px;
 }
 
 .paperOutlineNav .outlineLevel3 button {
   color: #42576b;
   font-size: 12px;
-  padding-left: 30px;
+  padding-left: 34px;
 }
 
 .paperMarkdown {
