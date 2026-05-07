@@ -304,6 +304,10 @@ const checks = [
       assertIncludes(files.structureReviewPage, "AI 单条复核");
       assertIncludes(files.structureReviewPage, "structureReviewOverlay");
       assertIncludes(files.structureReviewPage, "structureReviewModal");
+      assertNotIncludes(files.structureReviewPage, "structureReviewSide");
+      assertNotIncludes(files.structureReviewPage, "对象类型");
+      assertNotIncludes(files.structureReviewPage, "AI状态");
+      assertNotIncludes(files.structureReviewPage, "用户确认");
       assertNotIncludes(files.structureReviewPage, "reviewVerdictPanel");
       assertNotIncludes(files.structureReviewPage, "Provider");
       assertNotIncludes(files.structureReviewPage, "置信度");

@@ -107,7 +107,6 @@ const checks = [
       assertIncludes(files.structureReviewPage, "AI 复核后");
       assertIncludes(files.structureReviewPage, "reviewOriginalText");
       assertIncludes(mobileCss, ".structureReviewModalBody");
-      assertIncludes(mobileCss, ".structureReviewSide");
       assertIncludes(mobileCss, ".reviewCompareStack");
       assertIncludes(mobileCss, "grid-template-columns: 1fr");
       assertIncludes(mobileCss, ".aiAppliedPaperPreview");

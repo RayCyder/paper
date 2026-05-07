@@ -5272,6 +5272,29 @@ npm run build
 
 二次分析：前端不能假设 provider 每个 `proposed_segment` 都返回正文文本。task 证据包是同一次复核的输入事实，应作为 AI 后预览的展示兜底。
 
+### 2026-05-07 单条 AI 复核去除左侧状态栏结果
+
+用户要求简化 AI 单条复核页面，去掉左侧的对象类型、块号、AI 状态和用户确认分栏。
+
+已完成：
+
+1. `StructureReviewPage` 删除 `structureReviewSide`。
+2. `structureReviewModalBody` 改为单列布局。
+3. 删除 `.structureReviewSide` 相关样式。
+4. 移动端 smoke 移除侧栏断言。
+5. workflow smoke 增加负向检查，避免左侧状态栏回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：单条复核界面现在是对比工作台，不是状态详情页。状态信息移除后，三栏对比能获得更多空间，底部仍保留用户确认动作。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
@@ -5303,6 +5326,7 @@ npm run build
 25. 单条 AI 复核界面已改为三栏对比：论文原文保留换行，复核前展示正则划分结构，AI 复核后展示建议结构。
 26. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
 27. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
+28. 单条 AI 复核左侧状态栏已移除：对象类型、块号、AI 状态和用户确认不再占用主对比区空间。
 
 回归验证：
 

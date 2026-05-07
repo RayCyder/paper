@@ -72,13 +72,6 @@ export function StructureReviewPage({
         </header>
 
         <div className="structureReviewModalBody">
-          <aside className="structureReviewSide">
-            <Metric label="对象类型" value={item.object_type ?? "-"} />
-            <Metric label="块号" value={item.index ?? "-"} />
-            <Metric label="AI状态" value={review?.status ?? "未复核"} />
-            <Metric label="用户确认" value={decision?.review_status ?? "未保存"} />
-          </aside>
-
           <main className="structureReviewMain">
             <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
 

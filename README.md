@@ -6662,6 +6662,31 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：AI 后预览的核心目标是让用户看到“AI 是按哪些结构片段在建议”。如果 provider 输出缺少直接文本，前端应复用同一次复核 task 的证据包补齐展示，而不是把 UI 降级成空白或调试 reason。
 
+### 2026-05-07 单条 AI 复核去除左侧状态栏结果
+
+用户要求：简化 AI 单条复核页面，去掉左侧分栏中的对象类型、块号、AI 状态和用户确认信息。
+
+已完成：
+
+1. `StructureReviewPage` 移除 `structureReviewSide` 左侧状态栏。
+2. 单条复核弹窗主体改为单列，三段对比区直接占满主体宽度。
+3. 删除 `.structureReviewSide` 桌面和移动端样式。
+4. `workflow-ui-smoke` 增加负向检查，防止对象类型、AI 状态、用户确认等左侧分栏信息回归。
+5. `mobile-layout-smoke` 同步移除侧栏移动端契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这些状态信息在三栏对比工作台中已经不是主任务。去掉左侧分栏后，用户视线集中在“原文 / 正则划分 / AI 复核后”和底部确认动作上。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6697,6 +6722,7 @@ backend/scripts/setup_backend.sh --check
 29. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
 30. `paper-formater` 已保留 Word 正文列表编号标签：`（一）用户`、`（1）用户特征：` 不再因 `list_label` 位于 OOXML numbering 而被展示成无编号文本。
 31. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
+32. 单条 AI 复核左侧状态栏已移除：对象类型、块号、AI 状态和用户确认不再占用主对比区空间。
 
 回归验证建议：
 
