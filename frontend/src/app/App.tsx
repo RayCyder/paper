@@ -161,6 +161,7 @@ export default function App() {
             aiEvidenceAudit={workflow.aiEvidenceAudit}
             fixQueue={workflow.fixQueue}
             onRun={workflow.runRules}
+            onRunAi={workflow.runAiRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onFixes={workflow.proposeFixes}
@@ -170,6 +171,7 @@ export default function App() {
             canRun={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
+            aiRulesRunning={workflow.isAiRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
             loadingActions={workflow.loadingActions}
           />

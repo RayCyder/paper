@@ -7,7 +7,7 @@ from fastapi import APIRouter
 
 from app.api.session_utils import structure_chapter_map_overrides, structure_content_map_overrides
 from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS
-from app.services.ai_options import default_ai_options
+from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import (
     accepted_task_payload,
@@ -27,6 +27,7 @@ router = APIRouter(prefix="/api", tags=["rules"])
 
 AUDIT_AI_RULE_READINESS_ACTION = "audit_ai_rule_readiness"
 RUN_RULES_ACTION = "run_rules"
+RUN_AI_RULES_ACTION = "run_ai_rules"
 
 
 def _phase(task_id: str, phase: str, **facts: Any) -> None:
@@ -67,7 +68,14 @@ def handle_ai_rule_readiness_dispatch(dispatch: dict[str, Any], task_id: str) ->
     return _run_ai_rule_readiness_audit(task_id)
 
 
-def _run_rules_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+def _run_rules_for_session(
+    session_id: str,
+    task_id: str,
+    *,
+    rule_scope: str = "non_ai",
+    use_ai: bool = False,
+    session_field: str = "rules",
+) -> dict[str, Any]:
     with session_task_lock(
         session_id,
         SESSION_WORKSPACE_RUNTIME_LOCK,
@@ -76,15 +84,16 @@ def _run_rules_for_session(session_id: str, task_id: str) -> dict[str, Any]:
     ):
         current_session = get_session(session_id)
         try:
-            current_session["status"] = "rules_running"
+            current_session["status"] = "ai_rules_running" if rule_scope == "ai" else "rules_running"
             save_session(current_session)
             update_task_progress(task_id, {"phase": "rules_prepare_inputs"})
-            update_task_progress(task_id, {"phase": "rules_engine_running"})
+            update_task_progress(task_id, {"phase": "ai_rules_engine_running" if rule_scope == "ai" else "rules_engine_running", "rule_scope": rule_scope})
             result = formatter_service.run_rules(
                 results_dir=Path(current_session["artifacts_dir"]),
                 content_map_overrides=structure_content_map_overrides(current_session),
                 chapter_map_overrides=structure_chapter_map_overrides(current_session),
-                ai_options=default_ai_options(),
+                ai_options=build_ai_options(use_ai=use_ai),
+                rule_scope=rule_scope,
             )
             update_task_progress(
                 task_id,
@@ -96,7 +105,7 @@ def _run_rules_for_session(session_id: str, task_id: str) -> dict[str, Any]:
             )
             current_session = get_session(session_id)
             current_session["status"] = result["status"]
-            current_session["rules"] = result
+            current_session[session_field] = result
             save_session(current_session)
             update_task_progress(task_id, {"phase": "rules_report_ready", "status": result.get("status")})
             return result
@@ -113,6 +122,14 @@ def handle_run_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[st
     if not session_id:
         raise ValueError("run_rules dispatch requires session_id")
     return _run_rules_for_session(session_id, task_id)
+
+
+def handle_run_ai_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("run_ai_rules dispatch requires session_id")
+    return _run_rules_for_session(session_id, task_id, rule_scope="ai", use_ai=True, session_field="ai_rules")
 
 
 @router.get("/rules/catalog")
@@ -137,6 +154,7 @@ def get_ai_rule_readiness() -> dict[str, Any]:
 
 register_task_action(AUDIT_AI_RULE_READINESS_ACTION, handle_ai_rule_readiness_dispatch)
 register_task_action(RUN_RULES_ACTION, handle_run_rules_dispatch)
+register_task_action(RUN_AI_RULES_ACTION, handle_run_ai_rules_dispatch)
 
 
 @router.post("/sessions/{session_id}/rules/run")
@@ -171,15 +189,82 @@ def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
+@router.post("/sessions/{session_id}/rules/run-ai")
+def run_ai_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    with session_task_lock(session_id, "ai-rules"):
+        blocking_task = find_active_workspace_task(session_id, exclude_kinds={RUN_AI_RULES_ACTION})
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        active_task = find_active_session_task(session_id, RUN_AI_RULES_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        session["status"] = "ai_rules_running"
+        save_session(session)
+        submitted = submit_tracked_task(
+            RUN_AI_RULES_ACTION,
+            lambda task_id: _run_rules_for_session(session_id, task_id, rule_scope="ai", use_ai=True, session_field="ai_rules"),
+            context=task_context_for_session(session),
+            dispatch={
+                "action": RUN_AI_RULES_ACTION,
+                "payload": {
+                    "session_id": session_id,
+                },
+            },
+            phase=RUN_AI_RULES_ACTION,
+            timeout_seconds=RULES_TASK_TIMEOUT_SECONDS,
+        )
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
+
+
 @router.get("/sessions/{session_id}/rule-report")
 def get_rule_report(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-    rules = session.get("rules") or {}
-    batch_path = Path(rules.get("format_check_batch_path") or Path(session["artifacts_dir"]) / "format-check-batch.json")
-    batch = read_json(batch_path)
-    reports = [read_json(Path(item["format_report_path"])) for item in (batch.get("results") or [])]
+    batch, reports = _combined_rule_batches(session)
     return {
         "batch": batch,
         "reports": reports,
         "issue_view": formatter_service.build_rule_issue_view(reports),
     }
+
+
+def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    batches: list[dict[str, Any]] = []
+    reports: list[dict[str, Any]] = []
+    for field, fallback_name in (("rules", "format-check-batch-non_ai.json"), ("ai_rules", "format-check-batch-ai.json")):
+        payload = session.get(field) if isinstance(session.get(field), dict) else {}
+        batch_path_value = payload.get("format_check_batch_path")
+        batch_path = Path(batch_path_value) if batch_path_value else Path(session["artifacts_dir"]) / fallback_name
+        if not batch_path.exists():
+            continue
+        batch = read_json(batch_path)
+        batches.append(batch)
+        reports.extend(read_json(Path(item["format_report_path"])) for item in (batch.get("results") or []))
+    if not batches:
+        batch_path = Path(session["artifacts_dir"]) / "format-check-batch.json"
+        batch = read_json(batch_path)
+        reports = [read_json(Path(item["format_report_path"])) for item in (batch.get("results") or [])]
+        return batch, reports
+    status_counts: dict[str, int] = {}
+    ai_review_counts: dict[str, int] = {}
+    results: list[dict[str, Any]] = []
+    for batch in batches:
+        for status, count in (batch.get("status_counts") or {}).items():
+            status_counts[status] = status_counts.get(status, 0) + int(count or 0)
+        for status, count in (batch.get("ai_review_counts") or {}).items():
+            ai_review_counts[status] = ai_review_counts.get(status, 0) + int(count or 0)
+        results.extend(batch.get("results") or [])
+    combined = {
+        "results_dir": session["artifacts_dir"],
+        "rule_scope": "combined_non_ai_ai",
+        "student_count": max((int(batch.get("student_count") or 0) for batch in batches), default=0),
+        "parse_ready_count": max((int(batch.get("parse_ready_count") or 0) for batch in batches), default=0),
+        "status_counts": dict(sorted(status_counts.items())),
+        "ai_review_counts": dict(sorted(ai_review_counts.items())),
+        "results": results,
+    }
+    return combined, reports

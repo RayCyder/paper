@@ -153,6 +153,22 @@ cd paper
 backend/scripts/setup_backend.sh --check
 ```
 
+### 2026-05-07 AI 规则检查拆分为独立任务
+
+当前 `paper-formater` 规则库中有 5 条 AI 规则。为避免普通格式检查被 AI provider 调用拖慢，本轮后端拆分规则检查：
+
+1. `POST /api/sessions/{session_id}/rules/run` 只运行 `rule_scope=non_ai`，用于快速生成普通格式报告。
+2. 新增 `POST /api/sessions/{session_id}/rules/run-ai`，提交独立 `run_ai_rules` 任务，只运行 `rule_scope=ai`。
+3. `GET /api/sessions/{session_id}/rule-report` 会合并普通规则报告与 AI 规则报告，前端仍读同一个报告入口。
+4. `run_ai_rules` 加入 session workspace 互斥集合，仍避免和解析、普通规则检查、修复、生成并发写同一工作目录。
+
+验证：
+
+```bash
+cd paper
+backend/scripts/setup_backend.sh --check
+```
+
 结果：部署脚本 check-only 通过，后端可正常导入 FastAPI app 和运行依赖。
 
 ### 2026-05-06 修复 DSL 执行契约透传

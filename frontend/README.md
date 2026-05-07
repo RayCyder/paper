@@ -4469,3 +4469,20 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 AI 规则检查独立入口
+
+用户反馈：AI 类型规则可能较慢，应拆出独立子任务。本轮前端配合后端拆分：
+
+1. `开始检查/再次检查` 只触发普通非 AI 规则检查。
+2. 报告页新增 `运行AI检查` 按钮，触发独立 `run_ai_rules` 任务。
+3. AI 任务运行中按钮显示 `AI检查中`。
+4. 报告仍通过同一个入口读取；后端合并普通规则报告与 AI 规则报告。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```

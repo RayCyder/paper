@@ -102,6 +102,11 @@ const checks = [
       assertIncludes(files.rulesPage, "开始检查");
       assertIncludes(files.rulesPage, "检查中");
       assertIncludes(files.rulesPage, "再次检查");
+      assertIncludes(files.rulesPage, "运行AI检查");
+      assertIncludes(files.rulesPage, "AI检查中");
+      assertIncludes(files.controller, "runAiRules");
+      assertIncludes(files.controller, "/rules/run-ai");
+      assertIncludes(files.taskStatusPanel, "run_ai_rules");
       assertNotIncludes(files.rulesPage, "运行规则");
       assertNotIncludes(files.rulesPage, "规则检查中");
       assertIncludes(files.rulesPage, "进入论文修复");

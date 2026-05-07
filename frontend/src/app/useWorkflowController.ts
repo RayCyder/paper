@@ -331,6 +331,7 @@ export function useWorkflowController() {
   const hasActiveTaskKind = (kind: string) =>
     isActiveTaskKind(lastTask, kind) || taskHistory.some((task) => task.task_id !== lastTask?.task_id && isActiveTaskKind(task, kind));
   const isRulesTaskRunning = hasActiveTaskKind("run_rules");
+  const isAiRulesTaskRunning = hasActiveTaskKind("run_ai_rules");
   const isAiRuleReadinessTaskRunning = hasActiveTaskKind("audit_ai_rule_readiness");
 
   useEffect(() => {
@@ -823,6 +824,29 @@ export function useWorkflowController() {
       }
     } finally {
       runningActions.current.delete("run_rules");
+      runningActions.current.delete(actionKey);
+    }
+  }
+
+  async function runAiRules(sessionId = session?.session_id) {
+    if (!sessionId) return;
+    const actionKey = `run_ai_rules:${sessionId}`;
+    if (runningActions.current.has(actionKey)) return;
+    runningActions.current.add("run_ai_rules");
+    runningActions.current.add(actionKey);
+    const result = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${sessionId}/rules/run-ai`),
+      {
+        actionId: "rules.runAi",
+        label: "正在运行AI规则"
+      }
+    );
+    try {
+      if (result) {
+        await rememberTask(result.task_id, sessionId);
+      }
+    } finally {
+      runningActions.current.delete("run_ai_rules");
       runningActions.current.delete(actionKey);
     }
   }
@@ -1333,6 +1357,7 @@ export function useWorkflowController() {
     taskHistory,
     isTaskPolling,
     isRulesTaskRunning,
+    isAiRulesTaskRunning,
     isAiRuleReadinessTaskRunning,
     isActionLoading,
     loadingActions,
@@ -1359,6 +1384,7 @@ export function useWorkflowController() {
     reviewUserMarkCandidate,
     ruleReport,
     runRules,
+    runAiRules,
     selectedPreviewIds,
     selectSession,
     session,

@@ -27,6 +27,7 @@ export function RulesPage({
   aiEvidenceAudit,
   fixQueue,
   onRun,
+  onRunAi,
   onAuditAiRuleReadiness,
   onOpenCatalog,
   onFixes,
@@ -36,6 +37,7 @@ export function RulesPage({
   canRun,
   busy,
   rulesRunning,
+  aiRulesRunning,
   aiRuleReadinessRunning,
   loadingActions
 }: {
@@ -46,6 +48,7 @@ export function RulesPage({
   aiEvidenceAudit: AiEvidenceAuditPayload | null;
   fixQueue: FixQueuePayload | null;
   onRun: () => void;
+  onRunAi: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
   onFixes: () => void;
@@ -55,6 +58,7 @@ export function RulesPage({
   canRun: boolean;
   busy: boolean;
   rulesRunning: boolean;
+  aiRulesRunning: boolean;
   aiRuleReadinessRunning: boolean;
   loadingActions: Record<string, boolean>;
 }) {
@@ -75,6 +79,7 @@ export function RulesPage({
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const reportReady = Boolean(report);
   const ruleRunLabel = rulesRunning ? "检查中" : reportReady ? "再次检查" : "开始检查";
+  const aiRuleRunLabel = aiRulesRunning ? "AI检查中" : "运行AI检查";
 
   return (
     <div className="panel">
@@ -92,6 +97,15 @@ export function RulesPage({
             loadingLabel="检查中"
           >
             {ruleRunLabel}
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={onRunAi}
+            disabled={!canRun || busy || aiRulesRunning}
+            loading={loadingActions["rules.runAi"] || aiRulesRunning}
+            loadingLabel="AI检查中"
+          >
+            {aiRuleRunLabel}
           </LoadingButton>
           <LoadingButton
             type="button"

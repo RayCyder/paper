@@ -29,6 +29,7 @@ SESSION_WORKSPACE_RUNTIME_LOCK = "session-workspace-runtime"
 SESSION_WORKSPACE_TASK_KINDS = {
     "parse_document",
     "run_rules",
+    "run_ai_rules",
     "apply_preview_fixes_and_rerun",
     "generate_document",
     "review_generated_document",
