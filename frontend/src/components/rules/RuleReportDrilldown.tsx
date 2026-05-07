@@ -157,6 +157,12 @@ export function RuleReportDrilldown({
               <p>{selectedIssue.actual}</p>
               <span>证据</span>
               <p>{selectedIssue.evidence}</p>
+              {selectedIssue.coverage_evidence && (
+                <>
+                  <span>覆盖证据</span>
+                  <KeywordCoverageEvidencePanel issue={selectedIssue} />
+                </>
+              )}
               <span>原因</span>
               <p>{selectedIssue.reason}</p>
               <span>建议动作</span>
@@ -183,6 +189,49 @@ export function RuleReportDrilldown({
 
 function defaultIssueGroupOpen(label: string) {
   return label !== "内容风险";
+}
+
+function KeywordCoverageEvidencePanel({ issue }: { issue: RuleIssue }) {
+  const evidence = issue.coverage_evidence;
+  const covered = evidence?.covered_keywords ?? [];
+  const uncovered = evidence?.uncovered_keywords ?? [];
+  return (
+    <div className="keywordCoverageEvidence">
+      <div className="keywordCoverageHeader">
+        <strong>AI 关键词覆盖证据</strong>
+        {evidence?.provider ? <span>provider：{String(evidence.provider)}</span> : null}
+      </div>
+      {covered.length > 0 && (
+        <div>
+          <span className="coverageLabel">已覆盖</span>
+          <ul>
+            {covered.map((item, index) => (
+              <li key={`covered-${index}`}>
+                <strong>{String(item.keyword ?? "-")}</strong>
+                <span>{String(item.coverage_type ?? "semantic")}</span>
+                {item.evidence ? <p>{String(item.evidence)}</p> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {uncovered.length > 0 && (
+        <div>
+          <span className="coverageLabel warning">未充分覆盖</span>
+          <ul>
+            {uncovered.map((item, index) => (
+              <li key={`uncovered-${index}`}>
+                <strong>{String(item.keyword ?? "-")}</strong>
+                {item.reason ? <p>{String(item.reason)}</p> : null}
+                {item.needed_evidence ? <em>{String(item.needed_evidence)}</em> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {evidence?.reason ? <p className="coverageReason">{String(evidence.reason)}</p> : null}
+    </div>
+  );
 }
 
 function reportHint(issue: RuleIssue) {

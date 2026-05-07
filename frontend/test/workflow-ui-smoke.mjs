@@ -144,7 +144,12 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "收起");
       assertIncludes(files.ruleDrilldown, "展开");
       assertIncludes(files.ruleDrilldown, "格式问题在修复页统一处理");
+      assertIncludes(files.ruleDrilldown, "KeywordCoverageEvidencePanel");
+      assertIncludes(files.ruleDrilldown, "AI 关键词覆盖证据");
+      assertIncludes(files.ruleDrilldown, "已覆盖");
+      assertIncludes(files.ruleDrilldown, "未充分覆盖");
       assertIncludes(files.rulesLib, "格式问题");
+      assertIncludes(files.rulesLib, "coverage_evidence");
       assertNotIncludes(files.rulesLib, "可规则修复");
       assertIncludes(files.paperPreview, "headerActions");
       assertIncludes(files.paperPreview, "paperTitleActions");
@@ -157,6 +162,7 @@ const checks = [
       assertIncludes(files.styles, "position: sticky");
       assertIncludes(files.styles, ".issueGroup:not([open]) .issueGroupHeader");
       assertIncludes(files.styles, ".issueGroupHeader::-webkit-details-marker");
+      assertIncludes(files.styles, ".keywordCoverageEvidence");
       assertIncludes(files.styles, ".paperTitleActions");
       assertIncludes(files.rulesPage, "structureTree.length > 0 || reportReady");
     }

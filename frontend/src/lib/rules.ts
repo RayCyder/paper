@@ -21,6 +21,7 @@ export type RuleIssue = {
   expected: string;
   actual: string;
   evidence: string;
+  coverage_evidence?: KeywordCoverageEvidence | null;
   fixability: "先处理结构" | "规则修复" | "AI辅助" | "人工确认" | "暂不处理";
   locator_quality: "精确定位" | "范围定位" | "全局问题";
   reason: string;
@@ -28,6 +29,14 @@ export type RuleIssue = {
   raw_failure: string;
   failure_details: Array<Record<string, unknown>>;
   raw: Record<string, unknown>;
+};
+
+export type KeywordCoverageEvidence = {
+  provider?: unknown;
+  covered_keywords?: Array<Record<string, unknown>>;
+  uncovered_keywords?: Array<Record<string, unknown>>;
+  issues?: unknown[];
+  reason?: unknown;
 };
 
 export type RuleIssueGroup = {
@@ -134,6 +143,7 @@ export function extractRuleIssues(report: RuleReportPayload | null): RuleIssue[]
           expected: normalized.expected,
           actual: normalized.actual,
           evidence: readableEvidence(details, failure),
+          coverage_evidence: normalizeCoverageEvidence(result.coverage_evidence),
           fixability: normalized.fixability,
           locator_quality: locatorQuality(blockIndexes, details),
           reason: normalized.reason,
@@ -255,6 +265,7 @@ function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
     expected: String(issue.expected ?? ""),
     actual: String(issue.actual ?? ""),
     evidence: String(issue.evidence ?? ""),
+    coverage_evidence: normalizeCoverageEvidence(issue.coverage_evidence),
     fixability: normalizeFixability(issue.fixability),
     locator_quality: normalizeLocatorQuality(issue.locator_quality),
     reason: String(issue.reason ?? ""),
@@ -262,6 +273,17 @@ function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
     raw_failure: String(issue.raw_failure ?? ""),
     failure_details: asRecordList(issue.failure_details),
     raw: isRecord(issue.raw) ? issue.raw : issue
+  };
+}
+
+function normalizeCoverageEvidence(value: unknown): KeywordCoverageEvidence | null {
+  if (!isRecord(value)) return null;
+  return {
+    provider: value.provider,
+    covered_keywords: asRecordList(value.covered_keywords),
+    uncovered_keywords: asRecordList(value.uncovered_keywords),
+    issues: asUnknownList(value.issues),
+    reason: value.reason
   };
 }
 

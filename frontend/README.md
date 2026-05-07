@@ -4452,3 +4452,20 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 展示 AI 关键词覆盖证据
+
+用户反馈：`AI 判定关键词覆盖不足` 只展示缺少覆盖结论，不说明哪些已覆盖、哪些未覆盖以及证据。本轮前端配合 engine 增强：
+
+1. `RuleIssue` 增加 `coverage_evidence`，透传 engine `issue_view` 的结构化覆盖证据。
+2. 报告处理建议区新增 `AI 关键词覆盖证据` 面板。
+3. 面板分开展示 `已覆盖` 与 `未充分覆盖`，包括 provider、覆盖类型、摘要支撑句、缺失原因和需要补充的证据描述。
+4. 无覆盖证据的普通格式/结构问题不显示该面板。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
