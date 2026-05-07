@@ -6120,3 +6120,26 @@ cd .. && backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：局部 AI 复核入口必须跟引擎支持的对象类型保持一致。前端负责隐藏不支持的入口，后端负责把绕过前端的无效请求转成可读的 400。
+
+### 2026-05-07 结构 AI 复核调用层拦截结果
+
+用户再次看到 `unsupported single structure review target_type: front_matter`，说明旧页面状态或弹窗对象仍可能绕过按钮层，直接调用 `openStructureReviewItem()` 或 `reviewStructureItem()`。
+
+已完成：
+
+1. 前端新增 `canAiReviewStructureTargetType()` 和 `canAiReviewStructureItem()`，把可复核目标统一限制为 `section/subsection/table/figure/image`。
+2. `openStructureReviewItem()` 与 `reviewStructureItem()` 增加硬拦截，不支持的对象只显示前端错误提示，不再发送 `/structure/ai-review` 请求。
+3. 单条复核弹窗识别不支持对象，禁用“运行AI复核”并提示从正文标题、表格或图片旁进入。
+4. `workflow-ui-smoke` 固定按钮层、调用层和弹窗层三道边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：只隐藏按钮不够，单页应用可能保留旧选中对象。AI 复核必须在“展示入口、打开入口、执行请求”三层都校验目标类型。

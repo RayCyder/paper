@@ -223,6 +223,14 @@ export function canAiReviewStructureNode(node: PaperStructureNode): boolean {
   return node.kind === "section" || node.kind === "subsection";
 }
 
+export function canAiReviewStructureTargetType(targetType: string | undefined): boolean {
+  return ["section", "subsection", "table", "figure", "image"].includes(String(targetType ?? ""));
+}
+
+export function canAiReviewStructureItem(item: StructureReviewItem): boolean {
+  return canAiReviewStructureTargetType(item.object_type);
+}
+
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
   const direct = directStructureConfirmation(structure.structure_confirmation);

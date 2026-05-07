@@ -264,9 +264,14 @@ const checks = [
       assertIncludes(files.controller, "openStructureReviewItem");
       assertIncludes(files.controller, "saveStructureReviewDecision");
       assertIncludes(files.structureLib, "canAiReviewStructureNode");
+      assertIncludes(files.structureLib, "canAiReviewStructureTargetType");
+      assertIncludes(files.structureLib, "canAiReviewStructureItem");
       assertIncludes(files.structureLib, 'node.kind === "section" || node.kind === "subsection"');
+      assertIncludes(files.structureLib, '["section", "subsection", "table", "figure", "image"]');
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
+      assertIncludes(files.controller, "canAiReviewStructureItem(item)");
+      assertIncludes(files.controller, "暂不支持 AI 单条复核");
       assertIncludes(files.paperPreview, "paperHeadingRow");
       assertIncludes(files.paperPreview, "nodeReviewItem");
       assertIncludes(files.paperPreview, "isTextReviewableContent");
@@ -279,6 +284,9 @@ const checks = [
       assertIncludes(files.structureReviewPage, "structureReviewModal");
       assertIncludes(files.structureReviewPage, "actionableFindings");
       assertIncludes(files.structureReviewPage, "运行AI复核");
+      assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
+      assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
+      assertIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");
       assertIncludes(files.structureReviewPage, "分段发现");

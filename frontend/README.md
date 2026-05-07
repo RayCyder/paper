@@ -4828,3 +4828,26 @@ npm run build
 ```
 
 二次分析：前端展示的是引擎能力入口，不应该自己扩展支持范围。整章、前置区和后置区后续如果需要 AI 复核，应由引擎先定义新的目标类型和输出契约。
+
+### 2026-05-07 结构 AI 复核调用层拦截结果
+
+用户仍看到 `front_matter` unsupported 提示，复盘确认按钮层收敛后，旧弹窗状态或直接调用 `openStructureReviewItem()` 仍可能继续运行复核请求。
+
+已完成：
+
+1. `canAiReviewStructureTargetType()` 明确 Web 端允许请求的目标类型：`section/subsection/table/figure/image`。
+2. `canAiReviewStructureItem()` 被 `useWorkflowController` 使用，打开弹窗和执行复核前都做硬拦截。
+3. 不支持对象只显示“暂不支持 AI 单条复核”的前端提示，不再提交请求到后端。
+4. `StructureReviewPage` 对不支持对象禁用“运行AI复核”，避免旧状态反复点击。
+5. `workflow-ui-smoke` 覆盖按钮层、controller 层和弹窗层。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：前端运行态可能保留旧 `selectedStructureReviewItem`。因此单条复核不能只靠组件是否显示按钮控制，必须在 controller 请求前再次校验。

@@ -1,4 +1,5 @@
 import { JsonPreview, LoadingButton, Metric } from "../components/common";
+import { canAiReviewStructureItem } from "../lib/structure";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
 
 export function StructureReviewPage({
@@ -41,6 +42,7 @@ export function StructureReviewPage({
   const revisionNotes = suggestion
     ? `根据 AI 复核标记为需修改：${suggestion.reason ?? ""}`.trim()
     : "该结构项需要退修或补充规则。";
+  const canRunReview = canAiReviewStructureItem(item);
 
   return (
     <div className="structureReviewOverlay">
@@ -57,6 +59,7 @@ export function StructureReviewPage({
               type="button"
               onClick={onRunReview}
               loading={loadingActions[`structure.aiReview.${item.review_id}`]}
+              disabled={!canRunReview || loadingActions[`structure.aiReview.${item.review_id}`]}
               loadingLabel="复核中"
             >
               运行AI复核
@@ -88,7 +91,12 @@ export function StructureReviewPage({
                   <strong>{suggestion?.selected_provider ?? "-"}</strong>
                 </div>
               </div>
-              <p>{suggestion?.reason || "点击“运行AI复核”后，在这里查看结论、依据和建议动作。"}</p>
+              <p>
+                {suggestion?.reason ||
+                  (canRunReview
+                    ? "点击“运行AI复核”后，在这里查看结论、依据和建议动作。"
+                    : "当前对象类型不支持 AI 单条复核，请从正文标题、表格或图片旁进入复核。")}
+              </p>
             </section>
 
             {findings.length > 0 && (
