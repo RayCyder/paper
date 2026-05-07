@@ -5431,3 +5431,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：上传页仍保留历史报告列表作为人工切换入口，但默认入口不再是“论文记录”，而是“最近一次可读报告”。主流程因此更短：用户有论文和历史报告时直接回到检查工作台。
+
+### 2026-05-07 检查报告论文折叠结果
+
+用户要求论文检查报告中论文内容可折叠到左边，且目录作为论文内容的一部分：论文折叠后目录不可见；论文展开后目录仍可单独折叠。
+
+已完成：
+
+1. `RuleReportDrilldown` 新增 `paperCollapsed` 状态，桌面默认展开，移动端根据 `matchMedia("(max-width: 760px)")` 默认折叠。
+2. 报告页左侧新增“论文”竖向恢复按钮，论文展开后在标题栏提供“收起论文”。
+3. 保留 `PaperMarkdownPreview` 内部目录折叠逻辑，目录仍属于论文内容区域；论文整体折叠时目录和正文一起不可见。
+4. 问题列表收起能力保持不变，论文折叠与问题列表折叠互不抢占状态。
+5. `workflow-ui-smoke` 与 `mobile-layout-smoke` 增加论文折叠、移动端默认折叠和样式契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：目录不应成为报告页外层的独立栏，否则论文折叠后仍会留下半个阅读系统。现在外层只管论文整体可见性，论文内部继续管理目录折叠，边界更清楚。

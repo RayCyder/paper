@@ -88,10 +88,24 @@ const checks = [
     }
   },
   {
-    name: "rule report flattening falls back on mobile",
+    name: "rule report defaults to issue-first mobile layout",
     run: () => {
       assertIncludes(files.ruleDrilldown, "ruleReportLayout");
+      assertIncludes(files.ruleDrilldown, "defaultPaperCollapsed");
+      assertIncludes(files.ruleDrilldown, "window.matchMedia(\"(max-width: 760px)\")");
+      assertIncludes(files.ruleDrilldown, "paperPaneRestore");
+      assertIncludes(files.ruleDrilldown, "paperPaneRestoreInline");
+      assertIncludes(files.ruleDrilldown, "展开论文");
+      assertIncludes(files.ruleDrilldown, "收起论文");
       assertIncludes(files.styles, ".ruleReportLayout .paperMarkdown");
+      assertIncludes(files.styles, ".ruleReportLayout.paperCollapsed");
+      assertIncludes(files.styles, ".paperPaneRestore");
+      assertIncludes(mobileCss, ".ruleReportLayout.paperCollapsed");
+      assertIncludes(mobileCss, "grid-template-columns: 1fr");
+      assertIncludes(mobileCss, ".paperPaneRestore");
+      assertIncludes(mobileCss, "display: none");
+      assertIncludes(mobileCss, ".paperPaneRestoreInline");
+      assertIncludes(mobileCss, "display: inline-flex");
       assertIncludes(files.styles, ".ruleIssuePane");
       assertIncludes(mobileCss, ".ruleIssuePane");
       assertIncludes(mobileCss, "position: static");

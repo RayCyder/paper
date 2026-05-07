@@ -144,6 +144,13 @@ const checks = [
     run: () => {
       assertIncludes(files.ruleDrilldown, "ruleReportLayout");
       assertIncludes(files.ruleDrilldown, "PaperMarkdownPreview");
+      assertIncludes(files.ruleDrilldown, "paperCollapsed");
+      assertIncludes(files.ruleDrilldown, "defaultPaperCollapsed");
+      assertIncludes(files.ruleDrilldown, "window.matchMedia(\"(max-width: 760px)\")");
+      assertIncludes(files.ruleDrilldown, "paperPaneRestore");
+      assertIncludes(files.ruleDrilldown, "paperPaneRestoreInline");
+      assertIncludes(files.ruleDrilldown, "展开论文");
+      assertIncludes(files.ruleDrilldown, "收起论文");
       assertIncludes(files.ruleDrilldown, "onAiReview={onAiReview}");
       assertIncludes(files.ruleDrilldown, "aiReviews={aiReviews}");
       assertIncludes(files.rulesPage, "onAiReview={onAiReview}");
@@ -187,6 +194,9 @@ const checks = [
       assertIncludes(files.paperPreview, "headerActions");
       assertIncludes(files.paperPreview, "paperTitleActions");
       assertIncludes(files.styles, ".ruleReportLayout");
+      assertIncludes(files.styles, ".ruleReportLayout.paperCollapsed");
+      assertIncludes(files.styles, ".paperPaneRestore");
+      assertIncludes(files.styles, ".paperPaneCollapse");
       assertIncludes(files.styles, ".ruleReportLayout.issuePaneCollapsed");
       assertIncludes(files.styles, ".issuePaneRestore");
       assertNotIncludes(files.styles, "z-index: 35");

@@ -3627,12 +3627,45 @@ button.selectedAction {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.ruleReportLayout.paperCollapsed {
+  grid-template-columns: 44px minmax(320px, 1fr);
+}
+
+.ruleReportLayout.paperCollapsed.issuePaneCollapsed {
+  grid-template-columns: 44px;
+}
+
 .ruleReportLayout.issuePaneCollapsed .ruleIssuePane {
   display: none;
 }
 
-.issuePaneRestore {
+.issuePaneRestore,
+.paperPaneCollapse,
+.paperPaneRestoreInline {
   justify-self: end;
+}
+
+.paperPaneRestore {
+  align-self: start;
+  background: #ffffff;
+  border: 1px solid #c5d5ea;
+  border-radius: 6px;
+  color: #18324a;
+  min-height: 112px;
+  padding: 8px 4px;
+  position: sticky;
+  top: 12px;
+  width: 44px;
+  writing-mode: vertical-rl;
+}
+
+.paperPaneRestore:hover {
+  background: #edf5fb;
+  border-color: #9db9d8;
+}
+
+.paperPaneRestoreInline {
+  display: none;
 }
 
 .ruleReportLayout .paperMarkdown {
@@ -3995,6 +4028,21 @@ button.selectedAction {
   .paperOutlineNav {
     max-height: 220px;
     position: static;
+  }
+
+  .ruleReportLayout.paperCollapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .paperPaneRestore {
+    display: none;
+    min-height: 96px;
+    top: 8px;
+    width: 40px;
+  }
+
+  .paperPaneRestoreInline {
+    display: inline-flex;
   }
 
   .ruleIssuePane {

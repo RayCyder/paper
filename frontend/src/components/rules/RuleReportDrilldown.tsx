@@ -32,6 +32,7 @@ export function RuleReportDrilldown({
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
   const [issuePaneCollapsed, setIssuePaneCollapsed] = useState(false);
+  const [paperCollapsed, setPaperCollapsed] = useState(() => defaultPaperCollapsed());
 
   function selectIssue(issue: RuleIssue) {
     onSelectIssue(issue);
@@ -44,8 +45,19 @@ export function RuleReportDrilldown({
   }
 
   return (
-    <div className={`ruleReportLayout ${issuePaneCollapsed ? "issuePaneCollapsed" : ""}`}>
-      {structureTree.length > 0 ? (
+    <div className={`ruleReportLayout ${issuePaneCollapsed ? "issuePaneCollapsed" : ""} ${paperCollapsed ? "paperCollapsed" : ""}`}>
+      {paperCollapsed ? (
+        <button
+          type="button"
+          className="paperPaneRestore"
+          onClick={() => setPaperCollapsed(false)}
+          aria-label="展开左侧论文内容"
+          title="展开论文内容"
+        >
+          论文
+        </button>
+      ) : null}
+      {!paperCollapsed && structureTree.length > 0 ? (
         <PaperMarkdownPreview
           nodes={structureTree}
           activeNodeId=""
@@ -54,38 +66,68 @@ export function RuleReportDrilldown({
           blockRefs={blockRefs}
           title="论文内容"
           headerActions={(
-            issuePaneCollapsed ? (
+            <>
               <button
                 type="button"
-                className="issuePaneRestore"
-                onClick={() => setIssuePaneCollapsed(false)}
-                aria-label="展开右侧问题列表"
+                className="paperPaneCollapse"
+                onClick={() => setPaperCollapsed(true)}
+                aria-label="收起左侧论文内容"
               >
-                展开问题列表
+                收起论文
               </button>
-            ) : null
+              {issuePaneCollapsed ? (
+                <button
+                  type="button"
+                  className="issuePaneRestore"
+                  onClick={() => setIssuePaneCollapsed(false)}
+                  aria-label="展开右侧问题列表"
+                >
+                  展开问题列表
+                </button>
+              ) : null}
+            </>
           )}
           onSelectNode={() => undefined}
           onAiReview={onAiReview}
           aiReviews={aiReviews}
           loadingActions={loadingActions}
         />
-      ) : (
-        <section className="paperMarkdownPane">
+      ) : !paperCollapsed ? (
+        <section className="paperMarkdownPane paperReportPane">
           <div className="sectionHeader">
             <h3>论文内容</h3>
-            <span>规则报告片段</span>
+            <div className="paperTitleActions">
+              <button
+                type="button"
+                className="paperPaneCollapse"
+                onClick={() => setPaperCollapsed(true)}
+                aria-label="收起左侧论文内容"
+              >
+                收起论文
+              </button>
+              <span>规则报告片段</span>
+            </div>
           </div>
           <article className="paperMarkdown">
             <RuleExcerptFallback issue={selectedIssue} />
           </article>
         </section>
-      )}
+      ) : null}
       <section className="ruleIssuePane" aria-hidden={issuePaneCollapsed}>
         <div className="sectionHeader">
           <h3>问题列表</h3>
           <div className="actions compactActions">
             <span>只读报告</span>
+            {paperCollapsed ? (
+              <button
+                type="button"
+                className="paperPaneRestoreInline"
+                onClick={() => setPaperCollapsed(false)}
+                aria-label="展开左侧论文内容"
+              >
+                展开论文
+              </button>
+            ) : null}
             <button type="button" onClick={() => setIssuePaneCollapsed(true)}>收起</button>
           </div>
         </div>
@@ -135,6 +177,10 @@ export function RuleReportDrilldown({
       </section>
     </div>
   );
+}
+
+function defaultPaperCollapsed() {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
 }
 
 function defaultIssueGroupOpen(label: string) {

@@ -6949,6 +6949,30 @@ backend/scripts/setup_backend.sh --check
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
+### 2026-05-07 检查报告论文折叠记录
+
+本轮按用户反馈调整论文检查报告布局：论文内容可以整体折叠到左边，目录仍属于论文内容内部；移动端默认折叠论文，只优先展示问题列表。
+
+同步边界：
+
+1. 前端报告页新增论文整体折叠状态，桌面默认展开，移动端默认折叠。
+2. 目录不提升为报告页外层栏位，继续保留在 `PaperMarkdownPreview` 内部。
+3. 论文整体折叠后，正文和目录都不可见；展开论文后，目录仍可单独折叠到左边。
+4. 问题列表收起能力保留，和论文折叠状态互相独立。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
 ### 2026-05-07 最近历史报告默认进入记录
 
 本轮调整论文格式化工作台入口：在已有论文且存在历史检查报告时，默认恢复最近一次报告并进入“论文检查”，上传页只作为上传、新建报告和手动切换历史报告入口。
