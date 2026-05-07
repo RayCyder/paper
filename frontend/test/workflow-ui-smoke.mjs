@@ -262,11 +262,16 @@ const checks = [
       assertIncludes(files.paperPreview, "const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;");
       assertIncludes(files.paperPreview, "paperListBlock");
       assertIncludes(files.paperPreview, "<AiReviewInlineButton");
-      assertIncludes(files.structureReviewPage, "单条复核");
+      assertIncludes(files.structureReviewPage, "AI 单条复核");
+      assertIncludes(files.structureReviewPage, "structureReviewOverlay");
+      assertIncludes(files.structureReviewPage, "structureReviewModal");
+      assertIncludes(files.structureReviewPage, "actionableFindings");
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");
-      assertIncludes(files.structureReviewPage, "正文分段复核发现");
+      assertIncludes(files.structureReviewPage, "分段发现");
+      assertIncludes(files.styles, ".structureReviewModal");
+      assertIncludes(files.styles, ".reviewVerdictPanel");
       assertIncludes(files.app, 'workflow.stage === "ruleDetail"');
       assertIncludes(files.workflow, 'id: "ruleDetail"');
       assertIncludes(files.workflow, 'label: "规则详情"');

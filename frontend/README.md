@@ -4759,3 +4759,27 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：报告页不应只有顶部“AI复核结构”总入口。章节标题旁的局部入口能减少用户从报告问题跳到结构页再定位节点的来回成本。
+
+### 2026-05-07 AI 单条复核弹窗化结果
+
+已完成：
+
+1. `StructureReviewPage` 重构为 `structureReviewOverlay + structureReviewModal` 弹窗式页面。
+2. 顶部展示当前复核对象与运行 AI 按钮，底部固定用户确认动作。
+3. 主内容只展示 AI 建议和有实质说明的分段发现。
+4. 没有逐段说明的 `content_segment_findings` 不再逐条渲染为“需要人工复核”。
+5. 原始数据和低频状态折叠到“高级信息”。
+6. `workflow-ui-smoke` 固定弹窗结构、AI 建议区和分段发现区。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：弹窗式页面让用户从论文内容旁进入后停留在一个小而完整的确认任务里，避免被结构页、原始 JSON 和大量空分段发现打散注意力。

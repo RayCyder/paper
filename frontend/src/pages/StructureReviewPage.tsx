@@ -34,6 +34,7 @@ export function StructureReviewPage({
 
   const suggestion = review?.suggestion;
   const findings = suggestion?.content_segment_findings ?? [];
+  const actionableFindings = findings.filter(hasActionableFinding);
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
     : "人工接受该结构项。";
@@ -42,110 +43,116 @@ export function StructureReviewPage({
     : "该结构项需要退修或补充规则。";
 
   return (
-    <div className="panel structureReviewPage">
-      <div className="panelHeader">
-        <div>
-          <h2>单条复核</h2>
-          <p className="panelLead">围绕论文内容中的一个标题、正文范围、表格或图片运行 AI 复核；结果由用户确认后才写入结构确认。</p>
-        </div>
-        <div className="actions">
-          <button type="button" onClick={onBack}>返回结构页</button>
-          <LoadingButton
-            type="button"
-            onClick={onRunReview}
-            loading={loadingActions[`structure.aiReview.${item.review_id}`]}
-            loadingLabel="复核中"
-          >
-            运行AI复核
-          </LoadingButton>
-        </div>
-      </div>
-
-      <section className="catalogBoundary">
-        <div>
-          <span>复核对象</span>
-          <strong>{item.text || item.review_id}</strong>
-        </div>
-        <div>
-          <span>来源</span>
-          <strong>{item.source} / {item.path}</strong>
-        </div>
-        <div>
-          <span>保存后</span>
-          <strong>只保存用户确认结果，后续仍需提交结构确认并复跑规则。</strong>
-        </div>
-      </section>
-
-      <section className="subpanel">
-        <div className="metrics compactMetrics">
-          <Metric label="对象类型" value={item.object_type ?? "-"} />
-          <Metric label="块号" value={item.index ?? "-"} />
-          <Metric label="AI状态" value={review?.status ?? "未复核"} />
-          <Metric label="用户确认" value={decision?.review_status ?? "未保存"} />
-        </div>
-      </section>
-
-      <section className="subpanel structureReviewSuggestion">
-        <div className="sectionHeader">
-          <h3>AI 复核结果</h3>
-          <span className="issueMeta">AI 只给建议；是否采用由用户确认。</span>
-        </div>
-        {suggestion ? (
-          <>
-            <div className="metrics compactMetrics">
-              <Metric label="结论" value={suggestion.verdict ?? "-"} />
-              <Metric label="置信度" value={suggestion.confidence ?? "-"} />
-              <Metric label="Provider" value={suggestion.selected_provider ?? "-"} />
-              <Metric label="分段发现" value={findings.length} />
-            </div>
-            <p>{suggestion.reason || "AI 未返回说明。"}</p>
-          </>
-        ) : (
-          <div className="emptyPreview">尚未运行 AI 复核。</div>
-        )}
-      </section>
-
-      {findings.length > 0 && (
-        <section className="subpanel contentSegmentFindings" aria-label="正文分段复核发现">
-          <div className="sectionHeader">
-            <h3>正文分段复核发现</h3>
-            <span className="issueMeta">针对当前正文范围逐段输出。</span>
+    <div className="structureReviewOverlay">
+      <section className="structureReviewModal" role="dialog" aria-modal="true" aria-label="AI 单条复核">
+        <header className="structureReviewModalHeader">
+          <div>
+            <span className="modalEyebrow">AI 单条复核</span>
+            <h2>{item.text || item.review_id}</h2>
+            <p>{item.source} / {item.path}</p>
           </div>
-          <div className="segmentFindingList">
-            {findings.map((finding, index) => (
-              <div key={`${finding.segment_id ?? index}`}>
-                <strong>{String(finding.segment_id ?? `segment-${index + 1}`)}</strong>
-                <p>{String(finding.issue ?? finding.reason ?? finding.description ?? "需要人工复核")}</p>
-                {Boolean(finding.severity) && <span>{String(finding.severity)}</span>}
+          <div className="actions">
+            <button type="button" onClick={onBack}>关闭</button>
+            <LoadingButton
+              type="button"
+              onClick={onRunReview}
+              loading={loadingActions[`structure.aiReview.${item.review_id}`]}
+              loadingLabel="复核中"
+            >
+              运行AI复核
+            </LoadingButton>
+          </div>
+        </header>
+
+        <div className="structureReviewModalBody">
+          <aside className="structureReviewSide">
+            <Metric label="对象类型" value={item.object_type ?? "-"} />
+            <Metric label="块号" value={item.index ?? "-"} />
+            <Metric label="AI状态" value={review?.status ?? "未复核"} />
+            <Metric label="用户确认" value={decision?.review_status ?? "未保存"} />
+          </aside>
+
+          <main className="structureReviewMain">
+            <section className="reviewVerdictPanel">
+              <div className="reviewVerdictHeader">
+                <div>
+                  <span>AI 建议</span>
+                  <strong>{suggestion?.verdict ?? "尚未复核"}</strong>
+                </div>
+                <div>
+                  <span>置信度</span>
+                  <strong>{suggestion?.confidence ?? "-"}</strong>
+                </div>
+                <div>
+                  <span>Provider</span>
+                  <strong>{suggestion?.selected_provider ?? "-"}</strong>
+                </div>
               </div>
-            ))}
+              <p>{suggestion?.reason || "点击“运行AI复核”后，在这里查看结论、依据和建议动作。"}</p>
+            </section>
+
+            {findings.length > 0 && (
+              <section className="reviewFindingPanel" aria-label="正文分段复核发现">
+                <div className="sectionHeader">
+                  <h3>分段发现</h3>
+                  <span className="issueMeta">
+                    {actionableFindings.length > 0
+                      ? `${actionableFindings.length} 条需要处理，${findings.length} 个分段已检查`
+                      : `AI 返回 ${findings.length} 个分段，但未给出逐段问题说明`}
+                  </span>
+                </div>
+                {actionableFindings.length > 0 ? (
+                  <div className="segmentFindingList compact">
+                    {actionableFindings.map((finding, index) => (
+                      <div key={`${finding.segment_id ?? index}`}>
+                        <strong>{String(finding.segment_id ?? `segment-${index + 1}`)}</strong>
+                        <p>{findingText(finding)}</p>
+                        <span>{String(finding.severity ?? finding.issue_type ?? finding.suggested_action ?? "需确认")}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="emptyPreview">没有可展开的逐段问题。请以 AI 建议正文为主进行确认。</div>
+                )}
+              </section>
+            )}
+
+            <details className="reviewAdvancedPanel">
+              <summary>高级信息</summary>
+              <div className="metrics compactMetrics">
+                <Metric label="分段数" value={findings.length} />
+                <Metric label="可处理发现" value={actionableFindings.length} />
+                <Metric label="保存后" value="返回结构页后统一提交" />
+              </div>
+              <JsonPreview value={{ item, review, decision }} />
+            </details>
+          </main>
+        </div>
+
+        <footer className="structureReviewModalFooter">
+          <span>AI 只给建议，保存后仍需提交结构确认并复跑规则。</span>
+          <div className="actions">
+            <button type="button" className="selectedAction" onClick={() => onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes)}>
+              采用AI结果
+            </button>
+            <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>
+              标记为需修改
+            </button>
           </div>
-        </section>
-      )}
-
-      <section className="subpanel structureReviewActions">
-        <div className="sectionHeader">
-          <h3>用户确认</h3>
-          <span className="issueMeta">保存后返回结构页，统一提交结构确认。</span>
-        </div>
-        <div className="actions">
-          <button type="button" className="selectedAction" onClick={() => onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes)}>
-            采用AI结果
-          </button>
-          <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>
-            标记为需修改
-          </button>
-        </div>
+        </footer>
       </section>
-
-      <details className="rawStructure">
-        <summary>复核原始数据</summary>
-        <JsonPreview value={{ item, review, decision }} />
-      </details>
     </div>
   );
 }
 
 function reviewStatusFromSuggestion(suggestion: StructureAiReviewPayload["suggestion"]): StructureDecision["review_status"] {
   return suggestion?.verdict === "keep_current" ? "accepted" : "needs_revision";
+}
+
+function hasActionableFinding(finding: Record<string, unknown>) {
+  return Boolean(finding.issue || finding.reason || finding.description || finding.evidence_text || finding.suggested_action);
+}
+
+function findingText(finding: Record<string, unknown>) {
+  return String(finding.issue ?? finding.reason ?? finding.description ?? finding.evidence_text ?? "需要人工复核");
 }

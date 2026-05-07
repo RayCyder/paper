@@ -6043,3 +6043,31 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：报告页左侧论文内容和结构页应使用同一套单条复核入口。顶部“AI复核结构”适合回到结构页总览，但用户看到某个章节标题时，应能直接从标题旁进入单条复核。
+
+### 2026-05-07 AI 单条复核弹窗化结果
+
+用户反馈 AI 复核页面信息杂乱，建议点击 `AI复核` 后用单独弹窗页面承载。复盘真实 session `cf35843e-6759-457b-b82d-5c7e82ba7655` 的 `2.1.1` 复核结果，页面同时展示对象详情、状态、AI 结论、15 个分段空发现、用户确认和原始数据，主次不清。
+
+已完成：
+
+1. `StructureReviewPage` 改为弹窗式工作台：灰色遮罩、居中复核窗口、顶部对象标题和主动作、底部确认动作。
+2. 左侧只保留对象类型、块号、AI 状态、用户确认四个关键状态。
+3. 主区域突出 AI 建议、置信度、Provider 和建议说明。
+4. `content_segment_findings` 只展开有 `issue/reason/description/evidence_text/suggested_action` 的可处理发现；只有 `segment_id` 的空分段不再逐条刷屏。
+5. 原始 JSON、分段总数和保存说明折叠到“高级信息”。
+6. 移动端弹窗自动降为单列布局。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：单条复核页的核心任务是“看 AI 建议并确认是否采用”。对象路径、原始 JSON、逐段原始数据应作为辅助信息折叠；空分段不能占据主要阅读区，否则用户会误以为每段都有问题。

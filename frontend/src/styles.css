@@ -2657,14 +2657,143 @@ button.selectedAction {
   gap: 14px;
 }
 
-.structureReviewSuggestion p {
-  margin: 0;
-  color: #314a63;
-  line-height: 1.6;
+.structureReviewOverlay {
+  background: rgba(20, 32, 44, 0.34);
+  border-radius: 8px;
+  display: grid;
+  min-height: min(760px, calc(100vh - 190px));
+  padding: 18px;
+  place-items: center;
 }
 
-.structureReviewActions .actions {
-  justify-content: flex-start;
+.structureReviewModal {
+  background: #ffffff;
+  border: 1px solid #d5dee8;
+  border-radius: 8px;
+  box-shadow: 0 18px 44px rgba(27, 45, 64, 0.22);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100vh - 170px);
+  max-width: 1120px;
+  min-height: 560px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.structureReviewModalHeader,
+.structureReviewModalFooter {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 16px 18px;
+}
+
+.structureReviewModalHeader {
+  border-bottom: 1px solid #e4ebf2;
+}
+
+.structureReviewModalHeader h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  margin: 2px 0;
+}
+
+.structureReviewModalHeader p,
+.structureReviewModalFooter span {
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.modalEyebrow {
+  color: #2f6f8f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.structureReviewModalBody {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
+}
+
+.structureReviewSide {
+  align-self: start;
+  background: #f6f9fb;
+  border: 1px solid #dfe7ef;
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.structureReviewMain {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.reviewVerdictPanel,
+.reviewFindingPanel,
+.reviewAdvancedPanel {
+  border: 1px solid #dbe4ed;
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.reviewVerdictPanel {
+  background: #fbfcfd;
+  display: grid;
+  gap: 12px;
+}
+
+.reviewVerdictHeader {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.reviewVerdictHeader div {
+  display: grid;
+  gap: 3px;
+}
+
+.reviewVerdictHeader span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.reviewVerdictHeader strong {
+  color: #172b3d;
+  font-size: 15px;
+}
+
+.reviewVerdictPanel p {
+  color: #314a63;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.reviewFindingPanel {
+  background: #fffaf0;
+}
+
+.reviewAdvancedPanel {
+  background: #ffffff;
+}
+
+.reviewAdvancedPanel summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.structureReviewModalFooter {
+  border-top: 1px solid #e4ebf2;
 }
 
 .ruleCatalogRow {
@@ -3696,8 +3825,26 @@ button.selectedAction {
   .structureOverview,
   .structureReaderLayout,
   .paperReaderLayout,
+  .structureReviewModalBody,
+  .reviewVerdictHeader,
   .ruleReportLayout {
     grid-template-columns: 1fr;
+  }
+
+  .structureReviewOverlay {
+    min-height: auto;
+    padding: 8px;
+  }
+
+  .structureReviewModal {
+    max-height: none;
+    min-height: auto;
+  }
+
+  .structureReviewModalHeader,
+  .structureReviewModalFooter {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .paperOutlineNav {
