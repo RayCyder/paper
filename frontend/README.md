@@ -4692,3 +4692,26 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：前端现在能把 AI 的正文分段发现放到结构复核主流程里。用户看到的不再只是“keep_current”，还可以看到具体哪一段需要人工判断。
+
+### 2026-05-07 论文内容旁单条 AI 复核结果
+
+已完成：
+
+1. `PaperMarkdownPreview` 在标题行和正文块 meta 旁增加 AI 复核按钮，正文块复用所属 `chapter_map` 节点作为复核对象。
+2. 新增 `StructureReviewPage`，用于单条复核对象的查看、运行 AI、展示正文分段发现和保存用户确认。
+3. `useWorkflowController` 新增 `openStructureReviewItem` 与 `saveStructureReviewDecision`，把“打开复核页”和“运行 AI 复核”拆开。
+4. `structureReview` 加入辅助工作区阶段，用户可从论文内容旁进入，保存后返回结构页。
+5. `workflow-ui-smoke` 固定单条复核页、正文旁入口、采用/退修动作和样式边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：这是纯前端流程治理。AI 复核仍由后端和 `paper-formater` 完成，前端只把复核入口放到论文内容附近，并把用户确认结果写回结构确认草稿。

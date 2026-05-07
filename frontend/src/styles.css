@@ -2359,6 +2359,18 @@ button.selectedAction {
   margin-bottom: 4px;
 }
 
+.paperHeadingRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paperHeadingRow h1,
+.paperHeadingRow h2,
+.paperHeadingRow h3 {
+  flex: 1;
+}
+
 .inlineAiReviewButton {
   min-height: 24px;
   padding: 2px 7px;
@@ -2638,6 +2650,21 @@ button.selectedAction {
 
 .structureReviewRow {
   grid-template-columns: minmax(90px, 120px) minmax(150px, 220px) minmax(70px, 100px) minmax(180px, 1fr) minmax(160px, 1fr) minmax(90px, 120px);
+}
+
+.structureReviewPage {
+  display: grid;
+  gap: 14px;
+}
+
+.structureReviewSuggestion p {
+  margin: 0;
+  color: #314a63;
+  line-height: 1.6;
+}
+
+.structureReviewActions .actions {
+  justify-content: flex-start;
 }
 
 .ruleCatalogRow {

@@ -117,6 +117,7 @@ export function useWorkflowController() {
   const [session, setSession] = useState<SessionState | null>(cachedWorkflow.session ?? null);
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
+  const [selectedStructureReviewItem, setSelectedStructureReviewItem] = useState<StructureReviewItem | null>(null);
   const [structureConfirmation, setStructureConfirmation] = useState<StructureConfirmationPayload | null>(null);
   const [structureApplication, setStructureApplication] = useState<StructureApplicationPayload | null>(null);
   const [structureRevisionMarks, setStructureRevisionMarks] = useState<StructureRevisionMarksPayload | null>(null);
@@ -900,8 +901,13 @@ export function useWorkflowController() {
     }
   }
 
-  async function reviewStructureItem(item: StructureReviewItem) {
-    if (!session) return;
+  function openStructureReviewItem(item: StructureReviewItem) {
+    setSelectedStructureReviewItem(item);
+    setStage("structureReview");
+  }
+
+  async function reviewStructureItem(item = selectedStructureReviewItem) {
+    if (!item || !session) return null;
     const target = {
       source: item.source,
       path: item.path,
@@ -934,8 +940,10 @@ export function useWorkflowController() {
           }
         };
       });
-      setStage("structure");
+      setSelectedStructureReviewItem(item);
+      setStage("structureReview");
     }
+    return reviewed?.result ?? null;
   }
 
   function updateStructureDecision(item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) {
@@ -944,6 +952,18 @@ export function useWorkflowController() {
       next[item.review_id] = buildStructureDecision(item, reviewStatus);
       return next;
     });
+  }
+
+  function saveStructureReviewDecision(
+    item: StructureReviewItem,
+    reviewStatus: StructureDecision["review_status"],
+    notes?: string
+  ) {
+    const decision = buildStructureDecision(item, reviewStatus);
+    if (notes) decision.notes = notes;
+    setStructureDecisions((current) => ({ ...current, [item.review_id]: decision }));
+    setSelectedStructureReviewItem(null);
+    setStage("structure");
   }
 
   async function runRules(sessionId = session?.session_id) {
@@ -1519,6 +1539,7 @@ export function useWorkflowController() {
     loadTaskHistory,
     loadUserMarks,
     openFormatRuleDetail,
+    openStructureReviewItem,
     planUserMarkPromotion,
     preview,
     previewAiFixes,
@@ -1532,7 +1553,9 @@ export function useWorkflowController() {
     reviewUserMarkCandidate,
     ruleReport,
     saveFormatRuleDetail,
+    saveStructureReviewDecision,
     selectedRuleId,
+    selectedStructureReviewItem,
     testFormatRuleDetail,
     runRules,
     runAiRules,

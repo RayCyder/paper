@@ -1,6 +1,7 @@
 export type Stage =
   | "upload"
   | "structure"
+  | "structureReview"
   | "rules"
   | "ruleCatalog"
   | "ruleDetail"

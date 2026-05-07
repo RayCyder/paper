@@ -9,6 +9,7 @@ import { RuleCatalogPage } from "../pages/RuleCatalogPage";
 import { RuleDetailPage } from "../pages/RuleDetailPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
+import { StructureReviewPage } from "../pages/StructureReviewPage";
 import { UploadPage } from "../pages/UploadPage";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
@@ -26,7 +27,7 @@ export default function App() {
   }, [currentStage.group]);
 
   const uploadActive = workflow.stage === "upload";
-  const checkActive = workflow.stage === "structure" || workflow.stage === "rules";
+  const checkActive = workflow.stage === "structure" || workflow.stage === "structureReview" || workflow.stage === "rules";
   const repairActive = workflow.stage === "fixes" || workflow.stage === "generate";
   const canOpenCheck = Boolean(workflow.ruleReport || workflow.session);
   const canOpenRepair = Boolean(workflow.session);
@@ -140,7 +141,7 @@ export default function App() {
             onApplyConfirmation={workflow.applyStructureConfirmation}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}
             onDraftMark={workflow.draftRuleUserMark}
-            onAiReview={workflow.reviewStructureItem}
+            onAiReview={workflow.openStructureReviewItem}
             decisions={workflow.structureDecisions}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             confirmation={workflow.structureConfirmation}
@@ -150,6 +151,21 @@ export default function App() {
             taskHistory={workflow.taskHistory}
             autoRefresh={workflow.isTaskPolling}
             onDecisionChange={workflow.updateStructureDecision}
+            loadingActions={workflow.loadingActions}
+          />
+        )}
+        {workflow.stage === "structureReview" && (
+          <StructureReviewPage
+            item={workflow.selectedStructureReviewItem}
+            review={workflow.selectedStructureReviewItem ? workflow.session?.structure_ai_reviews?.[workflow.selectedStructureReviewItem.review_id] : undefined}
+            decision={workflow.selectedStructureReviewItem ? workflow.structureDecisions[workflow.selectedStructureReviewItem.review_id] : undefined}
+            onBack={() => workflow.setStage("structure")}
+            onRunReview={() => workflow.reviewStructureItem()}
+            onSaveDecision={(status, notes) => {
+              if (workflow.selectedStructureReviewItem) {
+                workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes);
+              }
+            }}
             loadingActions={workflow.loadingActions}
           />
         )}

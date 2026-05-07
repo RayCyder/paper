@@ -43,6 +43,19 @@ export const stages: Array<StageDefinition> = [
     actionOrder: ["从报告页进入结构复核", "确认结构疑点", "应用确认后重新运行规则"]
   },
   {
+    id: "structureReview",
+    label: "单条复核",
+    group: "support",
+    order: 1,
+    description: "针对论文内容旁的一处结构或正文边界运行 AI 复核。",
+    goal: "查看 AI 建议和正文分段发现，由用户确认采用或退修。",
+    nextAction: "运行 AI 复核后保存确认结果并返回结构页。",
+    scope: "单个章节、小节、正文范围、表格或图片的复核建议展示与确认。",
+    outOfScope: "不自动改正文，不绕过结构确认和规则复跑。",
+    handoff: "保存后回到结构页，再统一提交结构确认并刷新报告。",
+    actionOrder: ["从论文内容旁进入", "运行 AI 单条复核", "采用或驳回后返回结构页"]
+  },
+  {
     id: "rules",
     label: "论文检查",
     group: "main",

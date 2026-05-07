@@ -5965,3 +5965,28 @@ cd .. && backend/scripts/setup_backend.sh --check
 结果：引擎单点结构复核测试 3 项通过；后端 parse/structure contract 测试 7 项通过；前端 workflow smoke、移动端 smoke、Vite build 和部署脚本 check-only 均通过。
 
 二次分析：AI 复核思路应拆为两层：第一层确认结构边界和 owner；第二层对当前小节正文做 AI 分段与主题/语义审查。2.1.1 这种问题属于第二层，不能只靠结构标题匹配来判定。
+
+### 2026-05-07 论文内容旁单条 AI 复核结果
+
+已完成：
+
+1. 论文内容阅读区的标题和正文块旁增加 AI 复核入口，正文块复用所属章节/小节作为复核对象。
+2. 新增 `structureReview` 单条复核页，从论文内容旁进入，展示复核对象、AI 结果、正文分段发现和原始数据。
+3. 单条复核页支持运行 AI 复核；结果仍调用既有 `POST /api/sessions/{session_id}/structure/ai-review`，不新增 Web 语义判断。
+4. 用户可选择“采用AI结果”或“标记为需修改”；保存后写入本地结构确认 decision 并返回结构页。
+5. 若 AI verdict 为 `keep_current`，采用结果保存为 `accepted`；其他 verdict 保存为 `needs_revision`，后续仍需提交结构确认并复跑规则。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端 smoke、Vite build 和部署脚本 check-only 均通过。
+
+二次分析：复核入口现在贴近用户看到的问题位置。像 `2.1.1` 正文切割或正文内容异常，用户不需要先去结构树里找节点，而是在论文内容旁进入单条复核，确认后回到结构页统一提交。

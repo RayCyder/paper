@@ -20,6 +20,7 @@ const files = {
   generatePage: read("src/pages/GeneratePage.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDetailPage: read("src/pages/RuleDetailPage.tsx"),
+  structureReviewPage: read("src/pages/StructureReviewPage.tsx"),
   aiAuditPage: read("src/pages/AiAuditPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
@@ -245,6 +246,19 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "<details className=\"engineContractPanel\"");
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
       assertIncludes(files.app, "<RuleDetailPage");
+      assertIncludes(files.app, "<StructureReviewPage");
+      assertIncludes(files.app, 'workflow.stage === "structureReview"');
+      assertIncludes(files.workflow, 'id: "structureReview"');
+      assertIncludes(files.controller, "openStructureReviewItem");
+      assertIncludes(files.controller, "saveStructureReviewDecision");
+      assertIncludes(files.paperPreview, "paperHeadingRow");
+      assertIncludes(files.paperPreview, "nodeReviewItem");
+      assertIncludes(files.paperPreview, "isTextReviewableContent");
+      assertIncludes(files.structureReviewPage, "单条复核");
+      assertIncludes(files.structureReviewPage, "运行AI复核");
+      assertIncludes(files.structureReviewPage, "采用AI结果");
+      assertIncludes(files.structureReviewPage, "标记为需修改");
+      assertIncludes(files.structureReviewPage, "正文分段复核发现");
       assertIncludes(files.app, 'workflow.stage === "ruleDetail"');
       assertIncludes(files.workflow, 'id: "ruleDetail"');
       assertIncludes(files.workflow, 'label: "规则详情"');
@@ -275,6 +289,8 @@ const checks = [
       assertIncludes(files.structurePage, "正文分段复核发现");
       assertIncludes(files.structurePage, "content_segment_findings");
       assertIncludes(files.styles, ".ruleDetailPage");
+      assertIncludes(files.styles, ".structureReviewPage");
+      assertIncludes(files.styles, ".paperHeadingRow");
       assertIncludes(files.styles, ".ruleCreateGrid");
       assertIncludes(files.styles, ".ruleManagementFlow");
       assertIncludes(files.styles, ".ruleGuideGrid");

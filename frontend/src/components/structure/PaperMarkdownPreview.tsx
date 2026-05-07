@@ -9,6 +9,7 @@ import {
   isTocTitleLine,
   listBlockFromContentItem,
   signatureSlots,
+  structureNodeToReviewItem,
   summarizeStructureText,
   tableRowsFromContentItem,
   tocLinesFromContentItem
@@ -229,6 +230,7 @@ function PaperMarkdownNode({
   const title = formatStructureHeading(node);
   const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
   const renderSyntheticHeading = shouldRenderSyntheticHeading(node, title);
+  const nodeReview = structureNodeToReviewItem(node);
   return (
     <section
       className={`paperMarkdownSection level${headingLevel} ${activeNodeId === node.node_id ? "activePaperSection" : ""}`}
@@ -244,7 +246,17 @@ function PaperMarkdownNode({
         onSelectNode(node.node_id);
       }}
     >
-      {renderSyntheticHeading ? <HeadingTag>{title}</HeadingTag> : null}
+      {renderSyntheticHeading ? (
+        <div className="paperHeadingRow">
+          <HeadingTag>{title}</HeadingTag>
+          <AiReviewInlineButton
+            item={nodeReview}
+            onAiReview={onAiReview}
+            review={aiReviews[nodeReview.review_id]}
+            loading={loadingActions[`structure.aiReview.${nodeReview.review_id}`]}
+          />
+        </div>
+      ) : null}
       {node.items.map((item) => (
         <PaperMarkdownBlock
           key={`${node.node_id}:${item.path}`}
@@ -254,6 +266,7 @@ function PaperMarkdownNode({
           onAiReview={onAiReview}
           aiReviews={aiReviews}
           loadingActions={loadingActions}
+          nodeReviewItem={nodeReview}
         />
       ))}
       {node.children.map((child) => (
@@ -310,7 +323,8 @@ function PaperMarkdownBlock({
   blockRefs,
   onAiReview,
   aiReviews,
-  loadingActions
+  loadingActions,
+  nodeReviewItem
 }: {
   item: PaperContentItem;
   active?: boolean;
@@ -318,6 +332,7 @@ function PaperMarkdownBlock({
   onAiReview?: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   loadingActions: Record<string, boolean>;
+  nodeReviewItem?: StructureReviewItem;
 }) {
   const blockClass = `paperBlock ${active ? "activeIssueBlock" : ""}`.trim();
   const blockRef = (element: HTMLElement | null) => {
@@ -442,12 +457,28 @@ function PaperMarkdownBlock({
   }
   const text = item.text || fullStructureText(item.raw);
   if (!text) return null;
+  const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;
   return (
     <p className={`${blockClass} paperParagraph`} data-block-index={item.block_index} ref={blockRef}>
-      <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "text"}</span>
+      <span className="paperBlockMeta">
+        #{item.block_index ?? "-"} · {item.role || item.kind || "text"}
+        {review ? (
+          <AiReviewInlineButton
+            item={review}
+            onAiReview={onAiReview}
+            review={aiReviews[review.review_id]}
+            loading={loadingActions[`structure.aiReview.${review.review_id}`]}
+          />
+        ) : null}
+      </span>
       {text}
     </p>
   );
+}
+
+function isTextReviewableContent(item: PaperContentItem) {
+  const role = String(item.role ?? "").toLowerCase();
+  return role.includes("body") || role.includes("heading") || role === "body";
 }
 
 function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure"): StructureReviewItem {
