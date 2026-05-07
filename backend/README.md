@@ -3594,3 +3594,15 @@ backend/scripts/setup_backend.sh --check
 结果：用户标记治理聚焦测试 4 项通过；后端全量测试 41 项通过；部署脚本 check-only 通过，engine contract ok。
 
 结果分析：用户标记治理剩余阶段已经从路由闭包迁移为可重放 action。worker 不携带路径或密钥，只代表“对已授权 session 执行指定治理阶段”；具体候选、草案、patch 和验收语义仍由 `formatter_service` 进入 `paper-formater`。
+
+### 2026-05-07 文件 worker 后端 smoke 计划
+
+目标：让 FastAPI 入口支持显式文件 worker 后端，真实 HTTP smoke 可以验证用户主动标记治理链路在“API 排队 -> worker claim -> result 恢复”的路径下可用。
+
+实施点：
+
+1. 在 task service 中新增 file backend，`submit_tracked_task()` 只创建 queued task 和 dispatch message。
+2. 保持现有 inline/thread 行为不变；`broker/rabbitmq` 继续作为未来外部队列保留。
+3. `smoke_user_mark_governance.py` 新增 file backend 选项，等待任务时调用 `run_task_worker_once()`，并验证 worker id 出现在 task execution。
+4. 后端契约测试覆盖 file backend 只排队、worker 执行、result 恢复、阶段事件和 dispatch 脱敏。
+5. 验证顺序为聚焦后端测试、用户标记治理 smoke、全量后端测试和 `backend/scripts/setup_backend.sh --check`。

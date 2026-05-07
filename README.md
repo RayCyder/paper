@@ -5529,3 +5529,15 @@ backend/scripts/setup_backend.sh --check
 结果：用户标记治理聚焦测试 4 项通过；后端全量测试 41 项通过；前端 workflow smoke 9 项和 React/Vite build 通过；部署脚本 check-only 通过，engine contract ok。
 
 二次分析：用户主动标记治理链路现在从候选创建、审核到草案/patch/晋级/合并/验收门都具备文件 worker 重放路径。规则候选与修复候选语义仍归 `paper-formater`，Web 后端只保留已授权 session 的编排、请求快照、阶段事件和失败恢复。
+
+### 2026-05-07 文件 worker 后端 smoke 计划
+
+本轮继续验证用户主动标记治理链路，但重点从“单个 action 可被文件 worker 重放”推进到“HTTP 入口可以选择文件 worker 后端并由 smoke 驱动 worker 消费任务”。当前 task 服务已经有 `task_messages`、worker claim 和 action registry，但 API 的 `PAPER_WEB_TASK_BACKEND` 还缺少只排队不内联执行的 file 模式，导致真实 HTTP smoke 不能覆盖跨进程执行路径。
+
+实施点：
+
+1. 新增 `PAPER_WEB_TASK_BACKEND=file`，API 提交 task 后只写 task/message，不在请求线程执行。
+2. `smoke_user_mark_governance.py` 增加 file-worker 模式，轮询 task 时主动 tick 文件 worker 并从 `/api/tasks/{task_id}` 恢复 result。
+3. smoke 覆盖上传、解析、规则报告、真实规则报告 issue、用户标记候选、审核、草案/patch/晋级/合并/验收门。
+4. 后端测试固定 file backend 的 accepted payload、worker id、result 恢复和 dispatch 脱敏。
+5. `paper-formater` 只同步 Web 控制面边界，不承接 worker backend 或 share token 语义。
