@@ -17,10 +17,27 @@ from app.schemas.requests import (
     UserMarkReviewRequest,
 )
 from app.services.formatter import formatter_service
-from app.services.tasks import run_tracked_task, update_task_progress
-from app.storage.filesystem import get_authorized_session, save_session, task_context_for_session
+from app.services.tasks import (
+    accepted_task_payload,
+    find_active_session_task,
+    register_task_action,
+    run_tracked_task,
+    session_task_lock,
+    submit_tracked_task,
+    update_task_progress,
+)
+from app.storage.filesystem import get_authorized_session, get_session, save_session, task_context_for_session
 
 router = APIRouter(prefix="/api/sessions", tags=["user-marks"])
+
+CREATE_USER_MARK_ACTION = "create_user_mark"
+REVIEW_USER_MARK_CANDIDATE_ACTION = "review_user_mark_candidate"
+
+
+def _request_payload(payload: Any) -> dict[str, Any]:
+    if hasattr(payload, "model_dump"):
+        return payload.model_dump()
+    return payload.dict()
 
 
 def _phase(task_id: str, phase: str, **facts: Any) -> None:
@@ -39,6 +56,117 @@ def _summary_facts(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _run_create_user_mark_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    with session_task_lock(session_id, "user-mark-create-runtime", owner=f"task:{task_id}"):
+        session = get_session(session_id)
+        request = session.get("user_mark_create_request") if isinstance(session.get("user_mark_create_request"), dict) else {}
+        try:
+            _phase(
+                task_id,
+                "user_mark_candidate_inputs_ready",
+                surface=request.get("surface"),
+                issue_type=request.get("issue_type"),
+            )
+            _phase(task_id, "user_mark_candidate_engine_running")
+            result = formatter_service.create_user_mark(
+                results_dir=Path(session["artifacts_dir"]),
+                surface=str(request.get("surface") or ""),
+                target=request.get("target") if isinstance(request.get("target"), dict) else {},
+                issue_type=str(request.get("issue_type") or ""),
+                description=str(request.get("description") or ""),
+                expected=request.get("expected"),
+                actual=request.get("actual"),
+                evidence=request.get("evidence") if isinstance(request.get("evidence"), dict) else {},
+                created_by=str(request.get("created_by") or "web-user"),
+            )
+            _phase(task_id, "user_mark_candidate_engine_done", **_summary_facts(result))
+            session = get_session(session_id)
+            session["status"] = "user_mark_candidates_ready"
+            session["user_mark_candidates"] = {
+                "candidate_store_path": result["candidate_store_path"],
+                "candidate_markdown_path": result["candidate_markdown_path"],
+                "summary": result["summary"],
+            }
+            _phase(task_id, "user_mark_candidate_session_persisting")
+            save_session(session)
+            _phase(task_id, "user_mark_candidates_ready", **_summary_facts(result))
+            return result
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "user_mark_candidate_failed"
+            save_session(failed_session)
+            raise
+
+
+def handle_create_user_mark_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("create_user_mark dispatch requires session_id")
+    return _run_create_user_mark_for_session(session_id, task_id)
+
+
+def _run_review_user_mark_candidate_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    with session_task_lock(session_id, "user-mark-review-runtime", owner=f"task:{task_id}"):
+        session = get_session(session_id)
+        request = (
+            session.get("user_mark_review_request") if isinstance(session.get("user_mark_review_request"), dict) else {}
+        )
+        candidate_type = str(request.get("candidate_type") or "").strip()
+        candidate_id = str(request.get("candidate_id") or "").strip()
+        review = request.get("review") if isinstance(request.get("review"), dict) else {}
+        try:
+            _phase(
+                task_id,
+                "user_mark_candidate_review_inputs_ready",
+                candidate_type=candidate_type,
+                candidate_id=candidate_id,
+                review_status=review.get("review_status"),
+            )
+            _phase(task_id, "user_mark_candidate_review_engine_running")
+            try:
+                result = formatter_service.review_user_mark_candidate(
+                    results_dir=Path(session["artifacts_dir"]),
+                    candidate_type=candidate_type,
+                    candidate_id=candidate_id,
+                    review_status=str(review.get("review_status") or ""),
+                    reviewer=str(review.get("reviewer") or "web-user"),
+                    notes=str(review.get("notes") or ""),
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=f"candidate not found: {exc}") from exc
+            _phase(task_id, "user_mark_candidate_review_engine_done", **_summary_facts(result))
+            session = get_session(session_id)
+            session["user_mark_candidates"] = {
+                "candidate_store_path": result["candidate_store_path"],
+                "candidate_markdown_path": result["candidate_markdown_path"],
+                "summary": result["summary"],
+            }
+            _phase(task_id, "user_mark_candidate_review_session_persisting")
+            save_session(session)
+            _phase(task_id, "user_mark_candidate_review_ready", **_summary_facts(result))
+            return result
+        except Exception:
+            failed_session = get_session(session_id)
+            failed_session["status"] = "user_mark_review_failed"
+            save_session(failed_session)
+            raise
+
+
+def handle_review_user_mark_candidate_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("review_user_mark_candidate dispatch requires session_id")
+    return _run_review_user_mark_candidate_for_session(session_id, task_id)
+
+
+register_task_action(CREATE_USER_MARK_ACTION, handle_create_user_mark_dispatch)
+register_task_action(REVIEW_USER_MARK_CANDIDATE_ACTION, handle_review_user_mark_candidate_dispatch)
+
+
 @router.post("/{session_id}/user-marks")
 def create_user_mark(
     session_id: str,
@@ -46,40 +174,28 @@ def create_user_mark(
     token: str | None = None,
 ) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-
-    def action(task_id: str) -> dict[str, Any]:
-        _phase(task_id, "user_mark_candidate_inputs_ready", surface=payload.surface, issue_type=payload.issue_type)
-        _phase(task_id, "user_mark_candidate_engine_running")
-        result = formatter_service.create_user_mark(
-            results_dir=Path(session["artifacts_dir"]),
-            surface=payload.surface,
-            target=payload.target,
-            issue_type=payload.issue_type,
-            description=payload.description,
-            expected=payload.expected,
-            actual=payload.actual,
-            evidence=payload.evidence,
-            created_by=payload.created_by,
-        )
-        _phase(task_id, "user_mark_candidate_engine_done", **_summary_facts(result))
-        session["status"] = "user_mark_candidates_ready"
-        session["user_mark_candidates"] = {
-            "candidate_store_path": result["candidate_store_path"],
-            "candidate_markdown_path": result["candidate_markdown_path"],
-            "summary": result["summary"],
-        }
-        _phase(task_id, "user_mark_candidate_session_persisting")
+    with session_task_lock(session_id, "user-mark-create"):
+        active_task = find_active_session_task(session_id, CREATE_USER_MARK_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        session["status"] = "user_mark_candidate_queued"
+        session["user_mark_create_request"] = _request_payload(payload)
         save_session(session)
-        _phase(task_id, "user_mark_candidates_ready", **_summary_facts(result))
-        return result
-
-    task, result = run_tracked_task(
-        "create_user_mark",
-        action,
-        context=task_context_for_session(session),
-        phase="create_user_mark",
-    )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+        submitted = submit_tracked_task(
+            CREATE_USER_MARK_ACTION,
+            lambda task_id: _run_create_user_mark_for_session(session_id, task_id),
+            context=task_context_for_session(session),
+            dispatch={
+                "action": CREATE_USER_MARK_ACTION,
+                "payload": {"session_id": session_id},
+            },
+            phase=CREATE_USER_MARK_ACTION,
+        )
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.get("/{session_id}/user-marks")
@@ -98,47 +214,31 @@ def review_user_mark_candidate(
     token: str | None = None,
 ) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-
-    def action(task_id: str) -> dict[str, Any]:
-        _phase(
-            task_id,
-            "user_mark_candidate_review_inputs_ready",
-            candidate_type=candidate_type,
-            candidate_id=candidate_id,
-            review_status=payload.review_status,
-        )
-        _phase(task_id, "user_mark_candidate_review_engine_running")
-        try:
-            result = formatter_service.review_user_mark_candidate(
-                results_dir=Path(session["artifacts_dir"]),
-                candidate_type=candidate_type,
-                candidate_id=candidate_id,
-                review_status=payload.review_status,
-                reviewer=payload.reviewer,
-                notes=payload.notes,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=f"candidate not found: {exc}") from exc
-        _phase(task_id, "user_mark_candidate_review_engine_done", **_summary_facts(result))
-        session["user_mark_candidates"] = {
-            "candidate_store_path": result["candidate_store_path"],
-            "candidate_markdown_path": result["candidate_markdown_path"],
-            "summary": result["summary"],
+    with session_task_lock(session_id, "user-mark-review"):
+        active_task = find_active_session_task(session_id, REVIEW_USER_MARK_CANDIDATE_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        session["user_mark_review_request"] = {
+            "candidate_type": candidate_type,
+            "candidate_id": candidate_id,
+            "review": _request_payload(payload),
         }
-        _phase(task_id, "user_mark_candidate_review_session_persisting")
         save_session(session)
-        _phase(task_id, "user_mark_candidate_review_ready", **_summary_facts(result))
-        return result
-
-    task, result = run_tracked_task(
-        "review_user_mark_candidate",
-        action,
-        context=task_context_for_session(session, candidate_type=candidate_type, candidate_id=candidate_id),
-        phase="review_user_mark_candidate",
-    )
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+        submitted = submit_tracked_task(
+            REVIEW_USER_MARK_CANDIDATE_ACTION,
+            lambda task_id: _run_review_user_mark_candidate_for_session(session_id, task_id),
+            context=task_context_for_session(session, candidate_type=candidate_type, candidate_id=candidate_id),
+            dispatch={
+                "action": REVIEW_USER_MARK_CANDIDATE_ACTION,
+                "payload": {"session_id": session_id},
+            },
+            phase=REVIEW_USER_MARK_CANDIDATE_ACTION,
+        )
+    return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/user-marks/export-drafts")

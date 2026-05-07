@@ -12,7 +12,7 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             from app.api import user_marks
             from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
             from app.main import app
-            from app.storage.filesystem import now_iso, read_json, write_json
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
 
@@ -157,7 +157,8 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     json=mark_payload,
                 )
                 self.assertEqual(created.status_code, 200, created.text)
-                self.assertEqual(created.json()["result"]["summary"]["rule_candidate_count"], 1)
+                self.assertEqual(created.json()["result"]["status"], "completed")
+                self.assertEqual(created.json()["result"]["dispatch"]["handler_status"], "registered")
 
                 listed = client.get(f"/api/sessions/{session_id}/user-marks", params={"token": token})
                 self.assertEqual(listed.status_code, 200, listed.text)
@@ -169,6 +170,7 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     json={"review_status": "accepted", "reviewer": "contract-test"},
                 )
                 self.assertEqual(reviewed.status_code, 200, reviewed.text)
+                self.assertEqual(reviewed.json()["result"]["status"], "completed")
 
                 stage_calls = [
                     ("export-drafts", {}, "user_mark_draft_export", "candidate_drafts_exported"),
@@ -243,6 +245,233 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     continue
                 if (payload.get("context") or {}).get("session_id") == session_id:
                     task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_user_mark_create_and_review_worker_actions_write_session_and_sanitize_dispatch(self) -> None:
+        try:
+            from app.api import user_marks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, registered_task_actions, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"mark-worker-doc-{uuid4().hex[:8]}"
+        session_id = f"mark-worker-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        candidate_store_path = artifacts_dir / "user-mark-candidates.json"
+        candidate_markdown_path = artifacts_dir / "user-mark-candidates.md"
+
+        def candidate_result(status: str) -> dict:
+            return {
+                "status": status,
+                "candidate_store_path": str(candidate_store_path),
+                "candidate_markdown_path": str(candidate_markdown_path),
+                "summary": {"source_mark_count": 1, "rule_candidate_count": 1, "fix_candidate_count": 1},
+            }
+
+        created_task_id = ""
+        reviewed_task_id = ""
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "mark-worker.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "mark-worker.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_confirmed",
+                    "student": "mark-worker",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "user_mark_create_request": {
+                        "surface": "rule_report",
+                        "target": {"rule_id": "table_caption.sequence"},
+                        "issue_type": "表题编号异常",
+                        "description": "用户发现表题编号异常",
+                        "expected": "表 1-1",
+                        "actual": "表1",
+                        "evidence": {"source": "manual_mark"},
+                        "created_by": "contract-test",
+                    },
+                    "user_mark_review_request": {
+                        "candidate_type": "rule",
+                        "candidate_id": "rule-candidate-1",
+                        "review": {
+                            "review_status": "accepted",
+                            "reviewer": "contract-test",
+                            "notes": "",
+                        },
+                    },
+                },
+            )
+
+            created_task = create_task(
+                user_marks.CREATE_USER_MARK_ACTION,
+                context={"session_id": session_id, "document_id": document_id, "share_token": token},
+                dispatch={
+                    "action": user_marks.CREATE_USER_MARK_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "share_token": token,
+                        "artifact_path": str(artifacts_dir / "private.json"),
+                        "prompt": "private prompt",
+                    },
+                },
+                phase=user_marks.CREATE_USER_MARK_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            created_task_id = created_task["task_id"]
+
+            self.assertIn(user_marks.CREATE_USER_MARK_ACTION, registered_task_actions())
+            queued_message = read_json(task_message_path(created_task_id))
+            self.assertEqual(queued_message["handler_status"], "registered")
+            self.assertEqual(queued_message["payload"]["session_id"], session_id)
+            self.assertNotIn(token, str(queued_message))
+            self.assertNotIn("private prompt", str(queued_message))
+            self.assertNotIn(str(artifacts_dir), str(queued_message))
+
+            with patch.object(user_marks.formatter_service, "create_user_mark", return_value=candidate_result("created")):
+                worker_result = run_task_worker_once(worker_id="worker:user-mark-create-test", limit=10)
+
+            self.assertIn(created_task_id, {item["task_id"] for item in worker_result["processed"]})
+            created_payload = read_json(TASKS_DIR / f"{created_task_id}.json")
+            self.assertEqual(created_payload["status"], "completed")
+            self.assertEqual(created_payload["execution"]["worker_id"], "worker:user-mark-create-test")
+            self.assertEqual(created_payload["result"]["summary"]["rule_candidate_count"], 1)
+            created_phases = [event["phase"] for event in created_payload["progress_events"]]
+            self.assertIn("task_claimed", created_phases)
+            self.assertIn("user_mark_candidate_engine_running", created_phases)
+            self.assertIn("user_mark_candidates_ready", created_phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "user_mark_candidates_ready")
+            self.assertEqual(saved_session["user_mark_candidates"]["summary"]["rule_candidate_count"], 1)
+
+            reviewed_task = create_task(
+                user_marks.REVIEW_USER_MARK_CANDIDATE_ACTION,
+                context={"session_id": session_id, "document_id": document_id, "candidate_id": "rule-candidate-1"},
+                dispatch={
+                    "action": user_marks.REVIEW_USER_MARK_CANDIDATE_ACTION,
+                    "payload": {"session_id": session_id, "candidate_store_path": str(candidate_store_path)},
+                },
+                phase=user_marks.REVIEW_USER_MARK_CANDIDATE_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            reviewed_task_id = reviewed_task["task_id"]
+            review_message = read_json(task_message_path(reviewed_task_id))
+            self.assertEqual(review_message["handler_status"], "registered")
+            self.assertNotIn(str(candidate_store_path), str(review_message))
+
+            with patch.object(
+                user_marks.formatter_service,
+                "review_user_mark_candidate",
+                return_value=candidate_result("reviewed"),
+            ):
+                review_worker_result = run_task_worker_once(worker_id="worker:user-mark-review-test", limit=10)
+
+            self.assertIn(reviewed_task_id, {item["task_id"] for item in review_worker_result["processed"]})
+            reviewed_payload = read_json(TASKS_DIR / f"{reviewed_task_id}.json")
+            self.assertEqual(reviewed_payload["status"], "completed")
+            self.assertEqual(reviewed_payload["result"]["status"], "reviewed")
+            review_phases = [event["phase"] for event in reviewed_payload["progress_events"]]
+            self.assertIn("user_mark_candidate_review_engine_running", review_phases)
+            self.assertIn("user_mark_candidate_review_ready", review_phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["user_mark_candidates"]["summary"]["fix_candidate_count"], 1)
+        finally:
+            for task_id in [created_task_id, reviewed_task_id]:
+                if task_id:
+                    (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                    task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_user_mark_create_worker_action_marks_session_failed_on_error(self) -> None:
+        try:
+            from app.api import user_marks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"mark-worker-fail-doc-{uuid4().hex[:8]}"
+        session_id = f"mark-worker-fail-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        task_id = ""
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "mark-worker-fail.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "mark-worker-fail.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_confirmed",
+                    "student": "mark-worker-fail",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "user_mark_create_request": {
+                        "surface": "rule_report",
+                        "target": {"rule_id": "table_caption.sequence"},
+                        "issue_type": "表题编号异常",
+                        "description": "用户发现表题编号异常",
+                    },
+                },
+            )
+            task = create_task(
+                user_marks.CREATE_USER_MARK_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": user_marks.CREATE_USER_MARK_ACTION, "payload": {"session_id": session_id}},
+                phase=user_marks.CREATE_USER_MARK_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with patch.object(user_marks.formatter_service, "create_user_mark", side_effect=RuntimeError("mark boom")):
+                worker_result = run_task_worker_once(worker_id="worker:user-mark-create-fail-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["failed"]})
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "failed")
+            self.assertEqual(task_payload["error"]["type"], "RuntimeError")
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "user_mark_candidate_failed")
+        finally:
+            if task_id:
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 

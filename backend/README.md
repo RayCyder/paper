@@ -3533,3 +3533,27 @@ PYTHONPYCACHEPREFIX=/tmp/paper-generate-worker-pycache PYTHONPATH=backend conda 
 3. API 保存轻量请求到 session；worker payload 只保存 `session_id`，不保存 token、prompt、密钥、路径或候选产物地址。
 4. 共享函数使用 `session_task_lock` 串行写 `user_mark_candidates`，失败时写入可恢复的失败状态。
 5. 扩展 `backend/test/test_user_mark_governance_contract.py`，固定 worker action、阶段事件、dispatch 脱敏和 session 恢复。
+
+### 2026-05-07 用户标记候选 worker action 结果
+
+已完成：
+
+1. `CREATE_USER_MARK_ACTION = "create_user_mark"` 和 `REVIEW_USER_MARK_CANDIDATE_ACTION = "review_user_mark_candidate"` 已注册为文件 worker action。
+2. 创建候选和审核候选 endpoint 现在只负责鉴权、保存请求快照和提交 task；执行体由 API 与 worker 共享。
+3. worker dispatch payload 只包含 `session_id`，dispatch context/payload 会过滤 share token、prompt、密钥、artifact 路径和候选产物路径。
+4. `_run_create_user_mark_for_session()` 和 `_run_review_user_mark_candidate_for_session()` 从 session 读取请求快照，调用 `formatter_service`，成功写回 `user_mark_candidates`。
+5. 创建失败写回 `user_mark_candidate_failed`，审核失败写回 `user_mark_review_failed`。
+6. `test_user_mark_governance_contract.py` 覆盖 HTTP accepted payload、文件 worker 成功路径、dispatch 脱敏、阶段事件和失败恢复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-user-mark-worker-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/user_marks.py backend/test/test_user_mark_governance_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+```
+
+结果：用户标记治理聚焦测试 3 项通过；后端全量测试 40 项通过；语法检查通过。
+
+结果分析：用户标记候选创建/审核已经从 endpoint 闭包迁移为可重放 action。权限仍在 API 入口；worker message 只代表“执行已授权 session 的候选治理任务”，不携带 token、prompt、密钥或路径。
