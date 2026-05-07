@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { JsonPreview, LoadingButton } from "../components/common";
 import { AiRuleReadinessSummary } from "../components/rules/AiRuleReadinessSummary";
 import { RuleReportDrilldown } from "../components/rules/RuleReportDrilldown";
@@ -21,29 +21,7 @@ import type {
   UserMarkDraft
 } from "../types/workflow";
 
-export function RulesPage({
-  catalog,
-  report,
-  structure,
-  aiRuleReadiness,
-  aiEvidenceAudit,
-  fixQueue,
-  onRun,
-  onRunAi,
-  onAuditAiRuleReadiness,
-  onOpenCatalog,
-  onFixes,
-  onOpenFixes,
-  onAiReview,
-  aiReviews,
-  onDraftMark,
-  canRun,
-  busy,
-  rulesRunning,
-  aiRulesRunning,
-  aiRuleReadinessRunning,
-  loadingActions
-}: {
+type RulesPageProps = {
   catalog: FormatRuleCatalogPayload | null;
   report: RuleReportPayload | null;
   structure: StructurePayload | null;
@@ -65,7 +43,31 @@ export function RulesPage({
   aiRulesRunning: boolean;
   aiRuleReadinessRunning: boolean;
   loadingActions: Record<string, boolean>;
-}) {
+};
+
+export const RulesPage = memo(function RulesPage({
+  catalog,
+  report,
+  structure,
+  aiRuleReadiness,
+  aiEvidenceAudit,
+  fixQueue,
+  onRun,
+  onRunAi,
+  onAuditAiRuleReadiness,
+  onOpenCatalog,
+  onFixes,
+  onOpenFixes,
+  onAiReview,
+  aiReviews,
+  onDraftMark,
+  canRun,
+  busy,
+  rulesRunning,
+  aiRulesRunning,
+  aiRuleReadinessRunning,
+  loadingActions
+}: RulesPageProps) {
   const [selectedIssueId, setSelectedIssueId] = useState("");
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
   const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(ruleIssues), [ruleIssues]);
@@ -171,5 +173,23 @@ export function RulesPage({
         <JsonPreview value={report?.batch ?? {}} />
       </details>
     </div>
+  );
+}, areRulesPagePropsEqual);
+
+function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) {
+  return (
+    previous.catalog === next.catalog &&
+    previous.report === next.report &&
+    previous.structure === next.structure &&
+    previous.aiRuleReadiness === next.aiRuleReadiness &&
+    previous.aiEvidenceAudit === next.aiEvidenceAudit &&
+    previous.fixQueue === next.fixQueue &&
+    previous.aiReviews === next.aiReviews &&
+    previous.loadingActions === next.loadingActions &&
+    previous.canRun === next.canRun &&
+    previous.busy === next.busy &&
+    previous.rulesRunning === next.rulesRunning &&
+    previous.aiRulesRunning === next.aiRulesRunning &&
+    previous.aiRuleReadinessRunning === next.aiRuleReadinessRunning
   );
 }

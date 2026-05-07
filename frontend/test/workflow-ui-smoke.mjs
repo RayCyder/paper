@@ -142,6 +142,10 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "onAiReview={onAiReview}");
       assertIncludes(files.ruleDrilldown, "aiReviews={aiReviews}");
       assertIncludes(files.rulesPage, "onAiReview={onAiReview}");
+      assertIncludes(files.rulesPage, "export const RulesPage = memo");
+      assertIncludes(files.rulesPage, "areRulesPagePropsEqual");
+      assertIncludes(files.rulesPage, "previous.structure === next.structure");
+      assertIncludes(files.rulesPage, "previous.aiReviews === next.aiReviews");
       assertIncludes(files.app, "onAiReview={workflow.openStructureReviewItem}");
       assertIncludes(files.ruleDrilldown, "问题列表");
       assertIncludes(files.ruleDrilldown, "规则检查运行中，左侧论文全文和目录保持可见");

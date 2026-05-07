@@ -6306,3 +6306,28 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：报告页里的结构复核应是“贴着论文内容块的局部弹窗”，不是跳转到结构树的全局回退。全局结构页仍保留在主流程里，但报告页不再主动把用户带过去。
+
+### 2026-05-07 单条复核关闭不刷新报告内容结果
+
+用户反馈：单条 AI 复核弹窗关闭后，论文内容页面会被刷新，导致目录展开、滚动位置或阅读状态被重置。
+
+已完成：
+
+1. `RulesPage` 增加 `React.memo` 边界。
+2. 新增 `areRulesPagePropsEqual()`，只比较报告页真正依赖的数据、运行状态和加载状态。
+3. 弹窗打开/关闭引起的 `selectedStructureReviewItem` 状态变化不再触发报告页和论文预览重新渲染。
+4. 保留 `aiReviews`、`structure`、`report`、`loadingActions` 等数据变化的正常刷新：运行 AI 复核返回结果或采纳 AI 结构后，页面仍会按业务数据更新。
+5. `workflow-ui-smoke` 固定报告页 memo 边界，防止以后把单条弹窗状态重新耦合进报告页。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：关闭弹窗是 UI 层状态，不应该刷新报告阅读区。报告页只应在报告、结构、AI 复核结果或加载状态真正变化时刷新。

@@ -4964,3 +4964,26 @@ npm run build
 ```
 
 二次分析：单条 AI 复核是局部确认弹窗，应叠在当前报告阅读上下文之上。这样用户关闭或采纳后仍看到原来的问题列表、选中问题和论文内容位置。
+
+### 2026-05-07 单条复核关闭不刷新报告内容结果
+
+用户反馈关闭单条 AI 复核弹窗后，报告页论文内容会被重置。复盘确认关闭动作虽然不再切换阶段，但仍会改变 controller 的 `selectedStructureReviewItem`，导致顶层 `App` 重新渲染并带动报告页重新执行。
+
+已完成：
+
+1. `RulesPage` 改为 `memo(function RulesPage(...), areRulesPagePropsEqual)`。
+2. 自定义比较函数忽略每次 render 都会重新生成的回调函数，只比较报告、结构、AI 复核结果、运行状态和 loading 状态。
+3. 关闭弹窗只更新弹窗选择状态，不再重新渲染报告页的 `PaperMarkdownPreview`。
+4. 如果 AI 复核结果返回、结构展示覆盖变化、规则报告刷新或 loading 状态变化，报告页仍会正常更新。
+5. `workflow-ui-smoke` 增加 `RulesPage` memo 契约检查。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：弹窗开关属于局部 UI 状态，不能让报告阅读区重新挂载或重算。真正需要刷新论文内容的动作只有采纳 AI 结构建议、重新解析/确认结构和重新加载报告数据。
