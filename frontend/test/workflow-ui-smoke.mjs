@@ -48,6 +48,9 @@ const checks = [
     run: () => {
       assertIncludes(files.app, "论文检查");
       assertIncludes(files.app, "论文修复");
+      assertIncludes(files.app, "返回上传");
+      assertIncludes(files.app, 'workflow.setStage("upload")');
+      assertIncludes(files.app, "returnUploadButton");
       assertIncludes(files.app, "primaryFlowButtons");
       assertIncludes(files.app, 'workflow.setStage(workflow.ruleReport || workflow.session ? "rules" : "upload")');
       assertIncludes(files.app, 'workflow.setStage("fixes")');
@@ -56,6 +59,7 @@ const checks = [
       assertIncludes(files.workflow, 'label: "论文检查"');
       assertIncludes(files.workflow, 'label: "论文修复"');
       assertIncludes(files.styles, ".primaryFlowButtons");
+      assertIncludes(files.styles, ".returnUploadButton");
     }
   },
   {

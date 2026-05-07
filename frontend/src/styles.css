@@ -803,6 +803,12 @@ button.clickSpinning:not(:disabled)::before {
   min-width: 132px;
 }
 
+.primaryFlowButtons .returnUploadButton {
+  min-width: 104px;
+  background: #ffffff;
+  color: #314a63;
+}
+
 .stageButtons button strong {
   display: inline-grid;
   place-items: center;

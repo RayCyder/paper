@@ -75,6 +75,14 @@ export default function App() {
               <strong>2</strong>
               论文修复
             </button>
+            <button
+              className="returnUploadButton"
+              onClick={() => workflow.setStage("upload")}
+              title="返回论文上传和历史检查报告页面，当前解析结果会保留。"
+              type="button"
+            >
+              返回上传
+            </button>
           </div>
         </div>
         <details
