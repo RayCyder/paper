@@ -8,6 +8,7 @@ const files = {
   app: read("src/app/App.tsx"),
   controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
+  structureLib: read("src/lib/structure.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   uploadPage: read("src/pages/UploadPage.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
@@ -123,6 +124,8 @@ const checks = [
       assertIncludes(files.paperPreview, "paperOutlineNav");
       assertIncludes(files.paperPreview, "outlineLevel");
       assertIncludes(files.paperPreview, "scrollIntoView");
+      assertIncludes(files.structureLib, 'role === "acknowledgements"');
+      assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "chapter", 0, "章")');
       assertIncludes(files.styles, ".paperReaderLayout");
       assertIncludes(files.styles, ".paperOutlineNav");
       assertIncludes(files.styles, ".outlineLevel2");

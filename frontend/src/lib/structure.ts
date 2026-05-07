@@ -104,13 +104,21 @@ export function buildPaperStructureTree(structure: StructurePayload | null): Pap
 
   for (const [index, value] of arrayValue(chapterMap.back_matter).entries()) {
     if (!isRecord(value)) continue;
-    roots.push(buildStructureNode(value, `back_matter[${index}]`, "back_matter", 0, "后置"));
+    roots.push(buildBackMatterStructureNode(value, index));
   }
 
   for (const node of roots) {
     attachContentItems(node, contentItems);
   }
   return roots;
+}
+
+function buildBackMatterStructureNode(value: Record<string, unknown>, index: number): PaperStructureNode {
+  const role = firstText(value.role);
+  if (role === "acknowledgements") {
+    return buildStructureNode(value, `back_matter[${index}]`, "chapter", 0, "章");
+  }
+  return buildStructureNode(value, `back_matter[${index}]`, "back_matter", 0, "后置");
 }
 
 function buildStructureNode(

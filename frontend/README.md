@@ -4104,3 +4104,25 @@ npm run build
 结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
 
 二次分析：这是前端布局和挂载条件调整，不改变规则检查 API。规则问题列表还没出来时，用户也可以先阅读左侧论文和目录；规则任务完成后，右侧再填充问题列表并支持点击定位。
+
+### 2026-05-07 致谢章级目录展示结果
+
+本轮配合结构解析修复，让识别出的 `acknowledgements` 在论文目录中按章级节点展示，而不是以普通“后置”区段弱化。
+
+已完成：
+
+1. `buildPaperStructureTree()` 对 `chapter_map.back_matter` 中 `role=acknowledgements` 的节点使用 `kind=chapter`、`labelPrefix=章` 构造目录节点。
+2. `PaperMarkdownPreview` 的左侧目录继续从结构树生成，因此致谢会自然出现在论文目录中。
+3. workflow smoke 增加契约检查，防止 `acknowledgements` 回退为普通后置展示。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：9 项 workflow smoke、5 项移动布局 smoke 和 React/Vite build 均通过。
+
+二次分析：前端没有重新识别正文标题，只消费 `paper-formater` 的 `chapter-map`。这能保证规则检查页、结构页和生成页的论文目录都使用同一份结构事实。
