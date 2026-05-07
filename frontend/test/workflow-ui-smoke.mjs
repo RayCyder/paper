@@ -297,6 +297,9 @@ const checks = [
       assertIncludes(files.paperPreview, "<AiReviewInlineButton");
       assertIncludes(files.paperPreview, "contentReviewItemFromNode");
       assertIncludes(files.paperPreview, "selected_text");
+      assertIncludes(files.paperPreview, "text: nodeReviewItem.text");
+      assertIncludes(files.paperPreview, "selected_list_items: listBlock?.items");
+      assertIncludes(files.paperPreview, "selected_list_ordered: listBlock?.ordered");
       assertIncludes(files.structureReviewPage, "AI 单条复核");
       assertIncludes(files.structureReviewPage, "structureReviewOverlay");
       assertIncludes(files.structureReviewPage, "structureReviewModal");
@@ -317,6 +320,9 @@ const checks = [
       assertIncludes(files.structureReviewPage, "复核前");
       assertIncludes(files.structureReviewPage, "AI 复核后");
       assertIncludes(files.structureReviewPage, "CurrentReviewContentPreview");
+      assertIncludes(files.structureReviewPage, "currentReviewListItems");
+      assertIncludes(files.structureReviewPage, "paperListBlock aiAppliedSegment");
+      assertIncludes(files.structureReviewPage, "selected_list_items");
       assertIncludes(files.structureReviewPage, "AiAppliedStructurePreview");
       assertIncludes(files.structureReviewPage, "上方为复核前，下方为 AI 复核后");
       assertIncludes(files.structureReviewPage, "aiAppliedPaperPreview");

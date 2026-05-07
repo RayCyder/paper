@@ -252,13 +252,26 @@ function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; s
 
 function CurrentReviewContentPreview({ item }: { item: StructureReviewItem }) {
   const text = currentReviewText(item);
+  const listItems = currentReviewListItems(item);
+  const ListTag = currentReviewListOrdered(item) ? "ol" : "ul";
   return (
     <div className="aiAppliedPreview currentReviewPreview" aria-label="当前被 AI 复核的论文内容">
       <article className="paperMarkdown aiAppliedPaperPreview">
-        <div className="paperBlock paperParagraph aiAppliedSegment">
-          <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
-          <p>{text || "当前复核对象没有可展示的正文片段，请运行 AI 复核查看建议划分。"}</p>
-        </div>
+        {listItems.length > 0 ? (
+          <div className="paperBlock paperListBlock aiAppliedSegment">
+            <div className="paperBlockMeta">{currentReviewMeta(item)}</div>
+            <ListTag className="paperList">
+              {listItems.map((line, index) => (
+                <li key={`${item.review_id}:current-list:${index}`}>{line}</li>
+              ))}
+            </ListTag>
+          </div>
+        ) : (
+          <div className="paperBlock paperParagraph aiAppliedSegment">
+            <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
+            <p>{text || "当前复核对象没有可展示的正文片段，请运行 AI 复核查看建议划分。"}</p>
+          </div>
+        )}
       </article>
     </div>
   );
@@ -286,6 +299,16 @@ function currentReviewText(item: StructureReviewItem) {
   const paragraphs = item.evidence?.selected_paragraph_texts;
   if (Array.isArray(paragraphs) && paragraphs.length > 0) return paragraphs.map(formatUnknownValue).join("\n").trim();
   return item.text?.trim() ?? "";
+}
+
+function currentReviewListItems(item: StructureReviewItem) {
+  const listItems = item.evidence?.selected_list_items;
+  if (!Array.isArray(listItems)) return [];
+  return listItems.map(formatUnknownValue).map((line) => line.trim()).filter(Boolean);
+}
+
+function currentReviewListOrdered(item: StructureReviewItem) {
+  return item.evidence?.selected_list_ordered !== false;
 }
 
 function currentReviewMeta(item: StructureReviewItem) {

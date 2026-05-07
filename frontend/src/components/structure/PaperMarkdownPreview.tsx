@@ -497,17 +497,20 @@ function isTextReviewableContent(item: PaperContentItem) {
 
 function contentReviewItemFromNode(nodeReviewItem: StructureReviewItem, item: PaperContentItem): StructureReviewItem {
   const text = item.text || fullStructureText(item.raw);
+  const listBlock = listBlockFromContentItem(item);
   return {
     ...nodeReviewItem,
     index: item.block_index ?? nodeReviewItem.index,
-    text: text || nodeReviewItem.text,
+    text: nodeReviewItem.text,
     evidence: {
       ...nodeReviewItem.evidence,
       selected_block_index: item.block_index,
       selected_block_role: item.role,
       selected_block_kind: item.kind,
       selected_text: text,
-      selected_paragraph_texts: item.paragraphTexts
+      selected_paragraph_texts: item.paragraphTexts,
+      selected_list_items: listBlock?.items,
+      selected_list_ordered: listBlock?.ordered
     }
   };
 }

@@ -5128,6 +5128,29 @@ npm run build
 
 二次分析：这个弹窗应服务于用户采纳决策，不应像调试面板。主界面只保留对比和必要动作，结构字段与原始数据继续放在下方或高级区域。
 
+### 2026-05-07 单条 AI 复核前内容按论文样式展示结果
+
+用户反馈单条复核弹窗上方“复核前”与论文内容展示不一致：论文内容区能把 `subsection_body` 显示为有序列表，但弹窗中被压成了一整段粗文本。
+
+已完成：
+
+1. `contentReviewItemFromNode` 不再用选中正文覆盖章节节点的 `text`。
+2. 列表块触发 `AI复核` 时，额外携带 `selected_list_items` 和 `selected_list_ordered`。
+3. `CurrentReviewContentPreview` 优先按 `paperListBlock` 渲染列表块，复用 `paperList` 视觉样式。
+4. 段落块仍按 `paperParagraph` 渲染，避免非列表内容被误转为列表。
+5. smoke 固定 `selected_list_items`、`paperListBlock aiAppliedSegment` 和标题保留契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：问题根因是弹窗只拿到了“文本”，没有拿到论文内容区已经解析出的“列表块”语义。复核前预览必须复用这些结构证据，否则用户看到的不是自己刚刚点击的那块论文内容。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
@@ -5153,6 +5176,7 @@ npm run build
 19. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
 20. 采纳 AI 后同步更新论文内容展示的链路已收紧：正文块复核携带的 block index 仅作为选中内容证据，不再写成 `chapter_map.title_block`。
 21. 单条 AI 复核界面已简化为上下对比：删除主界面的 AI 建议/置信度/Provider 摘要卡，上方显示复核前，下方显示 AI 复核后。
+22. 单条 AI 复核“复核前”展示已对齐论文内容区：列表块按论文列表样式展示，弹窗标题不再被正文覆盖。
 
 回归验证：
 
