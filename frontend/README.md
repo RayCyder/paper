@@ -4367,3 +4367,21 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 顶部任务状态栏极简化
+
+用户反馈：论文检查页的论文内容展示高度受限，顶部状态区应收起为极简状态栏，为报告阅读区预留更多空间。本轮调整：
+
+1. 全局 `TaskStatusPanel` 改为默认折叠的任务状态条。
+2. 折叠态只展示当前/最近任务、状态、自动刷新、更新时间和错误摘要。
+3. 任务甘特图、阶段甘特图、进度事实和历史任务记录保留在展开详情内。
+4. `workflow-ui-smoke` 增加默认折叠状态条与展开文案样式契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```

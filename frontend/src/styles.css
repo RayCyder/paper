@@ -228,8 +228,8 @@ button.clickSpinning:not(:disabled)::before {
 
 .taskStatus {
   display: grid;
-  gap: 14px;
-  padding: 10px 28px;
+  gap: 8px;
+  padding: 6px 28px;
   background: #f5f8fb;
   border-bottom: 1px solid #d8e0e8;
 }
@@ -239,6 +239,33 @@ button.clickSpinning:not(:disabled)::before {
   justify-content: space-between;
   gap: 14px;
   align-items: center;
+  min-height: 30px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.taskStatusCurrent::-webkit-details-marker {
+  display: none;
+}
+
+.taskStatusCurrent::after {
+  content: "展开详情";
+  flex: 0 0 auto;
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #ffffff;
+  color: #607286;
+  font-size: 12px;
+}
+
+.taskStatus[open] .taskStatusCurrent::after {
+  content: "收起详情";
+}
+
+.taskStatusDetails {
+  display: grid;
+  gap: 10px;
 }
 
 .taskStatusMain {

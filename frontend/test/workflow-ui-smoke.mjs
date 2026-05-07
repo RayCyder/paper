@@ -31,6 +31,9 @@ const checks = [
     run: () => {
       assertIncludes(files.app, "<TaskStatusPanel");
       assertOrder(files.app, "<TaskStatusPanel", '<nav className="workflowNav"');
+      assertIncludes(files.taskStatusPanel, '<details className="taskStatus"');
+      assertIncludes(files.taskStatusPanel, '<summary className="taskStatusCurrent">');
+      assertIncludes(files.taskStatusPanel, "taskStatusDetails");
       assertIncludes(files.taskStatusPanel, "任务甘特图");
       assertIncludes(files.taskStatusPanel, "buildTaskGanttRows");
       assertIncludes(files.taskStatusPanel, "任务内阶段甘特图");
@@ -40,6 +43,7 @@ const checks = [
       assertOrder(files.taskStatusPanel, "const phaseRows = useMemo", "return null");
       assertIncludes(files.styles, ".taskGantt");
       assertIncludes(files.styles, ".taskPhaseGantt");
+      assertIncludes(files.styles, ".taskStatus[open] .taskStatusCurrent::after");
       assertIncludes(files.readme, "顶部任务甘特图/任务看板保持全局不变");
     }
   },

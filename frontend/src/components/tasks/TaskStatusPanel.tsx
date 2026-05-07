@@ -23,8 +23,8 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
   if (!taskId && history.length === 0) return null;
 
   return (
-    <section className="taskStatus" aria-label="工作流任务状态">
-      <div className="taskStatusCurrent">
+    <details className="taskStatus" aria-label="工作流任务状态">
+      <summary className="taskStatusCurrent">
         <div className="taskStatusMain">
           <span className={`taskBadge ${current.statusClass}`}>{current.statusText}</span>
           <div>
@@ -37,107 +37,109 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
           <span>{current.updatedAt}</span>
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
         </div>
-      </div>
-      {ganttRows.length > 0 && (
-        <div className="taskGantt" aria-label="任务甘特图">
-          <div className="taskGanttHeader">
-            <strong>任务时间线</strong>
-            <span>最近 {ganttRows.length} 个任务</span>
+      </summary>
+      <div className="taskStatusDetails">
+        {ganttRows.length > 0 && (
+          <div className="taskGantt" aria-label="任务甘特图">
+            <div className="taskGanttHeader">
+              <strong>任务时间线</strong>
+              <span>最近 {ganttRows.length} 个任务</span>
+            </div>
+            <div className="taskGanttScroller">
+              <ol className="taskGanttRows">
+                {ganttRows.map((row) => {
+                  const display = describeTask(row.task, row.task.task_id);
+                  return (
+                    <li key={row.task.task_id} className={display.statusClass}>
+                      <span className="taskGanttLabel" title={display.title}>{display.title}</span>
+                      <button
+                        type="button"
+                        className={`taskGanttTrack ${selectedGanttTaskId === row.task.task_id ? "selected" : ""}`}
+                        onClick={() => setSelectedGanttTaskId(row.task.task_id)}
+                        onFocus={() => setSelectedGanttTaskId(row.task.task_id)}
+                        aria-label={`${display.title}，${display.statusText}，耗时 ${row.durationLabel}`}
+                      >
+                        <span
+                          className={`taskGanttBar ${display.statusClass}`}
+                          style={{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%` }}
+                        />
+                      </button>
+                      <span className="taskGanttTime">{row.timeLabel}</span>
+                      <span className="taskGanttDuration">{row.durationLabel}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            {detailTask && (
+              <div className="taskGanttDetails" aria-label="选中任务详情">
+                <span className={`taskBadge ${detail.statusClass}`}>{detail.statusText}</span>
+                <strong>{detail.title}</strong>
+                <span>{detail.summary}</span>
+                {detailTask.error?.message && <em>{detailTask.error.message}</em>}
+              </div>
+            )}
+            {phaseRows.length > 0 && (
+              <div className="taskPhaseGantt" aria-label="任务内阶段甘特图">
+                <div className="taskPhaseHeader">
+                  <strong>阶段时间线</strong>
+                  <span>{phaseRows.length} 个 progress_events</span>
+                </div>
+                <ol className="taskPhaseRows">
+                  {phaseRows.map((row) => (
+                    <li key={`${row.phase}-${row.start}`}>
+                      <span className="taskPhaseLabel" title={row.label}>{row.label}</span>
+                      <span className="taskPhaseTrack" aria-label={`${row.label}，耗时 ${row.durationLabel}`}>
+                        <span
+                          className="taskPhaseBar"
+                          style={{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%` }}
+                        />
+                      </span>
+                      <span className="taskPhaseTime">{row.timeLabel}</span>
+                      <span className="taskPhaseDuration">{row.durationLabel}</span>
+                      {row.facts.length > 0 && <small>{row.facts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </div>
-          <div className="taskGanttScroller">
-            <ol className="taskGanttRows">
-              {ganttRows.map((row) => {
-                const display = describeTask(row.task, row.task.task_id);
+        )}
+        {currentProgressFacts.length > 0 && (
+          <dl className="taskProgressFacts" aria-label="当前任务进度详情">
+            {currentProgressFacts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {history.length > 0 && (
+          <details className="taskHistoryDetails">
+            <summary>历史任务记录（{history.length}）</summary>
+            <ol className="taskTimeline" aria-label="会话任务时间线">
+              {history.slice(0, 8).map((item) => {
+                const display = describeTask(item, item.task_id);
+                const progressFacts = buildProgressFacts(item);
                 return (
-                  <li key={row.task.task_id} className={display.statusClass}>
-                    <span className="taskGanttLabel" title={display.title}>{display.title}</span>
-                    <button
-                      type="button"
-                      className={`taskGanttTrack ${selectedGanttTaskId === row.task.task_id ? "selected" : ""}`}
-                      onClick={() => setSelectedGanttTaskId(row.task.task_id)}
-                      onFocus={() => setSelectedGanttTaskId(row.task.task_id)}
-                      aria-label={`${display.title}，${display.statusText}，耗时 ${row.durationLabel}`}
-                    >
-                      <span
-                        className={`taskGanttBar ${display.statusClass}`}
-                        style={{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%` }}
-                      />
-                    </button>
-                    <span className="taskGanttTime">{row.timeLabel}</span>
-                    <span className="taskGanttDuration">{row.durationLabel}</span>
+                  <li key={item.task_id}>
+                    <span className={`taskDot ${display.statusClass}`} />
+                    <strong>{display.title}</strong>
+                    <span>{display.statusText} · {display.summary}</span>
+                    {progressFacts.length > 0 && (
+                      <small>{progressFacts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>
+                    )}
+                    <time>{display.updatedAt}</time>
+                    {item.error?.message && <em>{item.error.message}</em>}
                   </li>
                 );
               })}
             </ol>
-          </div>
-          {detailTask && (
-            <div className="taskGanttDetails" aria-label="选中任务详情">
-              <span className={`taskBadge ${detail.statusClass}`}>{detail.statusText}</span>
-              <strong>{detail.title}</strong>
-              <span>{detail.summary}</span>
-              {detailTask.error?.message && <em>{detailTask.error.message}</em>}
-            </div>
-          )}
-          {phaseRows.length > 0 && (
-            <div className="taskPhaseGantt" aria-label="任务内阶段甘特图">
-              <div className="taskPhaseHeader">
-                <strong>阶段时间线</strong>
-                <span>{phaseRows.length} 个 progress_events</span>
-              </div>
-              <ol className="taskPhaseRows">
-                {phaseRows.map((row) => (
-                  <li key={`${row.phase}-${row.start}`}>
-                    <span className="taskPhaseLabel" title={row.label}>{row.label}</span>
-                    <span className="taskPhaseTrack" aria-label={`${row.label}，耗时 ${row.durationLabel}`}>
-                      <span
-                        className="taskPhaseBar"
-                        style={{ left: `${row.leftPercent}%`, width: `${row.widthPercent}%` }}
-                      />
-                    </span>
-                    <span className="taskPhaseTime">{row.timeLabel}</span>
-                    <span className="taskPhaseDuration">{row.durationLabel}</span>
-                    {row.facts.length > 0 && <small>{row.facts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-        </div>
-      )}
-      {currentProgressFacts.length > 0 && (
-        <dl className="taskProgressFacts" aria-label="当前任务进度详情">
-          {currentProgressFacts.map((fact) => (
-            <div key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {history.length > 0 && (
-        <details className="taskHistoryDetails">
-          <summary>历史任务记录（{history.length}）</summary>
-          <ol className="taskTimeline" aria-label="会话任务时间线">
-            {history.slice(0, 8).map((item) => {
-              const display = describeTask(item, item.task_id);
-              const progressFacts = buildProgressFacts(item);
-              return (
-                <li key={item.task_id}>
-                  <span className={`taskDot ${display.statusClass}`} />
-                  <strong>{display.title}</strong>
-                  <span>{display.statusText} · {display.summary}</span>
-                  {progressFacts.length > 0 && (
-                    <small>{progressFacts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>
-                  )}
-                  <time>{display.updatedAt}</time>
-                  {item.error?.message && <em>{item.error.message}</em>}
-                </li>
-              );
-            })}
-          </ol>
-        </details>
-      )}
-    </section>
+          </details>
+        )}
+      </div>
+    </details>
   );
 }
 
