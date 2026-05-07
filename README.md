@@ -5644,3 +5644,28 @@ backend/scripts/setup_backend.sh --check
 3. 保留折叠诊断区中的规则库、修复 DSL 和执行审计指标，因为这些属于辅助诊断，不是主流程状态重复。
 4. 更新 `workflow-ui-smoke`，固定修复页不再出现主区重复指标块。
 5. 变更只发生在 Web 展示层，不改后端 API、不改 `paper-formater` 解析、规则、修复 DSL 或模板生成语义。
+
+### 2026-05-07 修复页指标去冗余结果
+
+已完成：
+
+1. `frontend/src/pages/FixesPage.tsx` 删除主修复区紧邻 `repairProgress` 的重复 `compactMetrics`。
+2. `repairProgress` 四格调整为内容问题、可确认建议、未能修复、已确认内容。
+3. 未能修复数量继续来自 `blockedRows.length || skippedCount`，详细原因仍在“未能修复的问题”列表中展示。
+4. 修复库、修复 DSL、执行审计和生成复查详情仍保留在折叠诊断或下方结果区，没有挪到主流程状态区。
+5. `frontend/test/workflow-ui-smoke.mjs` 固定修复页主区只保留 `repairProgress`，防止重复指标回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：本轮只收敛 Web 展示层。修复页主区现在把“要确认什么”放在最前面，把任务时间线交给顶部任务看板，把规则库和 DSL 细节放到折叠诊断，结构解析、规则判定、修复 DSL 和模板生成语义仍归 `paper-formater`。

@@ -113,23 +113,16 @@ export function FixesPage({
           <p>已具备 before/after，内容改动需要确认。</p>
         </div>
         <div>
+          <span>未能修复</span>
+          <strong>{blockedRows.length || skippedCount || "-"}</strong>
+          <p>保留在下方列表，供人工判断或转为标记。</p>
+        </div>
+        <div>
           <span>已确认内容</span>
           <strong>{selectedCount || "-"}</strong>
           <p>点击应用后写入内容 overlay 并复查。</p>
         </div>
-        <div>
-          <span>生成复查</span>
-          <strong>{repairRerun?.comparison?.status ?? "-"}</strong>
-          <p>规则修复、格式修复和生成稿复查在后台分阶段记录。</p>
-        </div>
       </section>
-
-      <div className="metrics compactMetrics">
-        <Metric label="内容问题" value={queueCount} />
-        <Metric label="可确认建议" value={repairableRows.length || previewReadyCount} />
-        <Metric label="未能修复" value={blockedRows.length || skippedCount} />
-        <Metric label="已确认内容" value={selectedCount} />
-      </div>
 
       {!queue && (
         <div className="notice warningNotice">请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。</div>

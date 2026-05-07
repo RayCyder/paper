@@ -174,6 +174,8 @@ const checks = [
       assertIncludes(files.fixesPage, "生成内容修复建议");
       assertIncludes(files.fixesPage, "应用内容修复并复查");
       assertIncludes(files.fixesPage, "生成修复版论文");
+      assertIncludes(files.fixesPage, "<span>未能修复</span>");
+      assertIncludes(files.fixesPage, "供人工判断或转为标记");
       assertIncludes(files.fixesPage, "内容修复");
       assertIncludes(files.fixesPage, "未能修复的问题");
       assertIncludes(files.app, "workflow.stage === \"fixes\"");
@@ -181,6 +183,9 @@ const checks = [
       assertIncludes(files.generatePage, "下载 DOCX");
       assertIncludes(files.generatePage, "未解决与新增问题");
       assertIncludes(files.controller, 'setStage("fixes")');
+      assertIncludes(files.fixesPage, 'className="repairProgress"');
+      assertCount(files.fixesPage, 'className="metrics compactMetrics"', 2);
+      assertOrder(files.fixesPage, 'className="repairProgress"', "PostCheckPlanPanel");
       assertNotIncludes(files.fixesPage, "生成一键修复预览");
     }
   },
@@ -248,5 +253,12 @@ function assertOrder(content, first, second) {
   const secondIndex = content.indexOf(second);
   if (firstIndex === -1 || secondIndex === -1 || firstIndex > secondIndex) {
     throw new Error(`expected "${first}" before "${second}"`);
+  }
+}
+
+function assertCount(content, needle, expectedCount) {
+  const count = content.split(needle).length - 1;
+  if (count !== expectedCount) {
+    throw new Error(`expected ${expectedCount} occurrence(s) of "${needle}", got ${count}`);
   }
 }

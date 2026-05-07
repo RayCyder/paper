@@ -4311,3 +4311,25 @@ npm run build
 3. 不改诊断区指标；修复库、修复 DSL 和执行审计继续放在折叠诊断里。
 4. 更新 `workflow-ui-smoke`，固定主区不再回归重复指标。
 5. 运行 workflow smoke、移动端 smoke、前端 build 和后端部署检查。
+
+### 2026-05-07 修复页指标去冗余结果
+
+已完成：
+
+1. `FixesPage` 主区删除重复的 `metrics compactMetrics`。
+2. `repairProgress` 保留四格摘要，并把“未能修复”并入同一状态区。
+3. 未能修复详情继续由下方问题列表展示，诊断指标继续留在折叠区。
+4. `workflow-ui-smoke` 增加 `repairProgress` 与 `compactMetrics` 数量契约，避免主区指标重复。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke 9 项通过，移动端布局 smoke 5 项通过，Vite build 通过。
+
+二次分析：修复页主工作区现在只表达内容修复确认状态，不再重复展示一套指标卡。顶部任务看板继续承担异步任务状态，折叠诊断继续承担修复库和 DSL 可诊断事实。
