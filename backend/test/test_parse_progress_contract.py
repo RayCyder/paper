@@ -568,7 +568,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
                         "verdict": "keep_current",
                         "confidence": "high",
                         "content_segment_findings": [
-                            {"segment_id": "block-12-seg-4", "issue": "称谓错配", "severity": "review"}
+                            {
+                                "segment_id": "block-12-seg-4",
+                                "issue_type": "list_level_error",
+                                "reason": "正文列表层级需要复核",
+                                "severity": "warning",
+                            }
                         ],
                         "requires_user_confirmation": True,
                     },
@@ -607,7 +612,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             stored = session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]
             self.assertEqual(stored["status"], "suggested")
             self.assertEqual(stored["suggestion"]["verdict"], "keep_current")
-            self.assertEqual(stored["suggestion"]["content_segment_findings"][0]["issue"], "称谓错配")
+            self.assertEqual(stored["suggestion"]["content_segment_findings"][0]["issue_type"], "list_level_error")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

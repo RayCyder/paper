@@ -94,19 +94,19 @@ export function StructureReviewPage({
               <p>
                 {suggestion?.reason ||
                   (canRunReview
-                    ? "点击“运行AI复核”后，在这里查看结论、依据和建议动作。"
+                    ? "点击“运行AI复核”后，在这里查看段落边界、标题层级、列表层级、图题/表题和对象归属建议。"
                     : "当前对象类型不支持 AI 单条复核，请从正文标题、表格或图片旁进入复核。")}
               </p>
             </section>
 
             {findings.length > 0 && (
-              <section className="reviewFindingPanel" aria-label="正文分段复核发现">
+              <section className="reviewFindingPanel" aria-label="结构分段复核发现">
                 <div className="sectionHeader">
-                  <h3>分段发现</h3>
+                  <h3>结构分段发现</h3>
                   <span className="issueMeta">
                     {actionableFindings.length > 0
-                      ? `${actionableFindings.length} 条需要处理，${findings.length} 个分段已检查`
-                      : `AI 返回 ${findings.length} 个分段，但未给出逐段问题说明`}
+                      ? `${actionableFindings.length} 条结构疑点，${findings.length} 个分段已检查`
+                      : `AI 返回 ${findings.length} 个分段，但未给出结构疑点`}
                   </span>
                 </div>
                 {actionableFindings.length > 0 ? (
@@ -120,7 +120,7 @@ export function StructureReviewPage({
                     ))}
                   </div>
                 ) : (
-                  <div className="emptyPreview">没有可展开的逐段问题。请以 AI 建议正文为主进行确认。</div>
+                  <div className="emptyPreview">没有可展开的结构疑点。请以 AI 建议正文为主进行确认。</div>
                 )}
               </section>
             )}

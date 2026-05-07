@@ -238,10 +238,10 @@ export function StructurePage({
           <SummaryCard title="AI 结构复核摘要" value={{ review_count: aiReviewCount }} />
           <SummaryCard title="最近 AI 结构复核" value={latestAiReview} />
           {latestSegmentFindings.length > 0 && (
-            <section className="subpanel contentSegmentFindings" aria-label="正文分段复核发现">
+            <section className="subpanel contentSegmentFindings" aria-label="结构分段复核发现">
               <div className="sectionHeader">
-                <h3>正文分段复核发现</h3>
-                <span className="issueMeta">AI 针对当前结构对象的正文分段输出；仍需用户确认。</span>
+                <h3>结构分段复核发现</h3>
+                <span className="issueMeta">AI 针对段落边界、列表层级、图题/表题和对象归属输出；仍需用户确认。</span>
               </div>
               <div className="segmentFindingList">
                 {latestSegmentFindings.map((finding, index) => (

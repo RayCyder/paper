@@ -3971,3 +3971,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：FastAPI 仍不解释论文结构语义；这里只做 HTTP 诊断、请求形状校验和任务观测。具体复核内容继续由 `paper-formater` 决定。
+
+### 2026-05-07 结构 AI 复核职责收敛结果
+
+用户明确结构解析里的 AI 复核应复核段落结构划分、标题层级、图标题、表标题和对象归属，不应检查正文内容问题。
+
+已完成：
+
+1. 后端继续只透传并持久化 `paper-formater` 的结构复核结果，不解释语义。
+2. 后端测试样例从“称谓错配”改为 `list_level_error` 这类结构划分问题。
+3. session 中仍保存完整 `content_segment_findings`，但其语义现在是结构分段疑点，而非正文内容问题。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：后端职责是保存结构复核证据和任务阶段事实。AI 应判断哪些段落、图题、表题、图表对象被解析错；内容表达问题应交给规则或用户标记治理链路。

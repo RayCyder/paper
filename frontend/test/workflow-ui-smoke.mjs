@@ -321,7 +321,8 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "规则契约校验结果");
       assertIncludes(files.ruleDetailPage, "JSON.parse(editorText)");
       assertOrder(files.ruleDetailPage, "规则 JSON", "测试数据校验");
-      assertIncludes(files.structurePage, "正文分段复核发现");
+      assertIncludes(files.structurePage, "结构分段复核发现");
+      assertIncludes(files.structurePage, "段落边界、列表层级、图题/表题");
       assertIncludes(files.structurePage, "content_segment_findings");
       assertIncludes(files.styles, ".ruleDetailPage");
       assertIncludes(files.styles, ".structureReviewPage");

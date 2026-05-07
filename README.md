@@ -6210,3 +6210,26 @@ cd .. && backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：单条 AI 复核本身能完成，但接口对错误访问方式不友好，且长时间 provider 调用缺少阶段事实。先把诊断面补齐，后续若仍觉得等待体验不好，再把单条复核改成真正异步接受态。
+
+### 2026-05-07 结构 AI 复核职责收敛结果
+
+用户明确指出：结构解析里的 AI 复核不是检查正文内容问题，而是让 AI 复核段落结构划分、标题层级、图标题、表标题和图表对象归属。复盘确认此前 prompt 和前端文案把“正文内容问题/称谓错配”混入结构复核，导致职责边界不清。
+
+已完成：
+
+1. `paper-formater` 单条结构复核 prompt 改为只复核结构解析：段落边界、标题层级、列表层级、图题/表题和对象绑定。
+2. prompt 禁止判断正文观点、事实正确性、措辞、语病和内容称谓问题。
+3. 结构复核输出的 issue type 收敛为结构类问题，如 `list_level_error`、`caption_type_error`、`caption_object_binding_error`、`role_misclassified`。
+4. 后端测试不再使用“称谓错配”样例，改为结构列表层级复核样例。
+5. 前端结构页和单条复核弹窗文案从“正文分段复核发现”改为“结构分段复核发现”。
+
+验证：
+
+```bash
+cd paper-formater && PYTHONPATH=src python3 -m unittest -v tests/test_structure_single_review.py
+cd ../paper && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：结构复核和内容规则/内容修复必须分开。结构复核只产生“结构解析是否需要调整”的建议，正文内容表达问题应进入规则报告、AI 内容规则或用户主动标记链路。
