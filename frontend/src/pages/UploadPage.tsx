@@ -26,13 +26,6 @@ export function UploadPage({
   uploadNotice: string;
   loadingActions: Record<string, boolean>;
 }) {
-  const workflowSteps = buildUploadWorkflowSteps({
-    hasDocument: Boolean(documentRecord),
-    hasActiveSession: Boolean(activeSessionId),
-    hasSessions: sessions.length > 0,
-    busy
-  });
-
   return (
     <div className="panel">
       <div className="panelHeader">
@@ -52,16 +45,6 @@ export function UploadPage({
           </LoadingButton>
         )}
       </div>
-      <section className="uploadWorkflowConsole" aria-label="上传解析处理台">
-        {workflowSteps.map((item) => (
-          <article key={item.title} className={`uploadWorkflowStep ${item.tone}`}>
-            <span>{item.kicker}</span>
-            <strong>{item.title}</strong>
-            <p>{item.detail}</p>
-            <em>{item.nextAction}</em>
-          </article>
-        ))}
-      </section>
       <div className="uploadControls">
         <input
           type="file"
@@ -139,100 +122,6 @@ export function UploadPage({
       )}
     </div>
   );
-}
-
-type UploadWorkflowStep = {
-  kicker: string;
-  title: string;
-  detail: string;
-  nextAction: string;
-  tone: "ready" | "waiting" | "attention";
-};
-
-function buildUploadWorkflowSteps({
-  hasDocument,
-  hasActiveSession,
-  hasSessions,
-  busy
-}: {
-  hasDocument: boolean;
-  hasActiveSession: boolean;
-  hasSessions: boolean;
-  busy: boolean;
-}): Array<UploadWorkflowStep> {
-  const documentStep: UploadWorkflowStep = hasDocument
-    ? {
-        kicker: "论文记录",
-        title: "已建立论文记录",
-        detail: "当前文件已有 document_id，可复用历史报告或新建检查报告。",
-        nextAction: "查看历史检查报告。",
-        tone: "ready"
-      }
-    : busy
-      ? {
-          kicker: "论文记录",
-          title: "上传处理中",
-          detail: "等待上传、查重或恢复论文记录完成。",
-          nextAction: "先查看顶部任务状态。",
-          tone: "waiting"
-        }
-      : {
-          kicker: "论文记录",
-          title: "等待上传论文",
-          detail: "选择 .docx 文件后，系统会创建或恢复论文记录。",
-          nextAction: "上传 Word 论文。",
-          tone: "attention"
-        };
-
-  const sessionStep: UploadWorkflowStep = hasActiveSession
-    ? {
-        kicker: "解析流程",
-        title: "已选择解析流程",
-        detail: "当前流程链接可恢复本次解析、规则检查、修复和生成上下文。",
-        nextAction: "等待解析结果或进入结构解析。",
-        tone: "ready"
-      }
-    : hasSessions
-      ? {
-          kicker: "解析流程",
-        title: "需要选择历史报告",
-        detail: "当前论文已有检查历史，但尚未选择要继续处理的报告。",
-        nextAction: "从历史报告中选择一条，或新建检查报告。",
-          tone: "attention"
-        }
-      : hasDocument
-        ? {
-            kicker: "解析流程",
-            title: "尚未生成报告",
-            detail: "论文记录已准备好，但还没有可打开的检查报告。",
-            nextAction: "点击新建检查报告。",
-            tone: "attention"
-          }
-        : {
-            kicker: "解析流程",
-            title: "等待论文记录",
-            detail: "解析流程依赖先上传或恢复论文记录。",
-            nextAction: "先完成上传。",
-            tone: "waiting"
-          };
-
-  const handoffStep: UploadWorkflowStep = hasActiveSession
-    ? {
-        kicker: "报告交接",
-        title: "可打开检查报告",
-        detail: "解析和规则检查完成后，报告页会按左论文、右问题列表展示。",
-        nextAction: "进入论文检查报告。",
-        tone: "ready"
-      }
-    : {
-        kicker: "报告交接",
-        title: "等待检查报告",
-        detail: "没有 active session 时，无法确认当前要打开哪份报告。",
-        nextAction: "先选择历史报告或新建检查报告。",
-        tone: hasDocument ? "attention" : "waiting"
-      };
-
-  return [documentStep, sessionStep, handoffStep];
 }
 
 function describeSession(item: SessionHistoryItem): string {

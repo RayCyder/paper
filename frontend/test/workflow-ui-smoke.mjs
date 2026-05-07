@@ -72,8 +72,12 @@ const checks = [
       assertIncludes(files.uploadPage, "历史检查报告");
       assertIncludes(files.uploadPage, "每个报告对应一次 session_id");
       assertIncludes(files.uploadPage, "新建检查报告");
-      assertIncludes(files.uploadPage, "报告交接");
       assertIncludes(files.uploadPage, "检查报告");
+      assertNotIncludes(files.uploadPage, "uploadWorkflowConsole");
+      assertNotIncludes(files.uploadPage, "buildUploadWorkflowSteps");
+      assertNotIncludes(files.uploadPage, "报告交接");
+      assertNotIncludes(files.styles, ".uploadWorkflowConsole");
+      assertNotIncludes(files.styles, ".uploadWorkflowStep");
       assertIncludes(files.controller, "cached.documentRecord?.share_token");
       assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId)");
       assertIncludes(files.controller, "autoRuleParseTasks");

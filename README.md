@@ -5607,3 +5607,28 @@ cd frontend && npm run smoke:workflow && npm run build
 2. 把上传页的状态判断收敛到按钮可用性、空状态和历史报告列表，不再重复解释论文记录、解析流程和报告交接。
 3. 更新前端 workflow smoke，固定上传页不再出现 `uploadWorkflowConsole`。
 4. 同步更新 `paper/frontend/README.md` 与 `paper-formater/readme.md`，明确这是 Web 展示层去冗余，不改变解析、规则或模板语义。
+
+### 2026-05-07 上传页处理台去冗余结果
+
+已完成：
+
+1. `frontend/src/pages/UploadPage.tsx` 删除三段 `uploadWorkflowConsole` 和 `buildUploadWorkflowSteps()`。
+2. `frontend/src/styles.css` 删除上传处理台相关样式和移动端网格降级规则。
+3. 上传页现在只保留上传控件、新建检查报告、论文/流程链接和历史检查报告列表。
+4. `frontend/test/workflow-ui-smoke.mjs` 固定上传页不再出现处理台、三段状态卡或 `报告交接` 文案。
+5. `frontend/README.md` 将业务指引从旧五步主流程同步为“论文上传、论文检查、论文修复”三步主流程。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：本轮只收敛 Web 展示层。上传页不再重复解释任务状态，异步状态继续由顶部任务看板承载；结构解析、规则判定、修复 DSL 和模板生成语义仍由 `paper-formater` 提供。
