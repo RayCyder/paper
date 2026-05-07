@@ -6280,3 +6280,29 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：采纳 AI 结果应先改变用户正在确认的结构视图，让用户能看到“采用后会怎样”。真正写入解析产物仍应走结构确认/应用流程，避免 AI 自动改底层 artifact。
+
+### 2026-05-07 报告页单条 AI 复核不切换工作台结果
+
+用户要求取消报告页面的全局 `AI复核结构` 按钮，并且从论文内容旁点击单条 `AI复核` 后，右侧问题列表保持原样，不跳到论文结构树。
+
+已完成：
+
+1. 报告页顶部取消“复核结构并刷新报告”入口。
+2. 报告 drilldown 论文标题区取消 `AI复核结构` 按钮。
+3. 右侧问题详情取消“复核结构”按钮，保留“转为标记”。
+4. 单条复核从 `structureReview` 流程阶段改为全局弹窗状态，打开、运行、保存都不再切换当前 `stage`。
+5. 从报告页论文内容旁点击 `AI复核` 时，底层仍停留在报告工作台，右侧问题列表和收起状态不被重置。
+6. `workflow-ui-smoke` 增加负向契约，防止报告页重新出现全局结构复核入口或单条复核再次变成流程阶段。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：报告页里的结构复核应是“贴着论文内容块的局部弹窗”，不是跳转到结构树的全局回退。全局结构页仍保留在主流程里，但报告页不再主动把用户带过去。

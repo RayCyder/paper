@@ -27,7 +27,7 @@ export default function App() {
   }, [currentStage.group]);
 
   const uploadActive = workflow.stage === "upload";
-  const checkActive = workflow.stage === "structure" || workflow.stage === "structureReview" || workflow.stage === "rules";
+  const checkActive = workflow.stage === "structure" || workflow.stage === "rules";
   const repairActive = workflow.stage === "fixes" || workflow.stage === "generate";
   const canOpenCheck = Boolean(workflow.ruleReport || workflow.session);
   const canOpenRepair = Boolean(workflow.session);
@@ -154,21 +154,6 @@ export default function App() {
             loadingActions={workflow.loadingActions}
           />
         )}
-        {workflow.stage === "structureReview" && (
-          <StructureReviewPage
-            item={workflow.selectedStructureReviewItem}
-            review={workflow.selectedStructureReviewItem ? workflow.session?.structure_ai_reviews?.[workflow.selectedStructureReviewItem.review_id] : undefined}
-            decision={workflow.selectedStructureReviewItem ? workflow.structureDecisions[workflow.selectedStructureReviewItem.review_id] : undefined}
-            onBack={() => workflow.setStage("structure")}
-            onRunReview={() => workflow.reviewStructureItem()}
-            onSaveDecision={(status, notes, applyAiSuggestion) => {
-              if (workflow.selectedStructureReviewItem) {
-                workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes, { applyAiSuggestion });
-              }
-            }}
-            loadingActions={workflow.loadingActions}
-          />
-        )}
         {workflow.stage === "rules" && (
           <RulesPage
             catalog={workflow.formatRuleCatalog}
@@ -183,7 +168,6 @@ export default function App() {
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onFixes={workflow.proposeFixes}
             onOpenFixes={() => workflow.setStage("fixes")}
-            onOpenStructureReview={() => workflow.setStage("structure")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             onDraftMark={workflow.draftRuleUserMark}
@@ -321,6 +305,21 @@ export default function App() {
           />
         )}
       </section>
+      {workflow.selectedStructureReviewItem && (
+        <StructureReviewPage
+          item={workflow.selectedStructureReviewItem}
+          review={workflow.session?.structure_ai_reviews?.[workflow.selectedStructureReviewItem.review_id]}
+          decision={workflow.structureDecisions[workflow.selectedStructureReviewItem.review_id]}
+          onBack={workflow.closeStructureReviewItem}
+          onRunReview={() => workflow.reviewStructureItem()}
+          onSaveDecision={(status, notes, applyAiSuggestion) => {
+            if (workflow.selectedStructureReviewItem) {
+              workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes, { applyAiSuggestion });
+            }
+          }}
+          loadingActions={workflow.loadingActions}
+        />
+      )}
     </main>
   );
 }

@@ -4940,3 +4940,27 @@ npm run build
 ```
 
 二次分析：这里先做可见的结构确认视图更新，不直接写 artifact。用户确认无误后仍通过提交结构确认和复跑规则进入后续流程。
+
+### 2026-05-07 报告页单条 AI 复核不切换工作台结果
+
+用户要求取消报告页的 `AI复核结构` 按钮，并且在论文内容旁点击单条 `AI复核` 时，右边的问题列表不要动，也不要出现论文结构树。
+
+已完成：
+
+1. `RulesPage` 移除“复核结构并刷新报告”按钮和 `onOpenStructureReview` 传参。
+2. `RuleReportDrilldown` 移除标题区 `AI复核结构` 和问题详情里的“复核结构”按钮。
+3. `StructureReviewPage` 不再作为 `structureReview` 阶段渲染，而是在 `App` 底部根据 `selectedStructureReviewItem` 全局弹出。
+4. `openStructureReviewItem()`、`reviewStructureItem()`、`saveStructureReviewDecision()` 不再调用 `setStage("structureReview")` 或 `setStage("structure")`。
+5. 新增 `closeStructureReviewItem()`，关闭弹窗只清理单条复核选择，不改变当前页面。
+6. smoke 固定：报告页无全局结构复核入口，单条复核不是工作台阶段，采纳 AI 结果仍可更新当前结构展示。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：单条 AI 复核是局部确认弹窗，应叠在当前报告阅读上下文之上。这样用户关闭或采纳后仍看到原来的问题列表、选中问题和论文内容位置。

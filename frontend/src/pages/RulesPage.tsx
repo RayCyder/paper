@@ -34,7 +34,6 @@ export function RulesPage({
   onOpenCatalog,
   onFixes,
   onOpenFixes,
-  onOpenStructureReview,
   onAiReview,
   aiReviews,
   onDraftMark,
@@ -57,7 +56,6 @@ export function RulesPage({
   onOpenCatalog: () => void;
   onFixes: () => void;
   onOpenFixes: () => void;
-  onOpenStructureReview: () => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   onDraftMark: (draft: UserMarkDraft) => void;
@@ -122,9 +120,6 @@ export function RulesPage({
           >
             进入论文修复
           </LoadingButton>
-          <button type="button" onClick={onOpenStructureReview} disabled={!structure}>
-            复核结构并刷新报告
-          </button>
         </div>
       </div>
       {catalog && (
@@ -164,7 +159,6 @@ export function RulesPage({
           structureTree={structureTree}
           highlightedBlocks={highlightedBlocks}
           onSelectIssue={(issue: RuleIssue) => setSelectedIssueId(issue.issue_id)}
-          onOpenStructureReview={onOpenStructureReview}
           onAiReview={onAiReview}
           aiReviews={aiReviews}
           onDraftMark={onDraftMark}

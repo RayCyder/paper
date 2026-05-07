@@ -116,7 +116,7 @@ const checks = [
       assertNotIncludes(files.rulesPage, "运行规则");
       assertNotIncludes(files.rulesPage, "规则检查中");
       assertIncludes(files.rulesPage, "进入论文修复");
-      assertIncludes(files.rulesPage, "复核结构并刷新报告");
+      assertNotIncludes(files.rulesPage, "复核结构并刷新报告");
       assertIncludes(files.rulesPage, 'onClick={fixQueue ? onOpenFixes : onFixes}');
       assertNotIncludes(files.rulesPage, "ruleWorkflowConsole");
       assertNotIncludes(files.rulesPage, "buildRuleWorkflowSteps");
@@ -147,7 +147,8 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "规则检查运行中，左侧论文全文和目录保持可见");
       assertIncludes(files.ruleDrilldown, "只读报告");
       assertNotIncludes(files.ruleDrilldown, "修复此问题");
-      assertIncludes(files.ruleDrilldown, "复核结构");
+      assertNotIncludes(files.ruleDrilldown, "AI复核结构");
+      assertNotIncludes(files.ruleDrilldown, "复核结构");
       assertIncludes(files.ruleDrilldown, "标记问题");
       assertIncludes(files.ruleDrilldown, "reportHint");
       assertIncludes(files.ruleDrilldown, "groupOpen");
@@ -260,11 +261,15 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
       assertIncludes(files.app, "<RuleDetailPage");
       assertIncludes(files.app, "<StructureReviewPage");
-      assertIncludes(files.app, 'workflow.stage === "structureReview"');
+      assertIncludes(files.app, "workflow.selectedStructureReviewItem &&");
+      assertIncludes(files.app, "onBack={workflow.closeStructureReviewItem}");
       assertIncludes(files.app, "aiReviews={workflow.session?.structure_ai_reviews ?? {}}");
-      assertIncludes(files.workflow, 'id: "structureReview"');
+      assertNotIncludes(files.workflow, 'id: "structureReview"');
+      assertNotIncludes(files.app, 'workflow.stage === "structureReview"');
       assertIncludes(files.controller, "openStructureReviewItem");
+      assertIncludes(files.controller, "closeStructureReviewItem");
       assertIncludes(files.controller, "saveStructureReviewDecision");
+      assertNotIncludes(files.controller, 'setStage("structureReview")');
       assertIncludes(files.structureLib, "canAiReviewStructureNode");
       assertIncludes(files.structureLib, "canAiReviewStructureTargetType");
       assertIncludes(files.structureLib, "canAiReviewStructureItem");

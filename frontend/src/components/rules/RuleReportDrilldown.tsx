@@ -17,7 +17,6 @@ export function RuleReportDrilldown({
   structureTree,
   highlightedBlocks,
   onSelectIssue,
-  onOpenStructureReview,
   onAiReview,
   aiReviews,
   onDraftMark,
@@ -31,7 +30,6 @@ export function RuleReportDrilldown({
   structureTree: PaperStructureNode[];
   highlightedBlocks: Set<number>;
   onSelectIssue: (issue: RuleIssue) => void;
-  onOpenStructureReview: () => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   onDraftMark: (draft: UserMarkDraft) => void;
@@ -65,7 +63,6 @@ export function RuleReportDrilldown({
           title="论文内容"
           headerActions={(
             <>
-              <button type="button" onClick={onOpenStructureReview}>AI复核结构</button>
               <button
                 type="button"
                 onClick={() => {
@@ -154,9 +151,6 @@ export function RuleReportDrilldown({
           <div className="sectionHeader">
             <h3>处理建议</h3>
             <div className="actions compactActions">
-              {selectedIssue?.workflow_group === "结构阻断" && (
-                <button type="button" onClick={onOpenStructureReview}>复核结构</button>
-              )}
               <button
                 type="button"
                 onClick={() => {
@@ -259,7 +253,7 @@ function KeywordCoverageEvidencePanel({ issue }: { issue: RuleIssue }) {
 }
 
 function reportHint(issue: RuleIssue) {
-  if (issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构") return "建议先复核结构，再刷新报告";
+  if (issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构") return "建议从论文内容旁打开单条 AI 复核";
   if (issue.workflow_group === "内容风险" || issue.fixability === "AI辅助" || issue.fixability === "人工确认") {
     return "内容风险需在修复页统一处理";
   }

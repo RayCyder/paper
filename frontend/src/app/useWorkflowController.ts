@@ -907,7 +907,10 @@ export function useWorkflowController() {
       return;
     }
     setSelectedStructureReviewItem(item);
-    setStage("structureReview");
+  }
+
+  function closeStructureReviewItem() {
+    setSelectedStructureReviewItem(null);
   }
 
   async function reviewStructureItem(item = selectedStructureReviewItem) {
@@ -949,7 +952,6 @@ export function useWorkflowController() {
         };
       });
       setSelectedStructureReviewItem(item);
-      setStage("structureReview");
     }
     return reviewed?.result ?? null;
   }
@@ -976,7 +978,6 @@ export function useWorkflowController() {
       setStructure((current) => applyStructureReviewSuggestionToStructure(current, item, suggestion));
     }
     setSelectedStructureReviewItem(null);
-    setStage("structure");
   }
 
   async function runRules(sessionId = session?.session_id) {
@@ -1553,6 +1554,7 @@ export function useWorkflowController() {
     loadUserMarks,
     openFormatRuleDetail,
     openStructureReviewItem,
+    closeStructureReviewItem,
     planUserMarkPromotion,
     preview,
     previewAiFixes,
