@@ -2956,6 +2956,16 @@ button.selectedAction {
   min-width: 0;
 }
 
+.ruleReportLayout .paperMarkdown {
+  max-height: none;
+  overflow: visible;
+}
+
+.ruleReportLayout .paperMarkdownSection,
+.ruleReportLayout .paperBlock {
+  scroll-margin-top: 14px;
+}
+
 .activeIssueBlock {
   background: #fff7d6;
   border-color: #c57f1b;
@@ -2963,9 +2973,14 @@ button.selectedAction {
 }
 
 .ruleIssuePane {
+  align-self: start;
   display: grid;
   gap: 12px;
+  max-height: calc(100vh - 24px);
   min-width: 0;
+  overflow: auto;
+  position: sticky;
+  top: 12px;
 }
 
 .issueGroup {
@@ -3174,6 +3189,12 @@ button.selectedAction {
 
   .paperOutlineNav {
     max-height: 220px;
+    position: static;
+  }
+
+  .ruleIssuePane {
+    max-height: none;
+    overflow: visible;
     position: static;
   }
 

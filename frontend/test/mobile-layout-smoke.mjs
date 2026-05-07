@@ -10,6 +10,7 @@ const files = {
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
+  ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
@@ -83,6 +84,18 @@ const checks = [
       assertIncludes(files.styles, "overflow: auto");
       assertIncludes(mobileCss, ".generatedIssueLocatorLayout");
       assertIncludes(mobileCss, ".previewHeader");
+    }
+  },
+  {
+    name: "rule report flattening falls back on mobile",
+    run: () => {
+      assertIncludes(files.ruleDrilldown, "ruleReportLayout");
+      assertIncludes(files.styles, ".ruleReportLayout .paperMarkdown");
+      assertIncludes(files.styles, ".ruleIssuePane");
+      assertIncludes(mobileCss, ".ruleIssuePane");
+      assertIncludes(mobileCss, "position: static");
+      assertIncludes(mobileCss, "max-height: none");
+      assertIncludes(mobileCss, "overflow: visible");
     }
   }
 ];

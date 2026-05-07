@@ -4385,3 +4385,21 @@ npm run smoke:workflow
 npm run smoke:mobile-layout
 npm run build
 ```
+
+### 2026-05-07 论文检查报告平铺阅读
+
+用户确认采用平铺阅读方案：论文检查页取消论文正文内部滚动条，把整篇论文作为页面内容自然展开，同时保留目录导航与问题定位联动。本轮调整：
+
+1. 仅在 `ruleReportLayout` 内取消 `.paperMarkdown` 的 `max-height/overflow`，结构复核页仍保留原滚动阅读容器。
+2. 右侧问题列表改为 sticky，页面级滚动时问题和处理建议仍保持可见。
+3. 为论文结构节点和内容块增加 `scroll-margin-top`，目录点击、问题点击跳转后不会贴住顶部。
+4. 移动端退回单列静态布局，问题列表不 sticky，避免挤压论文正文。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```

@@ -139,6 +139,11 @@ const checks = [
       assertIncludes(files.paperPreview, "paperTitleActions");
       assertIncludes(files.styles, ".ruleReportLayout");
       assertIncludes(files.styles, "minmax(620px, 1fr) minmax(320px, 420px)");
+      assertIncludes(files.styles, ".ruleReportLayout .paperMarkdown");
+      assertIncludes(files.styles, "max-height: none");
+      assertIncludes(files.styles, "scroll-margin-top: 14px");
+      assertIncludes(files.styles, ".ruleIssuePane");
+      assertIncludes(files.styles, "position: sticky");
       assertIncludes(files.styles, ".paperTitleActions");
       assertIncludes(files.rulesPage, "structureTree.length > 0 || reportReady");
     }
