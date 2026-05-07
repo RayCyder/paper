@@ -195,6 +195,26 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda ru
 3. `GET /user-marks` 继续直接返回引擎 store，前端从 `supplement_packages` 展示最新解析结果。
 4. 后端测试固定 HTTP 与 worker action 都能恢复增补包统计，同时保持 dispatch 脱敏边界。
 
+### 2026-05-07 规则增补包实施结果
+
+已完成：
+
+1. `_summary_facts()` 增加 `supplement_package_count`，任务阶段事件可恢复增补包数量。
+2. `session.user_mark_candidates.summary` 保存引擎 summary，包含规则类型、修复策略、风险和审核状态分布。
+3. `GET /user-marks` 不改接口形态，继续返回 `store`；新增的 `supplement_packages` 与 `supplement_summary` 由引擎产物恢复。
+4. 契约测试覆盖 HTTP 与 worker action 的增补包统计恢复，并继续检查 dispatch 脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+```
+
+结果：用户标记治理契约测试 4 项通过。
+
+二次分析：后端仍只是恢复和透传增补包，不组装候选语义；这让 file worker、HTTP endpoint 和前端看到同一份引擎事实。
+
 ### 2026-05-07 AI 规则检查拆分为独立任务
 
 当前 `paper-formater` 规则库中有 5 条 AI 规则。为避免普通格式检查被 AI provider 调用拖慢，本轮后端拆分规则检查：

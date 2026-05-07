@@ -242,12 +242,21 @@ const checks = [
       assertIncludes(files.marksPage, "classification_reason");
       assertIncludes(files.marksPage, "fix_strategy");
       assertIncludes(files.marksPage, "post_checks");
+      assertIncludes(files.marksPage, "supplement_packages");
+      assertIncludes(files.marksPage, "supplement_summary");
+      assertIncludes(files.marksPage, "增补解析结果");
+      assertIncludes(files.marksPage, "规则类型分布");
+      assertIncludes(files.marksPage, "修复策略分布");
+      assertIncludes(files.marksPage, "最新标记");
+      assertIncludes(files.marksPage, "governance_next_steps");
       assertIncludes(files.candidateList, "规则类型");
       assertIncludes(files.candidateList, "判定理由");
       assertIncludes(files.candidateList, "修复策略");
       assertIncludes(files.candidateList, "证据要求");
       assertIncludes(files.candidateList, "formatCandidateField");
       assertIncludes(files.styles, ".candidateFields");
+      assertIncludes(files.styles, ".supplementPackagePanel");
+      assertIncludes(files.styles, ".supplementSummaryGrid");
       assertIncludes(files.workflow, 'id: "ruleCatalog"');
       assertIncludes(files.workflow, 'id: "marks"');
     }

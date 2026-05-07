@@ -539,6 +539,8 @@ export type UserMarkCandidatesPayload = {
       source_marks?: Array<Record<string, unknown>>;
       rule_candidates?: Array<Record<string, unknown>>;
       fix_candidates?: Array<Record<string, unknown>>;
+      supplement_packages?: Array<Record<string, unknown>>;
+      supplement_summary?: Record<string, unknown>;
     };
   };
 };

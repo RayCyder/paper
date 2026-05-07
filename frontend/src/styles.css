@@ -2911,6 +2911,84 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.supplementPackagePanel {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  padding: 14px;
+  background: #ffffff;
+}
+
+.supplementSummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.supplementCountMap,
+.supplementPackageCard {
+  border: 1px solid #e3ebf2;
+  border-radius: 6px;
+  background: #f8fbfd;
+}
+
+.supplementCountMap {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.supplementCountMap span,
+.supplementPackageCard span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.supplementCountMap strong,
+.supplementPackageCard strong {
+  color: #153047;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.supplementPackageCard {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+
+.supplementPackageCard > div {
+  display: grid;
+  gap: 4px;
+}
+
+.supplementPackageCard dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.supplementPackageCard dl div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.supplementPackageCard dt {
+  color: #607286;
+  font-size: 12px;
+}
+
+.supplementPackageCard dd {
+  margin: 0;
+  color: #153047;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .sectionTitleRow {
   display: flex;
   justify-content: space-between;
@@ -3276,6 +3354,8 @@ button.selectedAction {
 
   .markForm,
   .split,
+  .supplementSummaryGrid,
+  .supplementPackageCard dl,
   .governanceSteps,
   .ruleCatalogCards,
   .ruleCatalogCard dl,

@@ -5777,3 +5777,24 @@ cd paper/frontend && npm run smoke:workflow
 2. 后端 `user_mark_candidates.summary` 保存引擎返回的 `supplement_summary`，task 阶段事件记录 `supplement_package_count`。
 3. 前端主动标记页增加“增补解析结果”区域，展示规则类型分布、修复策略分布、风险分布和最新增补包。
 4. 不改变正式入库链路；审核、回放、patch、合并包和验收门继续沿用现有治理动作。
+
+### 2026-05-07 规则增补包实施结果
+
+已完成：
+
+1. `paper-formater` 候选 store 生成 `supplement_packages` 和 `supplement_summary`。
+2. 后端 task timeline 记录 `supplement_package_count`，session summary 保存引擎返回的增补统计。
+3. 前端主动标记页新增“增补解析结果”，展示规则类型分布、修复策略分布、风险分布和最新增补包。
+4. 增补包只读展示；候选审核和正式入库仍走既有治理流程。
+
+验证：
+
+```bash
+cd paper-formater && PYTHONPATH=src python3 -m unittest -v tests/test_user_mark_classification.py
+cd paper && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+cd paper/frontend && npm run smoke:workflow && npm run build
+```
+
+结果：引擎增补包测试 2 项通过；后端用户标记治理契约测试 4 项通过；前端 workflow smoke 9 项和 Vite build 通过。
+
+二次分析：现在“标记问题”入口的输出更接近产品工作台：先解释问题如何被解析，再展示候选规则/修复，最后进入治理链路。Web 仍不写正式规则库。

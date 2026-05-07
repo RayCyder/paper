@@ -41,7 +41,15 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     "fix_strategy": "dsl_rule_fix",
                     "risk": "low",
                 },
-                "summary": {"source_mark_count": 1, "rule_candidate_count": 1, "fix_candidate_count": 1},
+                "summary": {
+                    "source_mark_count": 1,
+                    "rule_candidate_count": 1,
+                    "fix_candidate_count": 1,
+                    "supplement_package_count": 1,
+                    "rule_type_counts": {"format_rule": 1},
+                    "fix_strategy_counts": {"dsl_rule_fix": 1},
+                    "risk_counts": {"low": 1},
+                },
             }
 
         stage_payloads = {
@@ -233,6 +241,7 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             create_ready = tasks_by_kind["create_user_mark"]["progress_events"][-1]
             self.assertEqual(create_ready["rule_type"], "format_rule")
             self.assertEqual(create_ready["fix_strategy"], "dsl_rule_fix")
+            self.assertEqual(create_ready["supplement_package_count"], 1)
 
             export_phases = [
                 event["phase"]
@@ -297,7 +306,15 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     "fix_strategy": "dsl_rule_fix",
                     "risk": "low",
                 },
-                "summary": {"source_mark_count": 1, "rule_candidate_count": 1, "fix_candidate_count": 1},
+                "summary": {
+                    "source_mark_count": 1,
+                    "rule_candidate_count": 1,
+                    "fix_candidate_count": 1,
+                    "supplement_package_count": 1,
+                    "rule_type_counts": {"format_rule": 1},
+                    "fix_strategy_counts": {"dsl_rule_fix": 1},
+                    "risk_counts": {"low": 1},
+                },
             }
 
         created_task_id = ""
@@ -382,6 +399,7 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             self.assertEqual(created_payload["execution"]["worker_id"], "worker:user-mark-create-test")
             self.assertEqual(created_payload["result"]["summary"]["rule_candidate_count"], 1)
             self.assertEqual(created_payload["result"]["rule_candidate"]["rule_type"], "format_rule")
+            self.assertEqual(created_payload["result"]["summary"]["supplement_package_count"], 1)
             created_phases = [event["phase"] for event in created_payload["progress_events"]]
             self.assertIn("task_claimed", created_phases)
             self.assertIn("user_mark_candidate_engine_running", created_phases)
@@ -390,6 +408,7 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             saved_session = read_json(session_dir / "session.json")
             self.assertEqual(saved_session["status"], "user_mark_candidates_ready")
             self.assertEqual(saved_session["user_mark_candidates"]["summary"]["rule_candidate_count"], 1)
+            self.assertEqual(saved_session["user_mark_candidates"]["summary"]["supplement_package_count"], 1)
 
             reviewed_task = create_task(
                 user_marks.REVIEW_USER_MARK_CANDIDATE_ACTION,

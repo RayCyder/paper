@@ -91,6 +91,9 @@ export function MarksPage({
   const store = candidates?.candidates.store ?? {};
   const ruleCandidates = store.rule_candidates ?? [];
   const fixCandidates = store.fix_candidates ?? [];
+  const supplementPackages = store.supplement_packages ?? [];
+  const supplementSummary = store.supplement_summary ?? candidates?.candidates.summary ?? {};
+  const latestSupplementPackage = supplementPackages[supplementPackages.length - 1];
   const governanceSteps = buildGovernanceSteps({
     canCreate,
     draftExport,
@@ -174,6 +177,7 @@ export function MarksPage({
             <Metric label="标记" value={summary.source_mark_count} />
             <Metric label="规则候选" value={summary.rule_candidate_count} />
             <Metric label="修复候选" value={summary.fix_candidate_count} />
+            <Metric label="增补包" value={summary.supplement_package_count} />
             <Metric label="状态" value={candidates?.candidates.store ? "ready" : "-"} />
           </div>
           <form
@@ -232,6 +236,7 @@ export function MarksPage({
               生成候选
             </LoadingButton>
           </form>
+          <SupplementPackagePanel summary={supplementSummary} latestPackage={latestSupplementPackage} />
           <div className="split">
             <CandidateList
               title="规则候选"
@@ -330,6 +335,100 @@ export function MarksPage({
       )}
     </div>
   );
+}
+
+function SupplementPackagePanel({
+  summary,
+  latestPackage
+}: {
+  summary: Record<string, unknown>;
+  latestPackage?: Record<string, unknown>;
+}) {
+  const classification = objectField(latestPackage?.classification);
+  const repair = objectField(latestPackage?.repair);
+  const issue = objectField(latestPackage?.issue);
+  return (
+    <section className="supplementPackagePanel">
+      <div className="sectionTitleRow">
+        <div>
+          <h3>增补解析结果</h3>
+          <p>展示引擎对用户标记的规则类型、证据要求和修复策略判定。</p>
+        </div>
+      </div>
+      <div className="supplementSummaryGrid">
+        <CountMap title="规则类型分布" counts={objectField(summary.rule_type_counts)} />
+        <CountMap title="修复策略分布" counts={objectField(summary.fix_strategy_counts)} />
+        <CountMap title="风险分布" counts={objectField(summary.risk_counts)} />
+      </div>
+      {latestPackage ? (
+        <div className="supplementPackageCard">
+          <div>
+            <span>最新标记</span>
+            <strong>{stringField(issue.description) || stringField(issue.issue_type) || stringField(latestPackage.package_id)}</strong>
+          </div>
+          <dl>
+            <div>
+              <dt>规则类型</dt>
+              <dd>{stringField(classification.rule_type)}</dd>
+            </div>
+            <div>
+              <dt>判定理由</dt>
+              <dd>{stringField(classification.reason)}</dd>
+            </div>
+            <div>
+              <dt>修复策略</dt>
+              <dd>{stringField(repair.fix_strategy)}</dd>
+            </div>
+            <div>
+              <dt>需要证据</dt>
+              <dd>{listField(classification.required_evidence)}</dd>
+            </div>
+            <div>
+              <dt>后置检查</dt>
+              <dd>{listField(repair.post_checks)}</dd>
+            </div>
+            <div>
+              <dt>下一步</dt>
+              <dd>{listField(latestPackage.governance_next_steps)}</dd>
+            </div>
+          </dl>
+        </div>
+      ) : (
+        <p className="emptyState">提交标记后生成增补解析结果。</p>
+      )}
+    </section>
+  );
+}
+
+function CountMap({ title, counts }: { title: string; counts: Record<string, unknown> }) {
+  const entries = Object.entries(counts);
+  return (
+    <div className="supplementCountMap">
+      <span>{title}</span>
+      {entries.length > 0 ? (
+        entries.map(([key, value]) => (
+          <strong key={key}>
+            {key}：{String(value)}
+          </strong>
+        ))
+      ) : (
+        <strong>-</strong>
+      )}
+    </div>
+  );
+}
+
+function objectField(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function stringField(value: unknown): string {
+  return typeof value === "string" ? value : value == null ? "" : String(value);
+}
+
+function listField(value: unknown): string {
+  if (Array.isArray(value)) return value.map((item) => String(item)).join("、");
+  return stringField(value);
 }
 
 function parseStructuredInput(value: string): Record<string, unknown> {

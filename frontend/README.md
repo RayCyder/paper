@@ -4524,3 +4524,24 @@ npm run smoke:workflow
 2. 展示最新 `supplement_package`：标记问题、规则类型、判定理由、修复策略、需要证据和下一步治理动作。
 3. 候选列表继续保留审核按钮；增补包只负责解释，不负责入库。
 4. workflow smoke 固定 `supplement_packages`、`supplement_summary` 和“增补解析结果”文案。
+
+### 2026-05-07 规则增补包实施结果
+
+已完成：
+
+1. `UserMarkCandidatesPayload` 支持 `supplement_packages` 与 `supplement_summary`。
+2. 主动标记页新增“增补解析结果”面板，展示规则类型分布、修复策略分布、风险分布。
+3. 面板展示最新增补包的问题、规则类型、判定理由、修复策略、需要证据、后置检查和下一步治理动作。
+4. `workflow-ui-smoke` 固定增补包字段和样式，避免后续退回只展示候选数组。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 9 项和 Vite build 通过。
+
+二次分析：前端现在先展示“引擎如何理解这条标记”，再展示候选审核列表。这个顺序更适合用户确认，但仍不把规则分类逻辑放入浏览器。
