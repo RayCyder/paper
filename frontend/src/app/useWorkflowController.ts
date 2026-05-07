@@ -974,8 +974,8 @@ export function useWorkflowController() {
     if (notes) decision.notes = notes;
     setStructureDecisions((current) => ({ ...current, [item.review_id]: decision }));
     if (options.applyAiSuggestion) {
-      const suggestion = session?.structure_ai_reviews?.[item.review_id]?.suggestion;
-      setStructure((current) => applyStructureReviewSuggestionToStructure(current, item, suggestion));
+      const review = session?.structure_ai_reviews?.[item.review_id];
+      setStructure((current) => applyStructureReviewSuggestionToStructure(current, item, review));
     }
     setSelectedStructureReviewItem(null);
   }

@@ -5295,6 +5295,30 @@ npm run build
 
 二次分析：单条复核界面现在是对比工作台，不是状态详情页。状态信息移除后，三栏对比能获得更多空间，底部仍保留用户确认动作。
 
+### 2026-05-07 采纳 AI 复核 task 分段写回结果
+
+用户反馈：单条 AI 复核弹窗展示已经正常，但点击“采用AI结果”后，论文内容区没有替换成 AI 复核后的结构划分。
+
+复盘原因：弹窗预览使用 `review.task.evidence_packet.content_segments` 做展示兜底；采纳链路却只把 `suggestion.proposed_segments` 交给 `applyStructureReviewSuggestionToStructure()`。当 provider 没有返回完整 `proposed_segments.text` 时，采纳写回无法拿到可替换的正文片段。
+
+已完成：
+
+1. `useWorkflowController.saveStructureReviewDecision()` 改为把完整 `review` payload 传给结构写回函数。
+2. `frontend/src/lib/structure.ts` 新增 `reviewProposedSegments()`、`taskContentSegments()` 和 `taskContentSegmentText()`，让写回链路复用与弹窗一致的 task 分段证据。
+3. `proposed_segments` 为空时，写回链路会将 task 分段转换为 `body_list_group/subsection_body` 等可展示片段，直接替换当前 content map 中对应 block。
+4. `structure_display_override.proposed_segment_source` 标记采纳来源，便于后续排查是 AI 建议片段还是 task 证据分段。
+5. `workflow-ui-smoke` 增加采纳链路契约，防止后续再次只传 `suggestion`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：前端不能把“AI 后预览”和“采纳写回”做成两套数据路径。用户确认采纳的就是弹窗里看到的结果，因此写回必须共享同一套分段兜底策略。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
@@ -5327,6 +5351,7 @@ npm run build
 26. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
 27. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
 28. 单条 AI 复核左侧状态栏已移除：对象类型、块号、AI 状态和用户确认不再占用主对比区空间。
+29. 单条 AI 复核采纳链路已补 task 分段写回兜底：点击“采用AI结果”后，论文内容区会同步应用弹窗中展示的 AI 后结构。
 
 回归验证：
 

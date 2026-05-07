@@ -286,7 +286,8 @@ const checks = [
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");
-      assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, suggestion)");
+      assertIncludes(files.controller, "const review = session?.structure_ai_reviews?.[item.review_id];");
+      assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, review)");
       assertIncludes(files.controller, "暂不支持 AI 单条复核");
       assertIncludes(files.paperPreview, "paperHeadingRow");
       assertIncludes(files.paperPreview, "nodeReviewItem");
@@ -352,6 +353,11 @@ const checks = [
       assertIncludes(files.app, "{ applyAiSuggestion }");
       assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
       assertIncludes(files.structureLib, "proposed_segments");
+      assertIncludes(files.structureLib, "reviewProposedSegments");
+      assertIncludes(files.structureLib, "taskContentSegments");
+      assertIncludes(files.structureLib, "taskContentSegmentText");
+      assertIncludes(files.structureLib, "ai_review_evidence_fallback");
+      assertIncludes(files.structureLib, "proposed_segment_source");
       assertIncludes(files.structureLib, "block_role_updates");
       assertIncludes(files.structureLib, "applyChapterMapReviewRange");
       assertIncludes(files.structureLib, "resolveChapterMapRecord");

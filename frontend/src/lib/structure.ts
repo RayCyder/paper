@@ -117,10 +117,11 @@ export function buildPaperStructureTree(structure: StructurePayload | null): Pap
 export function applyStructureReviewSuggestionToStructure(
   structure: StructurePayload | null,
   item: StructureReviewItem,
-  suggestion: StructureAiReviewPayload["suggestion"] | undefined
+  review: StructureAiReviewPayload | undefined
 ): StructurePayload | null {
+  const suggestion = review?.suggestion;
   if (!structure || !suggestion) return structure;
-  const proposedSegments = Array.isArray(suggestion.proposed_segments) ? suggestion.proposed_segments : [];
+  const proposedSegments = reviewProposedSegments(review);
   const blockRoleUpdates = Array.isArray(suggestion.block_role_updates) ? suggestion.block_role_updates : [];
   if (!proposedSegments.length && !blockRoleUpdates.length) return structure;
 
@@ -170,6 +171,9 @@ export function applyStructureReviewSuggestionToStructure(
       review_id: item.review_id,
       applied_at: new Date().toISOString(),
       proposed_segment_count: proposedSegments.length,
+      proposed_segment_source: proposedSegments.some((segment) => segment.ai_review_evidence_fallback === true)
+        ? "task_content_segments"
+        : "suggestion_proposed_segments",
       block_role_update_count: blockRoleUpdates.length,
       chapter_map_updated: chapterMapUpdated,
       applied_block_start: proposedRange?.start,
@@ -177,6 +181,80 @@ export function applyStructureReviewSuggestionToStructure(
     }
   };
   return cloned;
+}
+
+function reviewProposedSegments(review: StructureAiReviewPayload | undefined) {
+  const suggestionSegments = Array.isArray(review?.suggestion?.proposed_segments)
+    ? review.suggestion.proposed_segments
+    : [];
+  if (suggestionSegments.length > 0) {
+    return suggestionSegments.map((segment) => withTaskSegmentText(segment, review?.task));
+  }
+  return taskContentSegments(review?.task).map((segment, index) => {
+    const text = firstText(segment.text, segment.evidence_text, segment.normalized_text);
+    const blockIndex = numericValue(segment.block_index);
+    return {
+      ...segment,
+      segment_id: firstText(segment.segment_id) || `task-content-segment-${index + 1}`,
+      block_start: numericValue(segment.block_start) ?? blockIndex,
+      block_end: numericValue(segment.block_end) ?? numericValue(segment.block_start) ?? blockIndex,
+      role: segment.marker ? "body_list_group" : firstText(segment.role, segment.owner) || "subsection_body",
+      owner: firstText(segment.owner) || "ai_review_evidence",
+      text,
+      full_text: text,
+      normalized_text: text,
+      paragraph_texts: paragraphTextsFromTaskSegment(segment, text),
+      ai_review_evidence_fallback: true,
+      reason: "AI 复核未返回 proposed_segments，采用本次复核证据分段写回论文内容展示。"
+    };
+  });
+}
+
+function withTaskSegmentText(segment: Record<string, unknown>, task: Record<string, unknown> | undefined) {
+  const text = firstText(segment.text, segment.evidence_text, segment.normalized_text, taskContentSegmentText(task, segment));
+  if (!text) return segment;
+  return {
+    ...segment,
+    text,
+    full_text: firstText(segment.full_text) || text,
+    normalized_text: firstText(segment.normalized_text) || text,
+    paragraph_texts: paragraphTextsFromSegment(segment, text)
+  };
+}
+
+function taskContentSegmentText(task: Record<string, unknown> | undefined, segment: Record<string, unknown>) {
+  const segmentId = String(segment.segment_id ?? "");
+  const byId = segmentId ? taskContentSegments(task).find((item) => String(item.segment_id ?? "") === segmentId) : undefined;
+  if (byId) return firstText(byId.text, byId.evidence_text, byId.normalized_text);
+  const blockStart = numericValue(segment.block_start ?? segment.block_index);
+  const blockEnd = numericValue(segment.block_end ?? segment.block_start ?? segment.block_index) ?? blockStart;
+  if (blockStart === undefined) return "";
+  return taskContentSegments(task)
+    .filter((entry) => {
+      const blockIndex = numericValue(entry.block_index);
+      return blockIndex !== undefined && blockIndex >= blockStart && blockIndex <= (blockEnd ?? blockStart);
+    })
+    .map((entry) => firstText(entry.text, entry.evidence_text, entry.normalized_text))
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+}
+
+function taskContentSegments(task: Record<string, unknown> | undefined) {
+  const packet = isRecord(task?.evidence_packet) ? task.evidence_packet : undefined;
+  return arrayValue(packet?.content_segments).filter(isRecord);
+}
+
+function paragraphTextsFromTaskSegment(segment: Record<string, unknown>, fallbackText: string) {
+  const explicit = arrayValue(segment.paragraph_texts)
+    .map((line) => (typeof line === "string" ? line.trim() : ""))
+    .filter(Boolean);
+  if (explicit.length) return explicit;
+  const marker = firstText(segment.marker);
+  const text = fallbackText.trim();
+  if (!text) return [];
+  if (marker && !text.startsWith(marker)) return [`${marker}${text}`];
+  return text.includes("\n") ? text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [text];
 }
 
 function buildBackMatterStructureNode(value: Record<string, unknown>, index: number): PaperStructureNode {

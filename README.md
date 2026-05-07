@@ -6687,6 +6687,33 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：这些状态信息在三栏对比工作台中已经不是主任务。去掉左侧分栏后，用户视线集中在“原文 / 正则划分 / AI 复核后”和底部确认动作上。
 
+### 2026-05-07 采纳 AI 复核 task 分段写回结果
+
+用户反馈：单条 AI 复核界面本身已经能正确展示 AI 后结构，但点击“采用AI结果”后，论文内容展示没有把被复核部分替换为 AI 复核后的分段结果。
+
+复盘原因：展示层已支持从 `review.task.evidence_packet.content_segments` 补齐 AI 分段文本；但采纳链路仍只读取 `suggestion.proposed_segments`。真实 provider 结果可能没有返回可直接写回的 `proposed_segments.text`，甚至只在本次 task 证据包里保留完整分段，因此采纳时会变成空写回。
+
+已完成：
+
+1. `saveStructureReviewDecision()` 采纳 AI 时传入完整 `StructureAiReviewPayload`，不再只传 `suggestion`。
+2. `applyStructureReviewSuggestionToStructure()` 新增 `reviewProposedSegments()`，优先使用 `suggestion.proposed_segments`，缺文本时按 `segment_id` 或 block 范围从 task 证据包补齐。
+3. 当 `proposed_segments` 为空但 task 有 `content_segments` 时，采纳链路会把 task 分段转换为可写回的结构片段，并替换当前论文内容展示。
+4. 写回后的 `structure_display_override` 记录 `proposed_segment_source`，区分来自 `suggestion_proposed_segments` 还是 `task_content_segments`。
+5. `workflow-ui-smoke` 固定采纳链路必须消费完整 review payload 和 task 分段兜底函数。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 单条复核的“展示”和“采纳”必须使用同一份分段事实。否则用户在弹窗里看到的是正确 AI 结构，采纳时却只执行空的 `proposed_segments`，论文内容区就不会变化。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6723,6 +6750,7 @@ backend/scripts/setup_backend.sh --check
 30. `paper-formater` 已保留 Word 正文列表编号标签：`（一）用户`、`（1）用户特征：` 不再因 `list_label` 位于 OOXML numbering 而被展示成无编号文本。
 31. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
 32. 单条 AI 复核左侧状态栏已移除：对象类型、块号、AI 状态和用户确认不再占用主对比区空间。
+33. 单条 AI 复核采纳链路已补 task 分段写回兜底：弹窗中可见的 AI 后结构，在点击“采用AI结果”后会同步替换论文内容展示。
 
 回归验证建议：
 
