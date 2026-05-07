@@ -3953,6 +3953,42 @@ button.selectedAction {
     flex-direction: column;
   }
 
+  .structureReviewModalHeader,
+  .structureReviewModalFooter,
+  .structureReviewModalBody {
+    padding: 12px;
+  }
+
+  .structureReviewSide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .structureReviewMain {
+    overflow-x: hidden;
+  }
+
+  .reviewCompareStack {
+    grid-template-columns: 1fr;
+  }
+
+  .reviewContentPreview {
+    padding: 10px;
+  }
+
+  .aiAppliedPreview {
+    margin-bottom: 8px;
+    padding: 10px;
+  }
+
+  .aiAppliedPaperPreview {
+    max-height: 48vh;
+  }
+
+  .reviewOriginalText {
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
   .paperOutlineNav {
     max-height: 220px;
     position: static;

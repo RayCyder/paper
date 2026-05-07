@@ -6587,6 +6587,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：原文、当前结构和 AI 结构是三种不同证据，不能只用结构化视图互相替代。原文栏负责证明换行和原始列表边界，正则划分栏负责暴露当前解析问题，AI 栏负责展示采纳后的结构效果。
 
+### 2026-05-07 单条 AI 复核三栏移动端适配结果
+
+用户提醒：三栏对比界面需要注意移动端适配，不能在小屏上挤压或丢失对比关系。
+
+已完成：
+
+1. 移动端 `.reviewCompareStack` 强制单列，按“论文原文 / 复核前（正则划分） / AI 复核后”顺序纵向展示。
+2. 移动端 `.aiAppliedPaperPreview` 限制为 `max-height: 48vh`，每个对比栏内部滚动，避免长文本撑开整个弹窗。
+3. 移动端弹窗头部、主体和底部统一收紧 padding，保留视口内可用空间。
+4. 移动端侧栏基础信息改为两列紧凑展示，减少占用高度。
+5. 原文栏在移动端降低字号和行高，但继续保持 `white-space: pre-wrap` 的换行语义。
+6. `mobile-layout-smoke` 新增单条复核移动端契约，固定三段文案、单列布局、预览高度和原文行高。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：桌面端适合三栏并排，移动端不应压缩成三列。移动端的正确形态是稳定纵向阅读流，每一栏内部可滚动，用户仍能按同一顺序完成原文、当前划分、AI 建议的判断。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6619,6 +6645,7 @@ backend/scripts/setup_backend.sh --check
 26. 单条 AI 复核界面已去掉重复明细区：“结构分段发现”和“AI 建议划分”不再占据主界面，保留复核前/AI 复核后对比作为主流程。
 27. 单条 AI 复核弹窗已改为视口级对比工作台：桌面接近全屏，宽屏下复核前与 AI 复核后并排展示。
 28. 单条 AI 复核界面已改为三栏对比：论文原文保留换行，复核前展示正则划分结构，AI 复核后展示建议结构。
+29. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
 
 回归验证建议：
 

@@ -11,6 +11,7 @@ const files = {
   structurePage: read("src/pages/StructurePage.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
+  structureReviewPage: read("src/pages/StructureReviewPage.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
@@ -96,6 +97,23 @@ const checks = [
       assertIncludes(mobileCss, "position: static");
       assertIncludes(mobileCss, "max-height: none");
       assertIncludes(mobileCss, "overflow: visible");
+    }
+  },
+  {
+    name: "structure review comparison stays readable on mobile",
+    run: () => {
+      assertIncludes(files.structureReviewPage, "论文原文");
+      assertIncludes(files.structureReviewPage, "复核前（正则划分）");
+      assertIncludes(files.structureReviewPage, "AI 复核后");
+      assertIncludes(files.structureReviewPage, "reviewOriginalText");
+      assertIncludes(mobileCss, ".structureReviewModalBody");
+      assertIncludes(mobileCss, ".structureReviewSide");
+      assertIncludes(mobileCss, ".reviewCompareStack");
+      assertIncludes(mobileCss, "grid-template-columns: 1fr");
+      assertIncludes(mobileCss, ".aiAppliedPaperPreview");
+      assertIncludes(mobileCss, "max-height: 48vh");
+      assertIncludes(mobileCss, ".reviewOriginalText");
+      assertIncludes(mobileCss, "line-height: 1.65");
     }
   }
 ];
