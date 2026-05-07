@@ -411,9 +411,20 @@ function PaperMarkdownBlock({
   const listBlock = listBlockFromContentItem(item);
   if (listBlock) {
     const ListTag = listBlock.ordered ? "ol" : "ul";
+    const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;
     return (
       <div className={`${blockClass} paperListBlock`} data-block-index={item.block_index} ref={blockRef}>
-        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "list"}</span>
+        <div className="paperBlockMeta">
+          #{item.block_index ?? "-"} · {item.role || item.kind || "list"}
+          {review ? (
+            <AiReviewInlineButton
+              item={review}
+              onAiReview={onAiReview}
+              review={aiReviews[review.review_id]}
+              loading={loadingActions[`structure.aiReview.${review.review_id}`]}
+            />
+          ) : null}
+        </div>
         <ListTag className="paperList">
           {listBlock.items.map((line, index) => (
             <li key={`${item.path}:list:${index}`}>{line}</li>

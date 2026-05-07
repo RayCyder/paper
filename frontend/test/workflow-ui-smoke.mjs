@@ -254,6 +254,9 @@ const checks = [
       assertIncludes(files.paperPreview, "paperHeadingRow");
       assertIncludes(files.paperPreview, "nodeReviewItem");
       assertIncludes(files.paperPreview, "isTextReviewableContent");
+      assertIncludes(files.paperPreview, "const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;");
+      assertIncludes(files.paperPreview, "paperListBlock");
+      assertIncludes(files.paperPreview, "<AiReviewInlineButton");
       assertIncludes(files.structureReviewPage, "单条复核");
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "采用AI结果");

@@ -4715,3 +4715,25 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：这是纯前端流程治理。AI 复核仍由后端和 `paper-formater` 完成，前端只把复核入口放到论文内容附近，并把用户确认结果写回结构确认草稿。
+
+### 2026-05-07 正文列表块旁 AI 复核入口结果
+
+已完成：
+
+1. `PaperMarkdownPreview` 的列表渲染分支新增 `AI复核` 按钮。
+2. `#138 · subsection_body` 这类包含多行列表的正文块，即使渲染成 `paperListBlock`，也会显示正文旁复核入口。
+3. 复核对象继续使用所属章节/小节的 `nodeReviewItem`，前端不判断正文语义。
+4. `workflow-ui-smoke` 增加源码契约，固定 `paperListBlock` 与 `AiReviewInlineButton` 同时存在。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：论文内容区存在多种渲染分支。正文复核入口不能只放在普通 `<p>` 段落分支，也要覆盖列表化正文块，否则用户看到的正文块旁会缺少操作入口。

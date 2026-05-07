@@ -5990,3 +5990,29 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端 smoke、Vite build 和部署脚本 check-only 均通过。
 
 二次分析：复核入口现在贴近用户看到的问题位置。像 `2.1.1` 正文切割或正文内容异常，用户不需要先去结构树里找节点，而是在论文内容旁进入单条复核，确认后回到结构页统一提交。
+
+### 2026-05-07 正文列表块旁 AI 复核入口结果
+
+用户指出论文内容中 `#137 · subsection_heading 2.1.1业务概述` 下方的 `#138 · subsection_body` 也应有 `AI复核` 按钮。复盘发现该块虽然是 `subsection_body`，但由于正文包含 `（一）/（1）` 多行列表，前端先走列表渲染分支；列表分支此前只显示 block meta，没有挂正文复核按钮。
+
+已完成：
+
+1. `PaperMarkdownPreview` 的 `paperListBlock` 分支接入与普通正文段落相同的 `nodeReviewItem`。
+2. 当列表块角色仍属于 `section_body/subsection_body/body_list_group/body` 等正文对象时，meta 行显示 `AI复核`。
+3. 点击列表块旁按钮仍进入单条结构复核页，复用所属章节/小节的 `chapter_map` 复核对象，不在前端新增语义判断。
+4. `workflow-ui-smoke` 固定列表块也包含正文旁复核入口，避免后续回退。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：正文复核入口必须跟随“用户看到的内容块”，而不是只跟随普通段落渲染分支。旧 session 中 `#138 · subsection_body` 因为包含多行列表被渲染为列表块，所以需要在列表块 meta 上同样暴露 `AI复核`。
