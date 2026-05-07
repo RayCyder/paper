@@ -4737,3 +4737,25 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：论文内容区存在多种渲染分支。正文复核入口不能只放在普通 `<p>` 段落分支，也要覆盖列表化正文块，否则用户看到的正文块旁会缺少操作入口。
+
+### 2026-05-07 报告页章节标题 AI 复核入口结果
+
+已完成：
+
+1. `RuleReportDrilldown` 将 `onAiReview`、`aiReviews`、`loadingActions` 传入 `PaperMarkdownPreview`。
+2. `RulesPage` 与 `App` 透传 `workflow.openStructureReviewItem`，报告页左侧论文内容中的章节标题旁也会显示 `AI复核`。
+3. 复核按钮状态复用 session 中的 `structure_ai_reviews`。
+4. `workflow-ui-smoke` 增加报告页单条 AI 复核入口契约检查。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：报告页不应只有顶部“AI复核结构”总入口。章节标题旁的局部入口能减少用户从报告问题跳到结构页再定位节点的来回成本。

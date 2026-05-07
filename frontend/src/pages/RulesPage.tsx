@@ -15,7 +15,9 @@ import type {
   FixQueuePayload,
   FormatRuleCatalogPayload,
   RuleReportPayload,
+  StructureAiReviewPayload,
   StructurePayload,
+  StructureReviewItem,
   UserMarkDraft
 } from "../types/workflow";
 
@@ -33,6 +35,8 @@ export function RulesPage({
   onFixes,
   onOpenFixes,
   onOpenStructureReview,
+  onAiReview,
+  aiReviews,
   onDraftMark,
   canRun,
   busy,
@@ -54,6 +58,8 @@ export function RulesPage({
   onFixes: () => void;
   onOpenFixes: () => void;
   onOpenStructureReview: () => void;
+  onAiReview: (item: StructureReviewItem) => void;
+  aiReviews: Record<string, StructureAiReviewPayload>;
   onDraftMark: (draft: UserMarkDraft) => void;
   canRun: boolean;
   busy: boolean;
@@ -159,7 +165,10 @@ export function RulesPage({
           highlightedBlocks={highlightedBlocks}
           onSelectIssue={(issue: RuleIssue) => setSelectedIssueId(issue.issue_id)}
           onOpenStructureReview={onOpenStructureReview}
+          onAiReview={onAiReview}
+          aiReviews={aiReviews}
           onDraftMark={onDraftMark}
+          loadingActions={loadingActions}
           reportReady={Boolean(report)}
         />
       )}

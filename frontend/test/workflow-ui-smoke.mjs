@@ -136,6 +136,10 @@ const checks = [
     run: () => {
       assertIncludes(files.ruleDrilldown, "ruleReportLayout");
       assertIncludes(files.ruleDrilldown, "PaperMarkdownPreview");
+      assertIncludes(files.ruleDrilldown, "onAiReview={onAiReview}");
+      assertIncludes(files.ruleDrilldown, "aiReviews={aiReviews}");
+      assertIncludes(files.rulesPage, "onAiReview={onAiReview}");
+      assertIncludes(files.app, "onAiReview={workflow.openStructureReviewItem}");
       assertIncludes(files.ruleDrilldown, "问题列表");
       assertIncludes(files.ruleDrilldown, "规则检查运行中，左侧论文全文和目录保持可见");
       assertIncludes(files.ruleDrilldown, "只读报告");
@@ -248,6 +252,7 @@ const checks = [
       assertIncludes(files.app, "<RuleDetailPage");
       assertIncludes(files.app, "<StructureReviewPage");
       assertIncludes(files.app, 'workflow.stage === "structureReview"');
+      assertIncludes(files.app, "aiReviews={workflow.session?.structure_ai_reviews ?? {}}");
       assertIncludes(files.workflow, 'id: "structureReview"');
       assertIncludes(files.controller, "openStructureReviewItem");
       assertIncludes(files.controller, "saveStructureReviewDecision");

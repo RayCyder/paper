@@ -184,6 +184,8 @@ export default function App() {
             onFixes={workflow.proposeFixes}
             onOpenFixes={() => workflow.setStage("fixes")}
             onOpenStructureReview={() => workflow.setStage("structure")}
+            onAiReview={workflow.openStructureReviewItem}
+            aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             onDraftMark={workflow.draftRuleUserMark}
             canRun={workflow.canUseSession}
             busy={workflow.busy}

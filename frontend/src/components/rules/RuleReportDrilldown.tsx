@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { PaperMarkdownPreview } from "../structure/PaperMarkdownPreview";
 import { buildRuleMarkDraft, type RuleIssue, type RuleIssueGroup } from "../../lib/rules";
-import type { AiRuleReadinessItem, PaperStructureNode, UserMarkDraft } from "../../types/workflow";
+import type {
+  AiRuleReadinessItem,
+  PaperStructureNode,
+  StructureAiReviewPayload,
+  StructureReviewItem,
+  UserMarkDraft
+} from "../../types/workflow";
 
 export function RuleReportDrilldown({
   issueGroups,
@@ -12,7 +18,10 @@ export function RuleReportDrilldown({
   highlightedBlocks,
   onSelectIssue,
   onOpenStructureReview,
+  onAiReview,
+  aiReviews,
   onDraftMark,
+  loadingActions,
   reportReady
 }: {
   issueGroups: RuleIssueGroup[];
@@ -23,7 +32,10 @@ export function RuleReportDrilldown({
   highlightedBlocks: Set<number>;
   onSelectIssue: (issue: RuleIssue) => void;
   onOpenStructureReview: () => void;
+  onAiReview: (item: StructureReviewItem) => void;
+  aiReviews: Record<string, StructureAiReviewPayload>;
   onDraftMark: (draft: UserMarkDraft) => void;
+  loadingActions: Record<string, boolean>;
   reportReady: boolean;
 }) {
   const blockRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -66,6 +78,9 @@ export function RuleReportDrilldown({
             </>
           )}
           onSelectNode={() => undefined}
+          onAiReview={onAiReview}
+          aiReviews={aiReviews}
+          loadingActions={loadingActions}
         />
       ) : (
         <section className="paperMarkdownPane">

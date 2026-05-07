@@ -6016,3 +6016,30 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：正文复核入口必须跟随“用户看到的内容块”，而不是只跟随普通段落渲染分支。旧 session 中 `#138 · subsection_body` 因为包含多行列表被渲染为列表块，所以需要在列表块 meta 上同样暴露 `AI复核`。
+
+### 2026-05-07 报告页章节标题 AI 复核入口结果
+
+用户询问报告页面的论文内容中，章节标题是否能加 `AI复核` 按钮。复盘发现论文内容组件本身已经支持标题旁按钮，但报告页只传了顶部“AI复核结构”入口，没有把单条复核回调传给 `PaperMarkdownPreview`。
+
+已完成：
+
+1. `RuleReportDrilldown` 接收 `onAiReview`、`aiReviews` 和 `loadingActions`，并传给报告页左侧论文内容组件。
+2. `RulesPage` 将单条复核入口透传到报告 drilldown。
+3. `App` 在报告页传入 `workflow.openStructureReviewItem`，报告页章节标题旁点击 `AI复核` 可直接进入单条复核页。
+4. 复核结果状态复用 `session.structure_ai_reviews`，已复核的标题按钮会显示既有状态。
+5. `workflow-ui-smoke` 固定报告页论文内容也接入单条 AI 复核入口。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：报告页左侧论文内容和结构页应使用同一套单条复核入口。顶部“AI复核结构”适合回到结构页总览，但用户看到某个章节标题时，应能直接从标题旁进入单条复核。
