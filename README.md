@@ -6509,6 +6509,31 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：单条复核弹窗不是独立排版系统，应尽量消费论文内容区已经识别出的 block 语义。列表块如果只传纯文本，用户会看到与论文内容区不同的结构，从而难以判断 AI 建议是否真的改善了段落划分。
 
+### 2026-05-07 单条 AI 复核去除重复分段明细结果
+
+用户要求：单条 AI 复核界面去掉“结构分段发现”和“AI 建议划分”部分，让弹窗保持简洁。
+
+已完成：
+
+1. `StructureReviewPage` 移除主界面中的“AI 建议划分”字段卡片区。
+2. `StructureReviewPage` 移除主界面中的“结构分段发现”列表区。
+3. 保留上方“复核前 / AI 复核后”对比区，继续作为用户采纳 AI 结果的主判断区域。
+4. 保留折叠的高级信息，便于排查时查看原始 `item/review/decision` 数据。
+5. `workflow-ui-smoke` 增加负向检查，防止两块重复明细回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：`proposed_segments` 已经在“AI 复核后”的局部论文预览中表达，继续在下方重复展示字段卡会把确认界面重新拉回调试面板。结构分段发现同理，应留给高级信息或日志，而不是占据主流程。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6538,6 +6563,7 @@ backend/scripts/setup_backend.sh --check
 23. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
 24. 单条 AI 复核界面已简化为上下对比：删除主界面的 AI 建议/置信度/Provider 摘要卡，上方显示复核前，下方显示 AI 复核后。
 25. 单条 AI 复核“复核前”展示已对齐论文内容区：列表块按 `paperListBlock` 渲染，章节标题不再被正文覆盖。
+26. 单条 AI 复核界面已去掉重复明细区：“结构分段发现”和“AI 建议划分”不再占据主界面，保留复核前/AI 复核后对比作为主流程。
 
 回归验证建议：
 

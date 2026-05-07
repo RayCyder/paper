@@ -39,8 +39,6 @@ export function StructureReviewPage({
   const blockRoleUpdates = suggestion?.block_role_updates ?? [];
   const captionBindings = suggestion?.caption_bindings ?? [];
   const structureFindings = suggestion?.structure_findings ?? [];
-  const suggestedUpdates = suggestion?.suggested_updates ?? {};
-  const suggestedUpdateEntries = Object.entries(suggestedUpdates);
   const actionableFindings = findings.filter(hasActionableFinding);
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
@@ -84,40 +82,6 @@ export function StructureReviewPage({
           <main className="structureReviewMain">
             <ReviewContentPreview item={item} segments={proposedSegments} />
 
-            {(proposedSegments.length > 0 || suggestedUpdateEntries.length > 0) && (
-              <section className="reviewFindingPanel structureProposalPanel" aria-label="AI 建议段落划分">
-                <div className="sectionHeader">
-                  <h3>AI 建议划分</h3>
-                  <span className="issueMeta">
-                    {proposedSegments.length > 0 ? `${proposedSegments.length} 个结构片段` : `${suggestedUpdateEntries.length} 条建议更新`}
-                  </span>
-                </div>
-                {proposedSegments.length > 0 ? (
-                  <>
-                    <div className="structureProposalList">
-                      {proposedSegments.map((segment, index) => (
-                        <StructureRecordCard
-                          key={`${segment.segment_id ?? segment.block_start ?? index}`}
-                          title={formatSegmentTitle(segment, index)}
-                          record={segment}
-                          preferredKeys={["role", "owner", "block_start", "block_end", "list_level", "caption_target", "reason", "text"]}
-                        />
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <div className="structureProposalList">
-                    {suggestedUpdateEntries.map(([key, value]) => (
-                      <div className="structureRecordCard" key={key}>
-                        <strong>{key}</strong>
-                        <p>{formatUnknownValue(value)}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
             {(blockRoleUpdates.length > 0 || captionBindings.length > 0 || structureFindings.length > 0) && (
               <section className="reviewFindingPanel structureProposalPanel" aria-label="结构调整与题注绑定建议">
                 <div className="sectionHeader">
@@ -152,32 +116,6 @@ export function StructureReviewPage({
                     />
                   ))}
                 </div>
-              </section>
-            )}
-
-            {findings.length > 0 && (
-              <section className="reviewFindingPanel" aria-label="结构分段复核发现">
-                <div className="sectionHeader">
-                  <h3>结构分段发现</h3>
-                  <span className="issueMeta">
-                    {actionableFindings.length > 0
-                      ? `${actionableFindings.length} 条结构疑点，${findings.length} 个分段已检查`
-                      : `AI 返回 ${findings.length} 个分段，但未给出结构疑点`}
-                  </span>
-                </div>
-                {actionableFindings.length > 0 ? (
-                  <div className="segmentFindingList compact">
-                    {actionableFindings.map((finding, index) => (
-                      <div key={`${finding.segment_id ?? index}`}>
-                        <strong>{String(finding.segment_id ?? `segment-${index + 1}`)}</strong>
-                        <p>{findingText(finding)}</p>
-                        <span>{String(finding.severity ?? finding.issue_type ?? finding.suggested_action ?? "需确认")}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="emptyPreview">没有可展开的结构疑点。请以 AI 建议正文为主进行确认。</div>
-                )}
               </section>
             )}
 
@@ -218,10 +156,6 @@ function reviewStatusFromSuggestion(suggestion: StructureAiReviewPayload["sugges
 
 function hasActionableFinding(finding: Record<string, unknown>) {
   return Boolean(finding.issue || finding.reason || finding.description || finding.evidence_text || finding.suggested_action);
-}
-
-function findingText(finding: Record<string, unknown>) {
-  return String(finding.issue ?? finding.reason ?? finding.description ?? finding.evidence_text ?? "需要人工复核");
 }
 
 function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; segments: Array<Record<string, unknown>> }) {

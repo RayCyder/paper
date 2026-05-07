@@ -314,7 +314,8 @@ const checks = [
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
       assertNotIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
-      assertIncludes(files.structureReviewPage, "AI 建议划分");
+      assertNotIncludes(files.structureReviewPage, "AI 建议划分");
+      assertNotIncludes(files.structureReviewPage, "结构分段发现");
       assertIncludes(files.structureReviewPage, "ReviewContentPreview");
       assertIncludes(files.structureReviewPage, "复核内容对比");
       assertIncludes(files.structureReviewPage, "复核前");
@@ -351,7 +352,7 @@ const checks = [
       assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");
-      assertIncludes(files.structureReviewPage, "分段发现");
+      assertIncludes(files.structureReviewPage, "高级信息");
       assertIncludes(files.styles, ".structureReviewModal");
       assertNotIncludes(files.styles, ".reviewVerdictPanel");
       assertIncludes(files.app, 'workflow.stage === "ruleDetail"');
