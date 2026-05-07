@@ -40,6 +40,7 @@ export function PaperMarkdownPreview({
   loadingActions?: Record<string, boolean>;
 }) {
   const outlineItems = useMemo(() => buildPaperOutline(nodes), [nodes]);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [expandedOutlineIds, setExpandedOutlineIds] = useState<Set<string>>(new Set());
   const activeOutlineItem = outlineItems.find((item) => item.nodeId === activeNodeId);
   const visibleOutlineItems = outlineItems.filter(
@@ -85,13 +86,22 @@ export function PaperMarkdownPreview({
         <h3>{title}</h3>
         {headerActions ? <div className="paperTitleActions">{headerActions}</div> : <span>只读 · 可选择文本</span>}
       </div>
-      <div className="paperReaderLayout">
+      <div className={`paperReaderLayout ${outlineOpen ? "outlineOpen" : "outlineClosed"}`}>
         <nav className="paperOutlineNav" aria-label="论文内容导航">
           <div className="paperOutlineHeader">
-            <strong>内容导航</strong>
-            <span>默认折叠 · 点击展开</span>
+            <button
+              type="button"
+              className="outlinePanelToggle"
+              onClick={() => setOutlineOpen((open) => !open)}
+              aria-expanded={outlineOpen}
+              title={outlineOpen ? "收起内容导航" : "展开内容导航"}
+            >
+              <span className="outlinePanelIcon" aria-hidden="true" />
+              <strong>{outlineOpen ? "内容导航" : "目录"}</strong>
+            </button>
+            {outlineOpen ? <span>默认收起 · 点击展开目录</span> : null}
           </div>
-          {outlineItems.length > 0 ? (
+          {outlineOpen && outlineItems.length > 0 ? (
             <ol>
               {visibleOutlineItems.map((item) => (
                 <li
@@ -112,9 +122,9 @@ export function PaperMarkdownPreview({
                 </li>
               ))}
             </ol>
-          ) : (
+          ) : outlineOpen ? (
             <p>暂无标题导航</p>
-          )}
+          ) : null}
         </nav>
         <article className="paperMarkdown">
           {nodes.length > 0 ? (

@@ -140,7 +140,11 @@ const checks = [
       assertIncludes(files.paperPreview, "TECHNICAL_OUTLINE_TITLES");
       assertIncludes(files.paperPreview, "maxLevel = 3");
       assertIncludes(files.paperPreview, "内容导航");
-      assertIncludes(files.paperPreview, "默认折叠 · 点击展开");
+      assertIncludes(files.paperPreview, "默认收起 · 点击展开目录");
+      assertIncludes(files.paperPreview, "outlineOpen");
+      assertIncludes(files.paperPreview, "outlineClosed");
+      assertIncludes(files.paperPreview, "outlinePanelToggle");
+      assertIncludes(files.paperPreview, "展开内容导航");
       assertIncludes(files.paperPreview, "expandedOutlineIds");
       assertIncludes(files.paperPreview, "visibleOutlineItems");
       assertIncludes(files.paperPreview, "aria-expanded");
@@ -151,7 +155,10 @@ const checks = [
       assertIncludes(files.structureLib, 'role === "acknowledgements"');
       assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "chapter", 0, "章")');
       assertIncludes(files.styles, ".paperReaderLayout");
+      assertIncludes(files.styles, ".paperReaderLayout.outlineClosed");
+      assertIncludes(files.styles, "grid-template-columns: 44px minmax(0, 1fr)");
       assertIncludes(files.styles, ".paperOutlineNav");
+      assertIncludes(files.styles, ".outlinePanelToggle");
       assertIncludes(files.styles, ".outlineToggleIcon");
       assertIncludes(files.styles, ".outlineLevel2");
       assertIncludes(files.styles, ".outlineLevel3");

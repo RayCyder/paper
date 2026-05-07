@@ -2026,8 +2026,15 @@ button.selectedAction {
   align-items: start;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
   min-width: 0;
+}
+
+.paperReaderLayout.outlineOpen {
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+}
+
+.paperReaderLayout.outlineClosed {
+  grid-template-columns: 44px minmax(0, 1fr);
 }
 
 .paperOutlineNav {
@@ -2044,6 +2051,12 @@ button.selectedAction {
   top: 12px;
 }
 
+.paperReaderLayout.outlineClosed .paperOutlineNav {
+  gap: 0;
+  overflow: hidden;
+  padding: 6px;
+}
+
 .paperOutlineHeader {
   border-bottom: 1px solid #e7edf2;
   display: grid;
@@ -2051,9 +2064,50 @@ button.selectedAction {
   padding-bottom: 8px;
 }
 
+.paperReaderLayout.outlineClosed .paperOutlineHeader {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
 .paperOutlineHeader strong {
   color: #172b3d;
   font-size: 13px;
+}
+
+.outlinePanelToggle {
+  align-items: center;
+  background: transparent;
+  border-color: transparent;
+  color: #314a63;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-start;
+  min-height: 30px;
+  padding: 5px 7px;
+  text-align: left;
+}
+
+.paperReaderLayout.outlineClosed .outlinePanelToggle {
+  align-items: center;
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  min-height: 72px;
+  padding: 6px 4px;
+  width: 100%;
+}
+
+.outlinePanelIcon {
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid #607286;
+  border-top: 4px solid transparent;
+  height: 0;
+  transition: transform 0.16s ease;
+  width: 0;
+}
+
+.outlinePanelToggle[aria-expanded="true"] .outlinePanelIcon {
+  transform: rotate(90deg);
 }
 
 .paperOutlineHeader span,
