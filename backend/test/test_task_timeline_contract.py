@@ -856,6 +856,82 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_workspace_tasks_block_fix_and_generate_while_rules_active(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"workspace-block-doc-{uuid4().hex[:8]}"
+        session_id = f"workspace-block-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "workspace.docx",
+                    "sha256": "a" * 64,
+                    "path": str(document_dir / "workspace.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "rules_running",
+                    "student": "workspace",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                    "fix_preview": {"preview_path": "fix-preview.json"},
+                },
+            )
+            rules_task = create_task(
+                "run_rules",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="run_rules",
+                status="queued",
+            )
+
+            client = TestClient(app)
+            generate_response = client.post(f"/api/sessions/{session_id}/generate", params={"token": token}, json={})
+            self.assertEqual(generate_response.status_code, 200, generate_response.text)
+            self.assertEqual(generate_response.json()["task_id"], rules_task["task_id"])
+            self.assertEqual(generate_response.json()["blocked_by"], "run_rules")
+
+            fix_response = client.post(
+                f"/api/sessions/{session_id}/fixes/apply-preview-and-rerun",
+                params={"token": token},
+                json={"approved_preview_ids": [], "approve_all_preview_ready": False},
+            )
+            self.assertEqual(fix_response.status_code, 200, fix_response.text)
+            self.assertEqual(fix_response.json()["task_id"], rules_task["task_id"])
+            self.assertEqual(fix_response.json()["blocked_by"], "run_rules")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            from shutil import rmtree
+
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_submitted_task_writes_sanitized_dispatch_message(self) -> None:
         try:
             from app.core.config import TASKS_DIR

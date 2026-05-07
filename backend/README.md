@@ -3713,3 +3713,25 @@ PYTHONPYCACHEPREFIX=/tmp/paper-parse-rules-task-pycache PYTHONPATH=backend conda
 cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
 cd .. && backend/scripts/setup_backend.sh --check
 ```
+
+### 2026-05-07 session 工作目录任务互斥结果
+
+用户进一步要求：解析、规则检查、内容修复、论文生成这些同一 session 工作目录下的独立任务都必须互斥，不能并发写同一 artifacts 目录。
+
+已完成：
+
+1. 在 `app/services/tasks.py` 定义 `SESSION_WORKSPACE_RUNTIME_LOCK = "session-workspace-runtime"` 和工作目录任务集合：`parse_document`、`run_rules`、`apply_preview_fixes_and_rerun`、`generate_document`、`review_generated_document`、`validate_document`。
+2. 新增 `find_active_workspace_task()` 和 `blocked_by_active_workspace_task_payload()`，提交入口可统一返回当前阻塞任务与 `blocked_by`。
+3. 解析、规则检查、内容修复、生成、生成后复查、验证全部改用同一把 `session-workspace-runtime` runtime lock。
+4. 手工规则检查、内容修复、论文生成、生成后复查、验证入口都会先检查同一 session 下的 active 工作目录任务；若有其他任务正在运行/排队/可恢复，则返回该任务，不提交并发任务。
+5. 论文生成自动提交生成后复查时，先释放生成 runtime lock，再提交复查任务，避免 inline/thread 后端自锁。
+6. 新增契约测试：active `run_rules` 会阻止内容修复和论文生成，返回同一个 active task 且 `blocked_by=run_rules`。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py backend/test/test_task_timeline_contract.py backend/test/test_repo_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-workspace-lock-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py backend/app/services/parse_tasks.py backend/app/api/rules.py backend/app/api/sessions.py backend/app/api/fixes.py backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```

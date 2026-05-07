@@ -23,9 +23,12 @@ from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.tasks import (
     accepted_task_payload,
+    blocked_by_active_workspace_task_payload,
     find_active_session_task,
+    find_active_workspace_task,
     register_task_action,
     run_tracked_task,
+    SESSION_WORKSPACE_RUNTIME_LOCK,
     session_task_lock,
     submit_tracked_task,
     update_task_progress,
@@ -78,7 +81,7 @@ def _fix_rerun_request_from_session(session: dict[str, Any]) -> ApplyPreviewAndR
 
 
 def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) -> dict[str, Any]:
-    with session_task_lock(session_id, "fix-rerun-runtime", owner=f"task:{task_id}"):
+    with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
         current_session = get_session(session_id)
         payload = _fix_rerun_request_from_session(current_session)
         preview_meta = current_session.get("fix_preview") or {}
@@ -411,6 +414,9 @@ def apply_preview_fixes_and_rerun(
 ) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     with session_task_lock(session_id, "fix-rerun"):
+        blocking_task = find_active_workspace_task(session_id, exclude_kinds={APPLY_PREVIEW_AND_RERUN_ACTION})
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
         active_task = find_active_session_task(session_id, APPLY_PREVIEW_AND_RERUN_ACTION)
         if active_task:
             return {

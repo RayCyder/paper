@@ -17,10 +17,13 @@ from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_sessio
 from app.services.preview import build_session_preview
 from app.services.tasks import (
     accepted_task_payload,
+    blocked_by_active_workspace_task_payload,
     find_active_session_task,
+    find_active_workspace_task,
     list_session_tasks,
     register_task_action,
     run_tracked_task,
+    SESSION_WORKSPACE_RUNTIME_LOCK,
     session_task_lock,
     submit_tracked_task,
     update_task_progress,
@@ -138,9 +141,9 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
     get_document(str(session["document_id"]), token=token)
 
     with session_task_lock(session_id, "parse"):
-        active_rules_task = find_active_session_task(session_id, "run_rules")
-        if active_rules_task:
-            raise HTTPException(status_code=409, detail="rule check task is active; wait for it before parsing again")
+        blocking_task = find_active_workspace_task(session_id, exclude_kinds={PARSE_DOCUMENT_ACTION})
+        if blocking_task:
+            raise HTTPException(status_code=409, detail=f"{blocking_task.get('kind')} task is active; wait for it before parsing again")
         active_task = find_active_session_task(session_id, "parse_document")
         if active_task:
             return {
@@ -307,7 +310,7 @@ def export_structure_revision_marks(
 
 
 def _review_generated_document_action(session_id: str, task_id: str | None = None) -> dict[str, Any]:
-    with session_task_lock(session_id, "generated-review-runtime", owner=f"task:{task_id or 'inline'}"):
+    with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id or 'inline'}"):
         try:
             current_session = get_session(session_id)
             current_session["status"] = "validating_after_generation"
@@ -381,7 +384,9 @@ def _submit_generated_review_task(session_id: str, session: dict[str, Any]) -> d
 
 
 def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, Any]:
-    with session_task_lock(session_id, "generate-runtime", owner=f"task:{task_id}"):
+    should_submit_review = False
+    response: dict[str, Any] = {}
+    with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
         try:
             current_session = get_session(session_id)
             payload = _generation_request_from_session(current_session)
@@ -414,15 +419,17 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
                 "generation": result,
             }
             if result["status"] == "generated":
-                update_task_progress(task_id, {"phase": "generate_review_task_submitting"})
-                response.update(_submit_generated_review_task(session_id, current_session))
-                update_task_progress(task_id, {"phase": "generate_review_task_submitted"})
-            return response
+                should_submit_review = True
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "generate_failed"
             save_session(failed_session)
             raise
+    if should_submit_review:
+        update_task_progress(task_id, {"phase": "generate_review_task_submitting"})
+        response.update(_submit_generated_review_task(session_id, get_session(session_id)))
+        update_task_progress(task_id, {"phase": "generate_review_task_submitted"})
+    return response
 
 
 def handle_generate_document_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
@@ -437,27 +444,49 @@ def handle_generate_document_dispatch(dispatch: dict[str, Any], task_id: str) ->
 def generate_document(session_id: str, payload: GenerationRequest | None = None, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     payload = payload or GenerationRequest()
-    session["status"] = "generate_queued"
-    session["generation_request"] = _request_payload(payload)
-    save_session(session)
+    with session_task_lock(session_id, "generate"):
+        blocking_task = find_active_workspace_task(session_id, exclude_kinds={GENERATE_DOCUMENT_ACTION})
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        active_task = find_active_session_task(session_id, GENERATE_DOCUMENT_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        session["status"] = "generate_queued"
+        session["generation_request"] = _request_payload(payload)
+        save_session(session)
 
-    submitted = submit_tracked_task(
-        GENERATE_DOCUMENT_ACTION,
-        lambda task_id: _generate_document_for_session(session_id, task_id),
-        context=task_context_for_session(session),
-        dispatch={
-            "action": GENERATE_DOCUMENT_ACTION,
-            "payload": {"session_id": session_id},
-        },
-        phase=GENERATE_DOCUMENT_ACTION,
-    )
+        submitted = submit_tracked_task(
+            GENERATE_DOCUMENT_ACTION,
+            lambda task_id: _generate_document_for_session(session_id, task_id),
+            context=task_context_for_session(session),
+            dispatch={
+                "action": GENERATE_DOCUMENT_ACTION,
+                "payload": {"session_id": session_id},
+            },
+            phase=GENERATE_DOCUMENT_ACTION,
+        )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 
 @router.post("/{session_id}/generated-review")
 def review_generated_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-    submitted = _submit_generated_review_task(session_id, session)
+    with session_task_lock(session_id, "generated-review"):
+        blocking_task = find_active_workspace_task(session_id, exclude_kinds={REVIEW_GENERATED_DOCUMENT_ACTION})
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        active_task = find_active_session_task(session_id, REVIEW_GENERATED_DOCUMENT_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        submitted = _submit_generated_review_task(session_id, session)
     return {
         "session_id": session_id,
         "task_id": submitted["review_task_id"],
@@ -470,7 +499,7 @@ register_task_action(REVIEW_GENERATED_DOCUMENT_ACTION, handle_review_generated_d
 
 
 def _validate_document_for_session(session_id: str, task_id: str) -> dict[str, Any]:
-    with session_task_lock(session_id, "validate-runtime", owner=f"task:{task_id}"):
+    with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
         try:
             current_session = get_session(session_id)
             current_session["status"] = "validating"
@@ -509,19 +538,30 @@ register_task_action(VALIDATE_DOCUMENT_ACTION, handle_validate_document_dispatch
 @router.post("/{session_id}/validate")
 def validate_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-    session["status"] = "validate_queued"
-    save_session(session)
+    with session_task_lock(session_id, "validate"):
+        blocking_task = find_active_workspace_task(session_id, exclude_kinds={VALIDATE_DOCUMENT_ACTION})
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        active_task = find_active_session_task(session_id, VALIDATE_DOCUMENT_ACTION)
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        session["status"] = "validate_queued"
+        save_session(session)
 
-    submitted = submit_tracked_task(
-        VALIDATE_DOCUMENT_ACTION,
-        lambda task_id: _validate_document_for_session(session_id, task_id),
-        context=task_context_for_session(session),
-        dispatch={
-            "action": VALIDATE_DOCUMENT_ACTION,
-            "payload": {"session_id": session_id},
-        },
-        phase=VALIDATE_DOCUMENT_ACTION,
-    )
+        submitted = submit_tracked_task(
+            VALIDATE_DOCUMENT_ACTION,
+            lambda task_id: _validate_document_for_session(session_id, task_id),
+            context=task_context_for_session(session),
+            dispatch={
+                "action": VALIDATE_DOCUMENT_ACTION,
+                "payload": {"session_id": session_id},
+            },
+            phase=VALIDATE_DOCUMENT_ACTION,
+        )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
 
 

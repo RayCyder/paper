@@ -25,6 +25,15 @@ from app.storage.filesystem import now_iso, read_json, session_record_path, task
 
 
 TASK_DISPATCH_SCHEMA = "paper_web_task_dispatch.v1"
+SESSION_WORKSPACE_RUNTIME_LOCK = "session-workspace-runtime"
+SESSION_WORKSPACE_TASK_KINDS = {
+    "parse_document",
+    "run_rules",
+    "apply_preview_fixes_and_rerun",
+    "generate_document",
+    "review_generated_document",
+    "validate_document",
+}
 
 
 class TaskTimeoutError(RuntimeError):
@@ -553,6 +562,48 @@ def find_active_session_task(session_id: str, kind: str) -> dict[str, Any] | Non
         if context.get("session_id") == session_id and task.get("kind") == kind and task.get("status") in {"queued", "running", "interrupted"}:
             return summarize_task(task, include_result=True)
     return None
+
+
+def find_active_session_task_in(
+    session_id: str,
+    kinds: set[str] | tuple[str, ...] | list[str],
+    *,
+    exclude_kinds: set[str] | tuple[str, ...] | list[str] = (),
+) -> dict[str, Any] | None:
+    wanted = {str(kind) for kind in kinds}
+    excluded = {str(kind) for kind in exclude_kinds}
+    for path in sorted(TASKS_DIR.glob("*.json")):
+        task = recover_task_execution_state(read_json(path))
+        context = task.get("context") or {}
+        kind = str(task.get("kind") or "")
+        if (
+            context.get("session_id") == session_id
+            and kind in wanted
+            and kind not in excluded
+            and task.get("status") in {"queued", "running", "interrupted"}
+        ):
+            return summarize_task(task, include_result=True)
+    return None
+
+
+def find_active_workspace_task(
+    session_id: str,
+    *,
+    exclude_kinds: set[str] | tuple[str, ...] | list[str] = (),
+) -> dict[str, Any] | None:
+    return find_active_session_task_in(session_id, SESSION_WORKSPACE_TASK_KINDS, exclude_kinds=exclude_kinds)
+
+
+def blocked_by_active_workspace_task_payload(
+    session_id: str,
+    active_task: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "session_id": session_id,
+        "task_id": active_task["task_id"],
+        "result": accepted_task_payload(active_task, deduplicated=True),
+        "blocked_by": active_task.get("kind"),
+    }
 
 
 @contextmanager

@@ -5699,3 +5699,11 @@ backend/scripts/setup_backend.sh --check
 并发保护：解析 runtime 与规则 runtime 共用 `parse-rules-runtime` session lock。手工运行规则时若解析仍 active，则不提交并发规则任务；恢复解析时若规则检查仍 active，则返回 409。这样可以避免同一 session 的 artifacts 工作目录被解析和规则检查同时写入。
 
 验证：后端 parse/task timeline 契约测试通过，前端 workflow/mobile smoke 与 build 通过，`backend/scripts/setup_backend.sh --check` 通过。
+
+### 2026-05-07 session 工作目录任务互斥结果
+
+本轮把互斥范围从“解析/规则检查”扩展为 session 工作目录级别。`parse_document`、`run_rules`、`apply_preview_fixes_and_rerun`、`generate_document`、`review_generated_document`、`validate_document` 共享 `session-workspace-runtime` runtime lock，并在提交入口统一检查同一 session 下是否已有 active 工作目录任务。
+
+结果：解析、规则检查、内容修复、论文生成这些会读写同一 artifacts 目录的任务不会并发执行。若用户手工触发另一个任务，后端返回当前 active task，并通过 `blocked_by` 告知被哪个任务阻塞。生成后的自动复查会在生成锁释放后再提交，避免自锁。
+
+验证：后端 parse/task/repo 契约测试 37 项通过，后端 py_compile 通过，`backend/scripts/setup_backend.sh --check` 通过。

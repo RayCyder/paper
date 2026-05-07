@@ -10,6 +10,7 @@ from app.services.tasks import (
     TaskTimeoutError,
     find_active_session_task,
     register_task_action,
+    SESSION_WORKSPACE_RUNTIME_LOCK,
     session_task_lock,
     submit_tracked_task,
     update_task_progress,
@@ -24,7 +25,6 @@ from app.storage.filesystem import (
 
 PARSE_DOCUMENT_ACTION = "parse_document"
 RUN_RULES_ACTION = "run_rules"
-ANALYSIS_RUNTIME_LOCK = "parse-rules-runtime"
 
 
 def _parse_result_ready_for_rules(result: dict[str, Any]) -> bool:
@@ -69,7 +69,7 @@ def _submit_auto_rules_task(session_id: str) -> dict[str, Any] | None:
 def run_parse_for_session(session_id: str, task_id: str, *, resume: bool = False) -> dict[str, Any]:
     with session_task_lock(
         session_id,
-        ANALYSIS_RUNTIME_LOCK,
+        SESSION_WORKSPACE_RUNTIME_LOCK,
         owner=f"task:{task_id}",
         stale_seconds=max(float(max(PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS) + 60), 60.0),
     ):
