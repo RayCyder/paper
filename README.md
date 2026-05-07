@@ -6071,3 +6071,30 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：单条复核页的核心任务是“看 AI 建议并确认是否采用”。对象路径、原始 JSON、逐段原始数据应作为辅助信息折叠；空分段不能占据主要阅读区，否则用户会误以为每段都有问题。
+
+### 2026-05-07 报告页问题列表收起结果
+
+用户要求报告页问题列表支持向右收起，便于查看论文内容。当前报告页左侧论文、右侧问题列表并排显示，右侧 sticky 面板会长期占用 320-420px 宽度，阅读论文正文时空间不足。
+
+已完成：
+
+1. `RuleReportDrilldown` 新增 `issuePaneCollapsed` 状态。
+2. 问题列表标题栏新增“收起”按钮。
+3. 收起后 `ruleReportLayout` 切换为单列，论文内容占满主区域。
+4. 收起状态下显示 `展开问题列表` 小按钮，可恢复右侧问题面板。
+5. `workflow-ui-smoke` 固定收起状态、恢复按钮和样式契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：报告 drilldown 的主阅读对象是论文内容，问题列表应能临时退到一边。折叠后保留恢复按钮，比切换页面或隐藏入口更适合边读边查。

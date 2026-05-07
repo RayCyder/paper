@@ -4783,3 +4783,26 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：弹窗式页面让用户从论文内容旁进入后停留在一个小而完整的确认任务里，避免被结构页、原始 JSON 和大量空分段发现打散注意力。
+
+### 2026-05-07 报告页问题列表收起结果
+
+已完成：
+
+1. `RuleReportDrilldown` 增加右侧问题列表收起状态。
+2. 问题列表标题栏提供“收起”按钮。
+3. 收起后报告布局切换为论文内容单列。
+4. 页面保留“展开问题列表”按钮，支持恢复。
+5. `workflow-ui-smoke` 固定折叠类名和恢复按钮。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：问题列表是辅助定位工具，不应长期挤占论文阅读空间。收起后仍保留恢复入口，可以在阅读和处理问题之间快速切换。

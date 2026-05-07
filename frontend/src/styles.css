@@ -3522,6 +3522,22 @@ button.selectedAction {
   gap: 14px;
   grid-template-columns: minmax(620px, 1fr) minmax(320px, 420px);
   min-width: 0;
+  position: relative;
+}
+
+.ruleReportLayout.issuePaneCollapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ruleReportLayout.issuePaneCollapsed .ruleIssuePane {
+  display: none;
+}
+
+.issuePaneRestore {
+  position: sticky;
+  top: 12px;
+  justify-self: end;
+  z-index: 2;
 }
 
 .ruleReportLayout .paperMarkdown {

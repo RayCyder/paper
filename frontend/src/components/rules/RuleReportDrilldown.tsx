@@ -41,6 +41,7 @@ export function RuleReportDrilldown({
   const blockRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  const [issuePaneCollapsed, setIssuePaneCollapsed] = useState(false);
 
   function selectIssue(issue: RuleIssue) {
     onSelectIssue(issue);
@@ -53,7 +54,7 @@ export function RuleReportDrilldown({
   }
 
   return (
-    <div className="ruleReportLayout">
+    <div className={`ruleReportLayout ${issuePaneCollapsed ? "issuePaneCollapsed" : ""}`}>
       {structureTree.length > 0 ? (
         <PaperMarkdownPreview
           nodes={structureTree}
@@ -93,10 +94,18 @@ export function RuleReportDrilldown({
           </article>
         </section>
       )}
-      <section className="ruleIssuePane">
+      {issuePaneCollapsed ? (
+        <button type="button" className="issuePaneRestore" onClick={() => setIssuePaneCollapsed(false)}>
+          展开问题列表
+        </button>
+      ) : null}
+      <section className="ruleIssuePane" aria-hidden={issuePaneCollapsed}>
         <div className="sectionHeader">
           <h3>问题列表</h3>
-          <span>只读报告</span>
+          <div className="actions compactActions">
+            <span>只读报告</span>
+            <button type="button" onClick={() => setIssuePaneCollapsed(true)}>收起</button>
+          </div>
         </div>
         {issueGroups.length === 0 && (
           <div className="emptyState">
