@@ -6404,3 +6404,37 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：报告页顶部操作区应该只保留当前阅读布局相关的控制。主动标记问题属于选中问题的处理动作，继续放在右侧详情区更清晰。
+
+## 2026-05-07 用户反馈已解决问题列表
+
+本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。
+
+1. 中文摘要英文/数字字体规则说明已厘清：OOXML 的 `ascii` / `hAnsi` 表示西文字体声明，`missing` 表示英文数字未显式声明 Times New Roman；问题不是文本内容错误，而是字体属性缺失。
+2. 规则管理主流程已治理：规则列表、规则详情、规则修改、新增规则、自然语言生成规则草案、规则测试入口已整理为独立主流程。
+3. 结构 AI 复核职责已收敛：只复核段落划分、标题层级、列表层级、图题/表题、图表对象归属，不再判断正文内容表达问题。
+4. 结构复核 prompt 已修正：禁止把称谓错配、语病、观点和事实问题混入结构解析复核。
+5. 多级列表解析规则已修正：二级标题和三级标题下正文允许多级嵌套列表，正文列表一级为 `（1）`，二级为 `1）`，不再强行压平为单级列表。
+6. 论文内容中的章节标题和正文块已支持局部 `AI复核`，包括类似 `2.1.1` 标题与其正文块。
+7. `front_matter` 等不支持对象已前后端拦截，避免继续触发 `unsupported single structure review target_type`。
+8. `/fixes` 缺失 `approved-content-fixes.json` 时的恢复链路已处理，避免直接暴露 artifact not found。
+9. `/api/sessions/[object Object]/rules/run` 这类事件对象误传 URL 的问题已修复，前端 handler 改为显式零参数调用。
+10. 单条 AI 复核结果已展示 AI 返回的结构划分：`proposed_segments`、`block_role_updates`、`caption_bindings`、`structure_findings` 都进入主界面。
+11. 采纳 AI 结构复核后，当前论文内容展示会立即应用 AI 建议划分；底层 artifact 仍走结构确认与规则复跑流程。
+12. 报告页已取消全局 `AI复核结构` 按钮，保留论文内容旁的局部单条复核入口。
+13. 从报告页点击单条 `AI复核` 后，右侧问题列表不再切换为论文结构树。
+14. 单条 AI 复核弹窗关闭后不再刷新论文内容页面，不重置目录、滚动和阅读状态。
+15. 单条 AI 复核弹窗已改为真正 fixed 全屏 modal，避免长论文页面中弹窗排到正文底部。
+16. 问题列表支持收起和恢复；恢复入口最终放在论文内容标题操作区，即原顶部“标记问题”按钮位置。
+17. 顶部“标记问题”按钮已取消展示，右侧问题详情中的“转为标记”保留为当前问题的处理入口。
+18. 问题列表收起恢复入口不再悬浮，避免遮挡正文或与单条复核弹窗层级冲突。
+
+回归验证建议：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
