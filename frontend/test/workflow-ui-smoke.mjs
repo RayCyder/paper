@@ -135,6 +135,11 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "复核结构");
       assertIncludes(files.ruleDrilldown, "标记问题");
       assertIncludes(files.ruleDrilldown, "reportHint");
+      assertIncludes(files.ruleDrilldown, "groupOpen");
+      assertIncludes(files.ruleDrilldown, "defaultIssueGroupOpen");
+      assertIncludes(files.ruleDrilldown, 'label !== "内容风险"');
+      assertIncludes(files.ruleDrilldown, "收起");
+      assertIncludes(files.ruleDrilldown, "展开");
       assertIncludes(files.ruleDrilldown, "格式问题在修复页统一处理");
       assertIncludes(files.rulesLib, "格式问题");
       assertNotIncludes(files.rulesLib, "可规则修复");
@@ -147,6 +152,8 @@ const checks = [
       assertIncludes(files.styles, "scroll-margin-top: 14px");
       assertIncludes(files.styles, ".ruleIssuePane");
       assertIncludes(files.styles, "position: sticky");
+      assertIncludes(files.styles, ".issueGroup:not([open]) .issueGroupHeader");
+      assertIncludes(files.styles, ".issueGroupHeader::-webkit-details-marker");
       assertIncludes(files.styles, ".paperTitleActions");
       assertIncludes(files.rulesPage, "structureTree.length > 0 || reportReady");
     }

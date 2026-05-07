@@ -2997,9 +2997,19 @@ button.selectedAction {
   background: #f7fafc;
   border-bottom: 1px solid #e7edf2;
   color: #18324a;
+  cursor: pointer;
   display: flex;
   justify-content: space-between;
+  list-style: none;
   padding: 9px 12px;
+}
+
+.issueGroupHeader::-webkit-details-marker {
+  display: none;
+}
+
+.issueGroup:not([open]) .issueGroupHeader {
+  border-bottom: 0;
 }
 
 .issueGroupHeader strong,

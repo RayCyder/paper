@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { PaperMarkdownPreview } from "../structure/PaperMarkdownPreview";
 import { buildRuleMarkDraft, type RuleIssue, type RuleIssueGroup } from "../../lib/rules";
 import type { AiRuleReadinessItem, PaperStructureNode, UserMarkDraft } from "../../types/workflow";
@@ -28,6 +28,7 @@ export function RuleReportDrilldown({
 }) {
   const blockRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
 
   function selectIssue(issue: RuleIssue) {
     onSelectIssue(issue);
@@ -87,33 +88,43 @@ export function RuleReportDrilldown({
             {reportReady ? "当前报告暂无可展开的问题，左侧仍可查看论文全文。" : "规则检查运行中，左侧论文全文和目录保持可见。"}
           </div>
         )}
-        {issueGroups.map((group) => (
-          <div className="issueGroup" key={group.label}>
-            <div className="issueGroupHeader">
-              <strong>{group.label}</strong>
-              <span>{group.items.length} 项</span>
-            </div>
-            {group.items.slice(0, 40).map((issue) => {
-              return (
-                <article
-                  className={selectedIssue?.issue_id === issue.issue_id ? "ruleIssueCard active" : "ruleIssueCard"}
-                  key={issue.issue_id}
-                  onClick={() => selectIssue(issue)}
-                >
-                  <span className="issueMeta">
-                    {issue.severity} · {issue.fixability} · {issue.locator_quality}
-                  </span>
-                  <strong>{issue.title}</strong>
-                  <span className="issueLocation">{issue.location}</span>
-                  <span className="issueExpectation">期望：{issue.expected}</span>
-                  <span className="issueActual">当前：{issue.actual}</span>
-                  <span className="issueExcerpt">{issue.original_excerpt}</span>
-                  <span className="issueReportHint">{reportHint(issue)}</span>
-                </article>
-              );
-            })}
-          </div>
-        ))}
+        {issueGroups.map((group) => {
+          const open = groupOpen[group.label] ?? defaultIssueGroupOpen(group.label);
+          return (
+            <details
+              className="issueGroup"
+              key={group.label}
+              open={open}
+              onToggle={(event) => {
+                setGroupOpen((current) => ({ ...current, [group.label]: event.currentTarget.open }));
+              }}
+            >
+              <summary className="issueGroupHeader">
+                <strong>{group.label}</strong>
+                <span>{open ? "收起" : "展开"} · {group.items.length} 项</span>
+              </summary>
+              {group.items.slice(0, 40).map((issue) => {
+                return (
+                  <article
+                    className={selectedIssue?.issue_id === issue.issue_id ? "ruleIssueCard active" : "ruleIssueCard"}
+                    key={issue.issue_id}
+                    onClick={() => selectIssue(issue)}
+                  >
+                    <span className="issueMeta">
+                      {issue.severity} · {issue.fixability} · {issue.locator_quality}
+                    </span>
+                    <strong>{issue.title}</strong>
+                    <span className="issueLocation">{issue.location}</span>
+                    <span className="issueExpectation">期望：{issue.expected}</span>
+                    <span className="issueActual">当前：{issue.actual}</span>
+                    <span className="issueExcerpt">{issue.original_excerpt}</span>
+                    <span className="issueReportHint">{reportHint(issue)}</span>
+                  </article>
+                );
+              })}
+            </details>
+          );
+        })}
         <div className="selectedIssueDetail">
           <div className="sectionHeader">
             <h3>处理建议</h3>
@@ -167,6 +178,10 @@ export function RuleReportDrilldown({
       </section>
     </div>
   );
+}
+
+function defaultIssueGroupOpen(label: string) {
+  return label !== "内容风险";
 }
 
 function reportHint(issue: RuleIssue) {

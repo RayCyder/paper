@@ -4419,3 +4419,20 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 报告问题分组支持折叠
+
+用户反馈：报告页需要方便查看 `格式问题`，同时 `内容风险` 和 `格式问题` 都应支持折叠。本轮调整：
+
+1. 问题列表分组改为可展开/收起的 `details` 区块。
+2. `内容风险` 默认收起，减少语义风险项对格式问题扫描的遮挡。
+3. `格式问题` 默认展开，同时保留手动收起能力。
+4. 折叠状态只影响报告展示，不改变问题分类、定位和修复流程。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
