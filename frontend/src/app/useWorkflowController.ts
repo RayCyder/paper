@@ -22,7 +22,7 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "../api/client";
-import { buildStructureDecision, canAiReviewStructureItem } from "../lib/structure";
+import { applyStructureReviewSuggestionToStructure, buildStructureDecision, canAiReviewStructureItem } from "../lib/structure";
 import {
   clearWorkflowCache,
   findExistingDocument,
@@ -965,11 +965,16 @@ export function useWorkflowController() {
   function saveStructureReviewDecision(
     item: StructureReviewItem,
     reviewStatus: StructureDecision["review_status"],
-    notes?: string
+    notes?: string,
+    options: { applyAiSuggestion?: boolean } = {}
   ) {
     const decision = buildStructureDecision(item, reviewStatus);
     if (notes) decision.notes = notes;
     setStructureDecisions((current) => ({ ...current, [item.review_id]: decision }));
+    if (options.applyAiSuggestion) {
+      const suggestion = session?.structure_ai_reviews?.[item.review_id]?.suggestion;
+      setStructure((current) => applyStructureReviewSuggestionToStructure(current, item, suggestion));
+    }
     setSelectedStructureReviewItem(null);
     setStage("structure");
   }

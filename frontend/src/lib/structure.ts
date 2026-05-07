@@ -3,6 +3,7 @@ import type {
   PaperStructureNode,
   StructureConfirmationPayload,
   StructureDecision,
+  StructureAiReviewPayload,
   StructurePayload,
   StructureReviewItem,
   UserMarkDraft
@@ -111,6 +112,66 @@ export function buildPaperStructureTree(structure: StructurePayload | null): Pap
     attachContentItems(node, contentItems);
   }
   return roots;
+}
+
+export function applyStructureReviewSuggestionToStructure(
+  structure: StructurePayload | null,
+  item: StructureReviewItem,
+  suggestion: StructureAiReviewPayload["suggestion"] | undefined
+): StructurePayload | null {
+  if (!structure || !suggestion) return structure;
+  const proposedSegments = Array.isArray(suggestion.proposed_segments) ? suggestion.proposed_segments : [];
+  const blockRoleUpdates = Array.isArray(suggestion.block_role_updates) ? suggestion.block_role_updates : [];
+  if (!proposedSegments.length && !blockRoleUpdates.length) return structure;
+
+  const cloned = cloneStructurePayload(structure);
+  const contentMap = cloned.content_map;
+  const items = Array.isArray(contentMap.items) ? contentMap.items : [];
+  const proposedByStart = groupProposedSegmentsByStartBlock(proposedSegments);
+  const replacedBlocks = proposedSegmentBlockSet(proposedSegments);
+  const roleUpdates = new Map(
+    blockRoleUpdates
+      .map((update) => [numericValue(update.block_index), update])
+      .filter((entry): entry is [number, Record<string, unknown>] => entry[0] !== undefined)
+  );
+
+  const nextItems: Record<string, unknown>[] = [];
+  for (const original of items) {
+    if (!isRecord(original)) {
+      nextItems.push(original as Record<string, unknown>);
+      continue;
+    }
+    const blockIndex = numericValue(original.block_index);
+    const proposedForBlock = blockIndex === undefined ? [] : proposedByStart.get(blockIndex) ?? [];
+    if (proposedForBlock.length > 0) {
+      proposedForBlock.forEach((segment, index) => {
+        const synthetic = contentItemFromProposedSegment(original, segment, index, item.review_id);
+        const updateBlock = numericValue(segment.block_start) ?? blockIndex;
+        applyRoleUpdate(synthetic, updateBlock === undefined ? undefined : roleUpdates.get(updateBlock));
+        nextItems.push(synthetic);
+      });
+      continue;
+    }
+    if (blockIndex !== undefined && replacedBlocks.has(blockIndex)) {
+      continue;
+    }
+    const updated = { ...original };
+    applyRoleUpdate(updated, blockIndex === undefined ? undefined : roleUpdates.get(blockIndex));
+    nextItems.push(updated);
+  }
+
+  contentMap.items = nextItems;
+  cloned.session = {
+    ...cloned.session,
+    structure_display_override: {
+      source: "structure_ai_review",
+      review_id: item.review_id,
+      applied_at: new Date().toISOString(),
+      proposed_segment_count: proposedSegments.length,
+      block_role_update_count: blockRoleUpdates.length
+    }
+  };
+  return cloned;
 }
 
 function buildBackMatterStructureNode(value: Record<string, unknown>, index: number): PaperStructureNode {
@@ -269,6 +330,82 @@ function collectStructureTreeReviewItems(node: PaperStructureNode, items: Struct
   for (const child of node.children) {
     collectStructureTreeReviewItems(child, items);
   }
+}
+
+function cloneStructurePayload(structure: StructurePayload): StructurePayload {
+  return JSON.parse(JSON.stringify(structure)) as StructurePayload;
+}
+
+function groupProposedSegmentsByStartBlock(segments: Record<string, unknown>[]) {
+  const grouped = new Map<number, Record<string, unknown>[]>();
+  for (const segment of segments) {
+    const start = numericValue(segment.block_start ?? segment.block_index);
+    if (start === undefined) continue;
+    const items = grouped.get(start) ?? [];
+    items.push(segment);
+    grouped.set(start, items);
+  }
+  return grouped;
+}
+
+function proposedSegmentBlockSet(segments: Record<string, unknown>[]) {
+  const blocks = new Set<number>();
+  for (const segment of segments) {
+    const start = numericValue(segment.block_start ?? segment.block_index);
+    const end = numericValue(segment.block_end ?? segment.block_start ?? segment.block_index);
+    if (start === undefined || end === undefined) continue;
+    for (let block = Math.min(start, end); block <= Math.max(start, end); block += 1) {
+      blocks.add(block);
+    }
+  }
+  return blocks;
+}
+
+function contentItemFromProposedSegment(
+  original: Record<string, unknown>,
+  segment: Record<string, unknown>,
+  index: number,
+  reviewId: string
+) {
+  const blockIndex = numericValue(segment.block_start ?? segment.block_index) ?? numericValue(original.block_index);
+  const role = firstText(segment.role, original.role);
+  const text = firstText(segment.text, segment.evidence_text, segment.reason, original.text, original.full_text, original.normalized_text);
+  return {
+    ...original,
+    block_index: blockIndex,
+    role,
+    kind: firstText(segment.kind, original.kind, original.type) || "paragraph",
+    owner: firstText(segment.owner, original.owner),
+    text,
+    full_text: text,
+    normalized_text: text,
+    paragraph_texts: paragraphTextsFromSegment(segment, text),
+    confidence: numericValue(segment.confidence) ?? numericValue(original.confidence) ?? 0.99,
+    ai_review_display_override: true,
+    ai_review_id: reviewId,
+    ai_segment_id: firstText(segment.segment_id) || `${reviewId}:segment:${index + 1}`,
+    ai_segment_reason: firstText(segment.reason)
+  };
+}
+
+function paragraphTextsFromSegment(segment: Record<string, unknown>, fallbackText: string) {
+  const explicit = arrayValue(segment.paragraph_texts)
+    .map((line) => (typeof line === "string" ? line.trim() : ""))
+    .filter(Boolean);
+  if (explicit.length) return explicit;
+  if (fallbackText.includes("\n")) return fallbackText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return [fallbackText].filter(Boolean);
+}
+
+function applyRoleUpdate(item: Record<string, unknown>, update: Record<string, unknown> | undefined) {
+  if (!update) return;
+  const suggestedRole = firstText(update.suggested_role, update.role);
+  if (suggestedRole) item.role = suggestedRole;
+  const suggestedKind = firstText(update.suggested_kind, update.kind);
+  if (suggestedKind) item.kind = suggestedKind;
+  const owner = firstText(update.owner, update.suggested_owner);
+  if (owner) item.owner = owner;
+  item.ai_role_update_reason = firstText(update.reason);
 }
 
 function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewItem {

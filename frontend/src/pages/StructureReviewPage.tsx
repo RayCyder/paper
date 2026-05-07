@@ -16,7 +16,7 @@ export function StructureReviewPage({
   decision?: StructureDecision;
   onBack: () => void;
   onRunReview: () => void;
-  onSaveDecision: (status: StructureDecision["review_status"], notes?: string) => void;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
   loadingActions: Record<string, boolean>;
 }) {
   if (!item) {
@@ -218,7 +218,7 @@ export function StructureReviewPage({
         <footer className="structureReviewModalFooter">
           <span>AI 只给建议，保存后仍需提交结构确认并复跑规则。</span>
           <div className="actions">
-            <button type="button" className="selectedAction" onClick={() => onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes)}>
+            <button type="button" className="selectedAction" onClick={() => onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes, true)}>
               采用AI结果
             </button>
             <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>

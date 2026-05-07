@@ -24,6 +24,7 @@ export type SessionState = {
   document_id?: string;
   structure_application?: StructureApplicationPayload;
   structure_ai_reviews?: Record<string, StructureAiReviewPayload>;
+  structure_display_override?: Record<string, unknown>;
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   generated_rule_comparison?: GeneratedRuleComparisonPayload;

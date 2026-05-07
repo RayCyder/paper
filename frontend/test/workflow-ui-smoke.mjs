@@ -273,6 +273,7 @@ const checks = [
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");
+      assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, suggestion)");
       assertIncludes(files.controller, "暂不支持 AI 单条复核");
       assertIncludes(files.paperPreview, "paperHeadingRow");
       assertIncludes(files.paperPreview, "nodeReviewItem");
@@ -294,6 +295,12 @@ const checks = [
       assertIncludes(files.structureReviewPage, "block_role_updates");
       assertIncludes(files.structureReviewPage, "caption_bindings");
       assertIncludes(files.structureReviewPage, "StructureRecordCard");
+      assertIncludes(files.structureReviewPage, "onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes, true)");
+      assertIncludes(files.app, "{ applyAiSuggestion }");
+      assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
+      assertIncludes(files.structureLib, "proposed_segments");
+      assertIncludes(files.structureLib, "block_role_updates");
+      assertIncludes(files.structureLib, "ai_review_display_override");
       assertIncludes(files.styles, ".structureProposalPanel");
       assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");

@@ -6255,3 +6255,28 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：单条复核页面应把 AI 建议划分作为主结果展示，而不是要求用户展开原始 JSON。旧结果如果没有 `proposed_segments`，仍会展示 `suggested_updates` 作为兼容。
+
+### 2026-05-07 采纳 AI 结构复核后更新内容展示结果
+
+用户要求：单条复核展示 AI 结构后，如果 AI 结构与原结构不同，用户采纳 AI 复核结果时，应更新论文对应章节的内容展示。
+
+已完成：
+
+1. 前端新增 `applyStructureReviewSuggestionToStructure()`，把 `proposed_segments` 和 `block_role_updates` 应用到当前结构展示副本。
+2. “采用AI结果”按钮会传入 `applyAiSuggestion=true`，不再只是保存确认状态。
+3. controller 在保存采纳结果时读取当前 session 的 AI suggestion，更新 `structure.content_map.items` 的显示角色、归属、文本片段和块范围。
+4. 返回结构页后，`buildPaperStructureTree()` 会基于更新后的结构副本重建论文内容展示。
+5. 该更新只影响当前 Web 结构确认视图，不自动写回引擎 artifact；后续仍需提交结构确认并复跑规则。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：采纳 AI 结果应先改变用户正在确认的结构视图，让用户能看到“采用后会怎样”。真正写入解析产物仍应走结构确认/应用流程，避免 AI 自动改底层 artifact。

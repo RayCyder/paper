@@ -4917,3 +4917,26 @@ npm run build
 ```
 
 二次分析：结构复核弹窗的主任务是让用户确认 AI 划分结果，建议划分必须成为主界面内容，而不是藏在高级信息里。
+
+### 2026-05-07 采纳 AI 结构复核后更新内容展示结果
+
+用户要求采纳 AI 复核结构后，论文对应章节的内容展示也要跟着更新。此前“采用AI结果”只保存结构确认状态，不改变结构页当前显示。
+
+已完成：
+
+1. `applyStructureReviewSuggestionToStructure()` 根据 `proposed_segments` 生成前端结构展示覆盖。
+2. 覆盖会替换对应 block 的展示项，应用建议 role、owner、文本、列表层级和角色调整。
+3. `StructureReviewPage` 的“采用AI结果”传入第三个参数，明确要求应用 AI 结构建议。
+4. `useWorkflowController.saveStructureReviewDecision()` 接收 `applyAiSuggestion`，采纳时更新当前 `structure` 状态。
+5. 返回结构页后，论文预览和结构树基于更新后的 `structure` 重建，用户能立即看到采纳后的内容划分。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：这里先做可见的结构确认视图更新，不直接写 artifact。用户确认无误后仍通过提交结构确认和复跑规则进入后续流程。

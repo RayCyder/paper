@@ -161,9 +161,9 @@ export default function App() {
             decision={workflow.selectedStructureReviewItem ? workflow.structureDecisions[workflow.selectedStructureReviewItem.review_id] : undefined}
             onBack={() => workflow.setStage("structure")}
             onRunReview={() => workflow.reviewStructureItem()}
-            onSaveDecision={(status, notes) => {
+            onSaveDecision={(status, notes, applyAiSuggestion) => {
               if (workflow.selectedStructureReviewItem) {
-                workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes);
+                workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes, { applyAiSuggestion });
               }
             }}
             loadingActions={workflow.loadingActions}
