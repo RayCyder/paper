@@ -6165,3 +6165,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：修复页需要能承载“尚未生成队列”的初始状态。缺失 `approved-content-fixes.json` 是流程状态，不是 artifact 异常。
+
+### 2026-05-07 规则检查按钮事件参数修复结果
+
+用户访问到 `/api/sessions/[object%20Object]/rules/run`，说明前端把对象错误地拼成了 session id。复盘发现 `RulesPage` 使用 `onClick={onRun}`，React 会把 click event 作为第一个参数传给 `workflow.runRules(sessionId = ...)`，导致 event 对象被当成 session id。
+
+已完成：
+
+1. 规则检查按钮改为 `onClick={() => onRun()}`。
+2. AI 检查按钮同步改为 `onClick={() => onRunAi()}`，避免同类 `[object Object]` URL。
+3. `workflow-ui-smoke` 固定规则检查和 AI 检查按钮必须显式零参数调用。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：带默认参数的 controller 方法不能直接作为 React event handler 传入；否则事件对象会覆盖默认 session id。

@@ -106,8 +106,10 @@ const checks = [
       assertIncludes(files.rulesPage, "开始检查");
       assertIncludes(files.rulesPage, "检查中");
       assertIncludes(files.rulesPage, "再次检查");
+      assertIncludes(files.rulesPage, "onClick={() => onRun()}");
       assertIncludes(files.rulesPage, "运行AI检查");
       assertIncludes(files.rulesPage, "AI检查中");
+      assertIncludes(files.rulesPage, "onClick={() => onRunAi()}");
       assertIncludes(files.controller, "runAiRules");
       assertIncludes(files.controller, "/rules/run-ai");
       assertIncludes(files.taskStatusPanel, "run_ai_rules");

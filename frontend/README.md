@@ -4851,3 +4851,24 @@ npm run build
 ```
 
 二次分析：前端运行态可能保留旧 `selectedStructureReviewItem`。因此单条复核不能只靠组件是否显示按钮控制，必须在 controller 请求前再次校验。
+
+### 2026-05-07 规则检查按钮事件参数修复结果
+
+用户看到 `/api/sessions/[object%20Object]/rules/run`，复盘确认是 `RulesPage` 把 `onRun` 直接绑定给 `onClick`，React click event 被传入 `runRules(sessionId = ...)`，覆盖了默认 session id。
+
+已完成：
+
+1. “开始检查/再次检查”按钮改为 `onClick={() => onRun()}`。
+2. “运行AI检查”按钮改为 `onClick={() => onRunAi()}`。
+3. `workflow-ui-smoke` 增加显式零参数调用契约，防止以后把带默认参数的 controller 方法直接挂到 click handler。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：前端事件对象非常容易伪装成普通 object，拼 URL 时会变成 `[object Object]`。所有带可选业务参数的 handler 都应通过箭头函数显式调用。

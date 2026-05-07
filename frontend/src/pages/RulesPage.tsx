@@ -97,7 +97,7 @@ export function RulesPage({
         <div className="actions">
           <LoadingButton
             type="button"
-            onClick={onRun}
+            onClick={() => onRun()}
             disabled={!canRun || busy || rulesRunning}
             loading={loadingActions["rules.run"] || rulesRunning}
             loadingLabel="检查中"
@@ -106,7 +106,7 @@ export function RulesPage({
           </LoadingButton>
           <LoadingButton
             type="button"
-            onClick={onRunAi}
+            onClick={() => onRunAi()}
             disabled={!canRun || busy || aiRulesRunning}
             loading={loadingActions["rules.runAi"] || aiRulesRunning}
             loadingLabel="AI检查中"
