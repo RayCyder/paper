@@ -153,6 +153,17 @@ cd paper
 backend/scripts/setup_backend.sh --check
 ```
 
+### 2026-05-07 规则增补解析流程实施计划
+
+主动标记治理链路已经具备 task 与 worker 恢复能力，本轮继续补“候选内容可解释性”。后端不做规则分类，只负责把 `paper-formater` 返回的新增字段持久化和透传。
+
+计划：
+
+1. `create_user_mark` 的 task 阶段事件在候选生成完成后记录 `rule_type`、`fix_strategy` 和 `risk`。
+2. session 中仍只保存候选产物路径和 summary；完整候选 store 继续通过 `GET /user-marks` 从引擎产物恢复。
+3. 后端契约测试使用 mocked `formatter_service.create_user_mark` 固定新增字段，确保 worker action、HTTP accepted payload 和 task timeline 都不丢失分类事实。
+4. dispatch payload 保持只含 `session_id`，不携带用户描述、prompt、路径或 token。
+
 ### 2026-05-07 AI 规则检查拆分为独立任务
 
 当前 `paper-formater` 规则库中有 5 条 AI 规则。为避免普通格式检查被 AI provider 调用拖慢，本轮后端拆分规则检查：

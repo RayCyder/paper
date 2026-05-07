@@ -4486,3 +4486,12 @@ cd paper/frontend
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-07 规则增补解析流程实施计划
+
+主动标记页已有“提交问题”和“规则治理”两个模式，但候选列表仍主要展示旧字段：`candidate_kind`、`fix_kind` 和审核状态。本轮补前端只读解释层：
+
+1. 提交问题后，候选列表展示引擎返回的 `rule_type`、`classification_reason`、`required_evidence`、`check_method_proposal`。
+2. 修复候选展示 `fix_strategy`、`risk`、`execution_plan`、`post_checks`，帮助用户判断应走规则修复、AI 建议修复、模板生成修复还是人工审阅。
+3. 前端不计算规则类型，也不直接写正式规则库；审核按钮仍只提交 `accepted/needs_revision/rejected`。
+4. workflow smoke 固定这些字段和文案，避免后续 UI 回退成只看候选 ID。
