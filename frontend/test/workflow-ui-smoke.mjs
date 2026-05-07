@@ -298,6 +298,9 @@ const checks = [
       assertIncludes(files.structureReviewPage, "AI 单条复核");
       assertIncludes(files.structureReviewPage, "structureReviewOverlay");
       assertIncludes(files.structureReviewPage, "structureReviewModal");
+      assertIncludes(files.styles, ".structureReviewOverlay");
+      assertIncludes(files.styles, "position: fixed");
+      assertIncludes(files.styles, "z-index: 80");
       assertIncludes(files.structureReviewPage, "actionableFindings");
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");

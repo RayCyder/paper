@@ -6355,3 +6355,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：收起右侧列表不能把恢复入口放在论文正文流之后。恢复入口应是稳定可见的控制按钮，否则长论文场景下用户会以为功能丢失。
+
+### 2026-05-07 单条 AI 复核弹窗全屏浮层结果
+
+用户反馈：单条 AI 复核页面无法正常弹出。复盘确认弹窗遮罩此前仍是普通文档流元素，渲染在报告工作区之后；论文内容很长时，弹窗会落到页面下方，看起来像没有弹出。
+
+已完成：
+
+1. `.structureReviewOverlay` 改为 `position: fixed`，使用 `inset: 0` 覆盖当前视口。
+2. 遮罩层 `z-index` 调整为 `80`，高于问题列表恢复浮层。
+3. 移除文档流式最小高度和圆角遮罩，让单条复核始终以真正 modal 方式居中弹出。
+4. `workflow-ui-smoke` 固定单条复核遮罩必须具备 fixed 全屏层级。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：单条复核是局部弹窗，不应该进入页面文档流。只要它跟随正文流排版，长论文场景就会再次出现“点了但没弹出”的错觉。

@@ -5009,3 +5009,25 @@ npm run build
 ```
 
 二次分析：报告页右侧列表收起是阅读辅助模式，不是隐藏功能。恢复入口必须一直可见，不能依赖用户滚到论文末尾。
+
+### 2026-05-07 单条 AI 复核弹窗全屏浮层结果
+
+用户反馈单条 AI 复核页面无法正常弹出。当前 `StructureReviewPage` 已作为全局弹窗渲染，但 `.structureReviewOverlay` 仍是普通块级布局，实际会出现在工作区之后；论文内容较长时用户看不到弹窗。
+
+已完成：
+
+1. `.structureReviewOverlay` 改为 `position: fixed`。
+2. 使用 `inset: 0` 和 `min-height: 100vh` 覆盖当前视口。
+3. 遮罩层级改为 `z-index: 80`，高于 `.issuePaneRestore` 的 `35`。
+4. smoke 固定弹窗遮罩必须是 fixed 全屏浮层。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：弹窗组件是否挂在 App 底部不够，遮罩本身也必须脱离文档流。否则报告页内容越长，弹窗越容易被排到不可见位置。

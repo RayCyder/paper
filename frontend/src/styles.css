@@ -2659,11 +2659,13 @@ button.selectedAction {
 
 .structureReviewOverlay {
   background: rgba(20, 32, 44, 0.34);
-  border-radius: 8px;
   display: grid;
-  min-height: min(760px, calc(100vh - 190px));
+  inset: 0;
+  min-height: 100vh;
   padding: 18px;
   place-items: center;
+  position: fixed;
+  z-index: 80;
 }
 
 .structureReviewModal {
