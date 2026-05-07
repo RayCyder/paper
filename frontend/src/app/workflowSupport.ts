@@ -53,7 +53,7 @@ export const stages: Array<StageDefinition> = [
     scope: "运行规则、阅读论文检查报告、问题归类和修复交接。",
     outOfScope: "不在这里逐项采用修复，也不维护正式规则库。",
     handoff: "从报告页携带问题分类进入论文修复。",
-    actionOrder: ["运行规则并等待报告完成", "查看结构风险、内容问题和规则/格式问题", "点击开始修复"]
+    actionOrder: ["运行规则并等待报告完成", "查看结构疑点、内容问题和规则/格式问题", "点击进入论文修复"]
   },
   {
     id: "fixes",

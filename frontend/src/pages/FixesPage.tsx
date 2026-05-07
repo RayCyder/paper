@@ -132,7 +132,7 @@ export function FixesPage({
       </div>
 
       {!queue && (
-        <div className="notice warningNotice">请先从检查报告页点击开始修复，再在这里逐项确认内容问题。</div>
+        <div className="notice warningNotice">请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。</div>
       )}
       {queue && previews.length === 0 && (
         <div className="notice">修复上下文已生成。点击“生成内容修复建议”后，内容问题会显示 before/after；规则和格式修复将在生成修复版论文时自动执行。</div>

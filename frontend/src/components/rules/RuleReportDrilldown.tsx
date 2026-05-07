@@ -11,10 +11,7 @@ export function RuleReportDrilldown({
   structureTree,
   highlightedBlocks,
   onSelectIssue,
-  onFixes,
-  onOpenFixes,
   onOpenStructureReview,
-  hasFixQueue,
   onDraftMark,
   reportReady
 }: {
@@ -25,10 +22,7 @@ export function RuleReportDrilldown({
   structureTree: PaperStructureNode[];
   highlightedBlocks: Set<number>;
   onSelectIssue: (issue: RuleIssue) => void;
-  onFixes: () => void;
-  onOpenFixes: () => void;
   onOpenStructureReview: () => void;
-  hasFixQueue: boolean;
   onDraftMark: (draft: UserMarkDraft) => void;
   reportReady: boolean;
 }) {
@@ -86,9 +80,7 @@ export function RuleReportDrilldown({
       <section className="ruleIssuePane">
         <div className="sectionHeader">
           <h3>问题列表</h3>
-          <button type="button" onClick={hasFixQueue ? onOpenFixes : onFixes} disabled={!reportReady}>
-            {hasFixQueue ? "进入论文修复" : "开始修复"}
-          </button>
+          <span>只读报告</span>
         </div>
         {issueGroups.length === 0 && (
           <div className="emptyState">
@@ -116,23 +108,7 @@ export function RuleReportDrilldown({
                   <span className="issueExpectation">期望：{issue.expected}</span>
                   <span className="issueActual">当前：{issue.actual}</span>
                   <span className="issueExcerpt">{issue.original_excerpt}</span>
-                  <div className="issueRepairControls">
-                    <span>{repairHint(issue)}</span>
-                    <button
-                      type="button"
-                      disabled={!reportReady}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (hasFixQueue) {
-                          onOpenFixes();
-                        } else {
-                          onFixes();
-                        }
-                      }}
-                    >
-                      {hasFixQueue ? "进入修复" : "修复此问题"}
-                    </button>
-                  </div>
+                  <span className="issueReportHint">{reportHint(issue)}</span>
                 </article>
               );
             })}
@@ -193,13 +169,13 @@ export function RuleReportDrilldown({
   );
 }
 
-function repairHint(issue: RuleIssue) {
+function reportHint(issue: RuleIssue) {
   if (issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构") return "建议先复核结构，再刷新报告";
   if (issue.workflow_group === "内容风险" || issue.fixability === "AI辅助" || issue.fixability === "人工确认") {
-    return "进入内容修复逐项确认";
+    return "内容风险需在修复页统一处理";
   }
-  if (issue.workflow_group === "可规则修复" || issue.fixability === "规则修复") return "规则修复将自动执行，生成后验收";
-  return "生成后复查；必要时标记问题";
+  if (issue.workflow_group === "可规则修复" || issue.fixability === "规则修复") return "规则修复在修复页统一执行";
+  return "生成后复查；必要时转为标记";
 }
 
 function RuleExcerptFallback({ issue }: { issue: RuleIssue | null }) {

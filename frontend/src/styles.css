@@ -1296,45 +1296,6 @@ button.clickSpinning:not(:disabled)::before {
   font-weight: 700;
 }
 
-.reportRepairSummary {
-  align-items: stretch;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(150px, auto);
-}
-
-.reportRepairSummary article {
-  background: #ffffff;
-  border: 1px solid #d8e0e8;
-  border-radius: 6px;
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  padding: 12px;
-}
-
-.reportRepairSummary span {
-  color: #607286;
-  font-size: 12px;
-}
-
-.reportRepairSummary strong {
-  color: #172b3d;
-  font-size: 22px;
-}
-
-.reportRepairSummary p {
-  color: #42576b;
-  font-size: 13px;
-  line-height: 1.45;
-  margin: 0;
-}
-
-.reportRepairSummary > button {
-  align-self: stretch;
-  min-width: 150px;
-}
-
 .repairProgress {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3046,25 +3007,9 @@ button.selectedAction {
   font-size: 12px;
 }
 
-.issueRepairControls {
-  align-items: center;
-  border-top: 1px solid #eef2f5;
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  margin-top: 5px;
-  padding-top: 8px;
-}
-
-.issueRepairControls span {
+.issueReportHint {
   color: #607286;
   font-size: 12px;
-}
-
-.issueRepairControls button {
-  flex: 0 0 auto;
-  min-height: 30px;
-  padding: 4px 8px;
 }
 
 .ruleRepairActions {
@@ -3164,7 +3109,6 @@ button.selectedAction {
   .stageGuide,
   .ruleWorkflowConsole,
   .uploadWorkflowConsole,
-  .reportRepairSummary,
   .repairProgress,
   .postCheckGrid,
   .postCheckStudents,
@@ -3233,11 +3177,6 @@ button.selectedAction {
     align-items: flex-start;
     flex-direction: column;
     gap: 3px;
-  }
-
-  .issueRepairControls {
-    align-items: stretch;
-    display: grid;
   }
 
   .paperTree,

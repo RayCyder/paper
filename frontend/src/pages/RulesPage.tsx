@@ -77,7 +77,6 @@ export function RulesPage({
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const queuedFixCount = fixQueue?.queue.queue_count ?? fixQueue?.queue.items?.length ?? 0;
   const reportReady = Boolean(report);
-  const repairSummary = summarizeRepairReadiness(ruleIssues);
   const workflowSteps = buildRuleWorkflowSteps({
     hasStructure: Boolean(structure),
     hasReport: Boolean(report),
@@ -107,47 +106,18 @@ export function RulesPage({
           </LoadingButton>
           <LoadingButton
             type="button"
-            onClick={onFixes}
+            onClick={fixQueue ? onOpenFixes : onFixes}
             disabled={!report}
             loading={loadingActions["rules.proposeFixes"]}
-            loadingLabel="生成中"
+            loadingLabel="准备修复页"
           >
-            开始修复
-          </LoadingButton>
-          <button type="button" onClick={onOpenFixes} disabled={!fixQueue}>
             进入论文修复
-          </button>
+          </LoadingButton>
           <button type="button" onClick={onOpenStructureReview} disabled={!structure}>
             复核结构并刷新报告
           </button>
         </div>
       </div>
-      <section className="reportRepairSummary" aria-label="检查报告修复入口">
-        <article>
-          <span>需内容确认</span>
-          <strong>{repairSummary.contentCount}</strong>
-          <p>进入修复流程逐项确认，AI 建议或手动修改都要留痕。</p>
-        </article>
-        <article>
-          <span>自动规则修复</span>
-          <strong>{repairSummary.ruleFixCount}</strong>
-          <p>不逐项审批，生成修复版时自动执行并记录结果。</p>
-        </article>
-        <article>
-          <span>结构风险</span>
-          <strong>{repairSummary.structureRiskCount}</strong>
-          <p>可切回复核结构，再重新运行规则刷新报告。</p>
-        </article>
-        <LoadingButton
-          type="button"
-          onClick={onFixes}
-          disabled={!report}
-          loading={loadingActions["rules.proposeFixes"]}
-          loadingLabel="准备修复中"
-        >
-          {repairSummary.contentCount > 0 ? "进入内容修复" : "开始自动修复并生成"}
-        </LoadingButton>
-      </section>
       <section className="ruleWorkflowConsole" aria-label="规则检查处理台">
         {workflowSteps.map((item) => (
           <article key={item.title} className={`ruleWorkflowStep ${item.tone}`}>
@@ -195,10 +165,7 @@ export function RulesPage({
           structureTree={structureTree}
           highlightedBlocks={highlightedBlocks}
           onSelectIssue={(issue: RuleIssue) => setSelectedIssueId(issue.issue_id)}
-          onFixes={onFixes}
-          onOpenFixes={onOpenFixes}
           onOpenStructureReview={onOpenStructureReview}
-          hasFixQueue={Boolean(fixQueue)}
           onDraftMark={onDraftMark}
           reportReady={Boolean(report)}
         />
@@ -265,7 +232,7 @@ function buildRuleWorkflowSteps({
           kicker: "报告结果",
           title: `${failedCount} 个失败，${blockedCount} 个阻断`,
           detail: "当前页左侧定位论文，右侧阅读问题并从报告入口进入修复。",
-          nextAction: blockedCount > 0 ? "先查看结构风险或 AI 阻断，再进入修复。" : "从报告入口进入修复流程。",
+          nextAction: blockedCount > 0 ? "先查看结构疑点或 AI 阻断，再进入论文修复。" : "从报告入口进入论文修复。",
           tone: failedCount > 0 || blockedCount > 0 ? "attention" : "ready"
         }
       : {
@@ -289,7 +256,7 @@ function buildRuleWorkflowSteps({
           kicker: "修复交接",
           title: "等待进入修复",
           detail: "报告已可读，报告页会带着问题分类进入修复流程。",
-          nextAction: "点击开始修复。",
+          nextAction: "点击进入论文修复。",
           tone: "attention"
         }
       : {
@@ -301,18 +268,6 @@ function buildRuleWorkflowSteps({
         };
 
   return [inputStep, reportStep, handoffStep];
-}
-
-function summarizeRepairReadiness(issues: RuleIssue[]) {
-  return {
-    contentCount: issues.filter(
-      (item) => item.workflow_group === "内容风险" || item.fixability === "AI辅助" || item.fixability === "人工确认"
-    ).length,
-    ruleFixCount: issues.filter((item) => item.workflow_group === "可规则修复" || item.fixability === "规则修复").length,
-    structureRiskCount: issues.filter(
-      (item) => item.workflow_group === "结构阻断" || item.fixability === "先处理结构"
-    ).length
-  };
 }
 
 function readCount(value: unknown): number {
