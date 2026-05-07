@@ -153,6 +153,16 @@ cd paper
 backend/scripts/setup_backend.sh --check
 ```
 
+### 2026-05-07 规则详情编辑接口计划
+
+前端需要从只读规则库进入单条规则详情，并提交规则修改。本轮后端只增加规则定义控制面，不把规则判定逻辑搬进 FastAPI：
+
+1. 新增 `GET /api/rules/catalog/{rule_id}`，返回引擎侧完整规则 JSON、catalog 摘要和与该规则相关的契约校验问题。
+2. 新增 `PUT /api/rules/catalog/{rule_id}`，接收完整规则对象，要求 `id` 与路径 `rule_id` 一致。
+3. 后端调用 `PaperFormatterService.update_format_rule()`，由 `paper-formater` 更新正式 `format-rule-definition.json` 并执行契约校验。
+4. 校验失败时返回错误，不写正式规则文件；校验通过后返回更新后的规则详情和 catalog 摘要。
+5. Endpoint 不接收本地路径、不暴露 `docs/*.json` 绝对路径、不解释 `check_method` 语义。
+
 ### 2026-05-07 规则增补解析流程实施计划
 
 主动标记治理链路已经具备 task 与 worker 恢复能力，本轮继续补“候选内容可解释性”。后端不做规则分类，只负责把 `paper-formater` 返回的新增字段持久化和透传。

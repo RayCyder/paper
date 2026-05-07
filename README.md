@@ -5798,3 +5798,13 @@ cd paper/frontend && npm run smoke:workflow && npm run build
 结果：引擎增补包测试 2 项通过；后端用户标记治理契约测试 4 项通过；前端 workflow smoke 9 项和 Vite build 通过。
 
 二次分析：现在“标记问题”入口的输出更接近产品工作台：先解释问题如何被解析，再展示候选规则/修复，最后进入治理链路。Web 仍不写正式规则库。
+
+### 2026-05-07 规则详情编辑页实施计划
+
+当前规则库页只展示前 80 条规则卡片摘要，用户需要查看 `selector`、`check_method.params`、`execution_policy` 等完整规则定义时只能回到 `paper-formater/docs/format-rule-definition.json`。本轮新增 Web 规则详情编辑能力，但继续保持功能与 Web 框架分离：
+
+1. `paper-formater` 增加按 `rule_id` 读取完整规则、更新完整规则 JSON、更新后执行 `validate_format_rule_contract` 的引擎侧函数。
+2. FastAPI 新增 `GET /api/rules/catalog/{rule_id}` 与 `PUT /api/rules/catalog/{rule_id}`，只做请求校验、调用引擎 service、返回验证结果；不在后端解释规则语义。
+3. React/Vite 新增规则详情编辑页，从规则库卡片进入，展示完整 JSON 编辑器、保存按钮、契约验证结果和返回规则库入口。
+4. 保存失败时不写入正式规则文件；保存成功后刷新规则库和引擎契约。
+5. 测试分别放在 `paper-formater/tests`、`paper/backend/test`、`paper/frontend/test`。
