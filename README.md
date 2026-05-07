@@ -5707,3 +5707,30 @@ backend/scripts/setup_backend.sh --check
 结果：解析、规则检查、内容修复、论文生成这些会读写同一 artifacts 目录的任务不会并发执行。若用户手工触发另一个任务，后端返回当前 active task，并通过 `blocked_by` 告知被哪个任务阻塞。生成后的自动复查会在生成锁释放后再提交，避免自锁。
 
 验证：后端 parse/task/repo 契约测试 37 项通过，后端 py_compile 通过，`backend/scripts/setup_backend.sh --check` 通过。
+
+### 2026-05-07 规则增补流程准备
+
+本轮先做分析和文档准备，不改 Web API。规则库补充入口仍是 `标记问题`，但后续必须把“用户描述的问题”拆成可审计候选，而不是直接写正式规则库。
+
+Web 侧职责：
+
+1. 标记问题时收集用户描述、期望、当前状态、论文定位、选中文本、规则报告 issue 和 AI 覆盖证据。
+2. 调用 `paper-formater` 生成规则候选与修复候选。
+3. 展示 AI 对规则类型的判定：格式规则、内容规则、AI 判定规则或仅人工审阅。
+4. 展示修复策略判定：DSL 规则修复、AI 建议修复、模板生成修复或仅人工审阅。
+5. 继续走候选草案、回放、patch 预览、审阅包、晋级计划、合并包和验收门，不在前端或 FastAPI 中直接修改正式规则库。
+
+规则增补的核心边界：
+
+1. 格式规则：可由结构化证据和确定性条件判断，通常可生成 DSL 规则修复或模板生成修复。
+2. 内容规则：涉及语义完整性、事实表述、摘要/章节覆盖关系，必须保留 AI 建议与用户确认。
+3. AI 判定规则：必须声明 AI 输入证据、输出 schema、provider 失败策略和人工复核门禁。
+
+引擎侧流程已记录在 `paper-formater/readme.md` 的“规则增补流程分析与准备”章节。后续实现时，FastAPI 只保存 session/task 状态和调用引擎 service；React 只展示候选、证据和审批动作。
+
+验证：
+
+```bash
+cd paper
+backend/scripts/setup_backend.sh --check
+```
