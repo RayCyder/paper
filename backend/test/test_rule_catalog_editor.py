@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from uuid import uuid4
 
 
 class RuleCatalogEditorTests(unittest.TestCase):
@@ -70,6 +71,98 @@ class RuleCatalogEditorTests(unittest.TestCase):
                 self.assertEqual(invalid.status_code, 422, invalid.text)
                 after_invalid = json.loads((docs_dir / "format-rule-definition.json").read_text(encoding="utf-8"))
                 self.assertEqual(after_invalid, stored)
+            finally:
+                rules.formatter_service = original_service
+
+    def test_draft_create_and_session_rule_test_endpoints(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+            from paper_formater import PaperFormatterService
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            docs_dir = self._copy_rule_docs(Path(tmp))
+            original_service = rules.formatter_service
+            rules.formatter_service = PaperFormatterService(docs_dir=docs_dir)
+            document_id = f"rule-editor-doc-{uuid4().hex[:8]}"
+            session_id = f"rule-editor-session-{uuid4().hex[:8]}"
+            token = uuid4().hex
+            document_dir = DOCUMENTS_DIR / document_id
+            session_dir = SESSIONS_DIR / session_id
+            artifacts_dir = session_dir / "artifacts"
+            content_map_path = artifacts_dir / "content-map.json"
+            chapter_map_path = artifacts_dir / "chapter-map.json"
+            try:
+                write_json(
+                    document_dir / "document.json",
+                    {
+                        "document_id": document_id,
+                        "filename": "rule-editor.docx",
+                        "sha256": "4" * 64,
+                        "path": str(document_dir / "rule-editor.docx"),
+                        "created_at": now_iso(),
+                        "share_token": token,
+                    },
+                )
+                write_json(
+                    content_map_path,
+                    {
+                        "student": "rule-editor",
+                        "items": [
+                            {
+                                "block_index": 1,
+                                "node_id": "section_body",
+                                "role": "section_body",
+                                "label": "正文",
+                                "text": "规则测试正文。",
+                                "content_type": "prose_paragraph",
+                            }
+                        ],
+                    },
+                )
+                write_json(chapter_map_path, {"student": "rule-editor", "chapters": []})
+                write_json(
+                    session_dir / "session.json",
+                    {
+                        "session_id": session_id,
+                        "document_id": document_id,
+                        "status": "parse_done",
+                        "student": "rule-editor",
+                        "created_at": now_iso(),
+                        "updated_at": now_iso(),
+                        "artifacts_dir": str(artifacts_dir),
+                        "parse": {
+                            "content_map_path": str(content_map_path),
+                            "chapter_map_path": str(chapter_map_path),
+                        },
+                    },
+                )
+
+                client = TestClient(app)
+                draft_response = client.post("/api/rules/draft", json={"description": "正文段落不能为空"})
+                self.assertEqual(draft_response.status_code, 200, draft_response.text)
+                draft = draft_response.json()
+                self.assertTrue(draft["validation"]["valid"])
+
+                test_response = client.post(
+                    f"/api/sessions/{session_id}/rules/test",
+                    params={"token": token},
+                    json={"rule": draft["rule"]},
+                )
+                self.assertEqual(test_response.status_code, 200, test_response.text)
+                tested = test_response.json()
+                self.assertEqual(tested["status"], "tested")
+                self.assertEqual(tested["summary"]["rule_count"], 1)
+
+                create_response = client.post("/api/rules/catalog", json={"rule": draft["rule"]})
+                self.assertEqual(create_response.status_code, 200, create_response.text)
+                self.assertTrue(create_response.json()["created"])
             finally:
                 rules.formatter_service = original_service
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { JsonPreview, LoadingButton, Metric } from "../components/common";
 import type { EngineContractPayload, FormatRuleCatalogItem, FormatRuleCatalogPayload } from "../types/workflow";
 
@@ -7,6 +8,7 @@ export function RuleCatalogPage({
   onReloadEngineContract,
   onReload,
   onOpenRule,
+  onDraftRule,
   onBack,
   loadingActions
 }: {
@@ -15,11 +17,15 @@ export function RuleCatalogPage({
   onReloadEngineContract: () => void;
   onReload: () => void;
   onOpenRule: (ruleId: string) => void;
+  onDraftRule: (description: string, options: { nodeId?: string; category?: string; level?: string }) => void;
   onBack: () => void;
   loadingActions: Record<string, boolean>;
 }) {
   const items = catalog?.items ?? [];
   const visibleItems = items.slice(0, 80);
+  const [description, setDescription] = useState("");
+  const [nodeId, setNodeId] = useState("section_body");
+  const [category, setCategory] = useState("content");
 
   return (
     <div className="panel">
@@ -61,6 +67,43 @@ export function RuleCatalogPage({
         <div>
           <span>完成后</span>
           <strong>返回规则检查页运行当前论文报告，或进入主动标记治理候选。</strong>
+        </div>
+      </section>
+
+      <section className="subpanel ruleCreatePanel" aria-label="规则新增">
+        <div className="sectionHeader">
+          <div>
+            <h3>新增规则</h3>
+            <p>用自然语言描述规则，系统会辅助生成可编辑 JSON 草案；保存前仍必须通过引擎契约校验。</p>
+          </div>
+        </div>
+        <div className="ruleCreateGrid">
+          <label>
+            <span>自然语言描述</span>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="例如：中文摘要正文中的英文和数字最终应使用 Times New Roman。"
+              rows={4}
+            />
+          </label>
+          <label>
+            <span>目标节点</span>
+            <input value={nodeId} onChange={(event) => setNodeId(event.target.value)} />
+          </label>
+          <label>
+            <span>分类</span>
+            <input value={category} onChange={(event) => setCategory(event.target.value)} />
+          </label>
+          <LoadingButton
+            type="button"
+            onClick={() => onDraftRule(description, { nodeId, category, level: "required" })}
+            disabled={!description.trim()}
+            loading={loadingActions["rules.draft.create"]}
+            loadingLabel="生成中"
+          >
+            AI辅助生成规则草案
+          </LoadingButton>
         </div>
       </section>
 

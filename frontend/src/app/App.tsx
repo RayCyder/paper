@@ -184,6 +184,7 @@ export default function App() {
             onReloadEngineContract={workflow.loadEngineContract}
             onReload={workflow.loadFormatRuleCatalog}
             onOpenRule={workflow.openFormatRuleDetail}
+            onDraftRule={workflow.draftFormatRule}
             loadingActions={workflow.loadingActions}
             onBack={() => workflow.setStage("rules")}
           />
@@ -195,6 +196,9 @@ export default function App() {
             onBack={() => workflow.setStage("ruleCatalog")}
             onReload={() => workflow.loadFormatRuleDetail()}
             onSave={workflow.saveFormatRuleDetail}
+            onTest={workflow.testFormatRuleDetail}
+            testResult={workflow.formatRuleTest}
+            canTest={Boolean(workflow.session)}
             loadingActions={workflow.loadingActions}
           />
         )}

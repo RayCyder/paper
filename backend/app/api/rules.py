@@ -137,6 +137,38 @@ def get_format_rule_catalog() -> dict[str, Any]:
     return formatter_service.get_format_rule_catalog()
 
 
+@router.post("/rules/draft")
+def draft_format_rule(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    description = str(payload.get("description") or "").strip()
+    if not description:
+        raise HTTPException(status_code=422, detail="description is required")
+    return formatter_service.draft_format_rule_from_description(
+        description,
+        node_id=str(payload.get("node_id") or "section_body"),
+        category=str(payload.get("category") or "content"),
+        level=str(payload.get("level") or "required"),
+    )
+
+
+@router.post("/rules/catalog")
+def create_format_rule(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    rule = payload.get("rule") if isinstance(payload.get("rule"), dict) else payload
+    try:
+        result = formatter_service.create_format_rule(rule)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not result.get("created"):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "format rule contract validation failed; definition was not written",
+                "validation": result.get("validation"),
+                "rule_validation_issues": result.get("rule_validation_issues"),
+            },
+        )
+    return result
+
+
 @router.get("/rules/catalog/{rule_id}")
 def get_format_rule_detail(rule_id: str) -> dict[str, Any]:
     try:
@@ -164,6 +196,24 @@ def update_format_rule_detail(rule_id: str, payload: dict[str, Any] = Body(...))
             },
         )
     return result
+
+
+@router.post("/sessions/{session_id}/rules/test")
+def test_format_rule(session_id: str, payload: dict[str, Any] = Body(...), token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    rule = payload.get("rule") if isinstance(payload.get("rule"), dict) else payload
+    parse = session.get("parse") or {}
+    if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
+        raise HTTPException(status_code=409, detail="parse task has not completed")
+    try:
+        return formatter_service.test_format_rule(
+            rule,
+            content_map=read_json(Path(parse["content_map_path"])),
+            chapter_map=read_json(Path(parse["chapter_map_path"])),
+            ai_options=build_ai_options(use_ai=False).rule_kwargs(),
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/rules/ai-readiness")

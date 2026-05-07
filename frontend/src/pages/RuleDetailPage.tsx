@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { JsonPreview, LoadingButton, Metric } from "../components/common";
-import type { FormatRuleDetailPayload } from "../types/workflow";
+import type { FormatRuleDetailPayload, FormatRuleTestPayload } from "../types/workflow";
 
 export function RuleDetailPage({
   detail,
@@ -8,6 +8,9 @@ export function RuleDetailPage({
   onBack,
   onReload,
   onSave,
+  onTest,
+  testResult,
+  canTest,
   loadingActions
 }: {
   detail: FormatRuleDetailPayload | null;
@@ -15,6 +18,9 @@ export function RuleDetailPage({
   onBack: () => void;
   onReload: () => void;
   onSave: (ruleId: string, rule: Record<string, unknown>) => Promise<FormatRuleDetailPayload | null>;
+  onTest: (rule: Record<string, unknown>) => Promise<FormatRuleTestPayload | null>;
+  testResult: FormatRuleTestPayload | null;
+  canTest: boolean;
   loadingActions: Record<string, boolean>;
 }) {
   const rule = detail?.rule ?? null;
@@ -62,6 +68,33 @@ export function RuleDetailPage({
     }
   }
 
+  async function handleTest() {
+    const parsed = parseEditorRule();
+    if (!parsed) return;
+    await onTest(parsed);
+  }
+
+  function parseEditorRule(): Record<string, unknown> | null {
+    setLocalError("");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(editorText);
+    } catch (error) {
+      setLocalError(error instanceof Error ? error.message : String(error));
+      return null;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      setLocalError("规则定义必须是 JSON object。");
+      return null;
+    }
+    const payload = parsed as Record<string, unknown>;
+    if (String(payload.id ?? "") !== ruleId) {
+      setLocalError("规则 JSON 的 id 必须与当前规则 ID 一致。");
+      return null;
+    }
+    return payload;
+  }
+
   return (
     <div className="panel ruleDetailPage">
       <div className="panelHeader">
@@ -89,6 +122,15 @@ export function RuleDetailPage({
           >
             保存规则
           </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={handleTest}
+            disabled={!canTest || !ruleId || !editorText}
+            loading={loadingActions["rules.detail.test"]}
+            loadingLabel="测试中"
+          >
+            测试规则
+          </LoadingButton>
         </div>
       </div>
 
@@ -105,6 +147,25 @@ export function RuleDetailPage({
           <span>保存后</span>
           <strong>刷新规则库和引擎契约，再回到论文检查页复跑报告。</strong>
         </div>
+      </section>
+
+      <section className="subpanel" aria-label="规则测试结果">
+        <div className="sectionHeader">
+          <h3>测试数据校验</h3>
+          <span className="issueMeta">使用当前检查报告的解析数据运行单条规则；不写规则库。</span>
+        </div>
+        <div className="metrics compactMetrics">
+          <Metric label="测试状态" value={testResult?.status ?? (canTest ? "待测试" : "需要检查报告")} />
+          <Metric label="规则数" value={testResult?.summary?.rule_count ?? 0} />
+          <Metric label="通过" value={testResult?.summary?.passed_count ?? 0} />
+          <Metric label="失败" value={testResult?.summary?.failed_count ?? 0} />
+        </div>
+        {testResult?.report && (
+          <details className="rawStructure">
+            <summary>单规则测试报告 JSON</summary>
+            <JsonPreview value={testResult.report} />
+          </details>
+        )}
       </section>
 
       <section className="subpanel">

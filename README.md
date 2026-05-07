@@ -5834,3 +5834,29 @@ cd .. && backend/scripts/setup_backend.sh --check
 结果：引擎规则详情测试和规则契约测试通过；后端规则编辑接口测试通过；前端 workflow smoke、移动端 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：现在规则库页用于浏览，规则详情页用于查看和提交单条规则修改。规则定义仍由 `paper-formater` 负责校验和写回，FastAPI 只是控制面，React 只做编辑和结果展示。
+
+### 2026-05-07 规则管理主流程治理结果
+
+已完成：
+
+1. 规则库页补“新增规则”入口，用户用自然语言描述规则，并选择目标节点与分类。
+2. 后端 `POST /api/rules/draft` 调用引擎生成可编辑规则 JSON 草案；草案带指引、默认契约字段和验证结果。
+3. 后端 `POST /api/rules/catalog` 支持新增正式规则，写入前仍由 `paper-formater` 跑完整规则契约校验；失败不写文件。
+4. 后端 `POST /api/sessions/{session_id}/rules/test` 支持在当前检查报告的解析数据上运行单条规则，不写规则库、不运行整套规则。
+5. 规则详情页新增“测试规则”，展示测试状态、通过/失败/阻断数量和单规则报告 JSON。
+6. 前端规则管理主流程现在是：规则库列表 -> 查看/编辑详情 -> 保存修改；或自然语言新增 -> 生成草案 -> 编辑详情 -> 保存新增 -> 当前检查报告测试规则。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_format_rule_detail_edit.py tests/test_format_rule_contract.py
+
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+cd frontend && npm run smoke:workflow && npm run build
+```
+
+结果：引擎规则管理测试 8 项通过；后端规则管理接口测试 3 项通过；前端 workflow smoke 和 Vite build 通过。
+
+二次分析：这轮把规则管理从“只读目录 + JSON 编辑”推进到可操作主流程。AI 辅助新增目前采用稳定的本地草案生成，不依赖外部 provider；规则是否可正式保存和能否在测试数据上运行，仍由引擎契约和单规则测试决定。

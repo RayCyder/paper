@@ -169,6 +169,7 @@ export type FormatRuleCatalogPayload = {
 export type FormatRuleDetailPayload = {
   artifact?: string;
   updated?: boolean;
+  created?: boolean;
   definition_id?: string;
   version?: string;
   rule_id?: string;
@@ -176,6 +177,21 @@ export type FormatRuleDetailPayload = {
   catalog_item?: FormatRuleCatalogItem | null;
   validation?: Record<string, unknown>;
   rule_validation_issues?: Array<Record<string, unknown>>;
+};
+
+export type FormatRuleTestPayload = {
+  artifact?: string;
+  rule_id?: string;
+  status?: string;
+  validation?: Record<string, unknown>;
+  report?: Record<string, unknown> | null;
+  summary?: {
+    rule_count?: number;
+    status_counts?: Record<string, unknown>;
+    passed_count?: number;
+    failed_count?: number;
+    blocked_count?: number;
+  };
 };
 
 export type EngineContractPayload = {

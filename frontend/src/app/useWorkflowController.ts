@@ -55,6 +55,7 @@ import type {
   FixQueuePayload,
   FormatRuleDetailPayload,
   FormatRuleCatalogPayload,
+  FormatRuleTestPayload,
   GeneratedWorkflowPayload,
   PreviewPayload,
   RepairRerunPayload,
@@ -122,6 +123,7 @@ export function useWorkflowController() {
   const [engineContract, setEngineContract] = useState<EngineContractPayload | null>(null);
   const [formatRuleCatalog, setFormatRuleCatalog] = useState<FormatRuleCatalogPayload | null>(null);
   const [formatRuleDetail, setFormatRuleDetail] = useState<FormatRuleDetailPayload | null>(null);
+  const [formatRuleTest, setFormatRuleTest] = useState<FormatRuleTestPayload | null>(null);
   const [selectedRuleId, setSelectedRuleId] = useState<string>("");
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
@@ -512,6 +514,28 @@ export function useWorkflowController() {
     await loadFormatRuleDetail(cleanRuleId);
   }
 
+  async function draftFormatRule(description: string, options: { nodeId?: string; category?: string; level?: string } = {}) {
+    const detail = await run(
+      () => apiPost<FormatRuleDetailPayload>("/api/rules/draft", {
+        description,
+        node_id: options.nodeId || "section_body",
+        category: options.category || "content",
+        level: options.level || "required"
+      }),
+      {
+        actionId: "rules.draft.create",
+        label: "正在生成规则草案"
+      }
+    );
+    if (detail) {
+      setFormatRuleDetail(detail);
+      setFormatRuleTest(null);
+      setSelectedRuleId(detail.rule_id || String(detail.rule?.id ?? ""));
+      setStage("ruleDetail");
+    }
+    return detail;
+  }
+
   async function loadFormatRuleDetail(ruleId = selectedRuleId, options: { silent?: boolean } = {}) {
     const cleanRuleId = ruleId.trim();
     if (!cleanRuleId) return null;
@@ -520,6 +544,7 @@ export function useWorkflowController() {
       try {
         const detail = await apiGet<FormatRuleDetailPayload>(`/api/rules/catalog/${encodedRuleId}`);
         setFormatRuleDetail(detail);
+        setFormatRuleTest(null);
         setSelectedRuleId(cleanRuleId);
         return detail;
       } catch (err) {
@@ -533,6 +558,7 @@ export function useWorkflowController() {
     });
     if (detail) {
       setFormatRuleDetail(detail);
+      setFormatRuleTest(null);
       setSelectedRuleId(cleanRuleId);
     }
     return detail;
@@ -542,8 +568,11 @@ export function useWorkflowController() {
     const cleanRuleId = ruleId.trim();
     if (!cleanRuleId) return null;
     const encodedRuleId = encodeURIComponent(cleanRuleId);
+    const creating = formatRuleDetail?.artifact === "format_rule_draft" || !formatRuleDetail?.catalog_item;
     const detail = await run(
-      () => apiPut<FormatRuleDetailPayload>(`/api/rules/catalog/${encodedRuleId}`, { rule }),
+      () => creating
+        ? apiPost<FormatRuleDetailPayload>("/api/rules/catalog", { rule })
+        : apiPut<FormatRuleDetailPayload>(`/api/rules/catalog/${encodedRuleId}`, { rule }),
       {
         actionId: "rules.detail.save",
         label: "正在保存规则"
@@ -551,11 +580,28 @@ export function useWorkflowController() {
     );
     if (detail) {
       setFormatRuleDetail(detail);
+      setFormatRuleTest(null);
       setSelectedRuleId(cleanRuleId);
       await loadFormatRuleCatalog({ silent: true });
       await loadEngineContract({ silent: true });
     }
     return detail;
+  }
+
+  async function testFormatRuleDetail(rule: Record<string, unknown>) {
+    if (!session?.session_id) {
+      setError("请先上传论文并生成检查报告，再用当前解析数据测试规则。");
+      return null;
+    }
+    const result = await run(
+      () => apiPost<FormatRuleTestPayload>(`/api/sessions/${session.session_id}/rules/test`, { rule }),
+      {
+        actionId: "rules.detail.test",
+        label: "正在测试规则"
+      }
+    );
+    if (result) setFormatRuleTest(result);
+    return result;
   }
 
   async function loadEngineContract(options: { silent?: boolean } = {}) {
@@ -1396,6 +1442,7 @@ export function useWorkflowController() {
     documentSessions,
     documentShareUrl,
     downloadUrl,
+    draftFormatRule,
     draftRuleUserMark,
     error,
     engineContract,
@@ -1408,6 +1455,7 @@ export function useWorkflowController() {
     fixQueue,
     formatRuleCatalog,
     formatRuleDetail,
+    formatRuleTest,
     gateUserMarkMergeAcceptance,
     generate,
     generated,
@@ -1446,6 +1494,7 @@ export function useWorkflowController() {
     ruleReport,
     saveFormatRuleDetail,
     selectedRuleId,
+    testFormatRuleDetail,
     runRules,
     runAiRules,
     selectedPreviewIds,

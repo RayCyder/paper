@@ -2805,6 +2805,42 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.ruleCreatePanel {
+  display: grid;
+  gap: 12px;
+}
+
+.ruleCreateGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(160px, 0.7fr) minmax(140px, 0.6fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.ruleCreateGrid label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ruleCreateGrid span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.ruleCreateGrid input,
+.ruleCreateGrid textarea {
+  width: 100%;
+  border: 1px solid #c7d2df;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.ruleCreateGrid textarea {
+  resize: vertical;
+}
+
 .ruleDetailPage {
   gap: 14px;
 }
@@ -3382,6 +3418,7 @@ button.selectedAction {
   .postCheckStudents,
   .catalogBoundary,
   .catalogOverview,
+  .ruleCreateGrid,
   .ruleDetailSummary,
   .governanceFlow,
   .workflowProgress,

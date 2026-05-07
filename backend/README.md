@@ -183,6 +183,25 @@ backend/scripts/setup_backend.sh --check
 
 结果：规则详情编辑接口测试 2 项通过；部署脚本 check-only 通过，engine contract ok。
 
+### 2026-05-07 规则管理接口结果
+
+已完成：
+
+1. `POST /api/rules/draft`：接收自然语言描述、目标节点、分类和等级，返回引擎生成的规则草案。
+2. `POST /api/rules/catalog`：新增正式规则，契约失败返回 `422` 且不写规则文件。
+3. `POST /api/sessions/{session_id}/rules/test`：用当前 session 的 `content-map.json` 与 `chapter-map.json` 测试单条规则。
+4. 单规则测试使用 `build_ai_options(use_ai=False)`，默认稳定离线，不调用外部 AI provider。
+5. `backend/test/test_rule_catalog_editor.py` 覆盖草案生成、新增规则、当前 session 单规则测试、有效更新和无效更新不写入。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+```
+
+结果：规则管理接口测试 3 项通过。
+
 ### 2026-05-07 规则增补解析流程实施计划
 
 主动标记治理链路已经具备 task 与 worker 恢复能力，本轮继续补“候选内容可解释性”。后端不做规则分类，只负责把 `paper-formater` 返回的新增字段持久化和透传。
