@@ -55,6 +55,7 @@ import type {
   FixQueuePayload,
   FormatRuleDetailPayload,
   FormatRuleCatalogPayload,
+  FormatRuleTestDatasetCatalogPayload,
   FormatRuleTestPayload,
   GeneratedWorkflowPayload,
   PreviewPayload,
@@ -124,6 +125,7 @@ export function useWorkflowController() {
   const [formatRuleCatalog, setFormatRuleCatalog] = useState<FormatRuleCatalogPayload | null>(null);
   const [formatRuleDetail, setFormatRuleDetail] = useState<FormatRuleDetailPayload | null>(null);
   const [formatRuleTest, setFormatRuleTest] = useState<FormatRuleTestPayload | null>(null);
+  const [formatRuleTestDatasets, setFormatRuleTestDatasets] = useState<FormatRuleTestDatasetCatalogPayload | null>(null);
   const [selectedRuleId, setSelectedRuleId] = useState<string>("");
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
@@ -506,11 +508,29 @@ export function useWorkflowController() {
     if (catalog) setFormatRuleCatalog(catalog);
   }
 
+  async function loadFormatRuleTestDatasets(options: { silent?: boolean } = {}) {
+    if (options.silent) {
+      try {
+        const catalog = await apiGet<FormatRuleTestDatasetCatalogPayload>("/api/rules/test-datasets");
+        setFormatRuleTestDatasets(catalog);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    const catalog = await run(() => apiGet<FormatRuleTestDatasetCatalogPayload>("/api/rules/test-datasets"), {
+      actionId: "rules.testDatasets.load",
+      label: "正在加载规则测试数据"
+    });
+    if (catalog) setFormatRuleTestDatasets(catalog);
+  }
+
   async function openFormatRuleDetail(ruleId: string) {
     const cleanRuleId = ruleId.trim();
     if (!cleanRuleId) return;
     setSelectedRuleId(cleanRuleId);
     setStage("ruleDetail");
+    void loadFormatRuleTestDatasets({ silent: true });
     await loadFormatRuleDetail(cleanRuleId);
   }
 
@@ -532,6 +552,7 @@ export function useWorkflowController() {
       setFormatRuleTest(null);
       setSelectedRuleId(detail.rule_id || String(detail.rule?.id ?? ""));
       setStage("ruleDetail");
+      void loadFormatRuleTestDatasets({ silent: true });
     }
     return detail;
   }
@@ -588,7 +609,23 @@ export function useWorkflowController() {
     return detail;
   }
 
-  async function testFormatRuleDetail(rule: Record<string, unknown>) {
+  async function testFormatRuleDetail(rule: Record<string, unknown>, options: { datasetId?: string; source?: "session" | "dataset" } = {}) {
+    if (options.source === "dataset") {
+      const datasetId = String(options.datasetId || "").trim();
+      if (!datasetId) {
+        setError("请选择规则测试数据。");
+        return null;
+      }
+      const result = await run(
+        () => apiPost<FormatRuleTestPayload>("/api/rules/test", { rule, dataset_id: datasetId }),
+        {
+          actionId: "rules.detail.test",
+          label: "正在测试规则"
+        }
+      );
+      if (result) setFormatRuleTest(result);
+      return result;
+    }
     if (!session?.session_id) {
       setError("请先上传论文并生成检查报告，再用当前解析数据测试规则。");
       return null;
@@ -1456,6 +1493,7 @@ export function useWorkflowController() {
     formatRuleCatalog,
     formatRuleDetail,
     formatRuleTest,
+    formatRuleTestDatasets,
     gateUserMarkMergeAcceptance,
     generate,
     generated,
@@ -1473,6 +1511,7 @@ export function useWorkflowController() {
     loadDocumentSessions,
     loadEngineContract,
     loadFormatRuleCatalog,
+    loadFormatRuleTestDatasets,
     loadFormatRuleDetail,
     loadFixDefinitionCatalog,
     loadFixExecutionAudit,

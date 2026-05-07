@@ -3862,3 +3862,26 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 PYTHONPYCACHEPREFIX=/tmp/paper-workspace-lock-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py backend/app/services/parse_tasks.py backend/app/api/rules.py backend/app/api/sessions.py backend/app/api/fixes.py backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
 backend/scripts/setup_backend.sh --check
 ```
+
+### 2026-05-07 规则测试样例集接口结果
+
+已完成：
+
+1. 新增 `GET /api/rules/test-datasets`，通过 `PaperFormatterService` 读取规则测试样例目录。
+2. 新增 `POST /api/rules/test`，使用 `{ rule, dataset_id }` 在固定样例集上运行单条规则。
+3. 保留 `POST /api/sessions/{session_id}/rules/test`，用于当前检查报告解析数据测试；两个入口共用引擎单规则测试能力。
+4. 后端只校验请求形状、选择样例 ID 和传递 AI options，不解释规则语义、不写规则库。
+5. `backend/test/test_rule_catalog_editor.py` 覆盖样例集目录和固定样例单规则测试。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：规则管理接口测试 3 项通过；后端全量测试 52 项通过；部署脚本 check-only 通过，engine contract ok。
+
+二次分析：规则测试入口拆成“固定样例集”和“当前 session”后，新增规则可以先做稳定回归，再用真实论文验证命中效果。FastAPI 仍只是引擎能力的控制面。

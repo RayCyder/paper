@@ -260,6 +260,9 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "保存规则");
       assertIncludes(files.ruleDetailPage, "测试规则");
       assertIncludes(files.ruleDetailPage, "测试数据校验");
+      assertIncludes(files.ruleDetailPage, "固定样例集");
+      assertIncludes(files.ruleDetailPage, "当前检查报告");
+      assertIncludes(files.ruleDetailPage, "selectedDatasetDescription");
       assertIncludes(files.ruleDetailPage, "编辑指引");
       assertIncludes(files.ruleDetailPage, "buildRuleEditorGuide");
       assertIncludes(files.ruleDetailPage, "定位目标");
@@ -274,6 +277,7 @@ const checks = [
       assertIncludes(files.styles, ".ruleManagementFlow");
       assertIncludes(files.styles, ".ruleGuideGrid");
       assertIncludes(files.styles, ".ruleDraftGuidance");
+      assertIncludes(files.styles, ".ruleTestControls");
       assertIncludes(files.styles, ".ruleSearchBox");
       assertIncludes(files.styles, ".jsonEditor");
       assertIncludes(files.aiAuditPage, "<h2>AI 审计</h2>");

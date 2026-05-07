@@ -137,6 +137,11 @@ def get_format_rule_catalog() -> dict[str, Any]:
     return formatter_service.get_format_rule_catalog()
 
 
+@router.get("/rules/test-datasets")
+def get_format_rule_test_datasets() -> dict[str, Any]:
+    return formatter_service.list_format_rule_test_datasets()
+
+
 @router.post("/rules/draft")
 def draft_format_rule(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     description = str(payload.get("description") or "").strip()
@@ -167,6 +172,26 @@ def create_format_rule(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             },
         )
     return result
+
+
+@router.post("/rules/test")
+def test_format_rule_with_dataset(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    rule = payload.get("rule") if isinstance(payload.get("rule"), dict) else None
+    dataset_id = str(payload.get("dataset_id") or "").strip()
+    if not isinstance(rule, dict):
+        raise HTTPException(status_code=422, detail="rule is required")
+    if not dataset_id:
+        raise HTTPException(status_code=422, detail="dataset_id is required")
+    try:
+        return formatter_service.test_format_rule_dataset(
+            rule,
+            dataset_id=dataset_id,
+            ai_options=build_ai_options(use_ai=False).rule_kwargs(),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/rules/catalog/{rule_id}")

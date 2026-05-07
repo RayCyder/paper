@@ -198,6 +198,7 @@ export default function App() {
             onSave={workflow.saveFormatRuleDetail}
             onTest={workflow.testFormatRuleDetail}
             testResult={workflow.formatRuleTest}
+            testDatasets={workflow.formatRuleTestDatasets}
             canTest={Boolean(workflow.session)}
             loadingActions={workflow.loadingActions}
           />

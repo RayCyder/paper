@@ -150,6 +150,20 @@ class RuleCatalogEditorTests(unittest.TestCase):
                 draft = draft_response.json()
                 self.assertTrue(draft["validation"]["valid"])
 
+                dataset_response = client.get("/api/rules/test-datasets")
+                self.assertEqual(dataset_response.status_code, 200, dataset_response.text)
+                datasets = dataset_response.json()
+                self.assertGreaterEqual(datasets["dataset_count"], 1)
+
+                dataset_test_response = client.post(
+                    "/api/rules/test",
+                    json={"rule": draft["rule"], "dataset_id": "section_body_non_empty_pass"},
+                )
+                self.assertEqual(dataset_test_response.status_code, 200, dataset_test_response.text)
+                dataset_test = dataset_test_response.json()
+                self.assertEqual(dataset_test["status"], "tested")
+                self.assertEqual(dataset_test["dataset"]["dataset_id"], "section_body_non_empty_pass")
+
                 test_response = client.post(
                     f"/api/sessions/{session_id}/rules/test",
                     params={"token": token},

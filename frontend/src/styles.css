@@ -3016,6 +3016,40 @@ button.selectedAction {
   line-height: 1.5;
 }
 
+.ruleTestControls {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.6fr) minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.ruleTestControls label {
+  display: grid;
+  gap: 5px;
+}
+
+.ruleTestControls span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.ruleTestControls select {
+  width: 100%;
+  border: 1px solid #c7d2df;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #172b3d;
+  font: inherit;
+  padding: 8px 10px;
+}
+
+.ruleTestControls p {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .jsonEditor {
   width: 100%;
   min-height: 520px;
@@ -3565,6 +3599,7 @@ button.selectedAction {
   .ruleManagementFlow,
   .ruleCreateGrid,
   .ruleGuideGrid,
+  .ruleTestControls,
   .ruleDetailSummary,
   .governanceFlow,
   .workflowProgress,

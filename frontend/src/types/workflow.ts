@@ -186,6 +186,11 @@ export type FormatRuleTestPayload = {
   status?: string;
   validation?: Record<string, unknown>;
   report?: Record<string, unknown> | null;
+  dataset?: {
+    dataset_id?: string;
+    label?: string;
+    description?: string;
+  };
   summary?: {
     rule_count?: number;
     status_counts?: Record<string, unknown>;
@@ -193,6 +198,19 @@ export type FormatRuleTestPayload = {
     failed_count?: number;
     blocked_count?: number;
   };
+};
+
+export type FormatRuleTestDatasetCatalogPayload = {
+  artifact?: string;
+  version?: string;
+  dataset_count?: number;
+  items?: Array<{
+    dataset_id?: string;
+    label?: string;
+    description?: string;
+    content_item_count?: number;
+    chapter_count?: number;
+  }>;
 };
 
 export type EngineContractPayload = {

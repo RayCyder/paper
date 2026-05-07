@@ -5910,3 +5910,30 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：这轮继续收敛规则管理主流程。用户现在能从“自然语言描述 -> 草案 -> 编辑指引 -> 保存校验 -> 测试数据运行”完成闭环；Web 仍只提供工作台和指引，不把规则定义能力搬进前端。
+
+### 2026-05-07 规则测试样例集主流程结果
+
+已完成：
+
+1. 后端新增 `GET /api/rules/test-datasets`，从 `paper-formater` 获取固定规则测试样例集目录。
+2. 后端新增 `POST /api/rules/test`，接收单条规则和 `dataset_id`，在固定样例集上运行规则，不依赖当前 session。
+3. 规则详情页的测试区新增“测试数据来源”，支持在“固定样例集”和“当前检查报告”之间切换。
+4. 固定样例集展示样例描述、内容块数量和章节数量，测试结果展示实际使用的数据来源。
+5. 规则新增/修改主流程现在可以在没有上传论文的情况下先用固定样例验证规则是否能运行。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_format_rule_detail_edit.py tests/test_format_rule_contract.py
+
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎规则测试 9 项通过；后端规则管理接口测试 3 项通过，全量后端测试 52 项通过；前端 workflow smoke、移动端 smoke、Vite build 和部署脚本 check-only 均通过。
+
+二次分析：规则管理闭环更稳了。规则列表负责发现规则，详情页负责编辑和指引，新增入口负责生成草案，测试区负责用固定样例或当前论文验证运行结果；规则语义与测试执行仍由 `paper-formater` 承担。

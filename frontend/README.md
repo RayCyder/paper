@@ -4647,3 +4647,26 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：规则详情页现在不只是 JSON 编辑器，而是一个可操作的规则修订工作台。用户能看到“这条规则还缺什么”，但最终是否能保存、是否能在测试数据上命中，仍由后端引擎返回。
+
+### 2026-05-07 规则测试样例集 UI 结果
+
+已完成：
+
+1. `RuleDetailPage` 的测试区新增“测试数据来源”，支持选择固定样例集或当前检查报告。
+2. 固定样例集来自后端 `/api/rules/test-datasets`，前端只展示样例名称、描述、内容块数量和章节数量。
+3. 点击“测试规则”时，如果选择固定样例集，则调用 `/api/rules/test`；如果选择当前检查报告，则沿用 session 单规则测试接口。
+4. 测试结果新增“数据来源”指标，明确本次测试跑在哪个样例或当前报告上。
+5. `workflow-ui-smoke` 固定固定样例集、当前检查报告、样例描述和样式边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：规则详情页现在具备更稳定的校验入口。用户可以先用固定样例确认规则能运行，再切换到当前论文确认实际命中效果；前端仍不解释规则判定逻辑。
