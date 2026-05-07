@@ -5454,3 +5454,15 @@ PYTHONPYCACHEPREFIX=/tmp/paper-generate-worker-pycache PYTHONPATH=backend conda 
 结果：task timeline 契约测试 21 项通过；语法检查通过。
 
 二次分析：解析、规则检查、修复复跑、生成和生成稿复查都已具备文件 worker action 路径。下一步如果继续 worker 化，应优先评估用户标记治理链路的各 action 是否也需要跨进程重放，而不是再增加前端推断。
+
+### 2026-05-07 用户标记候选 worker action 计划
+
+目标：把用户主动标记治理链路中最核心的“创建候选”和“审核候选”迁移成可由文件 worker 重放的 session 绑定 action，同时保持 AI/规则候选生成语义仍由 `paper-formater` 提供。
+
+实施点：
+
+1. 新增 `create_user_mark` 与 `review_user_mark_candidate` 显式 action，并注册到 task action registry。
+2. API 入口继续负责 token 校验；创建候选时把用户标记请求保存到 session，审核候选时把候选类型、ID 和审核请求保存到 session。
+3. worker dispatch payload 只保存 `session_id`，不保存 share token、prompt、密钥、artifact 路径或候选产物路径。
+4. 共享执行函数在 session lock 内读取已保存请求，调用 `formatter_service.create_user_mark()` 或 `formatter_service.review_user_mark_candidate()`，并写回 `session.user_mark_candidates`。
+5. 后端测试覆盖文件 worker claim、session 写回、阶段事件、result 恢复、失败恢复和 dispatch 脱敏。
