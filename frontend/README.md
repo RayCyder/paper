@@ -5079,6 +5079,31 @@ npm run build
 
 二次分析：局部预览补足了“确认前看效果”的关键一步。它不修改结构，只把 AI 返回片段按采纳后的视觉结构先呈现出来。
 
+### 2026-05-07 单条 AI 复核内容两态预览结果
+
+用户继续细化单条复核弹窗：进入界面时应单独展示本次 AI 复核的论文内容；运行 AI 后，该区域替换为 AI 建议内容。
+
+已完成：
+
+1. `PaperMarkdownPreview` 的正文/列表块复核入口改为携带当前 block 文本和证据。
+2. `StructureReviewPage` 新增 `ReviewContentPreview`。
+3. 未运行 AI 时展示“当前复核内容”。
+4. AI 返回 `proposed_segments` 后，同一区域改为“AI 建议内容”。
+5. `CurrentReviewContentPreview` 复用论文正文块样式显示当前 block。
+6. `AiAppliedStructurePreview` 继续只渲染 AI 返回片段，不展示整篇论文。
+7. smoke 固定 `contentReviewItemFromNode`、`selected_text`、`ReviewContentPreview`、`当前复核内容` 和 `AI 建议内容`。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：这让用户在同一个视觉区域完成“当前解析内容”和“AI 建议内容”的对照确认，减少在字段卡片和论文阅读区之间来回跳。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
@@ -5101,6 +5126,7 @@ npm run build
 16. README 维护约定已补充：后续用户反馈型前端 bug 修复后，必须同步写入“用户反馈已解决问题列表”。
 17. 2.1.1 单条 AI 复核采纳后未整合进论文本身结构划分的问题已修复：采纳时同步更新小节 `chapter_map` 范围和父级范围。
 18. README 维护约定已扩展：后续功能细化、功能增补和交互调整也必须同步写入 README。
+19. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
 
 回归验证：
 

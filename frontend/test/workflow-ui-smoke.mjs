@@ -292,9 +292,11 @@ const checks = [
       assertIncludes(files.paperPreview, "nodeReviewItem");
       assertIncludes(files.paperPreview, "isTextReviewableContent");
       assertIncludes(files.paperPreview, "canAiReviewStructureNode(node) ? structureNodeToReviewItem(node) : undefined");
-      assertIncludes(files.paperPreview, "const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;");
+      assertIncludes(files.paperPreview, "const review = nodeReviewItem && isTextReviewableContent(item) ? contentReviewItemFromNode(nodeReviewItem, item) : undefined;");
       assertIncludes(files.paperPreview, "paperListBlock");
       assertIncludes(files.paperPreview, "<AiReviewInlineButton");
+      assertIncludes(files.paperPreview, "contentReviewItemFromNode");
+      assertIncludes(files.paperPreview, "selected_text");
       assertIncludes(files.structureReviewPage, "AI 单条复核");
       assertIncludes(files.structureReviewPage, "structureReviewOverlay");
       assertIncludes(files.structureReviewPage, "structureReviewModal");
@@ -307,9 +309,12 @@ const checks = [
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
       assertIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertIncludes(files.structureReviewPage, "AI 建议划分");
+      assertIncludes(files.structureReviewPage, "ReviewContentPreview");
+      assertIncludes(files.structureReviewPage, "当前复核内容");
+      assertIncludes(files.structureReviewPage, "AI 建议内容");
+      assertIncludes(files.structureReviewPage, "CurrentReviewContentPreview");
       assertIncludes(files.structureReviewPage, "AiAppliedStructurePreview");
-      assertIncludes(files.structureReviewPage, "采用后的局部预览");
-      assertIncludes(files.structureReviewPage, "仅展示 AI 返回的结构片段");
+      assertIncludes(files.structureReviewPage, "运行复核后已替换为 AI 建议片段");
       assertIncludes(files.structureReviewPage, "aiAppliedPaperPreview");
       assertIncludes(files.structureReviewPage, "proposed_segments");
       assertIncludes(files.structureReviewPage, "block_role_updates");
@@ -325,6 +330,8 @@ const checks = [
       assertIncludes(files.structureLib, "chapter_map_updated");
       assertIncludes(files.structureLib, "ai_review_display_override");
       assertIncludes(files.styles, ".structureProposalPanel");
+      assertIncludes(files.styles, ".reviewContentPreview");
+      assertIncludes(files.styles, ".currentReviewPreview");
       assertIncludes(files.styles, ".aiAppliedPreview");
       assertIncludes(files.styles, ".aiAppliedPaperPreview");
       assertIncludes(files.styles, ".structureRecordCard");

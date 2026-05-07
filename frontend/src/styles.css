@@ -2804,6 +2804,18 @@ button.selectedAction {
   padding: 12px;
 }
 
+.reviewContentPreview {
+  background: #f7fbff;
+}
+
+.reviewContentPreview > .sectionHeader {
+  margin-bottom: 10px;
+}
+
+.currentReviewPreview {
+  border-color: #dfe7ef;
+}
+
 .aiAppliedPreview h4 {
   color: #172b3d;
   font-size: 14px;

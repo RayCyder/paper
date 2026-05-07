@@ -82,6 +82,8 @@ export function StructureReviewPage({
           </aside>
 
           <main className="structureReviewMain">
+            <ReviewContentPreview item={item} segments={proposedSegments} />
+
             <section className="reviewVerdictPanel">
               <div className="reviewVerdictHeader">
                 <div>
@@ -115,7 +117,6 @@ export function StructureReviewPage({
                 </div>
                 {proposedSegments.length > 0 ? (
                   <>
-                    <AiAppliedStructurePreview segments={proposedSegments} />
                     <div className="structureProposalList">
                       {proposedSegments.map((segment, index) => (
                         <StructureRecordCard
@@ -246,13 +247,38 @@ function findingText(finding: Record<string, unknown>) {
   return String(finding.issue ?? finding.reason ?? finding.description ?? finding.evidence_text ?? "需要人工复核");
 }
 
+function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; segments: Array<Record<string, unknown>> }) {
+  const hasAiSegments = segments.length > 0;
+  return (
+    <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
+      <div className="sectionHeader">
+        <h3>{hasAiSegments ? "AI 建议内容" : "当前复核内容"}</h3>
+        <span className="issueMeta">
+          {hasAiSegments ? "运行复核后已替换为 AI 建议片段" : "运行 AI 复核前展示当前选中的论文内容"}
+        </span>
+      </div>
+      {hasAiSegments ? <AiAppliedStructurePreview segments={segments} /> : <CurrentReviewContentPreview item={item} />}
+    </section>
+  );
+}
+
+function CurrentReviewContentPreview({ item }: { item: StructureReviewItem }) {
+  const text = currentReviewText(item);
+  return (
+    <div className="aiAppliedPreview currentReviewPreview" aria-label="当前被 AI 复核的论文内容">
+      <article className="paperMarkdown aiAppliedPaperPreview">
+        <div className="paperBlock paperParagraph aiAppliedSegment">
+          <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
+          <p>{text || "当前复核对象没有可展示的正文片段，请运行 AI 复核查看建议划分。"}</p>
+        </div>
+      </article>
+    </div>
+  );
+}
+
 function AiAppliedStructurePreview({ segments }: { segments: Array<Record<string, unknown>> }) {
   return (
     <div className="aiAppliedPreview" aria-label="采用 AI 后的局部结构预览">
-      <div className="sectionHeader">
-        <h4>采用后的局部预览</h4>
-        <span className="issueMeta">仅展示 AI 返回的结构片段</span>
-      </div>
       <article className="paperMarkdown aiAppliedPaperPreview">
         {segments.map((segment, index) => (
           <AiAppliedSegmentBlock
@@ -264,6 +290,20 @@ function AiAppliedStructurePreview({ segments }: { segments: Array<Record<string
       </article>
     </div>
   );
+}
+
+function currentReviewText(item: StructureReviewItem) {
+  const selectedText = item.evidence?.selected_text;
+  if (typeof selectedText === "string" && selectedText.trim()) return selectedText.trim();
+  const paragraphs = item.evidence?.selected_paragraph_texts;
+  if (Array.isArray(paragraphs) && paragraphs.length > 0) return paragraphs.map(formatUnknownValue).join("\n").trim();
+  return item.text?.trim() ?? "";
+}
+
+function currentReviewMeta(item: StructureReviewItem) {
+  const blockIndex = item.evidence?.selected_block_index ?? item.index ?? "-";
+  const role = item.evidence?.selected_block_role ?? item.object_type ?? "structure";
+  return `#${String(blockIndex)} · ${String(role)} · 当前解析`;
 }
 
 function AiAppliedSegmentBlock({ segment, index }: { segment: Record<string, unknown>; index: number }) {

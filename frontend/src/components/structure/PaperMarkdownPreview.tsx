@@ -414,7 +414,7 @@ function PaperMarkdownBlock({
   const listBlock = listBlockFromContentItem(item);
   if (listBlock) {
     const ListTag = listBlock.ordered ? "ol" : "ul";
-    const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;
+    const review = nodeReviewItem && isTextReviewableContent(item) ? contentReviewItemFromNode(nodeReviewItem, item) : undefined;
     return (
       <div className={`${blockClass} paperListBlock`} data-block-index={item.block_index} ref={blockRef}>
         <div className="paperBlockMeta">
@@ -471,7 +471,7 @@ function PaperMarkdownBlock({
   }
   const text = item.text || fullStructureText(item.raw);
   if (!text) return null;
-  const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;
+  const review = nodeReviewItem && isTextReviewableContent(item) ? contentReviewItemFromNode(nodeReviewItem, item) : undefined;
   return (
     <p className={`${blockClass} paperParagraph`} data-block-index={item.block_index} ref={blockRef}>
       <span className="paperBlockMeta">
@@ -493,6 +493,23 @@ function PaperMarkdownBlock({
 function isTextReviewableContent(item: PaperContentItem) {
   const role = String(item.role ?? "").toLowerCase();
   return role.includes("body") || role.includes("heading") || role === "body";
+}
+
+function contentReviewItemFromNode(nodeReviewItem: StructureReviewItem, item: PaperContentItem): StructureReviewItem {
+  const text = item.text || fullStructureText(item.raw);
+  return {
+    ...nodeReviewItem,
+    index: item.block_index ?? nodeReviewItem.index,
+    text: text || nodeReviewItem.text,
+    evidence: {
+      ...nodeReviewItem.evidence,
+      selected_block_index: item.block_index,
+      selected_block_role: item.role,
+      selected_block_kind: item.kind,
+      selected_text: text,
+      selected_paragraph_texts: item.paragraphTexts
+    }
+  };
 }
 
 function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure"): StructureReviewItem {
