@@ -1,0 +1,166 @@
+import { useEffect, useMemo, useState } from "react";
+import { JsonPreview, LoadingButton, Metric } from "../components/common";
+import type { FormatRuleDetailPayload } from "../types/workflow";
+
+export function RuleDetailPage({
+  detail,
+  selectedRuleId,
+  onBack,
+  onReload,
+  onSave,
+  loadingActions
+}: {
+  detail: FormatRuleDetailPayload | null;
+  selectedRuleId: string;
+  onBack: () => void;
+  onReload: () => void;
+  onSave: (ruleId: string, rule: Record<string, unknown>) => Promise<FormatRuleDetailPayload | null>;
+  loadingActions: Record<string, boolean>;
+}) {
+  const rule = detail?.rule ?? null;
+  const ruleId = detail?.rule_id || selectedRuleId;
+  const catalogItem = detail?.catalog_item;
+  const [editorText, setEditorText] = useState("");
+  const [localError, setLocalError] = useState("");
+  const [saveResult, setSaveResult] = useState<FormatRuleDetailPayload | null>(null);
+
+  useEffect(() => {
+    setEditorText(rule ? JSON.stringify(rule, null, 2) : "");
+    setLocalError("");
+    setSaveResult(null);
+  }, [rule]);
+
+  const ruleIssueCount = detail?.rule_validation_issues?.length ?? 0;
+  const validationStatus = useMemo(() => {
+    if (saveResult?.updated) return "已保存";
+    if (ruleIssueCount > 0) return "有问题";
+    if (detail?.validation?.valid === true) return "通过";
+    return "待检查";
+  }, [detail?.validation?.valid, ruleIssueCount, saveResult?.updated]);
+
+  async function handleSave() {
+    setLocalError("");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(editorText);
+    } catch (error) {
+      setLocalError(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      setLocalError("规则定义必须是 JSON object。");
+      return;
+    }
+    const payload = parsed as Record<string, unknown>;
+    if (String(payload.id ?? "") !== ruleId) {
+      setLocalError("规则 JSON 的 id 必须与当前规则 ID 一致。");
+      return;
+    }
+    const result = await onSave(ruleId, payload);
+    if (result) {
+      setSaveResult(result);
+    }
+  }
+
+  return (
+    <div className="panel ruleDetailPage">
+      <div className="panelHeader">
+        <div>
+          <h2>规则详情</h2>
+          <p className="panelLead">查看并修改正式规则 JSON；保存时由后端调用引擎契约校验，前端不解释规则语义。</p>
+        </div>
+        <div className="actions">
+          <button type="button" onClick={onBack}>返回规则库</button>
+          <LoadingButton
+            type="button"
+            onClick={onReload}
+            disabled={!ruleId}
+            loading={loadingActions["rules.detail.load"]}
+            loadingLabel="加载中"
+          >
+            重新加载
+          </LoadingButton>
+          <LoadingButton
+            type="button"
+            onClick={handleSave}
+            disabled={!ruleId || !editorText}
+            loading={loadingActions["rules.detail.save"]}
+            loadingLabel="保存中"
+          >
+            保存规则
+          </LoadingButton>
+        </div>
+      </div>
+
+      <section className="catalogBoundary" aria-label="规则详情编辑边界">
+        <div>
+          <span>本页只做</span>
+          <strong>编辑单条规则 JSON，并提交给引擎契约校验。</strong>
+        </div>
+        <div>
+          <span>本页不做</span>
+          <strong>不运行当前论文检查，不在前端解释规则语义。</strong>
+        </div>
+        <div>
+          <span>保存后</span>
+          <strong>刷新规则库和引擎契约，再回到论文检查页复跑报告。</strong>
+        </div>
+      </section>
+
+      <section className="subpanel">
+        <div className="metrics compactMetrics">
+          <Metric label="规则 ID" value={ruleId || "-"} />
+          <Metric label="分类" value={catalogItem?.category ?? "-"} />
+          <Metric label="执行方式" value={catalogItem?.check_method_type ?? "-"} />
+          <Metric label="契约状态" value={validationStatus} />
+        </div>
+        <div className="ruleDetailSummary">
+          <div>
+            <span>描述</span>
+            <p>{catalogItem?.description ?? "尚未加载规则详情。"}</p>
+          </div>
+          <div>
+            <span>AI 使用</span>
+            <p>{catalogItem?.execution_policy?.ai_usage ?? "-"}</p>
+          </div>
+          <div>
+            <span>修复覆盖</span>
+            <p>{catalogItem?.repair_coverage?.covered ? "已覆盖" : "未覆盖"}</p>
+          </div>
+        </div>
+      </section>
+
+      {(localError || ruleIssueCount > 0 || saveResult?.updated) && (
+        <section className={`notice ${localError || ruleIssueCount > 0 ? "warningNotice" : ""}`}>
+          {localError && <p>JSON 本地校验失败：{localError}</p>}
+          {ruleIssueCount > 0 && <p>规则契约存在 {ruleIssueCount} 个问题，保存不会写入正式规则库。</p>}
+          {saveResult?.updated && <p>规则已保存，并已刷新规则库与引擎契约。</p>}
+        </section>
+      )}
+
+      <section className="subpanel">
+        <div className="sectionHeader">
+          <h3>规则 JSON</h3>
+          <span className="issueMeta">修改完整规则对象；`id` 不允许变更。</span>
+        </div>
+        <textarea
+          className="jsonEditor"
+          value={editorText}
+          onChange={(event) => setEditorText(event.target.value)}
+          spellCheck={false}
+          rows={28}
+        />
+      </section>
+
+      <details className="rawStructure">
+        <summary>规则契约校验结果</summary>
+        <JsonPreview
+          value={{
+            validation: detail?.validation ?? null,
+            rule_validation_issues: detail?.rule_validation_issues ?? []
+          }}
+        />
+      </details>
+    </div>
+  );
+}

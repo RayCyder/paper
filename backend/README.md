@@ -163,6 +163,26 @@ backend/scripts/setup_backend.sh --check
 4. 校验失败时返回错误，不写正式规则文件；校验通过后返回更新后的规则详情和 catalog 摘要。
 5. Endpoint 不接收本地路径、不暴露 `docs/*.json` 绝对路径、不解释 `check_method` 语义。
 
+### 2026-05-07 规则详情编辑接口结果
+
+已完成：
+
+1. `GET /api/rules/catalog/{rule_id}` 返回完整规则 JSON、catalog item、整体 validation 和该规则相关 validation issues。
+2. `PUT /api/rules/catalog/{rule_id}` 接收完整规则对象或 `{rule}` 包装对象，并要求规则 `id` 与路径一致。
+3. 后端调用 `formatter_service.get_format_rule_detail()` 与 `formatter_service.update_format_rule()`；规则写入与校验仍由 `paper-formater` 完成。
+4. 更新失败时返回 `422`，正式规则文件不会被写入；规则不存在返回 `404`。
+5. `backend/test/test_rule_catalog_editor.py` 使用临时 docs 目录验证有效更新会写入、无效更新不会写入。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：规则详情编辑接口测试 2 项通过；部署脚本 check-only 通过，engine contract ok。
+
 ### 2026-05-07 规则增补解析流程实施计划
 
 主动标记治理链路已经具备 task 与 worker 恢复能力，本轮继续补“候选内容可解释性”。后端不做规则分类，只负责把 `paper-formater` 返回的新增字段持久化和透传。

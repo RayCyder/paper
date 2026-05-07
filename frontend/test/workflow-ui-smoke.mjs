@@ -19,6 +19,7 @@ const files = {
   fixesPage: read("src/pages/FixesPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
+  ruleDetailPage: read("src/pages/RuleDetailPage.tsx"),
   aiAuditPage: read("src/pages/AiAuditPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
@@ -235,6 +236,23 @@ const checks = [
     run: () => {
       assertIncludes(files.app, "<summary>辅助工作区</summary>");
       assertIncludes(files.ruleCatalogPage, "辅助工作区的只读目录");
+      assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
+      assertIncludes(files.app, "<RuleDetailPage");
+      assertIncludes(files.app, 'workflow.stage === "ruleDetail"');
+      assertIncludes(files.workflow, 'id: "ruleDetail"');
+      assertIncludes(files.workflow, 'label: "规则详情"');
+      assertIncludes(files.controller, "openFormatRuleDetail");
+      assertIncludes(files.controller, "loadFormatRuleDetail");
+      assertIncludes(files.controller, "saveFormatRuleDetail");
+      assertIncludes(files.controller, "/api/rules/catalog/${encodedRuleId}");
+      assertIncludes(files.ruleDetailPage, "<h2>规则详情</h2>");
+      assertIncludes(files.ruleDetailPage, "保存规则");
+      assertIncludes(files.ruleDetailPage, "规则 JSON");
+      assertIncludes(files.ruleDetailPage, "前端不解释规则语义");
+      assertIncludes(files.ruleDetailPage, "规则契约校验结果");
+      assertIncludes(files.ruleDetailPage, "JSON.parse(editorText)");
+      assertIncludes(files.styles, ".ruleDetailPage");
+      assertIncludes(files.styles, ".jsonEditor");
       assertIncludes(files.aiAuditPage, "<h2>AI 审计</h2>");
       assertIncludes(files.aiRepairPage, "<h2>AI 修复</h2>");
       assertIncludes(files.marksPage, "主动标记");

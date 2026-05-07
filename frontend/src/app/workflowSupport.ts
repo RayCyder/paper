@@ -121,10 +121,23 @@ export const stages: Array<StageDefinition> = [
     actionOrder: ["查看规则数量和分类", "排查执行策略或 AI 策略", "返回规则检查页处理当前论文"]
   },
   {
+    id: "ruleDetail",
+    label: "规则详情",
+    group: "support",
+    order: 4,
+    description: "查看并提交单条格式规则定义。",
+    goal: "修改规则 JSON 后通过引擎契约校验再写入正式规则库。",
+    nextAction: "保存通过后返回规则库刷新目录。",
+    scope: "查看完整规则 JSON、提交规则定义修改、查看契约验证结果。",
+    outOfScope: "不在前端解释规则语义，不运行当前论文检查。",
+    handoff: "保存成功后返回规则库或论文检查页重新运行报告。",
+    actionOrder: ["从规则库选择规则", "编辑完整规则 JSON", "保存并查看契约验证结果"]
+  },
+  {
     id: "marks",
     label: "主动标记",
     group: "support",
-    order: 4,
+    order: 5,
     description: "把人工发现的问题转成候选规则和候选修复。",
     goal: "沉淀规则库或修复库未覆盖的问题，不直接修改正式库。",
     nextAction: "生成候选并通过回放、patch 预览和验收门治理。",

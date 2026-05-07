@@ -6,6 +6,7 @@ export function RuleCatalogPage({
   catalog,
   onReloadEngineContract,
   onReload,
+  onOpenRule,
   onBack,
   loadingActions
 }: {
@@ -13,6 +14,7 @@ export function RuleCatalogPage({
   catalog: FormatRuleCatalogPayload | null;
   onReloadEngineContract: () => void;
   onReload: () => void;
+  onOpenRule: (ruleId: string) => void;
   onBack: () => void;
   loadingActions: Record<string, boolean>;
 }) {
@@ -213,6 +215,14 @@ export function RuleCatalogPage({
                   <dd>{String(item.ai_readiness?.readiness ?? "-")}</dd>
                 </div>
               </dl>
+              <button
+                type="button"
+                className="secondaryAction"
+                disabled={!item.rule_id}
+                onClick={() => item.rule_id && onOpenRule(item.rule_id)}
+              >
+                查看/编辑规则详情
+              </button>
             </article>
           ))}
           {!visibleItems.length && (

@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Body, HTTPException
 
 from app.api.session_utils import structure_chapter_map_overrides, structure_content_map_overrides
 from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS
@@ -135,6 +135,35 @@ def handle_run_ai_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict
 @router.get("/rules/catalog")
 def get_format_rule_catalog() -> dict[str, Any]:
     return formatter_service.get_format_rule_catalog()
+
+
+@router.get("/rules/catalog/{rule_id}")
+def get_format_rule_detail(rule_id: str) -> dict[str, Any]:
+    try:
+        return formatter_service.get_format_rule_detail(rule_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/rules/catalog/{rule_id}")
+def update_format_rule_detail(rule_id: str, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    rule = payload.get("rule") if isinstance(payload.get("rule"), dict) else payload
+    try:
+        result = formatter_service.update_format_rule(rule_id, rule)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not result.get("updated"):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "format rule contract validation failed; definition was not written",
+                "validation": result.get("validation"),
+                "rule_validation_issues": result.get("rule_validation_issues"),
+            },
+        )
+    return result
 
 
 @router.get("/rules/ai-readiness")

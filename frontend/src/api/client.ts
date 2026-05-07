@@ -111,6 +111,15 @@ export async function apiPost<T, TBody = unknown>(path: string, body?: TBody | F
   return readResponse<T>(response);
 }
 
+export async function apiPut<T, TBody = unknown>(path: string, body?: TBody): Promise<T> {
+  const response = await fetch(withShareToken(path), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {})
+  });
+  return readResponse<T>(response);
+}
+
 export function withShareToken(path: string): string {
   if (!path.startsWith("/api/")) return path;
   const token = new URLSearchParams(window.location.search).get("token");
@@ -131,6 +140,8 @@ async function readResponse<T>(response: Response): Promise<T> {
         const parsed = JSON.parse(text) as { detail?: unknown };
         if (typeof parsed.detail === "string") {
           detail = parsed.detail;
+        } else if (parsed.detail) {
+          detail = JSON.stringify(parsed.detail);
         }
       } catch {
         detail = text;

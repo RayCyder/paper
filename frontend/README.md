@@ -4555,3 +4555,26 @@ npm run build
 3. 用户保存时提交完整规则 JSON 到后端；前端不解释规则语义，只展示后端返回的契约验证结果。
 4. 保存成功后刷新规则库和引擎契约；保存失败时保留编辑内容并展示错误。
 5. `workflow-ui-smoke` 固定规则详情页、保存入口和“不在前端解释规则语义”的边界。
+
+### 2026-05-07 规则详情编辑页实施结果
+
+已完成：
+
+1. 辅助工作区新增 `规则详情` 页面，规则库卡片新增“查看/编辑规则详情”入口。
+2. 详情页展示规则 ID、分类、执行方式、描述、AI 使用、修复覆盖、完整规则 JSON 编辑器和契约验证结果。
+3. 保存时前端只做 JSON object 与 `id` 一致性检查，规则契约由后端和 `paper-formater` 校验。
+4. 保存成功后刷新规则库和引擎契约；保存失败保留编辑内容。
+5. `workflow-ui-smoke` 固定 `RuleDetailPage`、`openFormatRuleDetail`、`saveFormatRuleDetail`、`jsonEditor` 和边界文案。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke 9 项通过，移动端布局 smoke 5 项通过，Vite build 通过。
+
+二次分析：规则库页继续承担浏览目录，详情页承担单条规则编辑；浏览器不计算规则类型、不判断规则是否合格，只提交给后端引擎契约校验。

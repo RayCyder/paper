@@ -5808,3 +5808,29 @@ cd paper/frontend && npm run smoke:workflow && npm run build
 3. React/Vite 新增规则详情编辑页，从规则库卡片进入，展示完整 JSON 编辑器、保存按钮、契约验证结果和返回规则库入口。
 4. 保存失败时不写入正式规则文件；保存成功后刷新规则库和引擎契约。
 5. 测试分别放在 `paper-formater/tests`、`paper/backend/test`、`paper/frontend/test`。
+
+### 2026-05-07 规则详情编辑页实施结果
+
+已完成：
+
+1. `paper-formater` 新增完整规则详情读取与单规则更新能力，更新前执行完整 `validate_format_rule_contract`，契约失败不写正式规则文件。
+2. FastAPI 新增 `GET /api/rules/catalog/{rule_id}` 和 `PUT /api/rules/catalog/{rule_id}`，只做请求校验和引擎 service 调用。
+3. 前端新增 `规则详情` 辅助页，规则库卡片可进入详情，详情页展示摘要、完整 JSON 编辑器、保存按钮和契约验证结果。
+4. 保存成功后自动刷新规则库和引擎契约；保存失败时保留编辑内容并展示错误。
+5. 新增 `paper-formater/tests/test_format_rule_detail_edit.py` 与 `paper/backend/test/test_rule_catalog_editor.py`，前端 smoke 固定详情页入口和边界。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_format_rule_detail_edit.py tests/test_format_rule_contract.py
+
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_rule_catalog_editor.py
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎规则详情测试和规则契约测试通过；后端规则编辑接口测试通过；前端 workflow smoke、移动端 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：现在规则库页用于浏览，规则详情页用于查看和提交单条规则修改。规则定义仍由 `paper-formater` 负责校验和写回，FastAPI 只是控制面，React 只做编辑和结果展示。

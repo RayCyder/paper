@@ -6,6 +6,7 @@ import { FixesPage } from "../pages/FixesPage";
 import { GeneratePage } from "../pages/GeneratePage";
 import { MarksPage } from "../pages/MarksPage";
 import { RuleCatalogPage } from "../pages/RuleCatalogPage";
+import { RuleDetailPage } from "../pages/RuleDetailPage";
 import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { UploadPage } from "../pages/UploadPage";
@@ -182,8 +183,19 @@ export default function App() {
             catalog={workflow.formatRuleCatalog}
             onReloadEngineContract={workflow.loadEngineContract}
             onReload={workflow.loadFormatRuleCatalog}
+            onOpenRule={workflow.openFormatRuleDetail}
             loadingActions={workflow.loadingActions}
             onBack={() => workflow.setStage("rules")}
+          />
+        )}
+        {workflow.stage === "ruleDetail" && (
+          <RuleDetailPage
+            detail={workflow.formatRuleDetail}
+            selectedRuleId={workflow.selectedRuleId}
+            onBack={() => workflow.setStage("ruleCatalog")}
+            onReload={() => workflow.loadFormatRuleDetail()}
+            onSave={workflow.saveFormatRuleDetail}
+            loadingActions={workflow.loadingActions}
           />
         )}
         {workflow.stage === "ai" && (

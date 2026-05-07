@@ -3,6 +3,7 @@ export type Stage =
   | "structure"
   | "rules"
   | "ruleCatalog"
+  | "ruleDetail"
   | "ai"
   | "aiRepair"
   | "fixes"
@@ -163,6 +164,18 @@ export type FormatRuleCatalogPayload = {
     repair_uncovered_rule_count?: number;
   };
   items?: Array<FormatRuleCatalogItem>;
+};
+
+export type FormatRuleDetailPayload = {
+  artifact?: string;
+  updated?: boolean;
+  definition_id?: string;
+  version?: string;
+  rule_id?: string;
+  rule?: Record<string, unknown>;
+  catalog_item?: FormatRuleCatalogItem | null;
+  validation?: Record<string, unknown>;
+  rule_validation_issues?: Array<Record<string, unknown>>;
 };
 
 export type EngineContractPayload = {

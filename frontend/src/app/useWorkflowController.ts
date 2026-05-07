@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   apiGet,
   apiPost,
+  apiPut,
   withShareToken,
   type AiEvidenceAuditRequest,
   type AiPreviewRequest,
@@ -52,6 +53,7 @@ import type {
   FixExecutionAuditPayload,
   FixPreviewPayload,
   FixQueuePayload,
+  FormatRuleDetailPayload,
   FormatRuleCatalogPayload,
   GeneratedWorkflowPayload,
   PreviewPayload,
@@ -119,6 +121,8 @@ export function useWorkflowController() {
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
   const [engineContract, setEngineContract] = useState<EngineContractPayload | null>(null);
   const [formatRuleCatalog, setFormatRuleCatalog] = useState<FormatRuleCatalogPayload | null>(null);
+  const [formatRuleDetail, setFormatRuleDetail] = useState<FormatRuleDetailPayload | null>(null);
+  const [selectedRuleId, setSelectedRuleId] = useState<string>("");
   const [aiRuleReadiness, setAiRuleReadiness] = useState<AiRuleReadinessPayload | null>(null);
   const [fixDefinitionCatalog, setFixDefinitionCatalog] = useState<FixDefinitionCatalogPayload | null>(null);
   const [fixExecutionAudit, setFixExecutionAudit] = useState<FixExecutionAuditPayload | null>(null);
@@ -498,6 +502,60 @@ export function useWorkflowController() {
       label: "正在刷新规则库"
     });
     if (catalog) setFormatRuleCatalog(catalog);
+  }
+
+  async function openFormatRuleDetail(ruleId: string) {
+    const cleanRuleId = ruleId.trim();
+    if (!cleanRuleId) return;
+    setSelectedRuleId(cleanRuleId);
+    setStage("ruleDetail");
+    await loadFormatRuleDetail(cleanRuleId);
+  }
+
+  async function loadFormatRuleDetail(ruleId = selectedRuleId, options: { silent?: boolean } = {}) {
+    const cleanRuleId = ruleId.trim();
+    if (!cleanRuleId) return null;
+    const encodedRuleId = encodeURIComponent(cleanRuleId);
+    if (options.silent) {
+      try {
+        const detail = await apiGet<FormatRuleDetailPayload>(`/api/rules/catalog/${encodedRuleId}`);
+        setFormatRuleDetail(detail);
+        setSelectedRuleId(cleanRuleId);
+        return detail;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        return null;
+      }
+    }
+    const detail = await run(() => apiGet<FormatRuleDetailPayload>(`/api/rules/catalog/${encodedRuleId}`), {
+      actionId: "rules.detail.load",
+      label: "正在加载规则详情"
+    });
+    if (detail) {
+      setFormatRuleDetail(detail);
+      setSelectedRuleId(cleanRuleId);
+    }
+    return detail;
+  }
+
+  async function saveFormatRuleDetail(ruleId: string, rule: Record<string, unknown>) {
+    const cleanRuleId = ruleId.trim();
+    if (!cleanRuleId) return null;
+    const encodedRuleId = encodeURIComponent(cleanRuleId);
+    const detail = await run(
+      () => apiPut<FormatRuleDetailPayload>(`/api/rules/catalog/${encodedRuleId}`, { rule }),
+      {
+        actionId: "rules.detail.save",
+        label: "正在保存规则"
+      }
+    );
+    if (detail) {
+      setFormatRuleDetail(detail);
+      setSelectedRuleId(cleanRuleId);
+      await loadFormatRuleCatalog({ silent: true });
+      await loadEngineContract({ silent: true });
+    }
+    return detail;
   }
 
   async function loadEngineContract(options: { silent?: boolean } = {}) {
@@ -1349,6 +1407,7 @@ export function useWorkflowController() {
     fixPreview,
     fixQueue,
     formatRuleCatalog,
+    formatRuleDetail,
     gateUserMarkMergeAcceptance,
     generate,
     generated,
@@ -1366,11 +1425,13 @@ export function useWorkflowController() {
     loadDocumentSessions,
     loadEngineContract,
     loadFormatRuleCatalog,
+    loadFormatRuleDetail,
     loadFixDefinitionCatalog,
     loadFixExecutionAudit,
     loadTask,
     loadTaskHistory,
     loadUserMarks,
+    openFormatRuleDetail,
     planUserMarkPromotion,
     preview,
     previewAiFixes,
@@ -1383,6 +1444,8 @@ export function useWorkflowController() {
     resumeParse,
     reviewUserMarkCandidate,
     ruleReport,
+    saveFormatRuleDetail,
+    selectedRuleId,
     runRules,
     runAiRules,
     selectedPreviewIds,

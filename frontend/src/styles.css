@@ -2778,6 +2778,10 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.ruleCatalogCard .secondaryAction {
+  justify-self: start;
+}
+
 .ruleCatalogCard dl {
   display: grid;
   gap: 8px;
@@ -2799,6 +2803,52 @@ button.selectedAction {
   font-size: 13px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.ruleDetailPage {
+  gap: 14px;
+}
+
+.ruleDetailSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ruleDetailSummary div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.ruleDetailSummary span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.ruleDetailSummary p {
+  margin: 4px 0 0;
+  color: #172b3d;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.jsonEditor {
+  width: 100%;
+  min-height: 520px;
+  resize: vertical;
+  border: 1px solid #c7d2df;
+  border-radius: 6px;
+  padding: 12px;
+  background: #fbfdff;
+  color: #172b3d;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  tab-size: 2;
 }
 
 .checkCell {
@@ -3332,6 +3382,7 @@ button.selectedAction {
   .postCheckStudents,
   .catalogBoundary,
   .catalogOverview,
+  .ruleDetailSummary,
   .governanceFlow,
   .workflowProgress,
   .stageGuide dl {
