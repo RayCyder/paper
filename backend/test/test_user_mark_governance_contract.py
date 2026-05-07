@@ -30,6 +30,17 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                 "status": status,
                 "candidate_store_path": str(candidate_store_path),
                 "candidate_markdown_path": str(candidate_markdown_path),
+                "rule_candidate": {
+                    "candidate_id": "rule-candidate-1",
+                    "rule_type": "format_rule",
+                    "fix_strategy": "dsl_rule_fix",
+                    "risk": "low",
+                },
+                "fix_candidate": {
+                    "candidate_id": "fix-candidate-1",
+                    "fix_strategy": "dsl_rule_fix",
+                    "risk": "low",
+                },
                 "summary": {"source_mark_count": 1, "rule_candidate_count": 1, "fix_candidate_count": 1},
             }
 
@@ -219,6 +230,9 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             self.assertIn("user_mark_candidate_inputs_ready", create_phases)
             self.assertIn("user_mark_candidate_engine_running", create_phases)
             self.assertIn("user_mark_candidates_ready", create_phases)
+            create_ready = tasks_by_kind["create_user_mark"]["progress_events"][-1]
+            self.assertEqual(create_ready["rule_type"], "format_rule")
+            self.assertEqual(create_ready["fix_strategy"], "dsl_rule_fix")
 
             export_phases = [
                 event["phase"]
@@ -272,6 +286,17 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                 "status": status,
                 "candidate_store_path": str(candidate_store_path),
                 "candidate_markdown_path": str(candidate_markdown_path),
+                "rule_candidate": {
+                    "candidate_id": "rule-candidate-1",
+                    "rule_type": "format_rule",
+                    "fix_strategy": "dsl_rule_fix",
+                    "risk": "low",
+                },
+                "fix_candidate": {
+                    "candidate_id": "fix-candidate-1",
+                    "fix_strategy": "dsl_rule_fix",
+                    "risk": "low",
+                },
                 "summary": {"source_mark_count": 1, "rule_candidate_count": 1, "fix_candidate_count": 1},
             }
 
@@ -356,10 +381,12 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             self.assertEqual(created_payload["status"], "completed")
             self.assertEqual(created_payload["execution"]["worker_id"], "worker:user-mark-create-test")
             self.assertEqual(created_payload["result"]["summary"]["rule_candidate_count"], 1)
+            self.assertEqual(created_payload["result"]["rule_candidate"]["rule_type"], "format_rule")
             created_phases = [event["phase"] for event in created_payload["progress_events"]]
             self.assertIn("task_claimed", created_phases)
             self.assertIn("user_mark_candidate_engine_running", created_phases)
             self.assertIn("user_mark_candidates_ready", created_phases)
+            self.assertEqual(created_payload["progress_events"][-1]["fix_strategy"], "dsl_rule_fix")
             saved_session = read_json(session_dir / "session.json")
             self.assertEqual(saved_session["status"], "user_mark_candidates_ready")
             self.assertEqual(saved_session["user_mark_candidates"]["summary"]["rule_candidate_count"], 1)

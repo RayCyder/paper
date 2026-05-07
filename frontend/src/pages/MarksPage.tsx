@@ -237,7 +237,7 @@ export function MarksPage({
               title="规则候选"
               candidateType="rule"
               items={ruleCandidates}
-              fields={["proposed_rule_id", "candidate_kind", "review_status"]}
+              fields={["proposed_rule_id", "rule_type", "classification_reason", "fix_strategy", "review_status"]}
               onReview={onReview}
               loadingActions={loadingActions}
             />
@@ -245,7 +245,7 @@ export function MarksPage({
               title="修复候选"
               candidateType="fix"
               items={fixCandidates}
-              fields={["fix_kind", "risk", "review_status"]}
+              fields={["fix_strategy", "risk", "classification_reason", "post_checks", "review_status"]}
               onReview={onReview}
               loadingActions={loadingActions}
             />

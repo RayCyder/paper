@@ -4495,3 +4495,23 @@ npm run build
 2. 修复候选展示 `fix_strategy`、`risk`、`execution_plan`、`post_checks`，帮助用户判断应走规则修复、AI 建议修复、模板生成修复还是人工审阅。
 3. 前端不计算规则类型，也不直接写正式规则库；审核按钮仍只提交 `accepted/needs_revision/rejected`。
 4. workflow smoke 固定这些字段和文案，避免后续 UI 回退成只看候选 ID。
+
+### 2026-05-07 规则增补解析流程实施结果
+
+已完成：
+
+1. `CandidateList` 增加字段标签和结构化字段格式化，候选列表不再只显示裸字段值。
+2. 规则候选展示候选规则、规则类型、判定理由、修复策略和审核状态。
+3. 修复候选展示修复策略、风险、判定理由、后置检查和审核状态。
+4. `workflow-ui-smoke` 固定 `rule_type`、`classification_reason`、`fix_strategy`、`post_checks` 和候选字段样式。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+```
+
+结果：workflow smoke 9 项通过。
+
+二次分析：前端只是展示引擎判定，不在浏览器里推断规则类型。用户仍通过既有审核按钮确认候选，正式入库仍由治理链路和验收门控制。

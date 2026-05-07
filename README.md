@@ -5745,3 +5745,24 @@ backend/scripts/setup_backend.sh --check
 4. 治理流程：候选仍需通过现有审核、草案导出、样本回放、patch 预览、审阅包、晋级计划、合并包和验收门。
 
 本轮验证重点是：候选 store 能恢复新增字段；后端 task timeline 能看到分类事实；前端 smoke 能防止候选页退回只展示旧 `candidate_kind/fix_kind`。
+
+### 2026-05-07 规则增补解析流程实施结果
+
+已完成：
+
+1. `paper-formater` 用户标记解析输出规则类型、判定理由、证据要求、检查方法提案、修复策略、风险和后置检查。
+2. 后端 `create_user_mark` task timeline 记录 `rule_type`、`fix_strategy` 和 `risk`，但 dispatch payload 仍只含 `session_id`。
+3. 前端主动标记页的候选列表展示“规则类型判定”和“修复策略判定”，审核按钮仍只提交候选审核状态。
+4. 候选治理后续步骤保持不变：审核、草案导出、回放、patch 预览、审阅包、晋级计划、合并包和验收门。
+
+验证：
+
+```bash
+cd paper-formater && PYTHONPATH=src python3 -m unittest -v tests/test_user_mark_classification.py
+cd paper && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+cd paper/frontend && npm run smoke:workflow
+```
+
+结果：引擎分类测试 2 项通过；后端用户标记治理契约测试 4 项通过；前端 workflow smoke 9 项通过。
+
+二次分析：这一步把“标记问题”变成可审阅的规则增补候选，不改变正式入库门禁。后续可以继续补真实 AI provider 的分类解释，但当前字段结构已经能支撑前端确认和后端恢复。

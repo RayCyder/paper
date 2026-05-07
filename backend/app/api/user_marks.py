@@ -54,11 +54,16 @@ def _phase(task_id: str, phase: str, **facts: Any) -> None:
 
 def _summary_facts(result: dict[str, Any]) -> dict[str, Any]:
     summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    rule_candidate = result.get("rule_candidate") if isinstance(result.get("rule_candidate"), dict) else {}
+    fix_candidate = result.get("fix_candidate") if isinstance(result.get("fix_candidate"), dict) else {}
     return {
         "status": result.get("status"),
         "source_mark_count": summary.get("source_mark_count"),
         "rule_candidate_count": summary.get("rule_candidate_count"),
         "fix_candidate_count": summary.get("fix_candidate_count"),
+        "rule_type": rule_candidate.get("rule_type"),
+        "fix_strategy": fix_candidate.get("fix_strategy") or rule_candidate.get("fix_strategy"),
+        "risk": fix_candidate.get("risk") or rule_candidate.get("risk"),
     }
 
 

@@ -164,6 +164,26 @@ backend/scripts/setup_backend.sh --check
 3. 后端契约测试使用 mocked `formatter_service.create_user_mark` 固定新增字段，确保 worker action、HTTP accepted payload 和 task timeline 都不丢失分类事实。
 4. dispatch payload 保持只含 `session_id`，不携带用户描述、prompt、路径或 token。
 
+### 2026-05-07 规则增补解析流程实施结果
+
+已完成：
+
+1. `_summary_facts()` 从引擎返回的 `rule_candidate` 和 `fix_candidate` 提取 `rule_type`、`fix_strategy`、`risk`。
+2. `create_user_mark` 的阶段事件在 `user_mark_candidate_engine_done` 与 `user_mark_candidates_ready` 中可恢复规则类型和修复策略。
+3. session 仍只保存 `candidate_store_path`、`candidate_markdown_path` 与 summary，完整候选内容继续由 `GET /user-marks` 读取引擎 store。
+4. 后端测试固定 HTTP 与 worker action 路径都能恢复新增分类事实，并保持 dispatch 脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_user_mark_governance_contract.py
+```
+
+结果：用户标记治理契约测试 4 项通过。
+
+二次分析：后端只把分类事实作为 task 观测字段和候选恢复字段透传，不解释 `format_rule/content_rule/ai_judgement_rule` 的语义，也不绕过 `paper-formater` 的候选治理产物。
+
 ### 2026-05-07 AI 规则检查拆分为独立任务
 
 当前 `paper-formater` 规则库中有 5 条 AI 规则。为避免普通格式检查被 AI provider 调用拖慢，本轮后端拆分规则检查：

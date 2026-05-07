@@ -22,6 +22,7 @@ const files = {
   aiAuditPage: read("src/pages/AiAuditPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
+  candidateList: read("src/components/marks/CandidateList.tsx"),
   styles: read("src/styles.css"),
   readme: read("README.md")
 };
@@ -237,6 +238,16 @@ const checks = [
       assertIncludes(files.aiAuditPage, "<h2>AI 审计</h2>");
       assertIncludes(files.aiRepairPage, "<h2>AI 修复</h2>");
       assertIncludes(files.marksPage, "主动标记");
+      assertIncludes(files.marksPage, "rule_type");
+      assertIncludes(files.marksPage, "classification_reason");
+      assertIncludes(files.marksPage, "fix_strategy");
+      assertIncludes(files.marksPage, "post_checks");
+      assertIncludes(files.candidateList, "规则类型");
+      assertIncludes(files.candidateList, "判定理由");
+      assertIncludes(files.candidateList, "修复策略");
+      assertIncludes(files.candidateList, "证据要求");
+      assertIncludes(files.candidateList, "formatCandidateField");
+      assertIncludes(files.styles, ".candidateFields");
       assertIncludes(files.workflow, 'id: "ruleCatalog"');
       assertIncludes(files.workflow, 'id: "marks"');
     }
