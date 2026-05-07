@@ -6948,3 +6948,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+### 2026-05-07 最近历史报告默认进入记录
+
+本轮调整论文格式化工作台入口：在已有论文且存在历史检查报告时，默认恢复最近一次报告并进入“论文检查”，上传页只作为上传、新建报告和手动切换历史报告入口。
+
+同步边界：
+
+1. 前端工作流控制层按 session `updated_at/created_at` 选择最近报告。
+2. URL 或缓存只有 `document_id` 时，会自动恢复该论文的最近报告。
+3. 重复上传已有论文时，如果存在历史报告，直接进入最近报告；没有历史报告才停留在上传页提示新建。
+4. 后端接口不新增语义，仍复用 `/api/documents/{document_id}/sessions` 与 `/api/sessions/{session_id}`。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。

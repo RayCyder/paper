@@ -5407,3 +5407,27 @@ backend/scripts/setup_backend.sh --check
 结果：workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：报告页右侧现在只承担问题列表与定位；具体修复仍从“进入论文修复”进入修复页，主动标记仍保留在结构页/其他专用入口，避免报告页底部再堆一个小型处理台。
+
+### 2026-05-07 最近历史报告默认进入结果
+
+用户要求“论文格式化工作台，在有论文的情况下，默认进入最后一次的历史报告”。本轮将该行为放到工作流控制层，而不是上传页组件中。
+
+已完成：
+
+1. `restoreDocument()` 在加载论文历史 session 后，可自动选择 `updated_at/created_at` 最新的 session。
+2. 从 URL 或本地缓存恢复论文时，如果只有 `document_id` 且存在历史报告，直接恢复最近报告并进入“论文检查”。
+3. 上传重复论文或上传后发现已有历史报告时，直接进入最近报告，不停留在上传页等待再次点击。
+4. 自动恢复 session 时跳过重复恢复论文，避免 `restoreDocument()` 与 `restoreSession()` 互相递归。
+5. `workflow-ui-smoke` 固定 `latestSessionId`、`autoSelectLatestSession` 和重复上传提示文案，防止回归。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：上传页仍保留历史报告列表作为人工切换入口，但默认入口不再是“论文记录”，而是“最近一次可读报告”。主流程因此更短：用户有论文和历史报告时直接回到检查工作台。

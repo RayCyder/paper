@@ -88,7 +88,12 @@ const checks = [
       assertNotIncludes(files.styles, ".uploadWorkflowConsole");
       assertNotIncludes(files.styles, ".uploadWorkflowStep");
       assertIncludes(files.controller, "cached.documentRecord?.share_token");
-      assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId)");
+      assertIncludes(files.controller, "function latestSessionId");
+      assertIncludes(files.controller, "autoSelectLatestSession");
+      assertIncludes(files.controller, "skipDocumentRestore");
+      assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId");
+      assertOrder(files.controller, "await loadDocumentSessions(documentId", "await restoreSession(targetSessionId");
+      assertIncludes(files.controller, 'setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。"');
       assertIncludes(files.controller, "autoRuleParseTasks");
       assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
       assertNotIncludes(files.controller, 'await runRules(targetSessionId)');

@@ -109,6 +109,16 @@ function isMissingSessionError(error: unknown): boolean {
   return message.includes("session not found or expired") || message.includes("artifact not found: session.json");
 }
 
+function sessionTimeValue(item: SessionHistoryItem): number {
+  const value = item.updated_at || item.created_at || "";
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function latestSessionId(sessions: SessionHistoryItem[]): string {
+  return [...sessions].sort((left, right) => sessionTimeValue(right) - sessionTimeValue(left))[0]?.session_id ?? "";
+}
+
 export function useWorkflowController() {
   const cachedWorkflow = useMemo(() => readWorkflowCache(), []);
   const [stage, setStage] = useState<Stage>(cachedWorkflow.stage ?? "upload");
@@ -400,7 +410,8 @@ export function useWorkflowController() {
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
       if (documentId) {
-        await restoreDocument(documentId);
+        const restoredSessionId = await restoreDocument(documentId, { autoSelectLatestSession: true });
+        if (restoredSessionId) return;
       }
       if (!shared.documentId && !shared.sessionId && cached.lastTaskId) {
         await restoreOptional(() => loadTask(cached.lastTaskId, { silent: true }));
@@ -425,10 +436,18 @@ export function useWorkflowController() {
     }
   }
 
-  async function restoreDocument(documentId: string) {
+  async function restoreDocument(documentId: string, options: { autoSelectLatestSession?: boolean } = {}) {
     const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${documentId}`);
     setDocumentRecord(restoredDocument);
-    await loadDocumentSessions(documentId, { silent: true });
+    const sessions = await loadDocumentSessions(documentId, { silent: true });
+    if (options.autoSelectLatestSession) {
+      const targetSessionId = latestSessionId(sessions);
+      if (targetSessionId) {
+        await restoreSession(targetSessionId, { stage: "rules", skipDocumentRestore: true });
+        return targetSessionId;
+      }
+    }
+    return "";
   }
 
   function clearSessionArtifacts() {
@@ -452,7 +471,7 @@ export function useWorkflowController() {
     setTaskHistory([]);
   }
 
-  async function restoreSession(sessionId: string, options: { stage?: Stage } = {}) {
+  async function restoreSession(sessionId: string, options: { stage?: Stage; skipDocumentRestore?: boolean } = {}) {
     const restored = await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`);
     const restoredSession = restored.session;
     const documentId = restoredSession.document_id;
@@ -466,7 +485,7 @@ export function useWorkflowController() {
         comparison: restoredSession.generated_rule_comparison
       });
     }
-    if (documentId) {
+    if (documentId && !options.skipDocumentRestore) {
       await restoreDocument(documentId);
     }
     const history = await loadTaskHistory(sessionId, { silent: true });
@@ -740,8 +759,14 @@ export function useWorkflowController() {
       setDocumentRecord(uploaded);
       writeSharedWorkflowLocation(uploaded.document_id, undefined, uploaded.share_token);
       clearSessionArtifacts();
-      await loadDocumentSessions(uploaded.document_id);
-      setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已直接进入该论文的解析历史。" : "");
+      const sessions = await loadDocumentSessions(uploaded.document_id);
+      const targetSessionId = latestSessionId(sessions);
+      if (targetSessionId) {
+        setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。" : "已进入最近一次历史报告。");
+        await restoreSession(targetSessionId, { stage: "rules", skipDocumentRestore: true });
+        return;
+      }
+      setUploadNotice(uploadResult.duplicate ? "检测到重复文件，暂无历史报告，可新建检查报告。" : "");
       setStage("upload");
     }
   }
