@@ -3885,3 +3885,23 @@ backend/scripts/setup_backend.sh --check
 结果：规则管理接口测试 3 项通过；后端全量测试 52 项通过；部署脚本 check-only 通过，engine contract ok。
 
 二次分析：规则测试入口拆成“固定样例集”和“当前 session”后，新增规则可以先做稳定回归，再用真实论文验证命中效果。FastAPI 仍只是引擎能力的控制面。
+
+### 2026-05-07 结构 AI 复核正文分段持久化结果
+
+已完成：
+
+1. 单点结构复核的段落级发现由 `paper-formater` 产出，FastAPI 不解释正文语义。
+2. `POST /api/sessions/{session_id}/structure/ai-review` 继续持久化完整 `suggestion`，其中包含新增 `content_segment_findings`。
+3. 后端测试补充断言，确认分段级发现能写入 `session.structure_ai_reviews`，刷新后可恢复。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：parse/structure contract 测试 7 项通过；部署脚本 check-only 通过，engine contract ok。
+
+二次分析：后端职责仍是保存和恢复 AI 复核产物。正文分段、语义审查和输出 schema 由引擎定义，前端只读展示。

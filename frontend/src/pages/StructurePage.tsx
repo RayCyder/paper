@@ -68,6 +68,8 @@ export function StructurePage({
   const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
   const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
   const aiReviewCount = Object.keys(aiReviews).length;
+  const latestAiReview = Object.values(aiReviews).slice(-1)[0] ?? null;
+  const latestSegmentFindings = latestAiReview?.suggestion?.content_segment_findings ?? [];
   const confirmedSeparatorCount = Object.values(decisions).filter(
     (item) => item.review_status === "accepted" && item.target?.source === "chapter_map"
   ).length;
@@ -234,7 +236,24 @@ export function StructurePage({
       {aiReviewCount > 0 && (
         <div className="split">
           <SummaryCard title="AI 结构复核摘要" value={{ review_count: aiReviewCount }} />
-          <SummaryCard title="最近 AI 结构复核" value={Object.values(aiReviews).slice(-1)[0]} />
+          <SummaryCard title="最近 AI 结构复核" value={latestAiReview} />
+          {latestSegmentFindings.length > 0 && (
+            <section className="subpanel contentSegmentFindings" aria-label="正文分段复核发现">
+              <div className="sectionHeader">
+                <h3>正文分段复核发现</h3>
+                <span className="issueMeta">AI 针对当前结构对象的正文分段输出；仍需用户确认。</span>
+              </div>
+              <div className="segmentFindingList">
+                {latestSegmentFindings.map((finding, index) => (
+                  <div key={`${finding.segment_id ?? index}`}>
+                    <strong>{String(finding.segment_id ?? `segment-${index + 1}`)}</strong>
+                    <p>{String(finding.issue ?? finding.reason ?? finding.description ?? "需要人工复核")}</p>
+                    {Boolean(finding.severity) && <span>{String(finding.severity)}</span>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
       {revisionMarks && (

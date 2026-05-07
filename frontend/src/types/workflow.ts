@@ -785,6 +785,7 @@ export type StructureAiReviewPayload = {
     confidence?: string;
     suggested_updates?: Record<string, unknown>;
     evidence_used?: Array<string>;
+    content_segment_findings?: Array<Record<string, unknown>>;
     reason?: string;
     requires_user_confirmation?: boolean;
     selected_provider?: string;

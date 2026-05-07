@@ -4670,3 +4670,25 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：规则详情页现在具备更稳定的校验入口。用户可以先用固定样例确认规则能运行，再切换到当前论文确认实际命中效果；前端仍不解释规则判定逻辑。
+
+### 2026-05-07 结构 AI 复核正文分段展示结果
+
+已完成：
+
+1. `StructureAiReviewPayload.suggestion` 增加 `content_segment_findings` 类型。
+2. 结构页读取最近一次 AI 结构复核结果，如果包含正文分段发现，则显示“正文分段复核发现”。
+3. 每条发现展示 `segment_id`、问题说明和严重级别；这些发现只作为用户确认依据，不自动应用。
+4. `workflow-ui-smoke` 固定正文分段复核展示和样式类，避免 UI 回退到只看原始 JSON。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：前端现在能把 AI 的正文分段发现放到结构复核主流程里。用户看到的不再只是“keep_current”，还可以看到具体哪一段需要人工判断。

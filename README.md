@@ -5937,3 +5937,31 @@ cd .. && backend/scripts/setup_backend.sh --check
 结果：引擎规则测试 9 项通过；后端规则管理接口测试 3 项通过，全量后端测试 52 项通过；前端 workflow smoke、移动端 smoke、Vite build 和部署脚本 check-only 均通过。
 
 二次分析：规则管理闭环更稳了。规则列表负责发现规则，详情页负责编辑和指引，新增入口负责生成草案，测试区负责用固定样例或当前论文验证运行结果；规则语义与测试执行仍由 `paper-formater` 承担。
+
+### 2026-05-07 结构 AI 复核正文分段结果
+
+针对真实链接中的 session `cf35843e-6759-457b-b82d-5c7e82ba7655`，`2.1.1 业务概述` 的单点 AI 复核没有发现正文内容问题。复盘结果是：Web 调用的结构复核任务只让引擎判断结构对象是否合理，证据包没有正文分段级发现，且长正文摘要会截断后半段。
+
+已完成：
+
+1. `paper-formater` 的单点结构复核证据包新增 `content_segments`，结构对象是 section/subsection 时会对正文内容分段。
+2. AI 复核 prompt 要求逐段审查标题归属、相邻章节混入、跑题、语病、称谓错配和分段边界。
+3. AI 复核结果 schema 新增 `content_segment_findings`，用于记录段落级问题。
+4. 后端 session 持久化保持完整 suggestion，`content_segment_findings` 会随 `structure_ai_reviews` 保存。
+5. 前端结构页新增“正文分段复核发现”，显式展示 AI 返回的段落级问题，不只展示原始 JSON。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_structure_single_review.py
+
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎单点结构复核测试 3 项通过；后端 parse/structure contract 测试 7 项通过；前端 workflow smoke、移动端 smoke、Vite build 和部署脚本 check-only 均通过。
+
+二次分析：AI 复核思路应拆为两层：第一层确认结构边界和 owner；第二层对当前小节正文做 AI 分段与主题/语义审查。2.1.1 这种问题属于第二层，不能只靠结构标题匹配来判定。

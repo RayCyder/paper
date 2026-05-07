@@ -272,12 +272,15 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "规则契约校验结果");
       assertIncludes(files.ruleDetailPage, "JSON.parse(editorText)");
       assertOrder(files.ruleDetailPage, "规则 JSON", "测试数据校验");
+      assertIncludes(files.structurePage, "正文分段复核发现");
+      assertIncludes(files.structurePage, "content_segment_findings");
       assertIncludes(files.styles, ".ruleDetailPage");
       assertIncludes(files.styles, ".ruleCreateGrid");
       assertIncludes(files.styles, ".ruleManagementFlow");
       assertIncludes(files.styles, ".ruleGuideGrid");
       assertIncludes(files.styles, ".ruleDraftGuidance");
       assertIncludes(files.styles, ".ruleTestControls");
+      assertIncludes(files.styles, ".contentSegmentFindings");
       assertIncludes(files.styles, ".ruleSearchBox");
       assertIncludes(files.styles, ".jsonEditor");
       assertIncludes(files.aiAuditPage, "<h2>AI 审计</h2>");
