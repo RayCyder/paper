@@ -9,6 +9,7 @@ const files = {
   controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
   structureLib: read("src/lib/structure.ts"),
+  rulesLib: read("src/lib/rules.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   uploadPage: read("src/pages/UploadPage.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
@@ -134,7 +135,9 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "复核结构");
       assertIncludes(files.ruleDrilldown, "标记问题");
       assertIncludes(files.ruleDrilldown, "reportHint");
-      assertIncludes(files.ruleDrilldown, "规则修复在修复页统一执行");
+      assertIncludes(files.ruleDrilldown, "格式问题在修复页统一处理");
+      assertIncludes(files.rulesLib, "格式问题");
+      assertNotIncludes(files.rulesLib, "可规则修复");
       assertIncludes(files.paperPreview, "headerActions");
       assertIncludes(files.paperPreview, "paperTitleActions");
       assertIncludes(files.styles, ".ruleReportLayout");

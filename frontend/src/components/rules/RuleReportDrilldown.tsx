@@ -174,7 +174,7 @@ function reportHint(issue: RuleIssue) {
   if (issue.workflow_group === "内容风险" || issue.fixability === "AI辅助" || issue.fixability === "人工确认") {
     return "内容风险需在修复页统一处理";
   }
-  if (issue.workflow_group === "可规则修复" || issue.fixability === "规则修复") return "规则修复在修复页统一执行";
+  if (issue.workflow_group === "格式问题" || issue.fixability === "规则修复") return "格式问题在修复页统一处理";
   return "生成后复查；必要时转为标记";
 }
 

@@ -12,7 +12,7 @@ export type RuleIssue = {
   checked_target_count?: unknown;
   severity: "严重" | "较重" | "一般" | "提示";
   severity_rank: number;
-  workflow_group: "结构阻断" | "内容风险" | "可规则修复" | "AI/人工确认" | "格式与提示";
+  workflow_group: "结构阻断" | "内容风险" | "格式问题" | "AI/人工确认" | "格式与提示";
   workflow_rank: number;
   title: string;
   location: string;
@@ -156,7 +156,7 @@ export function groupRuleIssuesByWorkflow(issues: RuleIssue[]): RuleIssueGroup[]
   const groups: RuleIssueGroup[] = [
     { label: "结构阻断", items: [] },
     { label: "内容风险", items: [] },
-    { label: "可规则修复", items: [] },
+    { label: "格式问题", items: [] },
     { label: "AI/人工确认", items: [] },
     { label: "格式与提示", items: [] }
   ];
@@ -284,7 +284,7 @@ function normalizeSeverity(value: unknown): RuleIssue["severity"] {
 }
 
 function normalizeWorkflowGroup(value: unknown): RuleIssue["workflow_group"] {
-  if (value === "结构阻断" || value === "内容风险" || value === "可规则修复" || value === "AI/人工确认" || value === "格式与提示") {
+  if (value === "结构阻断" || value === "内容风险" || value === "格式问题" || value === "AI/人工确认" || value === "格式与提示") {
     return value;
   }
   return "格式与提示";
@@ -662,7 +662,7 @@ function workflowForIssue(
     return { workflow_group: "内容风险", workflow_rank: 1 };
   }
   if (fixability === "AI辅助") return { workflow_group: "AI/人工确认", workflow_rank: 3 };
-  if (fixability === "规则修复") return { workflow_group: "可规则修复", workflow_rank: 2 };
+  if (fixability === "规则修复") return { workflow_group: "格式问题", workflow_rank: 2 };
   return { workflow_group: "格式与提示", workflow_rank: 4 };
 }
 

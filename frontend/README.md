@@ -4403,3 +4403,19 @@ npm run smoke:workflow
 npm run smoke:mobile-layout
 npm run build
 ```
+
+### 2026-05-07 报告问题分组文案调整
+
+用户反馈：论文检查报告中的“可修复规则/可规则修复”不够直观。本轮将报告页对应分组改为 `格式问题`：
+
+1. `规则修复` fixability 仍保持内部含义不变。
+2. 报告页 workflow group 从 `可规则修复` 展示为 `格式问题`。
+3. 问题提示文案改为 `格式问题在修复页统一处理`。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```
