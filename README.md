@@ -6405,6 +6405,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：报告页顶部操作区应该只保留当前阅读布局相关的控制。主动标记问题属于选中问题的处理动作，继续放在右侧详情区更清晰。
 
+### 2026-05-07 单条 AI 复核采用效果局部预览结果
+
+用户要求：单条 AI 复核运行后，需要在弹窗中展示“采用 AI 复核后的效果”，类似当前论文内容展示，但只展示 AI 返回的那部分结构划分。
+
+已完成：
+
+1. `StructureReviewPage` 新增 `AiAppliedStructurePreview`，读取 `proposed_segments` 生成局部论文预览。
+2. 局部预览只展示 AI 返回的结构片段，不渲染整篇论文。
+3. 标题类片段按 `section_heading/subsection_heading` 渲染为二级/三级标题；正文类片段按论文正文块样式渲染。
+4. 每个片段展示块号范围、建议角色、归属和列表层级，帮助用户判断采纳后的结构边界。
+5. 原“AI 建议划分”字段卡片保留在局部预览下方，作为明细证据。
+6. `workflow-ui-smoke` 固定局部预览入口和样式契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 建议字段适合审计，但用户确认采纳前更需要看到“采用后会怎么显示”。局部预览只消费 `proposed_segments`，保持单条复核聚焦，不把整篇论文塞进弹窗。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug，修复完成后必须把该 bug 追加到本节或新增同名日期小节，并记录对应回归验证命令。

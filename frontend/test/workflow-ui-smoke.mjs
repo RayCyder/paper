@@ -307,6 +307,10 @@ const checks = [
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
       assertIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertIncludes(files.structureReviewPage, "AI 建议划分");
+      assertIncludes(files.structureReviewPage, "AiAppliedStructurePreview");
+      assertIncludes(files.structureReviewPage, "采用后的局部预览");
+      assertIncludes(files.structureReviewPage, "仅展示 AI 返回的结构片段");
+      assertIncludes(files.structureReviewPage, "aiAppliedPaperPreview");
       assertIncludes(files.structureReviewPage, "proposed_segments");
       assertIncludes(files.structureReviewPage, "block_role_updates");
       assertIncludes(files.structureReviewPage, "caption_bindings");
@@ -321,6 +325,8 @@ const checks = [
       assertIncludes(files.structureLib, "chapter_map_updated");
       assertIncludes(files.structureLib, "ai_review_display_override");
       assertIncludes(files.styles, ".structureProposalPanel");
+      assertIncludes(files.styles, ".aiAppliedPreview");
+      assertIncludes(files.styles, ".aiAppliedPaperPreview");
       assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");

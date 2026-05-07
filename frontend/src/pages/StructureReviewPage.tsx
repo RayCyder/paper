@@ -114,16 +114,19 @@ export function StructureReviewPage({
                   </span>
                 </div>
                 {proposedSegments.length > 0 ? (
-                  <div className="structureProposalList">
-                    {proposedSegments.map((segment, index) => (
-                      <StructureRecordCard
-                        key={`${segment.segment_id ?? segment.block_start ?? index}`}
-                        title={formatSegmentTitle(segment, index)}
-                        record={segment}
-                        preferredKeys={["role", "owner", "block_start", "block_end", "list_level", "caption_target", "reason", "text"]}
-                      />
-                    ))}
-                  </div>
+                  <>
+                    <AiAppliedStructurePreview segments={proposedSegments} />
+                    <div className="structureProposalList">
+                      {proposedSegments.map((segment, index) => (
+                        <StructureRecordCard
+                          key={`${segment.segment_id ?? segment.block_start ?? index}`}
+                          title={formatSegmentTitle(segment, index)}
+                          record={segment}
+                          preferredKeys={["role", "owner", "block_start", "block_end", "list_level", "caption_target", "reason", "text"]}
+                        />
+                      ))}
+                    </div>
+                  </>
                 ) : (
                   <div className="structureProposalList">
                     {suggestedUpdateEntries.map(([key, value]) => (
@@ -241,6 +244,74 @@ function hasActionableFinding(finding: Record<string, unknown>) {
 
 function findingText(finding: Record<string, unknown>) {
   return String(finding.issue ?? finding.reason ?? finding.description ?? finding.evidence_text ?? "需要人工复核");
+}
+
+function AiAppliedStructurePreview({ segments }: { segments: Array<Record<string, unknown>> }) {
+  return (
+    <div className="aiAppliedPreview" aria-label="采用 AI 后的局部结构预览">
+      <div className="sectionHeader">
+        <h4>采用后的局部预览</h4>
+        <span className="issueMeta">仅展示 AI 返回的结构片段</span>
+      </div>
+      <article className="paperMarkdown aiAppliedPaperPreview">
+        {segments.map((segment, index) => (
+          <AiAppliedSegmentBlock
+            key={`${segment.segment_id ?? segment.block_start ?? index}:preview`}
+            segment={segment}
+            index={index}
+          />
+        ))}
+      </article>
+    </div>
+  );
+}
+
+function AiAppliedSegmentBlock({ segment, index }: { segment: Record<string, unknown>; index: number }) {
+  const role = String(segment.role ?? "");
+  const text = segmentPreviewText(segment);
+  const headingLevel = previewHeadingLevel(role);
+  const meta = segmentBlockMeta(segment, index);
+  if (headingLevel) {
+    const HeadingTag = `h${headingLevel}` as "h2" | "h3";
+    return (
+      <section className={`paperMarkdownSection level${headingLevel} aiAppliedSegment`} data-ai-segment-id={String(segment.segment_id ?? index + 1)}>
+        <span className="paperBlockMeta">{meta}</span>
+        <HeadingTag>{text || formatSegmentTitle(segment, index)}</HeadingTag>
+      </section>
+    );
+  }
+  return (
+    <div className="paperBlock paperParagraph aiAppliedSegment" data-ai-segment-id={String(segment.segment_id ?? index + 1)}>
+      <span className="paperBlockMeta">{meta}</span>
+      <p>{text || formatUnknownValue(segment.reason ?? "AI 未返回该片段文本")}</p>
+    </div>
+  );
+}
+
+function previewHeadingLevel(role: string) {
+  const normalized = role.toLowerCase();
+  if (normalized.includes("section_heading")) return 2;
+  if (normalized.includes("subsection_heading")) return 3;
+  if (normalized === "section" || normalized === "heading") return 2;
+  if (normalized === "subsection") return 3;
+  return null;
+}
+
+function segmentPreviewText(segment: Record<string, unknown>) {
+  const direct = segment.text ?? segment.evidence_text ?? segment.title ?? segment.heading;
+  if (typeof direct === "string") return direct.trim();
+  if (Array.isArray(direct)) return direct.map(formatUnknownValue).join("\n").trim();
+  return "";
+}
+
+function segmentBlockMeta(segment: Record<string, unknown>, index: number) {
+  const start = segment.block_start ?? segment.block_index ?? "-";
+  const end = segment.block_end;
+  const range = end === undefined || end === start ? `#${String(start)}` : `#${String(start)}-${String(end)}`;
+  const role = segment.role ? ` · ${String(segment.role)}` : "";
+  const owner = segment.owner ? ` · ${String(segment.owner)}` : "";
+  const listLevel = segment.list_level !== undefined ? ` · ${String(segment.list_level)}级列表` : "";
+  return `${range}${role}${owner}${listLevel || "" || ` · segment-${index + 1}`}`;
 }
 
 function StructureRecordCard({

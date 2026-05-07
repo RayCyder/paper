@@ -2794,6 +2794,33 @@ button.selectedAction {
   gap: 8px;
 }
 
+.aiAppliedPreview {
+  background: #ffffff;
+  border: 1px solid #d8e7f5;
+  border-radius: 6px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.aiAppliedPreview h4 {
+  color: #172b3d;
+  font-size: 14px;
+  margin: 0;
+}
+
+.aiAppliedPaperPreview {
+  background: #fbfdff;
+  border: 1px solid #e2edf7;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.aiAppliedSegment {
+  border-color: #cfe2f3;
+}
+
 .structureRecordCard {
   display: grid;
   gap: 8px;

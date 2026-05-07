@@ -5055,6 +5055,30 @@ npm run build
 
 二次分析：收起问题列表是阅读布局切换，恢复入口放在论文标题操作区更符合用户视线；顶部标记入口和右侧详情标记入口重复，取消顶部入口后主流程更干净。
 
+### 2026-05-07 单条 AI 复核采用效果局部预览结果
+
+用户要求单条 AI 复核运行后，在弹窗内展示采用 AI 结果后的效果，展示方式类似论文内容区，但只展示 AI 给出的那部分结构划分。
+
+已完成：
+
+1. `StructureReviewPage` 增加 `AiAppliedStructurePreview`。
+2. `proposed_segments` 非空时，在“AI 建议划分”中先展示“采用后的局部预览”。
+3. 局部预览复用论文阅读区的 `paperMarkdown`、`paperMarkdownSection`、`paperBlock`、`paperBlockMeta` 样式。
+4. 标题片段渲染为 h2/h3，正文片段渲染为正文块，只展示 AI 返回片段。
+5. 明细卡片仍保留在预览下方，便于查看 role、owner、block 范围和 reason。
+6. smoke 固定 `AiAppliedStructurePreview`、`aiAppliedPaperPreview` 和文案契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：局部预览补足了“确认前看效果”的关键一步。它不修改结构，只把 AI 返回片段按采纳后的视觉结构先呈现出来。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug，修复完成后必须把该 bug 追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
