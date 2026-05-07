@@ -5490,3 +5490,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 结果：用户标记治理聚焦测试 3 项通过；后端全量测试 40 项通过；语法检查通过。
 
 二次分析：用户主动标记的候选创建和审核已经具备文件 worker 重放路径，和解析、规则检查、修复复跑、生成/复查保持同一控制面模型。后续可继续迁移草案导出、回放、patch 预览、审阅包、晋级计划、合并包和验收门，但这些 action 需要逐个保存请求快照，避免 worker message 携带路径。
+
+### 2026-05-07 用户标记治理后半段 worker action 计划
+
+本轮继续补齐用户主动标记治理链路，把草案导出、草案回放、patch 预览、审阅包、晋级计划、合并包和验收门迁移为可由文件 worker 重放的 action。目标不是改变 AI 生成规则/修复候选的语义，而是让治理产物链路也具备和解析、规则检查、修复复跑、生成一致的跨进程恢复边界。
+
+实施点：
+
+1. 为 7 个治理阶段注册显式 action，并把 endpoint 内部闭包抽成共享执行函数。
+2. API 入口继续负责 token 校验，并把本次请求快照写入 session；worker dispatch payload 只保存 `session_id`。
+3. 共享执行函数在 session lock 内读取请求快照和上游 session 结果，不信任 dispatch 中的路径字段。
+4. 成功时写回对应 `user_mark_*` session 字段，失败时写入可恢复失败状态。
+5. 后端测试覆盖文件 worker claim、阶段事件、session 写回、result 恢复和 dispatch 脱敏。

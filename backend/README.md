@@ -3557,3 +3557,15 @@ PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m uni
 结果：用户标记治理聚焦测试 3 项通过；后端全量测试 40 项通过；语法检查通过。
 
 结果分析：用户标记候选创建/审核已经从 endpoint 闭包迁移为可重放 action。权限仍在 API 入口；worker message 只代表“执行已授权 session 的候选治理任务”，不携带 token、prompt、密钥或路径。
+
+### 2026-05-07 用户标记治理后半段 worker action 计划
+
+本轮继续迁移用户标记治理链路剩余阶段：`export_user_mark_candidate_drafts`、`replay_user_mark_candidate_drafts`、`preview_user_mark_candidate_patches`、`export_user_mark_patch_review_package`、`plan_user_mark_patch_promotion`、`build_user_mark_patch_merge_package` 和 `gate_user_mark_merge_acceptance`。
+
+实施点：
+
+1. 新增 7 个 action 常量和 registry handler，文件 worker 可以 claim/replay 每个治理阶段。
+2. endpoint 只做鉴权、保存请求快照、提交 task；执行逻辑由 API 和 worker 共用。
+3. worker dispatch payload 只包含 `session_id`，不保存 token、prompt、密钥、artifact 路径、drafts/replay/preview/package/plan/merge 路径。
+4. 共享 handler 从 session 读取 request snapshot 与上游产物路径，在 `session_task_lock` 内串行写回结果。
+5. 扩展 `backend/test/test_user_mark_governance_contract.py`，固定成功链路、失败恢复和 dispatch 脱敏。
