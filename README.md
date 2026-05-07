@@ -6804,6 +6804,36 @@ PY
 
 二次分析：现在不是“看到第 N 章就切”，而是要求代码上下文、Word 换行、run 级标题格式同时成立。这样能保住 4.9 的真实错误修复，同时降低正文引用章节名时的误判风险。
 
+### 2026-05-07 段内标题判定改为行级版式结果
+
+用户进一步明确：不应要求标题前半段必须像代码片段；应按段落内某一行是否是 `第五章/第5章` 标题文本，并且最终字体、大小等与标题样式定义类似来判断。
+
+已完成：
+
+1. `paper-formater` 移除了段内章节标题恢复对 SQL/代码前缀的依赖。
+2. 新判定保留三个核心条件：段内换行后的独立 run、run 文本匹配正式标题编号、run 具备标题版式证据。
+3. 标题版式证据要求黑体字体槽，并且有加粗或标题字号；普通正文中提到 `第5章` 仍不会误判。
+4. 测试新增非代码前缀正例，确认普通正文后一行若具备标题样式，也可恢复为章节标题。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_content_map_heading.py
+cd ../paper
+PYTHONPATH=../paper-formater/src python3 - <<'PY'
+from pathlib import Path
+from paper_formater.content_map import build_content_map
+from paper_formater.ai_chapter_map import build_rule_chapter_map
+p = Path('backend/.data/documents/b7586963a5a96dc0/202241010112-黄信霖-计算机应用工程本科9班-基于SpringBoot的深圳龙田停车场系统设计与实现(定稿)(1).docx')
+cm = build_content_map(p, 'sample')
+ch = build_rule_chapter_map(p, 'sample', content_map=cm)
+print([(c['number'], c['title'], c['start_block'], c['end_block'], [s['number'] for s in c.get('sections', [])]) for c in ch['chapters']])
+PY
+```
+
+二次分析：这版规则把“前文是否代码”从必要条件中拿掉，改为依赖 Word run 的最终版式证据。它更贴近论文结构本身：标题行只要在段落内部仍保留标题字体、字号、加粗等特征，就可被识别。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6843,7 +6873,8 @@ PY
 33. 单条 AI 复核采纳链路已补 task 分段写回兜底：弹窗中可见的 AI 后结构，在点击“采用AI结果”后会同步替换论文内容展示。
 34. 混合正文块不再强制转为单一有序列表：普通说明行不会进入 `selected_list_items`，原文换行会保留给 AI 复核重新分段。
 35. `4.9` 后嵌入代码段的 `第5章 系统测试` 不再丢失：SQL 代码块不会被 `has_drawing` 强制判为图片，段落内标题 run 会进入章节骨架。
-36. 段内章节标题拆分已收紧：普通正文中出现 `第5章` 不会误判为章节，必须同时满足代码上下文和 run 级标题格式证据。
+36. 段内章节标题拆分已收紧：普通正文中出现 `第5章` 不会误判为章节，必须具备独立标题 run 与标题版式证据。
+37. 段内章节标题判定已改为行级版式：不再要求前半段像代码，只要独立标题 run 的字体、字号、加粗等接近标题样式即可识别。
 
 回归验证建议：
 
@@ -6855,3 +6886,24 @@ npm run build
 cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
 backend/scripts/setup_backend.sh --check
 ```
+### 2026-05-07 Times New Roman 西文字体规则同步记录
+
+本轮 sibling `paper-formater` 调整 7 条 `*.style.latin_font_template_derived` 规则语义。Web 后端和前端不解释字体规则，只继续透传引擎规则报告、修复队列和 engine contract。
+
+同步边界：
+
+1. 论文中英文和数字的实际西文字体必须为 `Times New Roman`。
+2. run 未显式定义 `ascii/hAnsi` 时，可继承样式的 `Times New Roman`。
+3. run 显式非 Times 字体会失败；run 与样式字体定义冲突也会失败。
+4. 摘要区不再要求 run 必须显式声明 `ascii/hAnsi`，只要可继承 Times 且不冲突即可通过。
+
+同步验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest discover -s tests
+cd ../paper
+backend/scripts/setup_backend.sh --check
+```
+
+结果：`paper-formater` 全量测试 87 项通过；后端部署脚本 check-only 通过，engine contract ok。
