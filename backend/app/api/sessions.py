@@ -207,6 +207,35 @@ def get_structure_confirmation(session_id: str, token: str | None = None) -> dic
     return {"session": session, "result": result}
 
 
+def _validate_structure_ai_review_target(target: dict[str, Any]) -> None:
+    if not target:
+        raise HTTPException(status_code=400, detail="structure ai review requires target")
+    source = str(target.get("source") or "").strip()
+    path = str(target.get("path") or "").strip()
+    if source not in {"content_map", "chapter_map"}:
+        raise HTTPException(status_code=400, detail="target.source must be content_map or chapter_map")
+    if not path:
+        raise HTTPException(status_code=400, detail="target.path is required")
+
+
+@router.get("/{session_id}/structure/ai-review")
+def get_structure_ai_review_usage(session_id: str, token: str | None = None) -> dict[str, Any]:
+    get_authorized_session(session_id, token=token)
+    return {
+        "status": "method_requires_post",
+        "message": "structure ai review requires POST with a target payload",
+        "required_body": {
+            "target": {
+                "source": "chapter_map",
+                "path": "chapters[0].sections[0]",
+                "review_id": "chapter_map:chapters[0].sections[0]",
+                "target_type": "section",
+            }
+        },
+        "supported_target_types": ["section", "subsection", "table", "figure", "image"],
+    }
+
+
 @router.post("/{session_id}/structure/ai-review")
 def review_structure_item(
     session_id: str,
@@ -214,12 +243,40 @@ def review_structure_item(
     token: str | None = None,
 ) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    _validate_structure_ai_review_target(payload.target)
 
-    def action() -> dict[str, Any]:
+    def action(task_id: str) -> dict[str, Any]:
+        update_task_progress(
+            task_id,
+            {
+                "phase": "structure_ai_review_target_ready",
+                "source": payload.target.get("source"),
+                "path": payload.target.get("path"),
+                "target_type": payload.target.get("target_type"),
+            },
+        )
+        ai_options = default_ai_options()
+        update_task_progress(
+            task_id,
+            {
+                "phase": "structure_ai_review_provider_running",
+                "use_ai": ai_options.use_ai,
+                "providers": list(ai_options.providers),
+                "timeout": ai_options.timeout,
+            },
+        )
         result = formatter_service.review_structure_item(
             results_dir=Path(session["artifacts_dir"]),
             target=payload.target,
-            ai_options=default_ai_options(),
+            ai_options=ai_options,
+        )
+        update_task_progress(
+            task_id,
+            {
+                "phase": "structure_ai_review_done",
+                "status": result.get("status"),
+                "suggestion_path": result.get("suggestion_path"),
+            },
         )
         review_id = str(payload.target.get("review_id") or result.get("suggestion", {}).get("review_id") or "")
         reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}

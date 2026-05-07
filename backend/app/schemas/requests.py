@@ -17,7 +17,7 @@ class StructureRevisionMarksRequest(BaseModel):
 
 
 class StructureAiReviewRequest(BaseModel):
-    target: dict[str, Any]
+    target: dict[str, Any] = Field(default_factory=dict)
 
 
 class GenerationRequest(BaseModel):

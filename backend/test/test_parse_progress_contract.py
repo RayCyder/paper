@@ -598,12 +598,92 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(payload["result"]["status"], "suggested")
             task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
             self.assertEqual(task["kind"], "review_structure_item")
+            phases = [event.get("phase") for event in task.get("progress_events") or []]
+            self.assertIn("structure_ai_review_target_ready", phases)
+            self.assertIn("structure_ai_review_provider_running", phases)
+            self.assertIn("structure_ai_review_done", phases)
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "structure_ai_reviewed")
             stored = session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]
             self.assertEqual(stored["status"], "suggested")
             self.assertEqual(stored["suggestion"]["verdict"], "keep_current")
             self.assertEqual(stored["suggestion"]["content_segment_findings"][0]["issue"], "称谓错配")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_single_structure_ai_review_usage_and_missing_target_are_readable(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"single-review-doc-{uuid4().hex[:8]}"
+        session_id = f"single-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "review.docx",
+                    "sha256": "b" * 64,
+                    "path": str(document_dir / "review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parsed",
+                    "student": "review",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                },
+            )
+
+            client = TestClient(app)
+            usage = client.get(f"/api/sessions/{session_id}/structure/ai-review", params={"token": token})
+            self.assertEqual(usage.status_code, 200, usage.text)
+            self.assertEqual(usage.json()["status"], "method_requires_post")
+            self.assertIn("required_body", usage.json())
+
+            missing = client.post(
+                f"/api/sessions/{session_id}/structure/ai-review",
+                params={"token": token},
+                json={},
+            )
+            self.assertEqual(missing.status_code, 400, missing.text)
+            self.assertEqual(missing.json()["detail"], "structure ai review requires target")
+
+            invalid_source = client.post(
+                f"/api/sessions/{session_id}/structure/ai-review",
+                params={"token": token},
+                json={"target": {"source": "unknown", "path": "chapters[0]"}},
+            )
+            self.assertEqual(invalid_source.status_code, 400, invalid_source.text)
+            self.assertEqual(invalid_source.json()["detail"], "target.source must be content_map or chapter_map")
+            self.assertEqual(read_json(session_dir / "session.json")["status"], "parsed")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

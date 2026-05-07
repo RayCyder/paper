@@ -3948,3 +3948,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：缺失修复队列是正常流程空态，应由 API 表达为可恢复状态；真正的 artifact 404 仍留给已经声明存在但读取失败的其它产物。
+
+### 2026-05-07 AI 单条复核接口诊断结果
+
+用户给出 `GET /api/sessions/{session_id}/structure/ai-review` 排查 AI 复核问题。线上验证显示 GET 返回 405，POST 空 body 返回 422，合法 target 可完成但耗时约 47 秒，task 阶段信息不足。
+
+已完成：
+
+1. 增加 `GET /api/sessions/{session_id}/structure/ai-review` 诊断入口，返回必须使用 POST、示例 target 和支持类型。
+2. `StructureAiReviewRequest.target` 改为默认空对象，由路由层统一校验并返回 400 可读错误。
+3. 路由提前校验 `target.source` 和 `target.path`，避免无效请求创建 task。
+4. `review_structure_item` action 接收 `task_id`，在 provider 前后写入安全阶段事实。
+5. `backend/test/test_parse_progress_contract.py` 增加 GET/空 body/非法 source/阶段事件覆盖。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：FastAPI 仍不解释论文结构语义；这里只做 HTTP 诊断、请求形状校验和任务观测。具体复核内容继续由 `paper-formater` 决定。

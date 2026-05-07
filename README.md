@@ -6187,3 +6187,26 @@ cd .. && backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：带默认参数的 controller 方法不能直接作为 React event handler 传入；否则事件对象会覆盖默认 session id。
+
+### 2026-05-07 AI 单条复核接口诊断结果
+
+用户反馈 `structure/ai-review` 有问题，并给出接口 URL。线上排查结果：该接口是 POST，直接 GET URL 返回 405；POST 空 body 返回 422；带合法 target 的 POST 可完成复核，但 DeepSeek 调用约 47 秒，task 里只有泛化阶段，不利于判断卡点。
+
+已完成：
+
+1. `GET /api/sessions/{session_id}/structure/ai-review` 返回用法说明、示例 body 和支持的 target 类型，不再只显示 Method Not Allowed。
+2. `POST /structure/ai-review` 缺少 target、source 或 path 时返回 400 可读错误，不进入任务执行。
+3. 单条复核任务增加阶段事件：`structure_ai_review_target_ready`、`structure_ai_review_provider_running`、`structure_ai_review_done`。
+4. 后端契约测试覆盖 GET 用法说明、空 body、非法 source、合法复核阶段事件和 unsupported target。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：单条 AI 复核本身能完成，但接口对错误访问方式不友好，且长时间 provider 调用缺少阶段事实。先把诊断面补齐，后续若仍觉得等待体验不好，再把单条复核改成真正异步接受态。
