@@ -333,7 +333,13 @@ const checks = [
       assertIncludes(files.structureReviewPage, "selected_list_items");
       assertIncludes(files.structureReviewPage, "AiAppliedStructurePreview");
       assertIncludes(files.structureReviewPage, "原文、正则划分和 AI 复核后结构并列对照");
+      assertIncludes(files.structureReviewPage, "AI 未返回建议结构，右侧展示本次复核使用的分段证据");
       assertIncludes(files.structureReviewPage, "aiAppliedPaperPreview");
+      assertIncludes(files.structureReviewPage, "aiAppliedDisplaySegments");
+      assertIncludes(files.structureReviewPage, "taskContentSegments");
+      assertIncludes(files.structureReviewPage, "taskContentSegmentText");
+      assertIncludes(files.structureReviewPage, "isBodyListSegment");
+      assertIncludes(files.structureReviewPage, "aiAppliedSegmentLines");
       assertIncludes(files.structureReviewPage, "proposed_segments");
       assertIncludes(files.structureReviewPage, "block_role_updates");
       assertIncludes(files.structureReviewPage, "caption_bindings");
@@ -359,6 +365,8 @@ const checks = [
       assertIncludes(files.styles, ".reviewCompareLabel");
       assertIncludes(files.styles, ".aiAppliedPreview");
       assertIncludes(files.styles, ".aiAppliedPaperPreview");
+      assertIncludes(files.styles, ".aiAppliedSegmentLines");
+      assertIncludes(files.styles, ".aiAppliedSegmentText");
       assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");

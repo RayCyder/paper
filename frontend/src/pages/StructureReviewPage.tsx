@@ -80,7 +80,7 @@ export function StructureReviewPage({
           </aside>
 
           <main className="structureReviewMain">
-            <ReviewContentPreview item={item} segments={proposedSegments} />
+            <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
 
             {(blockRoleUpdates.length > 0 || captionBindings.length > 0 || structureFindings.length > 0) && (
               <section className="reviewFindingPanel structureProposalPanel" aria-label="结构调整与题注绑定建议">
@@ -158,14 +158,28 @@ function hasActionableFinding(finding: Record<string, unknown>) {
   return Boolean(finding.issue || finding.reason || finding.description || finding.evidence_text || finding.suggested_action);
 }
 
-function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; segments: Array<Record<string, unknown>> }) {
-  const hasAiSegments = segments.length > 0;
+function ReviewContentPreview({
+  item,
+  segments,
+  task
+}: {
+  item: StructureReviewItem;
+  segments: Array<Record<string, unknown>>;
+  task?: Record<string, unknown>;
+}) {
+  const displaySegments = aiAppliedDisplaySegments(segments, task);
+  const hasAiSegments = displaySegments.length > 0;
+  const hasProposedSegments = segments.length > 0;
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
         <h3>复核内容对比</h3>
         <span className="issueMeta">
-          {hasAiSegments ? "原文、正则划分和 AI 复核后结构并列对照" : "运行 AI 复核前先展示论文原文和正则划分"}
+          {hasAiSegments
+            ? hasProposedSegments
+              ? "原文、正则划分和 AI 复核后结构并列对照"
+              : "AI 未返回建议结构，右侧展示本次复核使用的分段证据"
+            : "运行 AI 复核前先展示论文原文和正则划分"}
         </span>
       </div>
       <div className="reviewCompareStack">
@@ -180,7 +194,7 @@ function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; s
         {hasAiSegments ? (
           <div>
             <div className="reviewCompareLabel">AI 复核后</div>
-            <AiAppliedStructurePreview segments={segments} />
+            <AiAppliedStructurePreview segments={displaySegments} task={task} />
           </div>
         ) : null}
       </div>
@@ -229,7 +243,7 @@ function CurrentReviewContentPreview({ item }: { item: StructureReviewItem }) {
   );
 }
 
-function AiAppliedStructurePreview({ segments }: { segments: Array<Record<string, unknown>> }) {
+function AiAppliedStructurePreview({ segments, task }: { segments: Array<Record<string, unknown>>; task?: Record<string, unknown> }) {
   return (
     <div className="aiAppliedPreview" aria-label="采用 AI 后的局部结构预览">
       <article className="paperMarkdown aiAppliedPaperPreview">
@@ -238,6 +252,7 @@ function AiAppliedStructurePreview({ segments }: { segments: Array<Record<string
             key={`${segment.segment_id ?? segment.block_start ?? index}:preview`}
             segment={segment}
             index={index}
+            task={task}
           />
         ))}
       </article>
@@ -279,11 +294,13 @@ function currentReviewMeta(item: StructureReviewItem) {
   return `#${String(blockIndex)} · ${String(role)} · 当前解析`;
 }
 
-function AiAppliedSegmentBlock({ segment, index }: { segment: Record<string, unknown>; index: number }) {
+function AiAppliedSegmentBlock({ segment, index, task }: { segment: Record<string, unknown>; index: number; task?: Record<string, unknown> }) {
   const role = String(segment.role ?? "");
-  const text = segmentPreviewText(segment);
+  const text = segmentPreviewText(segment, task);
   const headingLevel = previewHeadingLevel(role);
   const meta = segmentBlockMeta(segment, index);
+  const lines = segmentPreviewLines(text);
+  const listLike = isBodyListSegment(role, lines);
   if (headingLevel) {
     const HeadingTag = `h${headingLevel}` as "h2" | "h3";
     return (
@@ -293,10 +310,24 @@ function AiAppliedSegmentBlock({ segment, index }: { segment: Record<string, unk
       </section>
     );
   }
+  if (listLike) {
+    return (
+      <div className="paperBlock paperListBlock aiAppliedSegment" data-ai-segment-id={String(segment.segment_id ?? index + 1)}>
+        <div className="paperBlockMeta">{meta}</div>
+        <div className="aiAppliedSegmentLines">
+          {lines.length > 0 ? lines.map((line, lineIndex) => <p key={`${segment.segment_id ?? index}:line:${lineIndex}`}>{line}</p>) : <p>{formatUnknownValue(segment.reason ?? "AI 未返回该片段文本")}</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="paperBlock paperParagraph aiAppliedSegment" data-ai-segment-id={String(segment.segment_id ?? index + 1)}>
       <span className="paperBlockMeta">{meta}</span>
-      <p>{text || formatUnknownValue(segment.reason ?? "AI 未返回该片段文本")}</p>
+      {lines.length > 1 ? (
+        <pre className="reviewOriginalText aiAppliedSegmentText">{text}</pre>
+      ) : (
+        <p>{text || formatUnknownValue(segment.reason ?? "AI 未返回该片段文本")}</p>
+      )}
     </div>
   );
 }
@@ -310,11 +341,61 @@ function previewHeadingLevel(role: string) {
   return null;
 }
 
-function segmentPreviewText(segment: Record<string, unknown>) {
+function segmentPreviewText(segment: Record<string, unknown>, task?: Record<string, unknown>) {
   const direct = segment.text ?? segment.evidence_text ?? segment.title ?? segment.heading;
   if (typeof direct === "string") return direct.trim();
   if (Array.isArray(direct)) return direct.map(formatUnknownValue).join("\n").trim();
+  const matched = taskContentSegmentText(task, segment);
+  if (matched) return matched;
   return "";
+}
+
+function segmentPreviewLines(text: string) {
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function isBodyListSegment(role: string, lines: string[]) {
+  const normalized = role.toLowerCase();
+  if (normalized.includes("body_list_group") || normalized.includes("list")) return true;
+  return lines.length > 1 && lines.some((line) => /^（[一二三四五六七八九十\d]+）|^\d+[）)]/.test(line));
+}
+
+function aiAppliedDisplaySegments(segments: Array<Record<string, unknown>>, task?: Record<string, unknown>) {
+  if (segments.length > 0) return segments;
+  return taskContentSegments(task).map((segment) => ({
+    ...segment,
+    role: segment.marker ? "body_list_group" : "subsection_body",
+    owner: segment.owner ?? "ai_review_evidence",
+    reason: "AI 复核未返回 proposed_segments，展示本次复核使用的分段证据。"
+  }));
+}
+
+function taskContentSegmentText(task: Record<string, unknown> | undefined, segment: Record<string, unknown>) {
+  const segmentId = String(segment.segment_id ?? "");
+  const byId = segmentId ? taskContentSegments(task).find((item) => String(item.segment_id ?? "") === segmentId) : undefined;
+  if (byId) return formatUnknownValue(byId.text ?? "").trim();
+  const blockStart = Number(segment.block_start ?? segment.block_index);
+  const blockEnd = Number(segment.block_end ?? segment.block_start ?? segment.block_index);
+  if (!Number.isFinite(blockStart)) return "";
+  const lines = taskContentSegments(task)
+    .filter((item) => {
+      const blockIndex = Number(item.block_index);
+      return Number.isFinite(blockIndex) && blockIndex >= blockStart && blockIndex <= (Number.isFinite(blockEnd) ? blockEnd : blockStart);
+    })
+    .map((item) => formatUnknownValue(item.text ?? "").trim())
+    .filter(Boolean);
+  return lines.join("\n").trim();
+}
+
+function taskContentSegments(task: Record<string, unknown> | undefined) {
+  const packet = recordValue(task?.evidence_packet);
+  const segments = packet?.content_segments;
+  if (!Array.isArray(segments)) return [];
+  return segments.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+}
+
+function recordValue(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
 function segmentBlockMeta(segment: Record<string, unknown>, index: number) {

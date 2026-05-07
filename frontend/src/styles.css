@@ -2798,6 +2798,22 @@ button.selectedAction {
   word-break: break-word;
 }
 
+.aiAppliedSegmentText {
+  margin-top: 8px;
+}
+
+.aiAppliedSegmentLines {
+  display: grid;
+  gap: 6px;
+}
+
+.aiAppliedSegmentLines p {
+  color: #203246;
+  line-height: 1.7;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .reviewCompareStack {
   display: grid;
   gap: 12px;

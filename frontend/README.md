@@ -5248,6 +5248,30 @@ npm run build
 
 二次分析：移动端不能照搬桌面三栏。纵向三段加单栏内部滚动更稳定，既保留对比顺序，也不挤压原文换行和结构预览。
 
+### 2026-05-07 单条 AI 复核后内容展示兜底结果
+
+用户反馈单条 AI 复核界面里“AI 复核后”的内容没有正确展示。
+
+已完成：
+
+1. `AiAppliedStructurePreview` 接收 `review.task`，不再只依赖 `proposed_segments` 自带文本。
+2. `segmentPreviewText` 在缺少 `segment.text/evidence_text` 时，会按 `segment_id` 或 `block_start/block_end` 从 `task.evidence_packet.content_segments` 补文本。
+3. `proposed_segments` 为空但 task 有 `content_segments` 时，右侧仍展示本次复核使用的分段证据。
+4. `body_list_group` 和带列表标记的片段按多行结构展示，避免显示成一段 reason。
+5. 多行正文片段使用 `pre-wrap` 保留换行。
+6. smoke 固定 AI 后展示兜底函数和样式契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：前端不能假设 provider 每个 `proposed_segment` 都返回正文文本。task 证据包是同一次复核的输入事实，应作为 AI 后预览的展示兜底。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
@@ -5278,6 +5302,7 @@ npm run build
 24. 单条 AI 复核弹窗已改为视口级对比工作台：桌面接近全屏，宽屏下复核前与 AI 复核后并排展示。
 25. 单条 AI 复核界面已改为三栏对比：论文原文保留换行，复核前展示正则划分结构，AI 复核后展示建议结构。
 26. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
+27. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
 
 回归验证：
 

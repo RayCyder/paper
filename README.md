@@ -6635,6 +6635,33 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：Web 三栏复核中的“论文原文”必须依赖引擎保留真实编号标签，而不是前端猜测。旧 session 仍需重新解析后才能刷新这些结构证据。
 
+### 2026-05-07 单条 AI 复核后内容展示兜底结果
+
+用户反馈：单条 AI 复核界面中“AI 复核后”的内容没有正确展示。
+
+复盘原因：前端此前只读取 `suggestion.proposed_segments[*].text/evidence_text` 渲染 AI 后结构。但真实复核结果可能出现两种情况：AI 返回了 `segment_id/block_start/block_end` 但没有逐项带 `text`；或者 provider 没有返回可用 `proposed_segments`，但本次 task 中的 `evidence_packet.content_segments` 已经有完整分段证据。此时界面会缺内容或只显示 reason。
+
+已完成：
+
+1. `StructureReviewPage` 的 `AI 复核后` 预览可从 `review.task.evidence_packet.content_segments` 按 `segment_id` 或 block 范围补全片段文本。
+2. 当 `proposed_segments` 为空但 task 有 `content_segments` 时，右侧仍展示“本次 AI 复核使用的分段证据”，避免 AI 后栏消失。
+3. `body_list_group` 或带正文列表标记的片段改为按多行结构展示，不再压成单段 reason。
+4. 多行普通正文使用 `pre-wrap` 保留换行，避免 AI 后结构丢失段落边界。
+5. `workflow-ui-smoke` 固定 `taskContentSegments`、`taskContentSegmentText`、`aiAppliedDisplaySegments` 和列表行样式契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 后预览的核心目标是让用户看到“AI 是按哪些结构片段在建议”。如果 provider 输出缺少直接文本，前端应复用同一次复核 task 的证据包补齐展示，而不是把 UI 降级成空白或调试 reason。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6669,6 +6696,7 @@ backend/scripts/setup_backend.sh --check
 28. 单条 AI 复核界面已改为三栏对比：论文原文保留换行，复核前展示正则划分结构，AI 复核后展示建议结构。
 29. 单条 AI 复核三栏对比已补移动端适配：小屏按三段纵向展示，每段内部滚动，避免挤压和遮挡底部操作。
 30. `paper-formater` 已保留 Word 正文列表编号标签：`（一）用户`、`（1）用户特征：` 不再因 `list_label` 位于 OOXML numbering 而被展示成无编号文本。
+31. 单条 AI 复核后内容展示已补兜底：缺少 `proposed_segments.text` 时从 task 分段证据补齐，列表片段按多行结构展示。
 
 回归验证建议：
 
