@@ -3630,3 +3630,15 @@ PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scrip
 结果：聚焦后端测试 26 项通过；语法检查通过；真实用户标记治理 smoke 在 file backend 下通过。样本为 `../paper-formater/广州科技职业技术大学.docx`，规则报告 issue 数 19，选中 `cover_major_class.value.non_empty`，治理链路恢复 9 类 task，最终 acceptance gate 为 `blocked`。
 
 二次分析：这次补的是 Web 控制面能力，不改变规则候选、修复候选或验收门语义。file backend 让本地单进程 TestClient 也能覆盖“API 排队 -> 文件 worker claim -> task result 恢复”的路径，后续可用同一模式验证修复复跑、生成复查和 AI 审计类长任务。
+
+### 2026-05-07 完整流程 file backend smoke 计划
+
+目标：让 `backend/scripts/smoke_full_workflow.py` 支持 `PAPER_WEB_TASK_BACKEND=file`，并补齐完整流程中仍未注册的验证任务 action。
+
+实施点：
+
+1. 为 `validate_document` 增加显式 action、dispatch handler 和共享执行函数。
+2. `smoke_full_workflow.py` 增加 `--task-backend`、`--worker-id` 参数，并在等待 task 时调用 `run_task_worker_once()`。
+3. file backend 下完成的 task 必须带预期 `worker_id`，否则 smoke 失败。
+4. 继续只在 dispatch payload 中保存 session id，避免 token、prompt、密钥、template 路径或 artifacts 路径进入 message。
+5. 增加测试固定 smoke helper 的 file backend 行为，再运行真实 file backend full workflow smoke。

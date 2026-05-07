@@ -5562,3 +5562,15 @@ PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scrip
 结果：聚焦后端测试 26 项通过；file backend 用户标记治理 smoke 通过。该 smoke 使用 `../paper-formater/广州科技职业技术大学.docx`，从真实 rule-report issue `cover_major_class.value.non_empty` 创建候选，最终 acceptance gate 为 `blocked`，原因是候选仍含未实现项且 next fix definition 未通过 DSL 校验。
 
 二次分析：用户主动标记治理现在不仅有 action 级文件 worker 契约，也有真实 HTTP smoke 覆盖跨任务恢复路径。`blocked` 是当前样本的健康治理结果，说明 Web 没有把未验收候选静默写入正式规则库或修复库。
+
+### 2026-05-07 完整流程 file backend smoke 计划
+
+本轮继续验证文件 worker 后端，但从用户标记专项 smoke 扩展到完整论文处理主流程。目标是让上传、解析、规则检查、修复预览、生成/验证、预览和下载在 `PAPER_WEB_TASK_BACKEND=file` 下也能被真实 HTTP smoke 串起来。
+
+实施点：
+
+1. `smoke_full_workflow.py` 增加 `--task-backend file` 与 `--worker-id`，等待 task 时主动 tick 文件 worker。
+2. 补齐 `validate_document` 的显式 worker action，避免完整流程中验证任务只能依赖 inline/thread 闭包执行。
+3. file backend 下 smoke 校验完成 task 的 `execution.worker_id`，确保结果来自文件 worker claim/replay。
+4. 保持 dispatch payload 脱敏边界：worker message 只保存已授权 session id，不保存 token、prompt、密钥或本地路径。
+5. 增加后端测试覆盖 full workflow smoke 的 file backend 轮询与 worker id 校验。
