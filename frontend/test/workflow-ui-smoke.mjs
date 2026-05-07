@@ -316,6 +316,9 @@ const checks = [
       assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
       assertIncludes(files.structureLib, "proposed_segments");
       assertIncludes(files.structureLib, "block_role_updates");
+      assertIncludes(files.structureLib, "applyChapterMapReviewRange");
+      assertIncludes(files.structureLib, "resolveChapterMapRecord");
+      assertIncludes(files.structureLib, "chapter_map_updated");
       assertIncludes(files.structureLib, "ai_review_display_override");
       assertIncludes(files.styles, ".structureProposalPanel");
       assertIncludes(files.styles, ".structureRecordCard");

@@ -161,6 +161,8 @@ export function applyStructureReviewSuggestionToStructure(
   }
 
   contentMap.items = nextItems;
+  const proposedRange = proposedSegmentRange(proposedSegments);
+  const chapterMapUpdated = applyChapterMapReviewRange(cloned.chapter_map, item, proposedRange);
   cloned.session = {
     ...cloned.session,
     structure_display_override: {
@@ -168,7 +170,8 @@ export function applyStructureReviewSuggestionToStructure(
       review_id: item.review_id,
       applied_at: new Date().toISOString(),
       proposed_segment_count: proposedSegments.length,
-      block_role_update_count: blockRoleUpdates.length
+      block_role_update_count: blockRoleUpdates.length,
+      chapter_map_updated: chapterMapUpdated
     }
   };
   return cloned;
@@ -359,6 +362,65 @@ function proposedSegmentBlockSet(segments: Record<string, unknown>[]) {
     }
   }
   return blocks;
+}
+
+function proposedSegmentRange(segments: Record<string, unknown>[]) {
+  let start: number | undefined;
+  let end: number | undefined;
+  for (const segment of segments) {
+    const segmentStart = numericValue(segment.block_start ?? segment.block_index);
+    const segmentEnd = numericValue(segment.block_end ?? segment.block_start ?? segment.block_index);
+    if (segmentStart === undefined || segmentEnd === undefined) continue;
+    const low = Math.min(segmentStart, segmentEnd);
+    const high = Math.max(segmentStart, segmentEnd);
+    start = start === undefined ? low : Math.min(start, low);
+    end = end === undefined ? high : Math.max(end, high);
+  }
+  return start === undefined || end === undefined ? null : { start, end };
+}
+
+function applyChapterMapReviewRange(
+  chapterMap: Record<string, unknown>,
+  item: StructureReviewItem,
+  range: { start: number; end: number } | null
+) {
+  if (!range || item.source !== "chapter_map") return false;
+  const target = resolveChapterMapRecord(chapterMap, item.path);
+  if (!target) return false;
+  target.start_block = range.start;
+  target.end_block = range.end;
+  if (item.index !== undefined) {
+    target.title_block = item.index;
+  }
+  for (const ancestor of resolveChapterMapAncestorRecords(chapterMap, item.path)) {
+    const currentStart = numericValue(ancestor.start_block);
+    const currentEnd = numericValue(ancestor.end_block);
+    ancestor.start_block = currentStart === undefined ? range.start : Math.min(currentStart, range.start);
+    ancestor.end_block = currentEnd === undefined ? range.end : Math.max(currentEnd, range.end);
+  }
+  return true;
+}
+
+function resolveChapterMapAncestorRecords(root: Record<string, unknown>, path: string) {
+  const parts = path.split(".");
+  const ancestors: Record<string, unknown>[] = [];
+  for (let index = 1; index < parts.length; index += 1) {
+    const ancestor = resolveChapterMapRecord(root, parts.slice(0, index).join("."));
+    if (ancestor) ancestors.push(ancestor);
+  }
+  return ancestors;
+}
+
+function resolveChapterMapRecord(root: Record<string, unknown>, path: string): Record<string, unknown> | null {
+  let current: unknown = root;
+  for (const part of path.split(".")) {
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)\]$/.exec(part);
+    if (!match || !isRecord(current)) return null;
+    const collection = current[match[1]];
+    if (!Array.isArray(collection)) return null;
+    current = collection[Number(match[2])];
+  }
+  return isRecord(current) ? current : null;
 }
 
 function contentItemFromProposedSegment(
