@@ -6774,6 +6774,36 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：旧 session 产物不会自动变化，需要重新解析该论文后才会刷新 `content-map.json/chapter-map.json`。修正后的结果里，第4章结束于 block 391，第5章从 block 392 开始，`5.1/5.2/5.3` 归入第5章。
 
+### 2026-05-07 段内章节标题误判风险收紧结果
+
+用户指出：仅凭段内出现 `第5章` 字样来拆标题不够通用，普通正文中出现“第五章/第5章”也可能被误判。
+
+已完成：
+
+1. `paper-formater` 已收紧段内标题拆分条件：必须是段内换行后的独立 run，且 run 具备标题格式证据。
+2. 标题格式证据要求黑体字体槽，并且有加粗或 28 半磅字号以上；普通正文 run 不满足。
+3. 拆分上下文要求标题前半段像代码片段；普通正文中引用 `第5章` 不会触发 `chapter_heading`。
+4. 测试新增正文负例，防止普通正文里的 `第5章` 被提升为章节标题。
+
+验证：
+
+```bash
+cd paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_content_map_heading.py
+cd ../paper
+PYTHONPATH=../paper-formater/src python3 - <<'PY'
+from pathlib import Path
+from paper_formater.content_map import build_content_map
+from paper_formater.ai_chapter_map import build_rule_chapter_map
+p = Path('backend/.data/documents/b7586963a5a96dc0/202241010112-黄信霖-计算机应用工程本科9班-基于SpringBoot的深圳龙田停车场系统设计与实现(定稿)(1).docx')
+cm = build_content_map(p, 'sample')
+ch = build_rule_chapter_map(p, 'sample', content_map=cm)
+print([(c['number'], c['title'], c['start_block'], c['end_block'], [s['number'] for s in c.get('sections', [])]) for c in ch['chapters']])
+PY
+```
+
+二次分析：现在不是“看到第 N 章就切”，而是要求代码上下文、Word 换行、run 级标题格式同时成立。这样能保住 4.9 的真实错误修复，同时降低正文引用章节名时的误判风险。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6813,6 +6843,7 @@ backend/scripts/setup_backend.sh --check
 33. 单条 AI 复核采纳链路已补 task 分段写回兜底：弹窗中可见的 AI 后结构，在点击“采用AI结果”后会同步替换论文内容展示。
 34. 混合正文块不再强制转为单一有序列表：普通说明行不会进入 `selected_list_items`，原文换行会保留给 AI 复核重新分段。
 35. `4.9` 后嵌入代码段的 `第5章 系统测试` 不再丢失：SQL 代码块不会被 `has_drawing` 强制判为图片，段落内标题 run 会进入章节骨架。
+36. 段内章节标题拆分已收紧：普通正文中出现 `第5章` 不会误判为章节，必须同时满足代码上下文和 run 级标题格式证据。
 
 回归验证建议：
 
