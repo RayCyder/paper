@@ -5885,3 +5885,28 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：这轮不新增规则语义，只整理规则管理页面的信息架构。规则管理主路径更靠前，诊断和原始 JSON 留在辅助区，用户能更快完成“找规则/新增规则/编辑/测试”的闭环。
+
+### 2026-05-07 规则编辑指引强化结果
+
+已完成：
+
+1. 新增规则面板补充“等级”选择，用户可在自然语言草案阶段明确 `required`、`recommended` 或 `warning`。
+2. 规则详情页新增“编辑指引”，按定位目标、证据输入、检查方法、执行策略、契约校验和测试数据六项提示规则是否具备可编辑基础。
+3. 指引只检查关键字段是否齐备，不解释规则语义；保存是否合法仍以后端和 `paper-formater` 规则契约校验为准。
+4. 自然语言草案返回的 `guidance` 会在详情页展示，作为用户继续补全规则 JSON 的操作提示。
+5. `workflow-ui-smoke` 固定等级选择、编辑指引、字段提示、契约校验和样式边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：这轮继续收敛规则管理主流程。用户现在能从“自然语言描述 -> 草案 -> 编辑指引 -> 保存校验 -> 测试数据运行”完成闭环；Web 仍只提供工作台和指引，不把规则定义能力搬进前端。

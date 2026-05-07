@@ -240,6 +240,7 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "ruleManagementFlow");
       assertIncludes(files.ruleCatalogPage, "搜索规则");
       assertIncludes(files.ruleCatalogPage, "自然语言描述");
+      assertIncludes(files.ruleCatalogPage, "等级");
       assertIncludes(files.ruleCatalogPage, "AI辅助生成规则草案");
       assertIncludes(files.ruleCatalogPage, "<details className=\"engineContractPanel\"");
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
@@ -259,6 +260,10 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "保存规则");
       assertIncludes(files.ruleDetailPage, "测试规则");
       assertIncludes(files.ruleDetailPage, "测试数据校验");
+      assertIncludes(files.ruleDetailPage, "编辑指引");
+      assertIncludes(files.ruleDetailPage, "buildRuleEditorGuide");
+      assertIncludes(files.ruleDetailPage, "定位目标");
+      assertIncludes(files.ruleDetailPage, "契约校验");
       assertIncludes(files.ruleDetailPage, "规则 JSON");
       assertIncludes(files.ruleDetailPage, "前端不解释规则语义");
       assertIncludes(files.ruleDetailPage, "规则契约校验结果");
@@ -267,6 +272,8 @@ const checks = [
       assertIncludes(files.styles, ".ruleDetailPage");
       assertIncludes(files.styles, ".ruleCreateGrid");
       assertIncludes(files.styles, ".ruleManagementFlow");
+      assertIncludes(files.styles, ".ruleGuideGrid");
+      assertIncludes(files.styles, ".ruleDraftGuidance");
       assertIncludes(files.styles, ".ruleSearchBox");
       assertIncludes(files.styles, ".jsonEditor");
       assertIncludes(files.aiAuditPage, "<h2>AI 审计</h2>");

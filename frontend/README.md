@@ -4624,3 +4624,26 @@ npm run build
 结果：workflow smoke 9 项、mobile smoke 6 项和 Vite build 通过。
 
 二次分析：这次是纯前端主流程收敛。规则定义、保存、契约校验和单规则测试仍由后端与 `paper-formater` 承担。
+
+### 2026-05-07 规则编辑指引强化结果
+
+已完成：
+
+1. `RuleCatalogPage` 的新增规则区增加“等级”选择，草案生成时随自然语言描述、目标节点和分类一起提交。
+2. `RuleDetailPage` 增加“编辑指引”，按定位目标、证据输入、检查方法、执行策略、契约校验、测试数据六项提示当前 JSON 的准备状态。
+3. 详情页展示后端返回的草案 `guidance`，帮助用户知道后续需要补充哪些规则字段。
+4. 指引逻辑只做字段存在性和当前后端结果展示；规则语义、契约校验和测试运行仍由后端与 `paper-formater` 执行。
+5. `workflow-ui-smoke` 固定等级选择、编辑指引、字段提示与样式类，防止规则管理主流程回退。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
+
+二次分析：规则详情页现在不只是 JSON 编辑器，而是一个可操作的规则修订工作台。用户能看到“这条规则还缺什么”，但最终是否能保存、是否能在测试数据上命中，仍由后端引擎返回。

@@ -2899,7 +2899,7 @@ button.selectedAction {
 
 .ruleCreateGrid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(160px, 0.7fr) minmax(140px, 0.6fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(150px, 0.7fr) minmax(120px, 0.6fr) minmax(120px, 0.6fr) auto;
   gap: 10px;
   align-items: end;
 }
@@ -2916,6 +2916,7 @@ button.selectedAction {
 }
 
 .ruleCreateGrid input,
+.ruleCreateGrid select,
 .ruleCreateGrid textarea {
   width: 100%;
   border: 1px solid #c7d2df;
@@ -2957,6 +2958,62 @@ button.selectedAction {
   font-size: 13px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.ruleEditGuide {
+  display: grid;
+  gap: 12px;
+}
+
+.ruleGuideGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ruleGuideGrid div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.ruleGuideGrid div.ready {
+  border-color: #9fc9ac;
+  background: #f6fbf7;
+}
+
+.ruleGuideGrid div.pending {
+  border-color: #e0c48a;
+  background: #fffaf0;
+}
+
+.ruleGuideGrid span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.ruleGuideGrid strong {
+  display: block;
+  margin-top: 3px;
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.ruleGuideGrid p {
+  margin: 5px 0 0;
+  color: #607286;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ruleDraftGuidance {
+  margin: 0;
+  padding-left: 18px;
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .jsonEditor {
@@ -3507,6 +3564,7 @@ button.selectedAction {
   .catalogOverview,
   .ruleManagementFlow,
   .ruleCreateGrid,
+  .ruleGuideGrid,
   .ruleDetailSummary,
   .governanceFlow,
   .workflowProgress,

@@ -37,6 +37,11 @@ export function RuleDetailPage({
   }, [rule]);
 
   const ruleIssueCount = detail?.rule_validation_issues?.length ?? 0;
+  const parsedEditorRule = useMemo(() => parseRuleText(editorText), [editorText]);
+  const editorGuideItems = useMemo(
+    () => buildRuleEditorGuide(parsedEditorRule, detail, testResult, canTest),
+    [canTest, detail, parsedEditorRule, testResult]
+  );
   const validationStatus = useMemo(() => {
     if (saveResult?.updated) return "已保存";
     if (ruleIssueCount > 0) return "有问题";
@@ -172,6 +177,29 @@ export function RuleDetailPage({
         </div>
       </section>
 
+      <section className="subpanel ruleEditGuide" aria-label="规则编辑指引">
+        <div className="sectionHeader">
+          <h3>编辑指引</h3>
+          <span className="issueMeta">只提示关键字段是否齐备；是否合格以后端契约和测试结果为准。</span>
+        </div>
+        <div className="ruleGuideGrid">
+          {editorGuideItems.map((item) => (
+            <div className={item.ready ? "ready" : "pending"} key={item.label}>
+              <span>{item.ready ? "已就绪" : "待处理"}</span>
+              <strong>{item.label}</strong>
+              <p>{item.description}</p>
+            </div>
+          ))}
+        </div>
+        {detail?.guidance && detail.guidance.length > 0 && (
+          <ul className="ruleDraftGuidance">
+            {detail.guidance.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {(localError || ruleIssueCount > 0 || saveResult?.updated) && (
         <section className={`notice ${localError || ruleIssueCount > 0 ? "warningNotice" : ""}`}>
           {localError && <p>JSON 本地校验失败：{localError}</p>}
@@ -224,4 +252,65 @@ export function RuleDetailPage({
       </details>
     </div>
   );
+}
+
+function parseRuleText(value: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function buildRuleEditorGuide(
+  rule: Record<string, unknown> | null,
+  detail: FormatRuleDetailPayload | null,
+  testResult: FormatRuleTestPayload | null,
+  canTest: boolean
+) {
+  const selector = valueAsObject(rule?.selector);
+  const checkMethod = valueAsObject(rule?.check_method);
+  const executionPolicy = valueAsObject(rule?.execution_policy);
+  const requiredEvidence = Array.isArray(rule?.required_evidence) ? rule?.required_evidence : [];
+  const validationReady = detail?.validation?.valid === true && (detail.rule_validation_issues?.length ?? 0) === 0;
+  const testReady = testResult?.status === "tested";
+  return [
+    {
+      label: "定位目标",
+      ready: Boolean(selector?.target_type && selector?.relationship && rule?.node_id),
+      description: "确认 node_id、selector.target_type 和 relationship 能定位论文结构。"
+    },
+    {
+      label: "证据输入",
+      ready: requiredEvidence.length > 0,
+      description: "声明规则需要的解析证据，例如 text_blocks、style_rfonts 或 run_format_overrides。"
+    },
+    {
+      label: "检查方法",
+      ready: Boolean(checkMethod?.type),
+      description: "确认 check_method.type 与 params 已描述规则如何判定。"
+    },
+    {
+      label: "执行策略",
+      ready: Boolean(executionPolicy?.engine && executionPolicy?.ai_usage),
+      description: "确认 deterministic / AI 辅助 / AI 主判定及失败策略。"
+    },
+    {
+      label: "契约校验",
+      ready: validationReady,
+      description: "保存前必须通过引擎格式规则契约校验。"
+    },
+    {
+      label: "测试数据",
+      ready: testReady,
+      description: canTest ? "用当前检查报告解析数据运行单条规则。" : "先上传论文并生成检查报告，再运行单规则测试。"
+    }
+  ];
+}
+
+function valueAsObject(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
 }

@@ -26,6 +26,7 @@ export function RuleCatalogPage({
   const [description, setDescription] = useState("");
   const [nodeId, setNodeId] = useState("section_body");
   const [category, setCategory] = useState("content");
+  const [level, setLevel] = useState("required");
   const normalizedQuery = query.trim().toLowerCase();
   const visibleItems = items
     .filter((item) => {
@@ -136,9 +137,17 @@ export function RuleCatalogPage({
             <span>分类</span>
             <input value={category} onChange={(event) => setCategory(event.target.value)} />
           </label>
+          <label>
+            <span>等级</span>
+            <select value={level} onChange={(event) => setLevel(event.target.value)}>
+              <option value="required">required</option>
+              <option value="recommended">recommended</option>
+              <option value="warning">warning</option>
+            </select>
+          </label>
           <LoadingButton
             type="button"
-            onClick={() => onDraftRule(description, { nodeId, category, level: "required" })}
+            onClick={() => onDraftRule(description, { nodeId, category, level })}
             disabled={!description.trim()}
             loading={loadingActions["rules.draft.create"]}
             loadingLabel="生成中"

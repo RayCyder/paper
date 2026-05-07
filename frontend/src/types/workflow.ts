@@ -177,6 +177,7 @@ export type FormatRuleDetailPayload = {
   catalog_item?: FormatRuleCatalogItem | null;
   validation?: Record<string, unknown>;
   rule_validation_issues?: Array<Record<string, unknown>>;
+  guidance?: string[];
 };
 
 export type FormatRuleTestPayload = {
