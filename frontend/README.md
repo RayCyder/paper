@@ -5104,6 +5104,30 @@ npm run build
 
 二次分析：这让用户在同一个视觉区域完成“当前解析内容”和“AI 建议内容”的对照确认，减少在字段卡片和论文阅读区之间来回跳。
 
+### 2026-05-07 单条 AI 复核上下对比简化结果
+
+用户反馈单条复核界面不够简洁，要求删除复核内容展示下方的 `AI 建议 / keep_current / 置信度 / Provider` 摘要块，改成上方复核前、下方 AI 复核后的对比布局。
+
+已完成：
+
+1. `StructureReviewPage` 移除 `reviewVerdictPanel`。
+2. 主界面不再显示 `AI 建议`、`置信度`、`Provider` 摘要。
+3. `ReviewContentPreview` 固定为上下结构。
+4. 上方显示“复核前”，下方在 AI 返回后显示“AI 复核后”。
+5. `.reviewCompareStack` 和 `.reviewCompareLabel` 承载上下对比布局。
+6. smoke 固定删除摘要卡，并禁止 Provider/置信度主界面回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：这个弹窗应服务于用户采纳决策，不应像调试面板。主界面只保留对比和必要动作，结构字段与原始数据继续放在下方或高级区域。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节记录近期围绕报告页、单条 AI 复核和规则管理的已解决问题，作为前端回归清单。后续每次用户提问如果被确认是前端 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应 smoke/build 命令。
@@ -5128,6 +5152,7 @@ npm run build
 18. README 维护约定已扩展：后续功能细化、功能增补和交互调整也必须同步写入 README。
 19. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
 20. 采纳 AI 后同步更新论文内容展示的链路已收紧：正文块复核携带的 block index 仅作为选中内容证据，不再写成 `chapter_map.title_block`。
+21. 单条 AI 复核界面已简化为上下对比：删除主界面的 AI 建议/置信度/Provider 摘要卡，上方显示复核前，下方显示 AI 复核后。
 
 回归验证：
 

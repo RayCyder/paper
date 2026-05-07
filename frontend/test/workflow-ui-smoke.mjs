@@ -300,6 +300,9 @@ const checks = [
       assertIncludes(files.structureReviewPage, "AI 单条复核");
       assertIncludes(files.structureReviewPage, "structureReviewOverlay");
       assertIncludes(files.structureReviewPage, "structureReviewModal");
+      assertNotIncludes(files.structureReviewPage, "reviewVerdictPanel");
+      assertNotIncludes(files.structureReviewPage, "Provider");
+      assertNotIncludes(files.structureReviewPage, "置信度");
       assertIncludes(files.styles, ".structureReviewOverlay");
       assertIncludes(files.styles, "position: fixed");
       assertIncludes(files.styles, "z-index: 80");
@@ -307,14 +310,15 @@ const checks = [
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
-      assertIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
+      assertNotIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertIncludes(files.structureReviewPage, "AI 建议划分");
       assertIncludes(files.structureReviewPage, "ReviewContentPreview");
-      assertIncludes(files.structureReviewPage, "当前复核内容");
-      assertIncludes(files.structureReviewPage, "AI 建议内容");
+      assertIncludes(files.structureReviewPage, "复核内容对比");
+      assertIncludes(files.structureReviewPage, "复核前");
+      assertIncludes(files.structureReviewPage, "AI 复核后");
       assertIncludes(files.structureReviewPage, "CurrentReviewContentPreview");
       assertIncludes(files.structureReviewPage, "AiAppliedStructurePreview");
-      assertIncludes(files.structureReviewPage, "运行复核后已替换为 AI 建议片段");
+      assertIncludes(files.structureReviewPage, "上方为复核前，下方为 AI 复核后");
       assertIncludes(files.structureReviewPage, "aiAppliedPaperPreview");
       assertIncludes(files.structureReviewPage, "proposed_segments");
       assertIncludes(files.structureReviewPage, "block_role_updates");
@@ -334,6 +338,8 @@ const checks = [
       assertIncludes(files.styles, ".structureProposalPanel");
       assertIncludes(files.styles, ".reviewContentPreview");
       assertIncludes(files.styles, ".currentReviewPreview");
+      assertIncludes(files.styles, ".reviewCompareStack");
+      assertIncludes(files.styles, ".reviewCompareLabel");
       assertIncludes(files.styles, ".aiAppliedPreview");
       assertIncludes(files.styles, ".aiAppliedPaperPreview");
       assertIncludes(files.styles, ".structureRecordCard");
@@ -341,7 +347,7 @@ const checks = [
       assertIncludes(files.structureReviewPage, "标记为需修改");
       assertIncludes(files.structureReviewPage, "分段发现");
       assertIncludes(files.styles, ".structureReviewModal");
-      assertIncludes(files.styles, ".reviewVerdictPanel");
+      assertNotIncludes(files.styles, ".reviewVerdictPanel");
       assertIncludes(files.app, 'workflow.stage === "ruleDetail"');
       assertIncludes(files.workflow, 'id: "ruleDetail"');
       assertIncludes(files.workflow, 'label: "规则详情"');

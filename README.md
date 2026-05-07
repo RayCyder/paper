@@ -6458,6 +6458,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：单条复核的主界面应围绕“本次复核对象”展开。先展示当前内容，再用 AI 建议替换同一区域，比同时展示两套内容更接近用户确认动作。
 
+### 2026-05-07 单条 AI 复核上下对比简化结果
+
+用户反馈单条复核界面不够简洁，要求删除复核内容展示下方的 `AI 建议 / keep_current / 置信度 / Provider` 摘要块，改为上方是复核前内容、下方是 AI 复核后内容，方便对比。
+
+已完成：
+
+1. `StructureReviewPage` 删除 `reviewVerdictPanel` 摘要卡。
+2. 单条复核弹窗不再展示 `AI 建议`、`置信度`、`Provider` 三列摘要。
+3. `ReviewContentPreview` 改为固定上下对比：上方“复核前”，下方“AI 复核后”。
+4. 未运行 AI 时只显示复核前内容；AI 返回后在下方显示 AI 建议片段。
+5. 结构建议字段明细继续保留在对比区下方，作为高级审计信息。
+6. `workflow-ui-smoke` 增加负向契约，防止摘要卡和 Provider/置信度主界面回归。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：用户确认 AI 结构建议时，最重要的是对比“当前解析”和“AI 建议”。Provider、置信度和 verdict 可以留在高级 JSON 中，不应占据主阅读区。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6484,7 +6510,8 @@ backend/scripts/setup_backend.sh --check
 20. 2.1.1 单条 AI 复核采纳后未整合进论文本身结构划分的问题已修复：采纳时会把 AI 建议的 block 范围写入对应小节 `chapter_map.start_block/end_block`，并向上扩展父级章节范围。
 21. README 维护约定已扩展：后续功能细化、功能增补和交互调整也必须同步写入 README，避免只有 bug 才进入回归清单。
 22. 采纳 AI 后同步更新论文内容展示的链路已收紧：正文块复核携带的 block index 仅作为选中内容证据，不再写成 `chapter_map.title_block`，避免采纳后结构标题和内容归属异常。
-22. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
+23. 单条 AI 复核内容两态预览已补充：进入弹窗先展示当前复核内容，AI 返回后替换为 AI 建议片段。
+24. 单条 AI 复核界面已简化为上下对比：删除主界面的 AI 建议/置信度/Provider 摘要卡，上方显示复核前，下方显示 AI 复核后。
 
 回归验证建议：
 

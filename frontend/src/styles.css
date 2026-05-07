@@ -2740,45 +2740,11 @@ button.selectedAction {
   min-width: 0;
 }
 
-.reviewVerdictPanel,
 .reviewFindingPanel,
 .reviewAdvancedPanel {
   border: 1px solid #dbe4ed;
   border-radius: 8px;
   padding: 14px;
-}
-
-.reviewVerdictPanel {
-  background: #fbfcfd;
-  display: grid;
-  gap: 12px;
-}
-
-.reviewVerdictHeader {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.reviewVerdictHeader div {
-  display: grid;
-  gap: 3px;
-}
-
-.reviewVerdictHeader span {
-  color: #607286;
-  font-size: 12px;
-}
-
-.reviewVerdictHeader strong {
-  color: #172b3d;
-  font-size: 15px;
-}
-
-.reviewVerdictPanel p {
-  color: #314a63;
-  line-height: 1.6;
-  margin: 0;
 }
 
 .reviewFindingPanel {
@@ -2814,6 +2780,18 @@ button.selectedAction {
 
 .currentReviewPreview {
   border-color: #dfe7ef;
+}
+
+.reviewCompareStack {
+  display: grid;
+  gap: 12px;
+}
+
+.reviewCompareLabel {
+  color: #2f6f8f;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 6px;
 }
 
 .aiAppliedPreview h4 {

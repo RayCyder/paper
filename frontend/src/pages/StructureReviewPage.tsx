@@ -84,29 +84,6 @@ export function StructureReviewPage({
           <main className="structureReviewMain">
             <ReviewContentPreview item={item} segments={proposedSegments} />
 
-            <section className="reviewVerdictPanel">
-              <div className="reviewVerdictHeader">
-                <div>
-                  <span>AI 建议</span>
-                  <strong>{suggestion?.verdict ?? "尚未复核"}</strong>
-                </div>
-                <div>
-                  <span>置信度</span>
-                  <strong>{suggestion?.confidence ?? "-"}</strong>
-                </div>
-                <div>
-                  <span>Provider</span>
-                  <strong>{suggestion?.selected_provider ?? "-"}</strong>
-                </div>
-              </div>
-              <p>
-                {suggestion?.reason ||
-                  (canRunReview
-                    ? "点击“运行AI复核”后，在这里查看段落边界、标题层级、列表层级、图题/表题和对象归属建议。"
-                    : "当前对象类型不支持 AI 单条复核，请从正文标题、表格或图片旁进入复核。")}
-              </p>
-            </section>
-
             {(proposedSegments.length > 0 || suggestedUpdateEntries.length > 0) && (
               <section className="reviewFindingPanel structureProposalPanel" aria-label="AI 建议段落划分">
                 <div className="sectionHeader">
@@ -252,12 +229,23 @@ function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; s
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
-        <h3>{hasAiSegments ? "AI 建议内容" : "当前复核内容"}</h3>
+        <h3>复核内容对比</h3>
         <span className="issueMeta">
-          {hasAiSegments ? "运行复核后已替换为 AI 建议片段" : "运行 AI 复核前展示当前选中的论文内容"}
+          {hasAiSegments ? "上方为复核前，下方为 AI 复核后" : "运行 AI 复核前先展示当前选中的论文内容"}
         </span>
       </div>
-      {hasAiSegments ? <AiAppliedStructurePreview segments={segments} /> : <CurrentReviewContentPreview item={item} />}
+      <div className="reviewCompareStack">
+        <div>
+          <div className="reviewCompareLabel">复核前</div>
+          <CurrentReviewContentPreview item={item} />
+        </div>
+        {hasAiSegments ? (
+          <div>
+            <div className="reviewCompareLabel">AI 复核后</div>
+            <AiAppliedStructurePreview segments={segments} />
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
