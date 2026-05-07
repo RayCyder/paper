@@ -228,7 +228,7 @@ function PaperMarkdownNode({
   loadingActions: Record<string, boolean>;
 }) {
   const headingLevel = Math.min(node.level + 1, 3);
-  const title = formatStructureHeading(node);
+  const title = formatPaperOutlineTitle(node);
   const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
   const renderSyntheticHeading = shouldRenderSyntheticHeading(node, title);
   const nodeReview = canAiReviewStructureNode(node) ? structureNodeToReviewItem(node) : undefined;

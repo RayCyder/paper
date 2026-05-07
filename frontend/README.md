@@ -5455,3 +5455,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：目录不应成为报告页外层的独立栏，否则论文折叠后仍会留下半个阅读系统。现在外层只管论文整体可见性，论文内部继续管理目录折叠，边界更清楚。
+
+### 2026-05-07 检查报告正文标题与导航一致结果
+
+用户反馈检查报告页面的论文内容中不应展示内部结构名，例如 `cover` 应显示为“封面”，其他类似标题也要与内容导航一致。
+
+已完成：
+
+1. `PaperMarkdownPreview` 正文标题从 `formatStructureHeading()` 改为复用 `formatPaperOutlineTitle()`。
+2. `cover`、`abstract_zh`、`toc`、`references` 等技术节点在正文和内容导航中使用同一展示规则。
+3. 普通章节、节、小节仍保留原有格式化逻辑。
+4. `workflow-ui-smoke` 增加契约，防止正文标题再次绕过内容导航格式化函数。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：论文正文和内容导航不应该分别解释结构节点名。展示层只应暴露用户能理解的论文区域名，内部 role 仍留在解析数据和调试信息里。

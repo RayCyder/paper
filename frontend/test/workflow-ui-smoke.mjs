@@ -219,6 +219,8 @@ const checks = [
       assertIncludes(files.paperPreview, "buildPaperOutline");
       assertIncludes(files.paperPreview, "formatPaperOutlineTitle");
       assertIncludes(files.paperPreview, "TECHNICAL_OUTLINE_TITLES");
+      assertIncludes(files.paperPreview, "const title = formatPaperOutlineTitle(node);");
+      assertOrder(files.paperPreview, "function formatPaperOutlineTitle", "function PaperMarkdownNode");
       assertIncludes(files.paperPreview, "maxLevel = 3");
       assertIncludes(files.paperPreview, "内容导航");
       assertIncludes(files.paperPreview, "默认收起 · 点击展开目录");

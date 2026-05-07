@@ -6949,6 +6949,30 @@ backend/scripts/setup_backend.sh --check
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
+### 2026-05-07 检查报告正文标题与导航一致记录
+
+本轮按用户反馈调整论文检查报告正文标题展示：正文区不再直接展示 `cover` 等内部结构名，而是与内容导航使用同一套标题显示规则。
+
+同步边界：
+
+1. `cover` 在论文正文中显示为“封面”。
+2. 中文摘要、英文摘要、目录、参考文献、致谢、附录等技术节点与内容导航保持一致。
+3. 普通章节/节/小节标题仍走原有章节标题格式化。
+4. 仅调整前端展示，不改变后端结构解析数据和引擎契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
 ### 2026-05-07 检查报告论文折叠记录
 
 本轮按用户反馈调整论文检查报告布局：论文内容可以整体折叠到左边，目录仍属于论文内容内部；移动端默认折叠论文，只优先展示问题列表。
