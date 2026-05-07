@@ -149,25 +149,6 @@ export function RuleDetailPage({
         </div>
       </section>
 
-      <section className="subpanel" aria-label="规则测试结果">
-        <div className="sectionHeader">
-          <h3>测试数据校验</h3>
-          <span className="issueMeta">使用当前检查报告的解析数据运行单条规则；不写规则库。</span>
-        </div>
-        <div className="metrics compactMetrics">
-          <Metric label="测试状态" value={testResult?.status ?? (canTest ? "待测试" : "需要检查报告")} />
-          <Metric label="规则数" value={testResult?.summary?.rule_count ?? 0} />
-          <Metric label="通过" value={testResult?.summary?.passed_count ?? 0} />
-          <Metric label="失败" value={testResult?.summary?.failed_count ?? 0} />
-        </div>
-        {testResult?.report && (
-          <details className="rawStructure">
-            <summary>单规则测试报告 JSON</summary>
-            <JsonPreview value={testResult.report} />
-          </details>
-        )}
-      </section>
-
       <section className="subpanel">
         <div className="metrics compactMetrics">
           <Metric label="规则 ID" value={ruleId || "-"} />
@@ -211,6 +192,25 @@ export function RuleDetailPage({
           spellCheck={false}
           rows={28}
         />
+      </section>
+
+      <section className="subpanel" aria-label="规则测试结果">
+        <div className="sectionHeader">
+          <h3>测试数据校验</h3>
+          <span className="issueMeta">使用当前检查报告的解析数据运行单条规则；不写规则库。</span>
+        </div>
+        <div className="metrics compactMetrics">
+          <Metric label="测试状态" value={testResult?.status ?? (canTest ? "待测试" : "需要检查报告")} />
+          <Metric label="规则数" value={testResult?.summary?.rule_count ?? 0} />
+          <Metric label="通过" value={testResult?.summary?.passed_count ?? 0} />
+          <Metric label="失败" value={testResult?.summary?.failed_count ?? 0} />
+        </div>
+        {testResult?.report && (
+          <details className="rawStructure">
+            <summary>单规则测试报告 JSON</summary>
+            <JsonPreview value={testResult.report} />
+          </details>
+        )}
       </section>
 
       <details className="rawStructure">

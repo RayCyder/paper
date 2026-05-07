@@ -2680,6 +2680,52 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.ruleManagementFlow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ruleManagementFlow div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.ruleManagementFlow span {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #1d4f7a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ruleManagementFlow strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 13px;
+}
+
+.ruleManagementFlow p {
+  grid-column: 2;
+  margin: 0;
+  color: #607286;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .catalogOverview {
   display: grid;
   gap: 12px;
@@ -2691,6 +2737,28 @@ button.selectedAction {
   display: grid;
   gap: 12px;
   margin-bottom: 18px;
+}
+
+.engineContractPanel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #f7fafc;
+}
+
+.engineContractPanel > summary span {
+  color: #172b3d;
+  font-weight: 700;
+}
+
+.engineContractPanel > summary strong {
+  color: #1d4f7a;
+  font-size: 13px;
 }
 
 .catalogDistribution {
@@ -2732,6 +2800,25 @@ button.selectedAction {
 .ruleCatalogList {
   display: grid;
   gap: 12px;
+}
+
+.ruleSearchBox {
+  display: grid;
+  gap: 5px;
+  min-width: min(360px, 100%);
+}
+
+.ruleSearchBox span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.ruleSearchBox input {
+  width: 100%;
+  border: 1px solid #c7d2df;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: inherit;
 }
 
 .ruleCatalogCards {
@@ -3418,6 +3505,7 @@ button.selectedAction {
   .postCheckStudents,
   .catalogBoundary,
   .catalogOverview,
+  .ruleManagementFlow,
   .ruleCreateGrid,
   .ruleDetailSummary,
   .governanceFlow,

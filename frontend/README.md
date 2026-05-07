@@ -4601,3 +4601,26 @@ npm run build
 结果：workflow smoke 9 项通过，Vite build 通过。
 
 二次分析：规则管理现在有清晰操作路径：列表浏览、详情编辑、新增草案、保存校验、测试数据运行。前端只组织流程和展示反馈，不决定规则语义是否正确。
+
+### 2026-05-07 规则管理 UI 主流程收敛结果
+
+已完成：
+
+1. 规则库页新增 `ruleManagementFlow` 四步主流程，明确搜索、编辑、新增、测试的顺序。
+2. 规则条目区新增搜索框，列表从“前 80 条固定展示”改为“搜索后展示前 80 条”。
+3. `engineContractPanel` 改为折叠诊断区，规则库页默认先展示管理动作和规则列表。
+4. 规则详情页将“测试数据校验”移动到 JSON 编辑器之后，符合先修改再测试的操作顺序。
+5. workflow smoke 固定 `ruleManagementFlow`、`ruleSearchBox`、折叠诊断和详情页顺序。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+结果：workflow smoke 9 项、mobile smoke 6 项和 Vite build 通过。
+
+二次分析：这次是纯前端主流程收敛。规则定义、保存、契约校验和单规则测试仍由后端与 `paper-formater` 承担。

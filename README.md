@@ -5860,3 +5860,28 @@ cd frontend && npm run smoke:workflow && npm run build
 结果：引擎规则管理测试 8 项通过；后端规则管理接口测试 3 项通过；前端 workflow smoke 和 Vite build 通过。
 
 二次分析：这轮把规则管理从“只读目录 + JSON 编辑”推进到可操作主流程。AI 辅助新增目前采用稳定的本地草案生成，不依赖外部 provider；规则是否可正式保存和能否在测试数据上运行，仍由引擎契约和单规则测试决定。
+
+### 2026-05-07 规则管理 UI 主流程收敛结果
+
+已完成：
+
+1. 规则库页顶部新增四步主流程：搜索规则、编辑详情、新增草案、测试规则。
+2. 规则列表新增搜索框，支持按 `rule_id`、节点、分类、描述、执行方式、AI 使用和就绪状态过滤。
+3. 规则库诊断从默认展开的大块内容改为折叠区，避免压住规则列表和新增入口。
+4. 规则详情页顺序调整为：规则摘要、规则 JSON、测试数据校验、契约校验结果。
+5. `workflow-ui-smoke` 固定四步流程、搜索框、折叠诊断和详情页顺序。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+二次分析：这轮不新增规则语义，只整理规则管理页面的信息架构。规则管理主路径更靠前，诊断和原始 JSON 留在辅助区，用户能更快完成“找规则/新增规则/编辑/测试”的闭环。

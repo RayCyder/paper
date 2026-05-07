@@ -22,10 +22,28 @@ export function RuleCatalogPage({
   loadingActions: Record<string, boolean>;
 }) {
   const items = catalog?.items ?? [];
-  const visibleItems = items.slice(0, 80);
+  const [query, setQuery] = useState("");
   const [description, setDescription] = useState("");
   const [nodeId, setNodeId] = useState("section_body");
   const [category, setCategory] = useState("content");
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleItems = items
+    .filter((item) => {
+      if (!normalizedQuery) return true;
+      return [
+        item.rule_id,
+        item.node_id,
+        item.category,
+        item.level,
+        item.description,
+        item.check_method_type,
+        item.execution_policy?.ai_usage,
+        item.ai_readiness?.readiness
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(normalizedQuery));
+    })
+    .slice(0, 80);
 
   return (
     <div className="panel">
@@ -55,7 +73,30 @@ export function RuleCatalogPage({
         </div>
       </div>
 
-      <section className="catalogBoundary" aria-label="规则库页面边界">
+      <section className="ruleManagementFlow" aria-label="规则管理主流程">
+        <div>
+          <span>1</span>
+          <strong>搜索规则</strong>
+          <p>先在规则列表定位规则，查看覆盖范围和执行方式。</p>
+        </div>
+        <div>
+          <span>2</span>
+          <strong>编辑详情</strong>
+          <p>进入规则详情页修改完整 JSON，由引擎校验后保存。</p>
+        </div>
+        <div>
+          <span>3</span>
+          <strong>新增草案</strong>
+          <p>用自然语言生成草案，再进入详情页补齐规则字段。</p>
+        </div>
+        <div>
+          <span>4</span>
+          <strong>测试规则</strong>
+          <p>在当前检查报告解析数据上运行单条规则。</p>
+        </div>
+      </section>
+
+      <section className="catalogBoundary compactBoundary" aria-label="规则库页面边界">
         <div>
           <span>本页只做</span>
           <strong>查看正式规则覆盖、执行方式、AI 使用方式和修复覆盖。</strong>
@@ -107,7 +148,11 @@ export function RuleCatalogPage({
         </div>
       </section>
 
-      <section className="engineContractPanel" aria-label="引擎契约健康检查">
+      <details className="engineContractPanel" aria-label="引擎契约健康检查">
+        <summary>
+          <span>规则库诊断</span>
+          <strong>{engineContract?.status === "ok" ? "可用" : "待检查"}</strong>
+        </summary>
         <div className="sectionHeader compactHeader">
           <div>
             <h3>引擎契约健康检查</h3>
@@ -198,7 +243,7 @@ export function RuleCatalogPage({
           <CatalogDistribution title="模板填充车道" items={catalogEntries(engineContract?.template?.fill_lane_counts)} />
           <CatalogDistribution title="模板生成门禁" items={catalogEntries(engineContract?.template?.gate_policy_counts)} />
         </div>
-      </section>
+      </details>
 
       <section className="catalogOverview" aria-label="规则库目录分布">
         <div className="subpanel">
@@ -221,8 +266,18 @@ export function RuleCatalogPage({
 
       <section className="ruleCatalogList" aria-label="规则条目只读目录">
         <div className="sectionHeader">
-          <h3>规则条目</h3>
-          <span className="issueMeta">展示前 {visibleItems.length} 条；用于浏览覆盖范围，不用于编辑规则。</span>
+          <div>
+            <h3>规则条目</h3>
+            <span className="issueMeta">展示 {visibleItems.length} / {items.length} 条；用于浏览覆盖范围，编辑需进入详情页。</span>
+          </div>
+          <label className="ruleSearchBox">
+            <span>搜索规则</span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="输入 rule_id、节点、分类、描述或执行方式"
+            />
+          </label>
         </div>
         <div className="ruleCatalogCards">
           {visibleItems.map((item, index) => (

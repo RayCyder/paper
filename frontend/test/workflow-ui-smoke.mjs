@@ -237,8 +237,11 @@ const checks = [
       assertIncludes(files.app, "<summary>辅助工作区</summary>");
       assertIncludes(files.ruleCatalogPage, "辅助工作区的只读目录");
       assertIncludes(files.ruleCatalogPage, "新增规则");
+      assertIncludes(files.ruleCatalogPage, "ruleManagementFlow");
+      assertIncludes(files.ruleCatalogPage, "搜索规则");
       assertIncludes(files.ruleCatalogPage, "自然语言描述");
       assertIncludes(files.ruleCatalogPage, "AI辅助生成规则草案");
+      assertIncludes(files.ruleCatalogPage, "<details className=\"engineContractPanel\"");
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
       assertIncludes(files.app, "<RuleDetailPage");
       assertIncludes(files.app, 'workflow.stage === "ruleDetail"');
@@ -260,8 +263,11 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "前端不解释规则语义");
       assertIncludes(files.ruleDetailPage, "规则契约校验结果");
       assertIncludes(files.ruleDetailPage, "JSON.parse(editorText)");
+      assertOrder(files.ruleDetailPage, "规则 JSON", "测试数据校验");
       assertIncludes(files.styles, ".ruleDetailPage");
       assertIncludes(files.styles, ".ruleCreateGrid");
+      assertIncludes(files.styles, ".ruleManagementFlow");
+      assertIncludes(files.styles, ".ruleSearchBox");
       assertIncludes(files.styles, ".jsonEditor");
       assertIncludes(files.aiAuditPage, "<h2>AI 审计</h2>");
       assertIncludes(files.aiRepairPage, "<h2>AI 修复</h2>");
