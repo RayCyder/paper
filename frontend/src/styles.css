@@ -2662,7 +2662,7 @@ button.selectedAction {
   display: grid;
   inset: 0;
   min-height: 100vh;
-  padding: 18px;
+  padding: 10px;
   place-items: center;
   position: fixed;
   z-index: 80;
@@ -2675,11 +2675,12 @@ button.selectedAction {
   box-shadow: 0 18px 44px rgba(27, 45, 64, 0.22);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: calc(100vh - 170px);
-  max-width: 1120px;
-  min-height: 560px;
+  height: calc(100vh - 20px);
+  max-height: calc(100vh - 20px);
+  max-width: calc(100vw - 20px);
+  min-height: 0;
   overflow: hidden;
-  width: 100%;
+  width: calc(100vw - 20px);
 }
 
 .structureReviewModalHeader,
@@ -2720,7 +2721,7 @@ button.selectedAction {
   gap: 16px;
   grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   padding: 16px 18px;
 }
 
@@ -2738,6 +2739,7 @@ button.selectedAction {
   display: grid;
   gap: 12px;
   min-width: 0;
+  overflow: auto;
 }
 
 .reviewFindingPanel,
@@ -2794,6 +2796,13 @@ button.selectedAction {
   margin: 0 0 6px;
 }
 
+@media (min-width: 1180px) {
+  .reviewCompareStack {
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .aiAppliedPreview h4 {
   color: #172b3d;
   font-size: 14px;
@@ -2803,7 +2812,7 @@ button.selectedAction {
 .aiAppliedPaperPreview {
   background: #fbfdff;
   border: 1px solid #e2edf7;
-  max-height: 360px;
+  max-height: calc(100vh - 310px);
   overflow: auto;
 }
 
@@ -3918,8 +3927,10 @@ button.selectedAction {
   }
 
   .structureReviewModal {
-    max-height: none;
+    height: calc(100vh - 16px);
+    max-height: calc(100vh - 16px);
     min-height: auto;
+    width: calc(100vw - 16px);
   }
 
   .structureReviewModalHeader,

@@ -309,6 +309,8 @@ const checks = [
       assertIncludes(files.styles, ".structureReviewOverlay");
       assertIncludes(files.styles, "position: fixed");
       assertIncludes(files.styles, "z-index: 80");
+      assertIncludes(files.styles, "height: calc(100vh - 20px)");
+      assertIncludes(files.styles, "width: calc(100vw - 20px)");
       assertIncludes(files.structureReviewPage, "actionableFindings");
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
@@ -346,6 +348,7 @@ const checks = [
       assertIncludes(files.styles, ".reviewContentPreview");
       assertIncludes(files.styles, ".currentReviewPreview");
       assertIncludes(files.styles, ".reviewCompareStack");
+      assertIncludes(files.styles, "grid-template-columns: repeat(2, minmax(0, 1fr))");
       assertIncludes(files.styles, ".reviewCompareLabel");
       assertIncludes(files.styles, ".aiAppliedPreview");
       assertIncludes(files.styles, ".aiAppliedPaperPreview");

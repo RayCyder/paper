@@ -6534,6 +6534,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：`proposed_segments` 已经在“AI 复核后”的局部论文预览中表达，继续在下方重复展示字段卡会把确认界面重新拉回调试面板。结构分段发现同理，应留给高级信息或日志，而不是占据主流程。
 
+### 2026-05-07 单条 AI 复核视口级对比弹窗结果
+
+用户建议：由于 AI 复核需要对比复核前和 AI 复核后的内容，单条复核弹窗应接近屏幕大小，方便检查对比。
+
+已完成：
+
+1. `.structureReviewModal` 改为使用 `calc(100vw - 20px)` 与 `calc(100vh - 20px)`，桌面端接近全屏显示。
+2. `.structureReviewOverlay` 缩小外边距，保留遮罩和边界感，但把主要空间让给对比内容。
+3. `.structureReviewModalBody` 避免整体滚动，主内容区独立滚动，页头和底部操作保持稳定。
+4. 宽屏下 `.reviewCompareStack` 改为左右两列，让“复核前 / AI 复核后”并排对比。
+5. 移动端仍保持视口内弹窗和单列布局，避免横向挤压。
+6. `workflow-ui-smoke` 固定视口级尺寸和宽屏双列对比契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：单条复核的核心是比较结构调整前后。弹窗如果继续限制在中等宽度，会让长段落和列表反复换行，用户需要上下滚动才能判断差异；视口级弹窗和宽屏双列更符合确认场景。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6564,6 +6590,7 @@ backend/scripts/setup_backend.sh --check
 24. 单条 AI 复核界面已简化为上下对比：删除主界面的 AI 建议/置信度/Provider 摘要卡，上方显示复核前，下方显示 AI 复核后。
 25. 单条 AI 复核“复核前”展示已对齐论文内容区：列表块按 `paperListBlock` 渲染，章节标题不再被正文覆盖。
 26. 单条 AI 复核界面已去掉重复明细区：“结构分段发现”和“AI 建议划分”不再占据主界面，保留复核前/AI 复核后对比作为主流程。
+27. 单条 AI 复核弹窗已改为视口级对比工作台：桌面接近全屏，宽屏下复核前与 AI 复核后并排展示。
 
 回归验证建议：
 
