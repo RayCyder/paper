@@ -5597,3 +5597,13 @@ cd frontend && npm run smoke:workflow && npm run build
 结果：后端聚焦测试 25 项通过；完整 file backend smoke 通过，样本结构项 `117`、章节 `2`、规则问题 `19`、生成 DOCX 可下载；前端 workflow smoke 9 项和 Vite build 通过。
 
 二次分析：完整主流程现在不仅能 inline/thread 执行，也能通过文件 worker 的 queued message 路径恢复 task result。UI 收敛不改变后端接口，只减少规则页重复说明，把执行状态交给顶部任务看板，把问题阅读交给报告工作台。
+### 2026-05-07 上传页处理台去冗余计划
+
+本轮继续按“论文上传、论文检查、论文修复”三步主流程收敛前端。当前主导航已经改为三步，但上传页仍展示三段 `uploadWorkflowConsole`，与顶部任务看板、历史报告列表和 README 中“主流程页面顶部不再额外展示处理台”的边界重复。
+
+执行计划：
+
+1. 删除上传页三段状态处理台，仅保留上传动作、当前论文元信息和历史检查报告入口。
+2. 把上传页的状态判断收敛到按钮可用性、空状态和历史报告列表，不再重复解释论文记录、解析流程和报告交接。
+3. 更新前端 workflow smoke，固定上传页不再出现 `uploadWorkflowConsole`。
+4. 同步更新 `paper/frontend/README.md` 与 `paper-formater/readme.md`，明确这是 Web 展示层去冗余，不改变解析、规则或模板语义。
