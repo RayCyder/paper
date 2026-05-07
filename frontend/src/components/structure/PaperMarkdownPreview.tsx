@@ -4,6 +4,7 @@ import type { PaperContentItem, PaperStructureNode, StructureAiReviewPayload, St
 import {
   formatStructureHeading,
   fullStructureText,
+  canAiReviewStructureNode,
   isFigureLikeContent,
   isSignatureLikeContent,
   isTocTitleLine,
@@ -230,7 +231,7 @@ function PaperMarkdownNode({
   const title = formatStructureHeading(node);
   const HeadingTag = `h${headingLevel}` as "h1" | "h2" | "h3";
   const renderSyntheticHeading = shouldRenderSyntheticHeading(node, title);
-  const nodeReview = structureNodeToReviewItem(node);
+  const nodeReview = canAiReviewStructureNode(node) ? structureNodeToReviewItem(node) : undefined;
   return (
     <section
       className={`paperMarkdownSection level${headingLevel} ${activeNodeId === node.node_id ? "activePaperSection" : ""}`}
@@ -249,12 +250,14 @@ function PaperMarkdownNode({
       {renderSyntheticHeading ? (
         <div className="paperHeadingRow">
           <HeadingTag>{title}</HeadingTag>
-          <AiReviewInlineButton
-            item={nodeReview}
-            onAiReview={onAiReview}
-            review={aiReviews[nodeReview.review_id]}
-            loading={loadingActions[`structure.aiReview.${nodeReview.review_id}`]}
-          />
+          {nodeReview ? (
+            <AiReviewInlineButton
+              item={nodeReview}
+              onAiReview={onAiReview}
+              review={aiReviews[nodeReview.review_id]}
+              loading={loadingActions[`structure.aiReview.${nodeReview.review_id}`]}
+            />
+          ) : null}
         </div>
       ) : null}
       {node.items.map((item) => (

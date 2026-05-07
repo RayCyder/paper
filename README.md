@@ -6098,3 +6098,25 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
 二次分析：报告 drilldown 的主阅读对象是论文内容，问题列表应能临时退到一边。折叠后保留恢复按钮，比切换页面或隐藏入口更适合边读边查。
+
+### 2026-05-07 结构 AI 复核 unsupported target 兜底结果
+
+用户反馈 `POST /api/sessions/{session_id}/structure/ai-review` 对 `front_matter` 返回 500。复盘后确认引擎当前只支持 `section/subsection/table/figure/image` 单条复核，`front_matter` 属于前置区分组，不应由前端展示局部 AI 复核按钮。
+
+已完成：
+
+1. 前端统一通过 `canAiReviewStructureNode()` 判断章节树节点是否可复核。
+2. 论文预览区和结构树只对二级/三级正文结构节点展示 `AI复核`，不再对 `front_matter/chapter/back_matter` 发起无效请求。
+3. 后端将引擎抛出的 unsupported target `ValueError` 转为 400，避免 ASGI 500。
+4. 后端测试覆盖 unsupported target 不改变 session 复核状态；前端 smoke 固定按钮展示边界。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+cd frontend && npm run smoke:workflow && npm run smoke:mobile-layout && npm run build
+cd .. && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：局部 AI 复核入口必须跟引擎支持的对象类型保持一致。前端负责隐藏不支持的入口，后端负责把绕过前端的无效请求转成可读的 400。

@@ -219,6 +219,10 @@ export function structureNodeToReviewItem(node: PaperStructureNode): StructureRe
   };
 }
 
+export function canAiReviewStructureNode(node: PaperStructureNode): boolean {
+  return node.kind === "section" || node.kind === "subsection";
+}
+
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
   const direct = directStructureConfirmation(structure.structure_confirmation);

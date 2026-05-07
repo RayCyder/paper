@@ -237,12 +237,15 @@ def review_structure_item(
         save_session(session)
         return result
 
-    task, result = run_tracked_task(
-        "review_structure_item",
-        action,
-        context=task_context_for_session(session),
-        phase="review_structure_item",
-    )
+    try:
+        task, result = run_tracked_task(
+            "review_structure_item",
+            action,
+            context=task_context_for_session(session),
+            phase="review_structure_item",
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

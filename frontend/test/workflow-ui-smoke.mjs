@@ -13,6 +13,7 @@ const files = {
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   uploadPage: read("src/pages/UploadPage.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
+  structureTree: read("src/components/structure/StructureTree.tsx"),
   rulesPage: read("src/pages/RulesPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   paperPreview: read("src/components/structure/PaperMarkdownPreview.tsx"),
@@ -262,9 +263,14 @@ const checks = [
       assertIncludes(files.workflow, 'id: "structureReview"');
       assertIncludes(files.controller, "openStructureReviewItem");
       assertIncludes(files.controller, "saveStructureReviewDecision");
+      assertIncludes(files.structureLib, "canAiReviewStructureNode");
+      assertIncludes(files.structureLib, 'node.kind === "section" || node.kind === "subsection"');
+      assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
+      assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.paperPreview, "paperHeadingRow");
       assertIncludes(files.paperPreview, "nodeReviewItem");
       assertIncludes(files.paperPreview, "isTextReviewableContent");
+      assertIncludes(files.paperPreview, "canAiReviewStructureNode(node) ? structureNodeToReviewItem(node) : undefined");
       assertIncludes(files.paperPreview, "const review = nodeReviewItem && isTextReviewableContent(item) ? nodeReviewItem : undefined;");
       assertIncludes(files.paperPreview, "paperListBlock");
       assertIncludes(files.paperPreview, "<AiReviewInlineButton");

@@ -4806,3 +4806,25 @@ npm run build
 结果：workflow smoke、移动端布局 smoke 和 Vite build 均通过。
 
 二次分析：问题列表是辅助定位工具，不应长期挤占论文阅读空间。收起后仍保留恢复入口，可以在阅读和处理问题之间快速切换。
+
+### 2026-05-07 结构 AI 复核按钮边界结果
+
+用户反馈前置区 `front_matter` 点击 AI 复核后后端返回 500。前端此前在论文预览区会给部分不支持的结构节点展示局部复核入口，导致无效请求进入后端。
+
+已完成：
+
+1. 新增 `canAiReviewStructureNode()`，统一限制结构树节点复核入口只覆盖 `section/subsection`。
+2. `PaperMarkdownPreview` 的标题行、正文块和列表块复核按钮都复用该判断，不再把 `front_matter/chapter/back_matter` 作为单条结构复核对象。
+3. `StructureTree` 隐藏不支持节点的 `AI复核` 按钮，避免用户误以为前置区或整章可直接做单条复核。
+4. `workflow-ui-smoke` 固定可复核节点判断、结构树按钮条件渲染和论文预览按钮边界。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
+二次分析：前端展示的是引擎能力入口，不应该自己扩展支持范围。整章、前置区和后置区后续如果需要 AI 复核，应由引擎先定义新的目标类型和输出契约。

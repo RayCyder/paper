@@ -1,6 +1,6 @@
 import type React from "react";
 import type { PaperStructureNode, StructureAiReviewPayload, StructureDecision, StructureReviewItem, UserMarkDraft } from "../../types/workflow";
-import { buildStructureMarkDraft, countNodeItems, structureNodeToReviewItem } from "../../lib/structure";
+import { buildStructureMarkDraft, canAiReviewStructureNode, countNodeItems, structureNodeToReviewItem } from "../../lib/structure";
 
 export function StructureTree({
   nodes,
@@ -83,7 +83,7 @@ function PaperStructureNodeView({
   const decision = decisions[reviewItem.review_id];
   const aiReview = aiReviews[reviewItem.review_id];
   const aiReviewLoading = loadingActions[`structure.aiReview.${reviewItem.review_id}`];
-  const canAiReview = node.kind === "section" || node.kind === "subsection";
+  const canAiReview = canAiReviewStructureNode(node);
   return (
     <article
       className={`treeNode level${Math.min(node.level, 3)} ${activeNodeId === node.node_id ? "activeTreeNode" : ""}`}
@@ -107,14 +107,16 @@ function PaperStructureNodeView({
           >
             确认
           </button>
-          <button
-            className={aiReview ? "selectedAction" : ""}
-            type="button"
-            onClick={() => onAiReview(reviewItem)}
-            disabled={!canAiReview || aiReviewLoading}
-          >
-            {aiReviewLoading ? "复核中" : "AI复核"}
-          </button>
+          {canAiReview ? (
+            <button
+              className={aiReview ? "selectedAction" : ""}
+              type="button"
+              onClick={() => onAiReview(reviewItem)}
+              disabled={aiReviewLoading}
+            >
+              {aiReviewLoading ? "复核中" : "AI复核"}
+            </button>
+          ) : null}
           <button type="button" onClick={() => onDraftMark(buildStructureMarkDraft(reviewItem))}>
             标记
           </button>

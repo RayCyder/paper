@@ -3905,3 +3905,23 @@ backend/scripts/setup_backend.sh --check
 结果：parse/structure contract 测试 7 项通过；部署脚本 check-only 通过，engine contract ok。
 
 二次分析：后端职责仍是保存和恢复 AI 复核产物。正文分段、语义审查和输出 schema 由引擎定义，前端只读展示。
+
+### 2026-05-07 结构 AI 复核 unsupported target 兜底结果
+
+用户现场触发 `front_matter` 单条 AI 复核，后端原先让 `paper-formater` 的 unsupported target `ValueError` 冒泡为 500。
+
+已完成：
+
+1. `POST /api/sessions/{session_id}/structure/ai-review` 捕获引擎 `ValueError` 并返回 400。
+2. 400 响应保留引擎错误信息，便于前端或调用方知道具体不支持的 `target_type`。
+3. 新增后端契约测试，确认 unsupported target 不写入 `structure_ai_reviews`，session 仍保持原状态。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：FastAPI 仍不解释结构语义，只把引擎拒绝转换为 HTTP 层可读错误；具体支持类型继续由 `paper-formater` 定义。

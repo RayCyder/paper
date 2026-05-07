@@ -615,6 +615,88 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_single_structure_ai_review_rejects_unsupported_target_as_bad_request(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"single-review-doc-{uuid4().hex[:8]}"
+        session_id = f"single-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "review.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parsed",
+                    "student": "review",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(
+                    sessions.formatter_service,
+                    "review_structure_item",
+                    side_effect=ValueError("unsupported single structure review target_type: front_matter"),
+                ),
+            ):
+                response = client.post(
+                    f"/api/sessions/{session_id}/structure/ai-review",
+                    params={"token": token},
+                    json={
+                        "target": {
+                            "source": "chapter_map",
+                            "path": "front_matter[0]",
+                            "review_id": "chapter_map:front_matter[0]",
+                            "target_type": "front_matter",
+                        }
+                    },
+                )
+
+            self.assertEqual(response.status_code, 400, response.text)
+            self.assertIn("unsupported single structure review target_type: front_matter", response.json()["detail"])
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "parsed")
+            self.assertNotIn("structure_ai_reviews", saved_session)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_resume_parse_reports_missing_session_without_artifact_path(self) -> None:
         try:
             from fastapi.testclient import TestClient
