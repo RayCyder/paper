@@ -152,6 +152,79 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_file_task_backend_queues_dispatch_for_worker_replay(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import (
+                register_task_action,
+                run_task_worker_once,
+                submit_tracked_task,
+                unregister_task_action,
+            )
+            from app.storage.filesystem import read_json, task_message_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        action_name = f"file_backend_contract_{uuid4().hex[:8]}"
+
+        def handler(dispatch: dict[str, object], task_id: str) -> dict[str, object]:
+            payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+            return {
+                "status": "file_backend_replayed",
+                "task_id": task_id,
+                "session_id": payload.get("session_id"),
+            }
+
+        register_task_action(action_name, handler)
+        submitted = None
+        try:
+            with patch("app.services.tasks.TASK_BACKEND", "file"):
+                submitted = submit_tracked_task(
+                    action_name,
+                    lambda: {"status": "should_not_run_inline"},
+                    context={
+                        "session_id": "file-backend-session",
+                        "share_token": "private-token",
+                    },
+                    dispatch={
+                        "action": action_name,
+                        "payload": {
+                            "session_id": "file-backend-session",
+                            "share_token": "private-token",
+                            "artifact_path": "/tmp/private-file-backend.json",
+                            "prompt": "private prompt",
+                        },
+                    },
+                    phase=action_name,
+                )
+
+            task_id = submitted.accepted["task_id"]
+            self.assertEqual(submitted.accepted["status"], "queued")
+            self.assertEqual(submitted.accepted["execution"]["mode"], "file")
+            self.assertIsNone(read_json(TASKS_DIR / f"{task_id}.json").get("result"))
+            queued_message = read_json(task_message_path(task_id))
+            self.assertEqual(queued_message["status"], "queued")
+            self.assertEqual(queued_message["handler_status"], "registered")
+            self.assertNotIn("private-token", str(queued_message))
+            self.assertNotIn("/tmp/private-file-backend.json", str(queued_message))
+            self.assertNotIn("private prompt", str(queued_message))
+
+            worker_result = run_task_worker_once(worker_id="worker:file-backend-test", limit=5)
+            processed_ids = {item["task_id"] for item in worker_result["processed"]}
+            self.assertIn(task_id, processed_ids)
+            completed = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(completed["status"], "completed")
+            self.assertEqual(completed["result"]["status"], "file_backend_replayed")
+            self.assertEqual(completed["result"]["session_id"], "file-backend-session")
+            self.assertEqual(completed["execution"]["worker_id"], "worker:file-backend-test")
+            self.assertEqual(read_json(task_message_path(task_id))["status"], "completed")
+        finally:
+            unregister_task_action(action_name)
+            if submitted is not None:
+                task_id = submitted.accepted["task_id"]
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+
     def test_run_rules_worker_action_writes_session_and_sanitizes_dispatch(self) -> None:
         try:
             from app.api import rules

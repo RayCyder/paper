@@ -661,11 +661,21 @@ class BrokerTaskExecutionBackend(TaskExecutionBackend):
         raise NotImplementedError("broker task backend is reserved for RabbitMQ or another message queue")
 
 
+class FileTaskExecutionBackend(TaskExecutionBackend):
+    name = "file"
+
+    def submit(self, task_id: str, action: Callable[[], dict[str, Any]]) -> None:
+        # The queued task and dispatch message are already persisted by create_task().
+        return None
+
+
 def _task_backend() -> TaskExecutionBackend:
     if TASK_BACKEND == "thread":
         return _THREAD_BACKEND
     if TASK_BACKEND == "inline":
         return TaskExecutionBackend()
+    if TASK_BACKEND == "file":
+        return FileTaskExecutionBackend()
     if TASK_BACKEND in {"rabbitmq", "broker"}:
         return BrokerTaskExecutionBackend()
     raise ValueError(f"unsupported task backend: {TASK_BACKEND}")

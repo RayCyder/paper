@@ -60,6 +60,7 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 10. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
 11. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
 12. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+13. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
 
 配置原则：
 
@@ -3606,3 +3607,26 @@ backend/scripts/setup_backend.sh --check
 3. `smoke_user_mark_governance.py` 新增 file backend 选项，等待任务时调用 `run_task_worker_once()`，并验证 worker id 出现在 task execution。
 4. 后端契约测试覆盖 file backend 只排队、worker 执行、result 恢复、阶段事件和 dispatch 脱敏。
 5. 验证顺序为聚焦后端测试、用户标记治理 smoke、全量后端测试和 `backend/scripts/setup_backend.sh --check`。
+
+### 2026-05-07 文件 worker 后端 smoke 结果
+
+已完成：
+
+1. `app/services/tasks.py` 新增 `FileTaskExecutionBackend`，`PAPER_WEB_TASK_BACKEND=file` 时 `submit_tracked_task()` 只排队并写 dispatch message。
+2. 现有 inline/thread 行为保持不变；`broker/rabbitmq` 仍保留为未来外部队列占位。
+3. `smoke_user_mark_governance.py` 新增 `--task-backend file` 和 `--worker-id`，轮询 task 时通过 `run_task_worker_once()` 消费 queued message。
+4. smoke 现在会从 accepted task payload 恢复真实 result，覆盖解析、规则检查、用户标记候选、审核、草案/patch/晋级/合并/验收门。
+5. `backend/test/test_task_timeline_contract.py` 新增 file backend 契约测试，固定只排队、worker id、result 恢复、message 状态和 dispatch 脱敏。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py backend/test/test_user_mark_governance_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-file-worker-smoke-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/tasks.py backend/scripts/smoke_user_mark_governance.py backend/test/test_task_timeline_contract.py
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_user_mark_governance.py --task-backend file --timeout 300 --poll 0.05
+```
+
+结果：聚焦后端测试 26 项通过；语法检查通过；真实用户标记治理 smoke 在 file backend 下通过。样本为 `../paper-formater/广州科技职业技术大学.docx`，规则报告 issue 数 19，选中 `cover_major_class.value.non_empty`，治理链路恢复 9 类 task，最终 acceptance gate 为 `blocked`。
+
+二次分析：这次补的是 Web 控制面能力，不改变规则候选、修复候选或验收门语义。file backend 让本地单进程 TestClient 也能覆盖“API 排队 -> 文件 worker claim -> task result 恢复”的路径，后续可用同一模式验证修复复跑、生成复查和 AI 审计类长任务。

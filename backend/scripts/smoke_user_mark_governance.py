@@ -80,7 +80,10 @@ def _wait_task(
     token: str | None,
     timeout_seconds: float,
     poll_seconds: float,
+    task_backend: str,
+    worker_id: str,
 ) -> dict[str, Any]:
+    worker_tick_count = 0
     deadline = time.monotonic() + timeout_seconds
     last_task: dict[str, Any] | None = None
     while time.monotonic() < deadline:
@@ -88,11 +91,22 @@ def _wait_task(
         last_task = task
         status = task.get("status")
         if status == "completed":
+            if task_backend == "file":
+                execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+                if execution.get("worker_id") != worker_id:
+                    raise RuntimeError(f"task {task_id} completed without expected worker id {worker_id}: {execution}")
             return task
         if status == "failed":
             raise RuntimeError(f"task {task_id} failed: {json.dumps(task.get('error'), ensure_ascii=False)}")
+        if task_backend == "file":
+            from app.services.tasks import run_task_worker_once
+
+            run_task_worker_once(worker_id=worker_id, limit=1)
+            worker_tick_count += 1
         time.sleep(poll_seconds)
-    raise TimeoutError(f"task {task_id} did not complete in {timeout_seconds}s: {last_task}")
+    raise TimeoutError(
+        f"task {task_id} did not complete in {timeout_seconds}s after {worker_tick_count} worker ticks: {last_task}"
+    )
 
 
 def _require_task_id(payload: dict[str, Any], *, label: str) -> str:
@@ -107,6 +121,33 @@ def _task_result(task: dict[str, Any], *, label: str) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise RuntimeError(f"{label} task result missing object payload: {task}")
     return result
+
+
+def _accepted_result(
+    client: Any,
+    accepted: dict[str, Any],
+    *,
+    label: str,
+    token: str,
+    timeout_seconds: float,
+    poll_seconds: float,
+    task_backend: str,
+    worker_id: str,
+) -> dict[str, Any]:
+    result = accepted.get("result")
+    if isinstance(result, dict) and result and result.get("status") not in {"queued", "running", "interrupted"}:
+        return result
+    task_id = _require_task_id(accepted, label=label)
+    task = _wait_task(
+        client,
+        task_id,
+        token=token,
+        timeout_seconds=timeout_seconds,
+        poll_seconds=poll_seconds,
+        task_backend=task_backend,
+        worker_id=worker_id,
+    )
+    return _task_result(task, label=label)
 
 
 def _choose_issue(issue_view: dict[str, Any]) -> dict[str, Any]:
@@ -155,6 +196,10 @@ def _review_candidate(
     token: str,
     candidate_type: str,
     candidate_id: str,
+    timeout_seconds: float,
+    poll_seconds: float,
+    task_backend: str,
+    worker_id: str,
 ) -> dict[str, Any]:
     accepted = _json_response(
         client.post(
@@ -168,7 +213,16 @@ def _review_candidate(
         ),
         label=f"review {candidate_type} candidate",
     )
-    return accepted.get("result") or {}
+    return _accepted_result(
+        client,
+        accepted,
+        label=f"review {candidate_type} candidate",
+        token=token,
+        timeout_seconds=timeout_seconds,
+        poll_seconds=poll_seconds,
+        task_backend=task_backend,
+        worker_id=worker_id,
+    )
 
 
 def _post_stage(
@@ -177,23 +231,27 @@ def _post_stage(
     endpoint: str,
     *,
     token: str,
+    timeout_seconds: float,
+    poll_seconds: float,
+    task_backend: str,
+    worker_id: str,
 ) -> dict[str, Any]:
     accepted = _json_response(
         client.post(f"/api/sessions/{session_id}/user-marks/{endpoint}", params=_token_params(token), json={}),
         label=f"user mark {endpoint}",
     )
-    result = accepted.get("result")
+    result = _accepted_result(
+        client,
+        accepted,
+        label=f"user mark {endpoint}",
+        token=token,
+        timeout_seconds=timeout_seconds,
+        poll_seconds=poll_seconds,
+        task_backend=task_backend,
+        worker_id=worker_id,
+    )
     if not isinstance(result, dict) or not result.get("status"):
         raise RuntimeError(f"user mark {endpoint} response missing status result: {accepted}")
-    if result.get("status") == "completed" and accepted.get("task_id"):
-        task = _wait_task(
-            client,
-            str(accepted["task_id"]),
-            token=token,
-            timeout_seconds=30,
-            poll_seconds=0.5,
-        )
-        return _task_result(task, label=f"user mark {endpoint}")
     return result
 
 
@@ -202,11 +260,13 @@ def run_smoke(
     *,
     timeout_seconds: float,
     poll_seconds: float,
+    task_backend: str,
+    worker_id: str,
 ) -> dict[str, Any]:
     _check_dependencies()
     backend_root = _backend_root()
     sys.path.insert(0, str(backend_root))
-    os.environ.setdefault("PAPER_WEB_TASK_BACKEND", "inline")
+    os.environ["PAPER_WEB_TASK_BACKEND"] = task_backend
     os.environ.setdefault("PAPER_WEB_AI_ENABLED", "0")
 
     from fastapi.testclient import TestClient
@@ -250,6 +310,8 @@ def run_smoke(
             token=str(share_token),
             timeout_seconds=timeout_seconds,
             poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
         )
 
         rules_accepted = _json_response(
@@ -262,6 +324,8 @@ def run_smoke(
             token=str(share_token),
             timeout_seconds=timeout_seconds,
             poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
         )
 
         report = _json_response(
@@ -282,7 +346,16 @@ def run_smoke(
             ),
             label="create user mark",
         )
-        created_result = created.get("result") or {}
+        created_result = _accepted_result(
+            client,
+            created,
+            label="create user mark",
+            token=str(share_token),
+            timeout_seconds=timeout_seconds,
+            poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
+        )
         rule_candidate = created_result.get("rule_candidate") or {}
         fix_candidate = created_result.get("fix_candidate") or {}
         rule_candidate_id = rule_candidate.get("candidate_id")
@@ -296,6 +369,10 @@ def run_smoke(
             token=str(share_token),
             candidate_type="rule",
             candidate_id=str(rule_candidate_id),
+            timeout_seconds=timeout_seconds,
+            poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
         )
         _review_candidate(
             client,
@@ -303,16 +380,83 @@ def run_smoke(
             token=str(share_token),
             candidate_type="fix",
             candidate_id=str(fix_candidate_id),
+            timeout_seconds=timeout_seconds,
+            poll_seconds=poll_seconds,
+            task_backend=task_backend,
+            worker_id=worker_id,
         )
 
         stages = {
-            "export": _post_stage(client, session_id, "export-drafts", token=str(share_token)),
-            "replay": _post_stage(client, session_id, "replay-drafts", token=str(share_token)),
-            "preview": _post_stage(client, session_id, "preview-patches", token=str(share_token)),
-            "review_package": _post_stage(client, session_id, "export-review-package", token=str(share_token)),
-            "promotion_plan": _post_stage(client, session_id, "plan-promotion", token=str(share_token)),
-            "merge_package": _post_stage(client, session_id, "build-merge-package", token=str(share_token)),
-            "acceptance_gate": _post_stage(client, session_id, "gate-merge", token=str(share_token)),
+            "export": _post_stage(
+                client,
+                session_id,
+                "export-drafts",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
+            "replay": _post_stage(
+                client,
+                session_id,
+                "replay-drafts",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
+            "preview": _post_stage(
+                client,
+                session_id,
+                "preview-patches",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
+            "review_package": _post_stage(
+                client,
+                session_id,
+                "export-review-package",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
+            "promotion_plan": _post_stage(
+                client,
+                session_id,
+                "plan-promotion",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
+            "merge_package": _post_stage(
+                client,
+                session_id,
+                "build-merge-package",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
+            "acceptance_gate": _post_stage(
+                client,
+                session_id,
+                "gate-merge",
+                token=str(share_token),
+                timeout_seconds=timeout_seconds,
+                poll_seconds=poll_seconds,
+                task_backend=task_backend,
+                worker_id=worker_id,
+            ),
         }
 
         restored = _json_response(
@@ -374,6 +518,8 @@ def run_smoke(
         }
         return {
             "sample": str(docx_path),
+            "task_backend": task_backend,
+            "worker_id": worker_id if task_backend == "file" else None,
             "document_id": document_id,
             "session_id": session_id,
             "parse_task_status": parse_task.get("status"),
@@ -404,12 +550,21 @@ def main() -> int:
     parser.add_argument("--docx", type=Path, default=None, help="Sample .docx path. Defaults to first thesis under out/*/*.docx.")
     parser.add_argument("--timeout", type=float, default=240.0, help="Per-task timeout in seconds.")
     parser.add_argument("--poll", type=float, default=0.5, help="Task polling interval in seconds.")
+    parser.add_argument(
+        "--task-backend",
+        choices=("inline", "thread", "file"),
+        default=os.getenv("PAPER_WEB_TASK_BACKEND", "inline"),
+        help="Task backend used by the TestClient app. Use file to exercise task_messages worker replay.",
+    )
+    parser.add_argument("--worker-id", default="paper-worker:user-mark-smoke", help="Worker id used in file backend mode.")
     args = parser.parse_args()
 
     summary = run_smoke(
         args.docx or _default_docx(),
         timeout_seconds=args.timeout,
         poll_seconds=args.poll,
+        task_backend=args.task_backend,
+        worker_id=args.worker_id,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0

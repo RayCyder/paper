@@ -5541,3 +5541,24 @@ backend/scripts/setup_backend.sh --check
 3. smoke 覆盖上传、解析、规则报告、真实规则报告 issue、用户标记候选、审核、草案/patch/晋级/合并/验收门。
 4. 后端测试固定 file backend 的 accepted payload、worker id、result 恢复和 dispatch 脱敏。
 5. `paper-formater` 只同步 Web 控制面边界，不承接 worker backend 或 share token 语义。
+
+### 2026-05-07 文件 worker 后端 smoke 结果
+
+已完成：
+
+1. `PAPER_WEB_TASK_BACKEND=file` 已可用，FastAPI 入口只创建 queued task 和 dispatch message。
+2. 文件 worker 通过既有 `run_task_worker_once()` claim message 并执行已注册 action，完成后 task timeline 可恢复 result、worker id 和阶段事件。
+3. `smoke_user_mark_governance.py` 支持 `--task-backend file`，真实串起上传、解析、规则报告、用户标记、候选审核、草案/patch/晋级/合并/验收门。
+4. 后端契约测试固定 file backend 不携带 token、prompt、密钥或 artifact 路径。
+
+验证：
+
+```bash
+cd paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_task_timeline_contract.py backend/test/test_user_mark_governance_contract.py
+PYTHONPATH=backend PAPER_WEB_AI_ENABLED=0 conda run -n base python backend/scripts/smoke_user_mark_governance.py --task-backend file --timeout 300 --poll 0.05
+```
+
+结果：聚焦后端测试 26 项通过；file backend 用户标记治理 smoke 通过。该 smoke 使用 `../paper-formater/广州科技职业技术大学.docx`，从真实 rule-report issue `cover_major_class.value.non_empty` 创建候选，最终 acceptance gate 为 `blocked`，原因是候选仍含未实现项且 next fix definition 未通过 DSL 校验。
+
+二次分析：用户主动标记治理现在不仅有 action 级文件 worker 契约，也有真实 HTTP smoke 覆盖跨任务恢复路径。`blocked` 是当前样本的健康治理结果，说明 Web 没有把未验收候选静默写入正式规则库或修复库。
