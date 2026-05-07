@@ -6560,6 +6560,33 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：单条复核的核心是比较结构调整前后。弹窗如果继续限制在中等宽度，会让长段落和列表反复换行，用户需要上下滚动才能判断差异；视口级弹窗和宽屏双列更符合确认场景。
 
+### 2026-05-07 单条 AI 复核三栏对比结果
+
+用户要求：单条 AI 复核界面需要同时展示论文原文、复核前采用正则方式划分的结构展示，以及 AI 复核后的内容结构展示；原文换行信息不能丢，复核前后要能清晰对比。
+
+已完成：
+
+1. `PaperMarkdownPreview` 在复核对象 `evidence` 中补充 `selected_original_lines`，优先保存当前 block 的原始段落行。
+2. `StructureReviewPage` 新增 `OriginalReviewContentPreview`，以“论文原文”栏展示原文证据。
+3. 原文栏使用 `pre.reviewOriginalText` 与 `white-space: pre-wrap`，保留换行信息并避免横向溢出。
+4. 原“复核前”改为“复核前（正则划分）”，继续按当前结构解析结果渲染列表、正文和块号。
+5. “AI 复核后”继续渲染 AI 返回的局部结构片段。
+6. 宽屏下 `.reviewCompareStack` 改为三列，形成“论文原文 / 正则划分 / AI 复核后”的对照工作台；窄屏保持单列顺序。
+7. `workflow-ui-smoke` 固定三栏文案、原文换行保留、`selected_original_lines` 和三列布局契约。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd .. && PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：原文、当前结构和 AI 结构是三种不同证据，不能只用结构化视图互相替代。原文栏负责证明换行和原始列表边界，正则划分栏负责暴露当前解析问题，AI 栏负责展示采纳后的结构效果。
+
 ## 2026-05-07 用户反馈已解决问题列表
 
 本节汇总本轮连续反馈中已经处理完成的问题，作为后续回归检查清单。后续每次用户提问如果被确认是 bug、功能细化、功能增补或交互调整，完成后必须把该事项追加到本节或新增同名日期小节，并记录对应回归验证命令。
@@ -6591,6 +6618,7 @@ backend/scripts/setup_backend.sh --check
 25. 单条 AI 复核“复核前”展示已对齐论文内容区：列表块按 `paperListBlock` 渲染，章节标题不再被正文覆盖。
 26. 单条 AI 复核界面已去掉重复明细区：“结构分段发现”和“AI 建议划分”不再占据主界面，保留复核前/AI 复核后对比作为主流程。
 27. 单条 AI 复核弹窗已改为视口级对比工作台：桌面接近全屏，宽屏下复核前与 AI 复核后并排展示。
+28. 单条 AI 复核界面已改为三栏对比：论文原文保留换行，复核前展示正则划分结构，AI 复核后展示建议结构。
 
 回归验证建议：
 

@@ -165,12 +165,16 @@ function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; s
       <div className="sectionHeader">
         <h3>复核内容对比</h3>
         <span className="issueMeta">
-          {hasAiSegments ? "上方为复核前，下方为 AI 复核后" : "运行 AI 复核前先展示当前选中的论文内容"}
+          {hasAiSegments ? "原文、正则划分和 AI 复核后结构并列对照" : "运行 AI 复核前先展示论文原文和正则划分"}
         </span>
       </div>
       <div className="reviewCompareStack">
         <div>
-          <div className="reviewCompareLabel">复核前</div>
+          <div className="reviewCompareLabel">论文原文</div>
+          <OriginalReviewContentPreview item={item} />
+        </div>
+        <div>
+          <div className="reviewCompareLabel">复核前（正则划分）</div>
           <CurrentReviewContentPreview item={item} />
         </div>
         {hasAiSegments ? (
@@ -181,6 +185,20 @@ function ReviewContentPreview({ item, segments }: { item: StructureReviewItem; s
         ) : null}
       </div>
     </section>
+  );
+}
+
+function OriginalReviewContentPreview({ item }: { item: StructureReviewItem }) {
+  const text = originalReviewText(item);
+  return (
+    <div className="aiAppliedPreview originalReviewPreview" aria-label="当前被 AI 复核的论文原文">
+      <article className="paperMarkdown aiAppliedPaperPreview">
+        <div className="paperBlock paperParagraph aiAppliedSegment">
+          <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
+          <pre className="reviewOriginalText">{text || "当前复核对象没有可展示的论文原文。"}</pre>
+        </div>
+      </article>
+    </div>
   );
 }
 
@@ -225,6 +243,16 @@ function AiAppliedStructurePreview({ segments }: { segments: Array<Record<string
       </article>
     </div>
   );
+}
+
+function originalReviewText(item: StructureReviewItem) {
+  const originalLines = item.evidence?.selected_original_lines;
+  if (Array.isArray(originalLines) && originalLines.length > 0) return originalLines.map(formatUnknownValue).join("\n");
+  const paragraphs = item.evidence?.selected_paragraph_texts;
+  if (Array.isArray(paragraphs) && paragraphs.length > 0) return paragraphs.map(formatUnknownValue).join("\n");
+  const selectedText = item.evidence?.selected_text;
+  if (typeof selectedText === "string" && selectedText) return selectedText;
+  return item.text ?? "";
 }
 
 function currentReviewText(item: StructureReviewItem) {

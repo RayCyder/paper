@@ -508,6 +508,7 @@ function contentReviewItemFromNode(nodeReviewItem: StructureReviewItem, item: Pa
       selected_block_role: item.role,
       selected_block_kind: item.kind,
       selected_text: text,
+      selected_original_lines: item.paragraphTexts.length > 0 ? item.paragraphTexts : text ? text.split(/\r?\n/) : [],
       selected_paragraph_texts: item.paragraphTexts,
       selected_list_items: listBlock?.items,
       selected_list_ordered: listBlock?.ordered

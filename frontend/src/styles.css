@@ -2784,6 +2784,20 @@ button.selectedAction {
   border-color: #dfe7ef;
 }
 
+.originalReviewPreview {
+  border-color: #d7e8dc;
+}
+
+.reviewOriginalText {
+  color: #203246;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .reviewCompareStack {
   display: grid;
   gap: 12px;
@@ -2796,10 +2810,10 @@ button.selectedAction {
   margin: 0 0 6px;
 }
 
-@media (min-width: 1180px) {
+@media (min-width: 1280px) {
   .reviewCompareStack {
     align-items: start;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
