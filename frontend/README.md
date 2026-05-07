@@ -4351,3 +4351,19 @@ npm run smoke:workflow
 npm run smoke:mobile-layout
 npm run build
 ```
+
+### 2026-05-07 论文检查按钮文案状态化
+
+用户反馈：论文检查页的“运行规则/规则检查中”文案不贴合主流程。现在按钮按检查状态展示：
+
+1. 尚无报告时显示 `开始检查`。
+2. 规则任务运行中显示 `检查中`。
+3. 已有报告后显示 `再次检查`。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+```

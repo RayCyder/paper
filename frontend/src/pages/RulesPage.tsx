@@ -74,6 +74,7 @@ export function RulesPage({
   const evidenceSummary = aiEvidenceAudit?.summary ?? {};
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const reportReady = Boolean(report);
+  const ruleRunLabel = rulesRunning ? "检查中" : reportReady ? "再次检查" : "开始检查";
 
   return (
     <div className="panel">
@@ -88,9 +89,9 @@ export function RulesPage({
             onClick={onRun}
             disabled={!canRun || busy || rulesRunning}
             loading={loadingActions["rules.run"] || rulesRunning}
-            loadingLabel="规则检查中"
+            loadingLabel="检查中"
           >
-            运行规则
+            {ruleRunLabel}
           </LoadingButton>
           <LoadingButton
             type="button"

@@ -93,6 +93,12 @@ const checks = [
     run: () => {
       assertIncludes(files.rulesPage, "论文检查报告");
       assertIncludes(files.rulesPage, "结构复核是报告里的回退动作");
+      assertIncludes(files.rulesPage, "ruleRunLabel");
+      assertIncludes(files.rulesPage, "开始检查");
+      assertIncludes(files.rulesPage, "检查中");
+      assertIncludes(files.rulesPage, "再次检查");
+      assertNotIncludes(files.rulesPage, "运行规则");
+      assertNotIncludes(files.rulesPage, "规则检查中");
       assertIncludes(files.rulesPage, "进入论文修复");
       assertIncludes(files.rulesPage, "复核结构并刷新报告");
       assertIncludes(files.rulesPage, 'onClick={fixQueue ? onOpenFixes : onFixes}');
