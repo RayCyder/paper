@@ -7664,3 +7664,21 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这个问题不是“新增问题仍为 7”的引擎判定错误，而是恢复态缓存过期。主流程上的事实来源应以 artifact 为准，session 中的摘要只是恢复和展示缓存。
+
+### 2026-05-08 修复页论文默认收起
+
+用户要求论文修复页面的论文内容默认收起。处理结果：
+
+1. 修复页嵌入式复查区域默认收起论文正文，只保留“论文”展开按钮。
+2. 独立对比报告页不受影响，仍按原有桌面/移动端默认逻辑展示。
+3. 前端 smoke 增加默认收起契约。
+
+验证：
+
+```bash
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：修复页主流程需要先呈现状态和待处理问题，论文正文是定位辅助，默认收起更符合“主流程简洁清晰、边界清晰”的 UI 目标。

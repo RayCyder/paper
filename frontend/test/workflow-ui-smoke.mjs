@@ -324,6 +324,8 @@ const checks = [
       assertIncludes(files.generatePage, "未解决、新增与源稿未检查问题");
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
       assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed");
+      assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed(embedded)");
+      assertIncludes(files.generatePage, "if (embedded) return true;");
       assertIncludes(files.generatePage, "generatedPaperCollapsed");
       assertIncludes(files.generatePage, "generatedPaperRestore");
       assertIncludes(files.generatePage, "generatedPaperCollapse");

@@ -5963,3 +5963,22 @@ npm run smoke:workflow
 npm run smoke:mobile-layout
 npm run build
 ```
+
+### 2026-05-08 修复页论文默认收起
+
+用户要求论文修复页面的论文内容默认收起，避免修复页第一屏被长论文内容占据。
+
+已完成：
+
+1. 嵌入到修复页的 `GeneratedWorkflowPanel` 默认收起论文内容辅助定位区。
+2. 独立对比报告页仍保持原有行为：桌面默认展开，移动端默认收起。
+3. `workflow-ui-smoke` 增加嵌入态默认收起断言，防止后续回退。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：修复页第一屏应优先展示交付状态、风险计数和问题列表；论文正文作为定位辅助，用户需要时再展开。

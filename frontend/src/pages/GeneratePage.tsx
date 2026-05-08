@@ -49,7 +49,7 @@ export function GeneratedWorkflowPanel({
   const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
   const blockingRows = [...unresolvedRows, ...newRows, ...sourceUncheckedRows];
   const [selectedRowId, setSelectedRowId] = useState("");
-  const [paperCollapsed, setPaperCollapsed] = useState(() => defaultGeneratedPaperCollapsed());
+  const [paperCollapsed, setPaperCollapsed] = useState(() => defaultGeneratedPaperCollapsed(embedded));
   const selectedIssue = blockingRows.find((item) => item.id === selectedRowId) ?? blockingRows[0] ?? null;
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const activeBlockIndexes = useMemo(() => new Set(selectedIssue?.blockIndexes ?? []), [selectedIssue]);
@@ -311,7 +311,8 @@ function DownloadReadinessPanel({
   );
 }
 
-function defaultGeneratedPaperCollapsed() {
+function defaultGeneratedPaperCollapsed(embedded = false) {
+  if (embedded) return true;
   return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
 }
 
