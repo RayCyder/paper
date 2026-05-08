@@ -7706,3 +7706,28 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：源稿未检查的修复目标不是直接改 DOCX，而是修复对比基线。Web 层只提供处理入口和说明，规则检查仍由 `paper-formater` 引擎执行。
+
+### 2026-05-08 生成稿后置内容缺失复核
+
+用户反馈修复页右侧窗体生成的论文目录缺少参考文献/致谢，且致谢正文仍然丢失。定位结果：
+
+1. 当前会话生成确实使用了 `content-map.confirmed.json`，不是旧解析结果。
+2. AI 复核已把 `chapter-map.confirmed.json` 拆成 `references` 与 `acknowledgements` 两个后置区域。
+3. 问题在 `paper-formater` 生成器：内联切分后的致谢正文仍保留原始 `block_index=466`，但致谢区域为 `start_block=480,end_block=486`，按区间过滤会丢掉正文。
+
+处理结果：
+
+1. 修复点放在 `paper-formater`，Web 后端主流程不变。
+2. 使用修复后的 engine 重新生成当前 session 的 DOCX，并回写 `session.generation`。
+3. 直接检查生成稿 DOCX XML，目录中存在 `参考文献`、`致谢`，正文末尾存在 `致谢` 标题和 `本论文的最终完成...` 等致谢正文段落。
+
+验证：
+
+```bash
+conda run -n base env PYTHONPATH=backend python -c '...formatter_service.generate_document(...)...'
+python - <<'PY'
+# inspect generated-template.docx word/document.xml for TOC and acknowledgement body
+PY
+```
+
+二次分析：Web 侧要继续只消费引擎结果；这类丢正文问题属于结构确认结果与模板生成器取块策略之间的契约问题，应在 `paper-formater` 中补生成契约和回归测试。
