@@ -6085,3 +6085,28 @@ npm run build
 ```
 
 二次分析：任务历史用于展示执行状态，生成后对比的当前事实应以 session/artifact hydrate 为准。否则后端已经补齐的图片保真报告会被旧任务 result 遮住；恢复流程中的任务 effect 必须被约束为补充而非覆盖。
+
+### 2026-05-08 图题段落携带图片时的预览修复
+
+用户反馈新 session `b90d6b4e-b5f6-4073-96fa-5ba3a8d9decf` 中 `图2.1` 正确识别，但 `图2.2` 在规则页论文内容里丢失。
+
+定位结果：
+
+1. 后端 `content-map.json` 中 `图2.1` 是标准两段：`#156 figure_body` + `#157 figure_caption`。
+2. `图2.2` 是 Word 同一段落内同时包含图片对象与图题文字：`#162 role=figure_caption`，但 `image_count=1`、`image_sources=media/image5.emf`。
+3. 前端 `isFigureLikeContent` 看到 `role=figure_caption` 就排除图片渲染，未继续检查 `image_sources/image_count`，导致页面看起来图片丢失。
+
+处理结果：
+
+1. `isFigureLikeContent` 改为：纯图题仍不按图片渲染；但图题段落如果带 `image_sources` 或 `image_count>0`，按图片块展示。
+2. 保留后端结构事实不变，避免前端猜测或改写 role。
+3. `workflow-ui-smoke` 增加图题带图片的预览契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：这是 UI 渲染边界问题，不是 `图2.2` 在后端解析丢失。后续生成链路也已经能处理 `figure_caption + image_sources` 的混合段落，前端预览应跟随后端事实展示。

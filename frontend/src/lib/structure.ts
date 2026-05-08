@@ -855,7 +855,8 @@ function textToTableRows(text: string): string[][] {
 export function isFigureLikeContent(item: PaperContentItem) {
   const kind = String(item.kind ?? "").toLowerCase();
   const role = String(item.role ?? "").toLowerCase();
-  if (role.includes("caption")) return false;
+  const hasImageSource = arrayValue(item.raw.image_sources).length > 0 || (numericValue(item.raw.image_count) ?? 0) > 0;
+  if (role.includes("caption") && !hasImageSource) return false;
   return kind.includes("image") || kind.includes("figure") || role.includes("figure");
 }
 

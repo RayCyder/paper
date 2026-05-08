@@ -423,6 +423,8 @@ const checks = [
       assertIncludes(files.paperPreview, 'role.endsWith("_title")');
       assertIncludes(files.paperPreview, "paperListBlock");
       assertIncludes(files.paperPreview, "<AiReviewInlineButton");
+      assertIncludes(files.structureLib, "const hasImageSource = arrayValue(item.raw.image_sources).length > 0");
+      assertIncludes(files.structureLib, 'if (role.includes("caption") && !hasImageSource) return false;');
       assertIncludes(files.paperPreview, "contentReviewItemFromNode");
       assertIncludes(files.paperPreview, "selected_text");
       assertIncludes(files.paperPreview, "text: nodeReviewItem.text");
