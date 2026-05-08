@@ -7808,3 +7808,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这不是模板目录文字缺失，也不是 back matter 内容没生成，而是目录字段刷新依据没有覆盖自定义后置标题样式。后端主流程不变，目录兼容性由 engine 生成的 DOCX 结构保证。
+
+### 2026-05-08 生成稿 3.5.1/3.5.2 VML 图片缺失修复
+
+用户反馈右侧窗体生成的论文中，`3.5.1` 下的图片全部丢失。定位结果：
+
+1. 当前 session 的确认版 `content-map.confirmed.json` 中，`3.5.1` 有正文 block 252 与图题 block 254，但缺少中间图片对象 block 253。
+2. 源 DOCX 直接检查发现这些图片是 `w:pict/v:imagedata` 引用的 `.emf` 图片，不是普通 `w:drawing/a:blip`。
+3. 因此 Web 右侧窗体不是主动丢图，而是沿用了 engine 产出的旧结构：图题存在，图片段落没有进入 `content-map`，生成器也缺少 VML 复制能力。
+
+处理结果：
+
+1. 修复点在 `paper-formater`：解析器支持 VML/EMF 图片段落，模板生成器支持复制并重写 VML 图片关系。
+2. 当前 session 已补齐确认版结构中的缺失 `figure_body`，包括 block `253/258/262/266/270/274/278` 等，并用本地修复后的 engine 重新生成论文。
+3. 生成稿检查结果显示正文位置已带回图片关系，例如 `3.5.1` 下方空图段落引用 `media/body-paragraph-253-1.emf`，`3.5.2` 下方连续引用 `media/body-paragraph-258-1.emf`、`media/body-paragraph-262-1.emf`、`media/body-paragraph-266-1.emf` 等。
+
+验证：
+
+```bash
+conda run -n base env PYTHONPATH=/Volumes/Apple/code/tools/paper/backend:/Volumes/Apple/code/tools/paper-formater/src python -c '...formatter_service.generate_document(...content_map_overrides=current_content_map_overrides(session))...'
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：右侧窗体展示的是生成稿产物，当前问题应在引擎解析和生成层修复。后续如果后端服务进程仍使用旧安装包，需要重启或重新安装本地 `paper-formater`，否则页面重新点击生成仍可能调用旧逻辑。
