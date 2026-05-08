@@ -8018,3 +8018,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：自动链路应由任务状态驱动，而不是靠按钮串联。解析后规则任务仍由后端提交，前端只负责识别任务、轮询完成态并执行下一步交接，避免重复创建规则任务。
+
+### 2026-05-08 当前 session 右侧新增问题清零
+
+用户要求修复当前浏览器右侧窗体新增问题。
+
+处理结果：
+
+1. 根因在 `paper-formater`：生成稿正文标题 `2.1.2Vite` 缺空格，并被生成后二次解析误归为 `toc`，触发 `toc_entries.structure.generated_entries` 假新增。
+2. engine 已修复标题空格规范化和目录规则目标收敛。
+3. 当前 session `5190233c-ebb4-475f-917f-3a906a098576` 已重新执行生成后规则对比并刷新 session 缓存：
+   - `status=generated_rules_unresolved`
+   - `new_failed_rule_count=0`
+   - `generated_failed_rule_count=5`
+   - `new_failed_rule_ids=[]`
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline conda run -n base python -c "from app.api.sessions import _review_generated_document_action; payload=_review_generated_document_action('5190233c-ebb4-475f-917f-3a906a098576'); print(payload['comparison']['status'], payload['comparison']['summary']['new_failed_rule_count'])"
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 侧无需新增展示分支；只要后端 session hydrate 和当前 artifact 都读取最新生成后对比，右侧窗体会自然从“新增问题”退回到“未解决旧问题”。
