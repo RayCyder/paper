@@ -2167,6 +2167,24 @@ button.selectedAction {
   color: #745015;
 }
 
+.sourceUncheckedAdvice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: none;
+}
+
+.sourceUncheckedAdvice span {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .sourceUncheckedAdvice {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 .table {
   display: grid;
   background: #ffffff;

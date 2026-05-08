@@ -322,6 +322,11 @@ const checks = [
       assertIncludes(files.generatePage, "deliveryCounters");
       assertCount(files.generatePage, 'loadingActions["generate.preview.reload"]', 1);
       assertIncludes(files.generatePage, "未解决、新增与源稿未检查问题");
+      assertIncludes(files.generatePage, "源稿未检查不是生成稿新增问题");
+      assertIncludes(files.generatePage, "回到规则检查");
+      assertIncludes(files.generatePage, "sourceUncheckedAdvice");
+      assertIncludes(files.fixesPage, "onOpenRules");
+      assertIncludes(files.app, 'onOpenRules={() => workflow.setStage("rules")}');
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
       assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed");
       assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed(embedded)");
@@ -334,6 +339,7 @@ const checks = [
       assertIncludes(files.generatedIssueTable, "generatedIssueEmptyTable");
       assertIncludes(files.generatedIssueTable, "generatedIssueEmptyState");
       assertIncludes(files.styles, ".generatedIssueEmptyState");
+      assertIncludes(files.styles, ".sourceUncheckedAdvice");
       assertIncludes(files.styles, ".generatedPaperLocator .paperMarkdown");
       assertIncludes(files.styles, ".generatedIssueLocatorLayout.generatedPaperCollapsed");
       assertNotIncludes(files.generatePage, "GenerationStatusCards");

@@ -19,6 +19,7 @@ type GeneratePageProps = {
   onPreview: () => void;
   onOpenDownload?: () => void;
   onOpenCompare?: () => void;
+  onOpenRules?: () => void;
   loadingActions: Record<string, boolean>;
 };
 
@@ -38,6 +39,7 @@ export function GeneratedWorkflowPanel({
   onPreview,
   onOpenDownload,
   onOpenCompare,
+  onOpenRules,
   loadingActions,
   embedded = false
 }: GeneratePageProps & { embedded?: boolean }) {
@@ -196,6 +198,17 @@ export function GeneratedWorkflowPanel({
               {sourceReportMissing ? "源报告缺失" : blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
             </span>
           </div>
+          {sourceUncheckedRows.length > 0 && (
+            <div className="notice warningNotice sourceUncheckedAdvice">
+              <strong>源稿未检查不是生成稿新增问题。</strong>
+              <span>这表示源论文检查报告没有覆盖这些规则。先回到规则检查报告重新检查源论文，补齐基线后再重新生成或复查修复版论文。</span>
+              {onOpenRules && (
+                <button type="button" onClick={onOpenRules}>
+                  回到规则检查
+                </button>
+              )}
+            </div>
+          )}
           <div className={`generatedIssueLocatorLayout ${paperCollapsed ? "generatedPaperCollapsed" : ""}`}>
             {paperCollapsed ? (
               <button

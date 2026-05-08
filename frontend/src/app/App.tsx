@@ -235,6 +235,7 @@ export default function App() {
             onApplyPreview={workflow.applyPreviewFixes}
             onTogglePreview={workflow.togglePreview}
             onGenerate={workflow.generate}
+            onOpenRules={() => workflow.setStage("rules")}
             canGenerate={workflow.canUseSession}
             loadingActions={workflow.loadingActions}
           />

@@ -7682,3 +7682,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：修复页主流程需要先呈现状态和待处理问题，论文正文是定位辅助，默认收起更符合“主流程简洁清晰、边界清晰”的 UI 目标。
+
+### 2026-05-08 源稿未检查问题修复路径
+
+用户询问修复页右侧窗体中“源稿未检查”的处理方式。定位结论：
+
+1. 当前样例生成稿检查有 102 条规则结果，源稿检查报告只有 97 条规则结果。
+2. `abstract_en.content.keywords_in_abstract`、`abstract_zh.content.keywords_in_abstract`、`chapter_summary.title.pattern`、`figure_caption.numbering.figure_prefix` 在生成稿失败，但源稿报告没有运行同一规则。
+3. 因此这不是生成稿新增问题，而是源稿基线缺失，需要先重新检查源论文。
+
+处理结果：
+
+1. 修复页问题区新增“源稿未检查不是生成稿新增问题”的说明。
+2. 增加“回到规则检查”入口，用户可先复跑源论文规则检查。
+3. 复跑源稿规则后，再重新生成或复查修复版论文，生成后对比会基于新基线重新分类。
+
+验证：
+
+```bash
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：源稿未检查的修复目标不是直接改 DOCX，而是修复对比基线。Web 层只提供处理入口和说明，规则检查仍由 `paper-formater` 引擎执行。

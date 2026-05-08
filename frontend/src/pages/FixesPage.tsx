@@ -35,6 +35,7 @@ export function FixesPage({
   onApplyPreview,
   onTogglePreview,
   onGenerate,
+  onOpenRules,
   canGenerate,
   loadingActions
 }: {
@@ -57,6 +58,7 @@ export function FixesPage({
   onApplyPreview: () => void;
   onTogglePreview: (previewId: string) => void;
   onGenerate: () => void;
+  onOpenRules?: () => void;
   canGenerate: boolean;
   loadingActions: Record<string, boolean>;
 }) {
@@ -161,6 +163,7 @@ export function FixesPage({
         canPreview={canGenerate}
         onGenerate={onGenerate}
         onPreview={onGeneratedPreview}
+        onOpenRules={onOpenRules}
         loadingActions={loadingActions}
       />
 
