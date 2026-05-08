@@ -7731,3 +7731,26 @@ PY
 ```
 
 二次分析：Web 侧要继续只消费引擎结果；这类丢正文问题属于结构确认结果与模板生成器取块策略之间的契约问题，应在 `paper-formater` 中补生成契约和回归测试。
+
+### 2026-05-08 源稿未检查基线补齐
+
+用户指出“回到规则检查报告重新检查源论文”只是处理入口，真正问题是源文件规则检查漏跑了右侧窗体中的部分规则。定位结果：
+
+1. 当前源稿普通规则报告只有 97 条规则，生成稿复查报告有 102 条规则。
+2. `abstract_zh.content.keywords_in_abstract`、`abstract_en.content.keywords_in_abstract`、`figure_caption.numbering.figure_prefix`、`chapter_summary.title.pattern` 被定义为 `ai_assisted`，旧 `non_ai` scope 将它们整体排除。
+3. 这些规则有本地硬预筛或结构判断，不应从源稿普通基线中消失。
+
+处理结果：
+
+1. 修复点在 `paper-formater`：`non_ai/deterministic` scope 只排除 `ai_primary`，保留 `ai_assisted` 的本地检查结果。
+2. Web 后端主流程不变，重新跑源稿规则检查和生成后对比后，当前 session 的 `source_unchecked_failed_rule_count=0`。
+3. 摘要关键词和图题编号问题已重新进入“仍未解决”基线，不再停留在“源稿未检查”。
+
+验证：
+
+```bash
+conda run -n base env PYTHONPATH=backend python -c '...run_rules(rule_scope="non_ai") and compare_generated_rules(...)...'
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 提供“回到规则检查报告”的入口是必要的，但基线完整性必须由 engine 的规则 scope 保证。普通源稿检查不能跳过带本地判定能力的 AI-assisted 规则。
