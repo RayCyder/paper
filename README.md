@@ -8126,3 +8126,36 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 页面无需特殊补洞；只要 confirmed map 和生成输入恢复正确，论文展示、生成 DOCX、生成后对比会读取同一份干净结构。
+
+### 2026-05-08 Section 复核覆盖全部子内容记录
+
+用户指出：对 `2.1 前端技术栈` 做 AI 复核时，应包括 `2.1` 下面所有内容，而不是只复核某个局部段落。
+
+处理结果：
+
+1. 根因修复在 `paper-formater`：单项结构复核 task 的 block range 改为递归合并当前节点及其子节点范围。
+2. 对 section 目标，AI evidence packet 会覆盖该 section 下所有 subsection 标题和正文。
+3. 当前 session `5190233c-ebb4-475f-917f-3a906a098576` 已验证 `chapters[1].sections[0]` 即 `2.1 前端技术栈` 的复核范围：
+   - `block_range=[92,97]`
+   - 包含 `2.1.1`
+   - 包含 `2.1.2Vite`
+   - 包含完整 Vite 正文
+   - 不包含下一节 `2.2`
+
+验证：
+
+```bash
+PYTHONPATH=paper-formater/src python3 - <<'PY'
+from pathlib import Path
+from paper_formater.structure_single_review import build_single_structure_review_task
+session_id = "5190233c-ebb4-475f-917f-3a906a098576"
+task = build_single_structure_review_task(
+    Path("paper/backend/.data/sessions") / session_id / "artifacts",
+    target={"source": "chapter_map", "path": "chapters[1].sections[0]", "target_type": "section"},
+)
+print(task["target"]["block_range"])
+PY
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 侧继续发送 section 节点目标即可；复核上下文完整性由 engine 保证。
