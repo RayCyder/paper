@@ -4052,3 +4052,34 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：FastAPI 不生成结构语义，但必须把 engine 已应用的 confirmed artifact 作为当前结构事实暴露给 Web，否则规则页和下载链路会看到不同的结构版本。
+
+### 2026-05-08 主流程任务原子性梳理
+
+用户要求统一梳理检查主流程各任务之间的原子性。定位结论：长任务已经基本通过 session workspace lock 串行化，但结构确认应用和解析恢复的阻塞返回形态还不够统一。
+
+主流程原子性边界：
+
+1. 上传：只创建 document record，不写 session；解析开始时才创建 session。
+2. 解析：`parse_document` 持有 `SESSION_WORKSPACE_RUNTIME_LOCK`，完成后一次性写入 `session.parse`，再排队自动规则检查。
+3. 规则检查：`run_rules/run_ai_rules` 持有同一 runtime lock；结果只在规则批量报告写完后写入 `session.rules/session.ai_rules`。
+4. 结构确认应用：现在会先检查 active workspace task，并在执行时持有 runtime lock；避免和解析、规则、生成、复查并发改同一 session 的结构事实。
+5. 修复并复跑：`apply_preview_fixes_and_rerun` 是复合原子任务，串行执行 apply -> generate -> validate -> generated-format compare；最终以 comparison 状态写回 `session.generated_rule_comparison`。
+6. 单独生成：`generate_document` 原子边界只覆盖 DOCX 生成；生成后复查是后续 `review_generated_document` 任务，前端必须以 review task/comparison 为最终交付状态。
+7. 预览/下载：只读当前 `session.generation/session.validation/session.generated_rule_comparison`，不应触发语义变更。
+
+已完成：
+
+1. `apply_structure_confirmation` 增加 active workspace task 阻塞检查。
+2. `apply_structure_confirmation` 执行体改为持有 `SESSION_WORKSPACE_RUNTIME_LOCK` 后再写 `structure_application`。
+3. `parse/resume` 遇到活跃 workspace task 时改为返回统一 blocked payload，不再单独抛 409。
+4. 新增 `backend/test/test_workflow_atomicity_contract.py`，用契约测试约束主流程提交入口和执行体必须使用 workspace lock/active task 阻塞。
+
+验证：
+
+```bash
+PYTHONPATH=backend conda run -n base python -m unittest -v backend/test/test_workflow_atomicity_contract.py
+PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_workflow_atomicity_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这里的“原子性”不是数据库事务，而是文件型 session 工作区的一致性边界。写 artifacts 可以分阶段发生，但 session 只应在阶段产物完整后推进到可消费状态；会改变同一工作区事实的长任务必须互斥。

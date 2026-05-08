@@ -188,7 +188,7 @@ def resume_parse_document(session_id: str, token: str | None = None) -> dict[str
     with session_task_lock(session_id, "parse"):
         blocking_task = find_active_workspace_task(session_id, exclude_kinds={PARSE_DOCUMENT_ACTION})
         if blocking_task:
-            raise HTTPException(status_code=409, detail=f"{blocking_task.get('kind')} task is active; wait for it before parsing again")
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
         active_task = find_active_session_task(session_id, "parse_document")
         if active_task:
             return {
@@ -375,24 +375,30 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
     session = get_authorized_session(session_id, token=token)
     confirmation_meta = session.get("structure_confirmation") or {}
 
-    def action() -> dict[str, Any]:
-        result = formatter_service.apply_structure_confirmation(
-            results_dir=Path(session["artifacts_dir"]),
-            confirmation_path=Path(confirmation_meta["confirmation_path"])
-            if confirmation_meta.get("confirmation_path")
-            else None,
-        )
-        session["status"] = result["status"]
-        session["structure_application"] = result
-        save_session(session)
-        return result
+    def action(task_id: str) -> dict[str, Any]:
+        with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
+            current_session = get_session(session_id)
+            result = formatter_service.apply_structure_confirmation(
+                results_dir=Path(current_session["artifacts_dir"]),
+                confirmation_path=Path(confirmation_meta["confirmation_path"])
+                if confirmation_meta.get("confirmation_path")
+                else None,
+            )
+            current_session["status"] = result["status"]
+            current_session["structure_application"] = result
+            save_session(current_session)
+            return result
 
-    task, result = run_tracked_task(
-        "apply_structure_confirmation",
-        action,
-        context=task_context_for_session(session),
-        phase="apply_structure_confirmation",
-    )
+    with session_task_lock(session_id, "structure-apply"):
+        blocking_task = find_active_workspace_task(session_id)
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        task, result = run_tracked_task(
+            "apply_structure_confirmation",
+            action,
+            context=task_context_for_session(session),
+            phase="apply_structure_confirmation",
+        )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

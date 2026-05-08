@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import inspect
+import unittest
+
+
+class WorkflowAtomicityContractTests(unittest.TestCase):
+    def test_workspace_task_registry_covers_main_long_running_tasks(self) -> None:
+        try:
+            from app.services.tasks import SESSION_WORKSPACE_TASK_KINDS
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        self.assertTrue(
+            {
+                "parse_document",
+                "run_rules",
+                "run_ai_rules",
+                "apply_preview_fixes_and_rerun",
+                "generate_document",
+                "review_generated_document",
+                "validate_document",
+            }.issubset(SESSION_WORKSPACE_TASK_KINDS)
+        )
+
+    def test_main_task_submitters_block_on_active_workspace_tasks(self) -> None:
+        try:
+            from app.api import fixes, rules, sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        submitters = [
+            sessions.resume_parse_document,
+            rules.run_rules,
+            rules.run_ai_rules,
+            sessions.apply_structure_confirmation,
+            sessions.generate_document,
+            sessions.review_generated_document,
+            sessions.validate_document,
+            fixes.apply_preview_fixes_and_rerun,
+        ]
+        for submitter in submitters:
+            with self.subTest(submitter=submitter.__name__):
+                source = inspect.getsource(submitter)
+                self.assertIn("session_task_lock", source)
+                self.assertIn("find_active_workspace_task", source)
+                self.assertIn("blocked_by_active_workspace_task_payload", source)
+
+    def test_main_workspace_actions_take_runtime_lock_before_session_mutation(self) -> None:
+        try:
+            from app.api import fixes, rules, sessions
+            from app.services import parse_tasks
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        actions = [
+            parse_tasks.run_parse_for_session,
+            rules._run_rules_for_session,
+            sessions._generate_document_for_session,
+            sessions._review_generated_document_action,
+            sessions._validate_document_for_session,
+            sessions.apply_structure_confirmation,
+            fixes._apply_preview_fixes_and_rerun_for_session,
+        ]
+        for action in actions:
+            with self.subTest(action=action.__name__):
+                source = inspect.getsource(action)
+                self.assertIn("session_task_lock", source)
+                self.assertIn("SESSION_WORKSPACE_RUNTIME_LOCK", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

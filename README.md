@@ -7621,3 +7621,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：右侧窗体需要表达“风险来源”，而不是把所有生成后出现的失败都压成“新增”。真正的新增必须满足源报告已执行同一规则且未失败；源报告没跑过的规则失败，应提示用户先补齐源稿规则检查或按“源稿未检查”处理。
+
+### 2026-05-08 主流程任务原子性检查
+
+用户要求统一梳理主流程各任务之间的原子性。处理结果在后端完成，前端主流程不变：
+
+1. 主流程长任务统一纳入 session workspace 串行边界：解析、规则检查、AI 规则检查、修复并复跑、生成、生成后复查、验收。
+2. 结构确认应用现在也会检查活跃 workspace task，并在写 `structure_application` 时持有同一 runtime lock。
+3. `parse/resume` 与其它主流程入口统一：遇到活跃 workspace task 时返回 blocked payload，方便前端任务面板展示阻塞来源。
+4. 后端新增原子性契约测试，防止后续新增主流程入口绕过 workspace lock 或 active task 检查。
+5. 明确单独 `generate_document` 的原子边界只到 DOCX 生成；最终交付状态仍以 `review_generated_document` 或 `apply_preview_fixes_and_rerun` 的 generated-format comparison 为准。
+
+验证：
+
+```bash
+PYTHONPATH=backend conda run -n base python -m unittest -v backend/test/test_workflow_atomicity_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：当前 Web 主流程可以继续保持三步展示，但后端任务边界要按“工作区事实一致性”管理。凡是会改变结构、规则、生成稿或生成后对比事实的任务，都必须在同一 session workspace 互斥域内完成。
