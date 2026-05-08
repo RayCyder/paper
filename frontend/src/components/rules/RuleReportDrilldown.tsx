@@ -184,6 +184,7 @@ export function RuleReportDrilldown({
                     <span className="issueActual">当前：{issue.actual}</span>
                     <span className="issueExcerpt">{issue.original_excerpt}</span>
                     <KeywordCoverageEvidence issue={issue} />
+                    <AiReviewEvidence issue={issue} />
                     <span className="issueReportHint">{reportHint(issue)}</span>
                     <StructureBlockerActions issue={issue} onAiReview={onAiReview} />
                   </article>
@@ -239,6 +240,31 @@ function KeywordCoverageEvidence({ issue }: { issue: RuleIssue }) {
         </div>
       )}
       {stringValue(evidence.reason) && <p className="coverageReason">{stringValue(evidence.reason)}</p>}
+    </div>
+  );
+}
+
+function AiReviewEvidence({ issue }: { issue: RuleIssue }) {
+  const evidence = issue.ai_review_evidence;
+  if (!evidence) return null;
+  const issues = (evidence.issues ?? []).map((item) => stringValue(item)).filter(Boolean);
+  const reason = stringValue(evidence.reason);
+  if (!issues.length && !reason) return null;
+  return (
+    <div className="aiReviewEvidence">
+      <div className="keywordCoverageHeader">
+        <strong>AI 判定证据</strong>
+        {stringValue(evidence.provider) && <span>{stringValue(evidence.provider)}</span>}
+        {evidence.confidence !== undefined && <span>置信度：{String(evidence.confidence)}</span>}
+      </div>
+      {issues.length > 0 && (
+        <ul>
+          {issues.slice(0, 6).map((item, index) => (
+            <li key={`${item}-${index}`}>{item}</li>
+          ))}
+        </ul>
+      )}
+      {reason && <p className="coverageReason">{reason}</p>}
     </div>
   );
 }

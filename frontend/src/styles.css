@@ -4384,6 +4384,28 @@ button.selectedAction {
   font-size: 12px;
 }
 
+.aiReviewEvidence {
+  background: #f8faf6;
+  border: 1px solid #dbe5d4;
+  border-radius: 6px;
+  display: grid;
+  gap: 8px;
+  padding: 9px 10px;
+}
+
+.aiReviewEvidence ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.aiReviewEvidence li {
+  color: #53636f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .coverageLabel.warning + ul li {
   border-left-color: #d39a44;
 }

@@ -22,6 +22,7 @@ export type RuleIssue = {
   actual: string;
   evidence: string;
   coverage_evidence?: KeywordCoverageEvidence | null;
+  ai_review_evidence?: AiReviewEvidence | null;
   fixability: "先处理结构" | "规则修复" | "AI辅助" | "人工确认" | "暂不处理";
   locator_quality: "精确定位" | "范围定位" | "全局问题";
   reason: string;
@@ -37,6 +38,14 @@ export type KeywordCoverageEvidence = {
   uncovered_keywords?: Array<Record<string, unknown>>;
   issues?: unknown[];
   reason?: unknown;
+};
+
+export type AiReviewEvidence = {
+  provider?: unknown;
+  confidence?: unknown;
+  issues?: unknown[];
+  reason?: unknown;
+  rewrite_needed?: unknown;
 };
 
 export type RuleIssueGroup = {
@@ -144,6 +153,7 @@ export function extractRuleIssues(report: RuleReportPayload | null): RuleIssue[]
           actual: normalized.actual,
           evidence: readableEvidence(details, failure),
           coverage_evidence: normalizeCoverageEvidence(result.coverage_evidence),
+          ai_review_evidence: normalizeAiReviewEvidence(result.ai_review_evidence) ?? extractAiReviewEvidence(result, failure),
           fixability: normalized.fixability,
           locator_quality: locatorQuality(blockIndexes, details),
           reason: normalized.reason,
@@ -266,6 +276,7 @@ function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
     actual: String(issue.actual ?? ""),
     evidence: String(issue.evidence ?? ""),
     coverage_evidence: normalizeCoverageEvidence(issue.coverage_evidence),
+    ai_review_evidence: normalizeAiReviewEvidence(issue.ai_review_evidence) ?? extractAiReviewEvidence(isRecord(issue.raw) ? issue.raw : issue, String(issue.raw_failure ?? "")),
     fixability: normalizeFixability(issue.fixability),
     locator_quality: normalizeLocatorQuality(issue.locator_quality),
     reason: String(issue.reason ?? ""),
@@ -284,6 +295,38 @@ function normalizeCoverageEvidence(value: unknown): KeywordCoverageEvidence | nu
     uncovered_keywords: asRecordList(value.uncovered_keywords),
     issues: asUnknownList(value.issues),
     reason: value.reason
+  };
+}
+
+function normalizeAiReviewEvidence(value: unknown): AiReviewEvidence | null {
+  if (!isRecord(value)) return null;
+  return {
+    provider: value.provider,
+    confidence: value.confidence,
+    issues: asUnknownList(value.issues),
+    reason: value.reason,
+    rewrite_needed: value.rewrite_needed
+  };
+}
+
+function extractAiReviewEvidence(result: Record<string, unknown>, failure: string): AiReviewEvidence | null {
+  if (!failure.includes("abstract_inconsistent") && !failure.includes("abstract_keyword_mismatch")) return null;
+  const aiReview = isRecord(result.ai_review) ? result.ai_review : null;
+  if (!aiReview) return null;
+  const provider = failureAiProvider(failure);
+  const results = asRecordList(aiReview.results);
+  const selected = results.find((item) => !provider || String(item.provider ?? "") === provider) ?? results[0];
+  if (!selected) return null;
+  const parsed = isRecord(selected.parsed_json) ? selected.parsed_json : {};
+  const issues = asUnknownList(parsed.issues);
+  const reason = parsed.reason ?? readReasonSuffix(failure);
+  if (!issues.length && !String(reason ?? "").trim()) return null;
+  return {
+    provider: selected.provider,
+    confidence: parsed.confidence,
+    issues,
+    reason,
+    rewrite_needed: parsed.rewrite_needed
   };
 }
 
@@ -720,6 +763,11 @@ function stripBlockPrefix(failure: string) {
 
 function readReasonSuffix(failure: string) {
   const match = failure.match(/:reason:(.+)$/);
+  return match ? match[1] : "";
+}
+
+function failureAiProvider(failure: string) {
+  const match = failure.match(/ai_provider=([^:]+)/);
   return match ? match[1] : "";
 }
 

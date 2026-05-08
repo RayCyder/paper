@@ -6486,6 +6486,27 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：任务重试是围绕最近任务的操作，目标 session 应来自任务自身上下文，而不是页面当前状态的瞬时值。URL 同步也不能在 task-only 过渡状态下清掉 session，否则刷新或轮询期间会回到上传页。
 
+### 2026-05-09 AI/人工确认展示中英文摘要判定证据
+
+用户反馈右侧 `AI/人工确认` 中 `中英文摘要内容不一致` 仍缺少证据，只显示英文摘要片段和“AI 判定存在不一致”。本轮前端配合 engine 新增的 `ai_review_evidence`：
+
+1. `RuleIssue` 增加 `ai_review_evidence` 类型与归一化。
+2. `RuleReportDrilldown` 在问题条目内渲染 `AI 判定证据`。
+3. 展示 provider、置信度、AI 返回的问题列表和总 reason。
+4. 对旧 session 做兼容：若后端报告尚未带 `ai_review_evidence`，前端只从 `raw.ai_review.results[].parsed_json` 提取已存在证据，不重新判定。
+5. 关键词覆盖继续使用 `coverage_evidence`；中英文摘要一致性使用 `ai_review_evidence`，避免证据语义混杂。
+6. `workflow-ui-smoke` 增加展示契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：前端不重新判定摘要是否一致，只把后端 issue view 提供的 AI 判定证据完整露出。这样用户能看到具体缺口，例如技术路线、系统功能、研究目标、英文关键词缺失，而不是只看到“内容不一致”的结论。
+
 ### 2026-05-09 主流程阶段按 session 与报告顺序启用
 
 用户要求：论文上传后，只有点击“新建检查报告”或点击历史检查报告进入 session，才能使用规则检查报告；主流程三阶段必须有次序，只有结构复核没问题并完成规则检查，或已经存在检查报告后，才能启用“修复论文”。
