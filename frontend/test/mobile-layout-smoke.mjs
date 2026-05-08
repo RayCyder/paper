@@ -13,6 +13,7 @@ const files = {
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDrilldown: read("src/components/rules/RuleReportDrilldown.tsx"),
   structureReviewPage: read("src/pages/StructureReviewPage.tsx"),
+  uploadPage: read("src/pages/UploadPage.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
@@ -20,7 +21,7 @@ const files = {
   readme: read("README.md")
 };
 
-const mobileCss = mediaBlock(files.styles, "@media (max-width: 760px)");
+const mobileCss = mediaBlock(files.styles, "@media (max-width: 760px) {\n  .topbar");
 
 const checks = [
   {
@@ -28,6 +29,20 @@ const checks = [
     run: () => {
       assertIncludes(files.packageJson, '"smoke:mobile-layout": "node test/mobile-layout-smoke.mjs"');
       assertIncludes(files.readme, "移动布局契约 Smoke");
+    }
+  },
+  {
+    name: "upload picker is mobile friendly",
+    run: () => {
+      assertIncludes(files.uploadPage, "mobileUploadPicker");
+      assertIncludes(files.uploadPage, "paper-docx-upload");
+      assertIncludes(files.uploadPage, "accept=\".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document\"");
+      assertIncludes(files.uploadPage, "formatFileSize");
+      assertIncludes(files.uploadPage, "仅支持 .docx");
+      assertIncludes(files.uploadPage, "文件”App");
+      assertIncludes(files.styles, ".mobileUploadPicker");
+      assertIncludes(files.styles, ".mobileUploadInput");
+      assertIncludes(files.styles, "min-width: min(100%, 360px)");
     }
   },
   {

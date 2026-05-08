@@ -86,6 +86,10 @@ const checks = [
       assertIncludes(files.uploadPage, "每个报告对应一次 session_id");
       assertIncludes(files.uploadPage, "新建检查报告");
       assertIncludes(files.uploadPage, "检查报告");
+      assertIncludes(files.uploadPage, "mobileUploadPicker");
+      assertIncludes(files.uploadPage, "paper-docx-upload");
+      assertIncludes(files.uploadPage, "仅支持 .docx");
+      assertIncludes(files.styles, ".mobileUploadPicker");
       assertNotIncludes(files.uploadPage, "uploadWorkflowConsole");
       assertNotIncludes(files.uploadPage, "buildUploadWorkflowSteps");
       assertNotIncludes(files.uploadPage, "报告交接");

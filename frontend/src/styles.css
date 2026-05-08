@@ -2091,6 +2091,61 @@ button.selectedAction {
   align-items: center;
 }
 
+.mobileUploadInput {
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.mobileUploadPicker {
+  align-items: flex-start;
+  background: #f8fbfd;
+  border: 1px solid #cbd9e6;
+  border-radius: 8px;
+  cursor: pointer;
+  display: grid;
+  gap: 6px;
+  min-width: min(100%, 360px);
+  padding: 14px 16px;
+}
+
+.mobileUploadPicker:hover {
+  background: #edf5fb;
+  border-color: #9db9d8;
+}
+
+.mobileUploadPicker.disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
+.mobileUploadAction {
+  background: #1f5f8b;
+  border-radius: 6px;
+  color: #ffffff;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 800;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.mobileUploadPicker strong {
+  color: #172b3d;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.mobileUploadPicker small {
+  color: #607286;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .historySection {
   display: grid;
   gap: 12px;

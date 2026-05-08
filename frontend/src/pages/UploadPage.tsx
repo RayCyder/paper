@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { DocumentRecord, SessionHistoryItem } from "../types/workflow";
 import { LoadingButton } from "../components/common";
 
@@ -26,6 +27,21 @@ export function UploadPage({
   uploadNotice: string;
   loadingActions: Record<string, boolean>;
 }) {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState("");
+
+  function handleFileChange(file: File | undefined) {
+    setUploadError("");
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".docx")) {
+      setSelectedFile(null);
+      setUploadError("仅支持 .docx 格式的 Word 论文。请先另存为 .docx 后再上传。");
+      return;
+    }
+    setSelectedFile(file);
+    onUpload(file);
+  }
+
   return (
     <div className="panel">
       <div className="panelHeader">
@@ -46,16 +62,28 @@ export function UploadPage({
         )}
       </div>
       <div className="uploadControls">
+        <label className={busy ? "mobileUploadPicker disabled" : "mobileUploadPicker"} htmlFor="paper-docx-upload">
+          <span className="mobileUploadAction">{busy ? "上传处理中" : "选择 Word 论文"}</span>
+          <strong>{selectedFile ? selectedFile.name : "从手机文件中选择 .docx"}</strong>
+          <small>
+            {selectedFile
+              ? `${formatFileSize(selectedFile.size)} · 已选择`
+              : "iPhone 可从“文件”App 选择；Android 可从文件管理器选择。"}
+          </small>
+        </label>
         <input
+          id="paper-docx-upload"
+          className="mobileUploadInput"
           type="file"
-          accept=".docx"
+          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           disabled={busy}
           onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) onUpload(file);
+            handleFileChange(event.target.files?.[0]);
+            event.currentTarget.value = "";
           }}
         />
       </div>
+      {uploadError && <div className="notice warningNotice">{uploadError}</div>}
       {uploadNotice && <div className="notice">{uploadNotice}</div>}
       {documentRecord && (
         <dl className="meta uploadDocumentMeta">
@@ -122,6 +150,11 @@ export function UploadPage({
       )}
     </div>
   );
+}
+
+function formatFileSize(size: number) {
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function describeSession(item: SessionHistoryItem): string {

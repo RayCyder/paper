@@ -6110,3 +6110,23 @@ npm run build
 ```
 
 二次分析：这是 UI 渲染边界问题，不是 `图2.2` 在后端解析丢失。后续生成链路也已经能处理 `figure_caption + image_sources` 的混合段落，前端预览应跟随后端事实展示。
+
+### 2026-05-08 移动端上传入口优化
+
+用户要求优化移动端上传文件体验。当前上传链路已经通过原生 file input、`FormData` 和 FastAPI `UploadFile` 打通，本次重点优化触控入口和前端格式提示。
+
+已完成：
+
+1. 上传页将原生文件输入包装为大触控区域，手机上点击整块区域即可打开系统文件选择器。
+2. `accept` 扩展为 `.docx` 与 Word MIME 类型，提升移动端文件选择器识别率。
+3. 选中文件后显示文件名和文件大小。
+4. 前端拦截非 `.docx` 文件并给出明确提示，不再直接提交上传。
+5. 移动端 smoke 增加上传入口契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
