@@ -178,6 +178,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
                 patch.object(documents, "PARSE_TASK_TIMEOUT_SECONDS", 111),
                 patch.object(parse_tasks, "RULES_TASK_TIMEOUT_SECONDS", 222),
+                patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", False),
                 patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
             ):
@@ -188,6 +189,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 session_id = payload["session_id"]
 
             run_rules.assert_called_once()
+            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
+            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
             session = read_json(SESSIONS_DIR / session_id / "session.json")
             self.assertEqual(session["status"], "rules_ready")
             self.assertEqual(session["rules"]["status"], "rules_ready")
@@ -304,6 +307,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
 
             review_batch.assert_called_once()
             run_rules.assert_called_once()
+            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
+            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
             session = read_json(SESSIONS_DIR / session_id / "session.json")
             self.assertEqual(session["status"], "rules_ready")
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
@@ -1050,6 +1055,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 payload = response.json()
 
             run_rules.assert_called_once()
+            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
+            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
             self.assertTrue(payload["result"]["auto_rules_task_id"])
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "rules_ready")

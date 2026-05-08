@@ -8248,3 +8248,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：结构 AI 复核采用后的下一步应是任务链推进，而不是让用户再手工点规则和生成。规则判定与论文生成仍由 engine/backend task 执行，前端只追踪任务并切换主流程。
+
+### 2026-05-09 主流程规则检查并入 AI
+
+用户要求规则检查阶段自动加入 AI 检查，论文生成后的规则再次检查也加入 AI 检查，同时保持顺利执行时自动进入下一步。
+
+已完成：
+
+1. 后端 `run_rules` 默认执行 `rule_scope=all` 且 `use_ai=true`，主流程规则报告包含 AI 规则结果。
+2. 修复后重新生成、单独生成后的生成稿复核都改为 `use_ai=true`。
+3. 前端任务面板将 `run_rules` 展示为“检查格式与 AI 规则”，自动交接逻辑不变。
+4. 顺利路径仍为：规则检查完成 -> 自动进入修复论文 -> 自动生成论文 -> 自动复核生成稿。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_auto_submits_independent_rules_task backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_fix_rerun_worker_action_writes_session_and_sanitizes_dispatch backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_and_review_tasks_expose_stage_events
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 规则现在属于默认质量门。只要 AI provider、结构 gate 和规则任务本身顺利完成，前端继续自动推进；如果 AI 调用失败或 gate 阻断，任务和报告会停下来暴露原因。

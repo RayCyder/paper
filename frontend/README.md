@@ -6296,3 +6296,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：修复页的未解决问题不是普通规则列表，而是“源稿 vs 生成稿”的复核结果。用户需要看到三层信息：为什么失败、定位到哪里、生成后相对源稿是否改善。前端应把比较语义直接展示出来，而不是让用户展开原始 JSON。
+
+### 2026-05-09 规则任务文案包含 AI 检查
+
+用户要求规则检查阶段自动加入 AI 检查，生成后复核也加入 AI 检查。前端主流程无需新增按钮，继续依赖后端 `run_rules` 与 `review_generated_document` task。
+
+已完成：
+
+1. 任务面板中 `run_rules` 文案改为“检查格式与 AI 规则”。
+2. 运行态文案改为“正在检查格式与 AI 规则”。
+3. 现有 `run_rules completed -> fixes -> generate_document` 自动交接保持不变。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：AI 规则已经并入默认后端规则任务，前端只需要准确表达任务语义，不应恢复单独的“运行 AI 检查”按钮。

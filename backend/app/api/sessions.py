@@ -625,7 +625,7 @@ def _review_generated_document_action(session_id: str, task_id: str | None = Non
                 update_task_progress(task_id, {"phase": "generated_compare_rules_running"})
             comparison = formatter_service.compare_generated_rules(
                 results_dir=Path(current_session["artifacts_dir"]),
-                ai_options=build_ai_options(use_ai=False),
+                ai_options=build_ai_options(use_ai=True),
                 source_format_batch_path=(current_session.get("rules") or {}).get("format_check_batch_path"),
             )
             if task_id:

@@ -79,8 +79,8 @@ def _run_rules_for_session(
     session_id: str,
     task_id: str,
     *,
-    rule_scope: str = "non_ai",
-    use_ai: bool = False,
+    rule_scope: str = "all",
+    use_ai: bool = True,
     session_field: str = "rules",
 ) -> dict[str, Any]:
     with session_task_lock(

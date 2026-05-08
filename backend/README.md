@@ -4350,3 +4350,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：自动推进只发生在结构 gate ready 后；若仍有未解决结构 AI 复核问题，规则和生成继续被质量门阻断。Web 不解释结构语义，只根据后端任务结果衔接下一阶段。
+
+### 2026-05-09 默认规则检查纳入 AI 规则
+
+用户要求：规则检查阶段自动加入 AI 检查；论文生成后的规则再次检查也加入 AI 检查，并在执行顺利时继续自动进入下一步。
+
+已完成：
+
+1. `run_rules` 默认从 `rule_scope=non_ai/use_ai=false` 调整为 `rule_scope=all/use_ai=true`，普通规则检查会同时覆盖 AI-assisted 与 AI-primary 规则。
+2. 修复后重新生成的 `compare_generated_rules` 改为 `use_ai=true`。
+3. 单独生成后的 `review_generated_document` 复核也改为 `use_ai=true`。
+4. 原有自动链路保持不变：`run_rules` 完成后前端继续自动进入修复论文并提交生成任务；`review_generated_document` 完成后继续刷新修复论文页。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_auto_submits_independent_rules_task backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_fix_rerun_worker_action_writes_session_and_sanitizes_dispatch backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_and_review_tasks_expose_stage_events
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 检查现在是主流程规则质量门的一部分，而不是单独按钮路径。若 AI provider 正常返回，流程会继续自动推进；若 provider 或结构 gate 阻断，仍应停在报告/任务状态中暴露原因。
