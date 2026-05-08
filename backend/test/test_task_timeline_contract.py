@@ -689,6 +689,93 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_fix_rerun_blocks_generation_when_structure_ai_review_is_blocked(self) -> None:
+        try:
+            from app.api import fixes
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"fix-rerun-structure-block-doc-{uuid4().hex[:8]}"
+        session_id = f"fix-rerun-structure-block-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        application_payload = {"status": "fix_plan_applied", "post_check_plan": {}}
+
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "fix-rerun-structure-block")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "fix-rerun-structure-block.docx",
+                    "sha256": "1" * 64,
+                    "path": str(document_dir / "fix-rerun-structure-block.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "fix_rerun_queued",
+                    "student": "fix-rerun-structure-block",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 2},
+                        "issues": [{"issue_id": "structure-ai-review:one"}],
+                    },
+                    "fix_preview": {"preview_path": str(artifacts_dir / "preview.json")},
+                    "fix_rerun_request": {"approved_preview_ids": ["fix-1"]},
+                },
+            )
+            task = create_task(
+                fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": fixes.APPLY_PREVIEW_AND_RERUN_ACTION, "payload": {"session_id": session_id}},
+                phase=fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with (
+                patch.object(fixes.formatter_service, "apply_fix_plan", return_value=application_payload),
+                patch.object(fixes.formatter_service, "generate_document") as generate,
+                patch.object(fixes.formatter_service, "validate_document") as validate,
+                patch.object(fixes.formatter_service, "compare_generated_rules") as compare,
+            ):
+                worker_result = run_task_worker_once(worker_id="worker:fix-rerun-structure-block-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            generate.assert_not_called()
+            validate.assert_not_called()
+            compare.assert_not_called()
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            generation = task_payload["result"]["generation"]
+            self.assertEqual(generation["status"], "fix_generation_blocked_by_structure_ai_review")
+            self.assertEqual(generation["summary"]["blocking_structure_issue_count"], 2)
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("fix_generate_blocked_by_structure_ai_review", phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "fix_generation_blocked_by_structure_ai_review")
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_fix_rerun_worker_action_marks_session_failed_on_error(self) -> None:
         try:
             from app.api import fixes
@@ -1971,6 +2058,83 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertIn("generate_blocked_by_missing_parse", phases)
             saved_session = read_json(session_dir / "session.json")
             self.assertEqual(saved_session["status"], "generation_blocked_by_missing_parse")
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_generate_document_blocks_when_structure_ai_review_is_blocked(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"generate-structure-block-doc-{uuid4().hex[:8]}"
+        session_id = f"generate-structure-block-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "generate-structure-block")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "generate-structure-block.docx",
+                    "sha256": "a" * 64,
+                    "path": str(document_dir / "generate-structure-block.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_blocked",
+                    "student": "generate-structure-block",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 1},
+                        "issues": [{"issue_id": "structure-ai-review:one"}],
+                    },
+                },
+            )
+            task = create_task(
+                sessions.GENERATE_DOCUMENT_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": sessions.GENERATE_DOCUMENT_ACTION, "payload": {"session_id": session_id}},
+                phase=sessions.GENERATE_DOCUMENT_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with patch.object(sessions.formatter_service, "generate_document") as generate:
+                worker_result = run_task_worker_once(worker_id="worker:generate-structure-block-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            generate.assert_not_called()
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            generation = task_payload["result"]["generation"]
+            self.assertEqual(generation["status"], "generation_blocked_by_structure_ai_review")
+            self.assertEqual(generation["summary"]["blocking_structure_issue_count"], 1)
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("generate_blocked_by_structure_ai_review", phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "generation_blocked_by_structure_ai_review")
         finally:
             if "task_id" in locals():
                 (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)

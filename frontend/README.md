@@ -4100,6 +4100,24 @@ npm run smoke:workflow
 npm run build
 ```
 
+### 2026-05-09 结构复核保留原解析入口
+
+用户要求结构 AI 复核支持“忽略并保留原解析”，并与后端结构阻塞门协同。
+
+已完成：
+
+1. `StructureReviewPage` 增加“忽略并保留原解析”按钮。
+2. 用户选择保留原解析时，前端提交 accepted decision，但不携带 AI suggestion，不触发 confirmed map 改写。
+3. 如果整份结构确认已 ready，继续调用应用确认流程；否则刷新规则报告，让结构阻塞问题随后端 gate 更新。
+
+验证：
+
+```bash
+npm run build
+```
+
+二次分析：前端只表达用户决策。采用 AI 结果才写入 AI suggestion 并进入 confirmed map 应用；保留原解析则只解除对应复核阻塞，不改动论文结构 artifact。
+
 结果：workflow smoke 16 项通过；React/Vite build 通过。
 
 二次分析：本轮不改 API、不改确认产物、不改后端 session 写入。前端只是把两步门禁的用户心智拉直：先生成确认记录，再应用到规则检查和模板生成链路。

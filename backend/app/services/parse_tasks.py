@@ -25,7 +25,9 @@ from app.storage.filesystem import (
 
 PARSE_DOCUMENT_ACTION = "parse_document"
 RUN_RULES_ACTION = "run_rules"
-RUN_STRUCTURE_AI_REVIEW_ACTION = "run_structure_ai_review"
+RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION = "run_structure_ai_review_batch"
+RUN_STRUCTURE_AI_REVIEW_ACTION = RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION
+LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION = "run_structure_ai_review"
 
 
 def _parse_result_ready_for_rules(result: dict[str, Any]) -> bool:
@@ -97,7 +99,9 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
 
 
 def _submit_structure_ai_review_task(session_id: str) -> dict[str, Any] | None:
-    if find_active_session_task(session_id, RUN_STRUCTURE_AI_REVIEW_ACTION):
+    if find_active_session_task(session_id, RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION) or find_active_session_task(
+        session_id, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION
+    ):
         return None
     current_session = get_session(session_id)
     parse = current_session.get("parse") if isinstance(current_session.get("parse"), dict) else {}
@@ -116,7 +120,7 @@ def _submit_structure_ai_review_task(session_id: str) -> dict[str, Any] | None:
             "trigger": "auto_after_parse",
         },
         dispatch={
-            "action": RUN_STRUCTURE_AI_REVIEW_ACTION,
+            "action": RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION,
             "payload": {
                 "session_id": session_id,
                 "trigger": "auto_after_parse",
@@ -247,9 +251,10 @@ def handle_structure_ai_review_dispatch(dispatch: dict[str, Any], task_id: str) 
     payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
     session_id = str(payload.get("session_id") or "").strip()
     if not session_id:
-        raise ValueError("run_structure_ai_review dispatch requires session_id")
+        raise ValueError("run_structure_ai_review_batch dispatch requires session_id")
     return run_structure_ai_review_for_session(session_id, task_id)
 
 
 register_task_action(PARSE_DOCUMENT_ACTION, handle_parse_document_dispatch)
-register_task_action(RUN_STRUCTURE_AI_REVIEW_ACTION, handle_structure_ai_review_dispatch)
+register_task_action(RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, handle_structure_ai_review_dispatch)
+register_task_action(LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION, handle_structure_ai_review_dispatch)

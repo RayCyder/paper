@@ -8,6 +8,8 @@ from fastapi import APIRouter, Body, HTTPException
 from app.api.session_utils import (
     missing_parse_block_result,
     parse_artifacts_status,
+    structure_ai_review_block_result,
+    structure_ai_review_gate_status,
     structure_chapter_map_overrides,
     structure_content_map_overrides,
 )
@@ -88,8 +90,6 @@ def _run_rules_for_session(
         stale_seconds=max(float(max(PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS) + 60), 60.0),
     ):
         current_session = get_session(session_id)
-        gate = current_session.get("structure_ai_review_gate") if isinstance(current_session.get("structure_ai_review_gate"), dict) else {}
-        gate_summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
         parse_status = parse_artifacts_status(current_session)
         if not parse_status.get("ready"):
             result = missing_parse_block_result(
@@ -108,14 +108,13 @@ def _run_rules_for_session(
                 },
             )
             return result
-        if int(gate_summary.get("issue_count") or 0) > 0 and gate.get("gate_status") != "ready":
-            result = {
-                "status": "rules_blocked_by_structure_ai_review",
-                "gate_status": "blocked_by_structure_ai_review",
-                "results_dir": str(current_session.get("artifacts_dir") or ""),
-                "summary": {"blocking_structure_issue_count": int(gate_summary.get("issue_count") or 0)},
-                "structure_ai_review_gate": gate,
-            }
+        gate_status = structure_ai_review_gate_status(current_session)
+        if not gate_status["ready"]:
+            result = structure_ai_review_block_result(
+                current_session,
+                status="rules_blocked_by_structure_ai_review",
+                gate_status="blocked_by_structure_ai_review",
+            )
             current_session["status"] = result["status"]
             current_session[session_field] = result
             save_session(current_session)
@@ -123,8 +122,8 @@ def _run_rules_for_session(
                 task_id,
                 {
                     "phase": "rules_blocked_by_structure_ai_review",
-                    "issue_count": gate_summary.get("issue_count"),
-                    "review_path": gate.get("review_path"),
+                    "issue_count": gate_status["issue_count"],
+                    "review_path": gate_status["review_path"],
                 },
             )
             return result

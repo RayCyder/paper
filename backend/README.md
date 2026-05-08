@@ -4303,3 +4303,30 @@ PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/to
 ```
 
 二次分析：本次故障不是模板生成异常，而是 session 缺少结构解析产物。当前会明确阻断并给出 `parse_artifacts_missing`，用户需要先重新执行论文解析，再进入规则检查与生成。
+
+### 2026-05-09 结构 AI 复核闭环补全
+
+用户要求继续补齐结构 AI 复核闭环：批量复核任务命名、规则/修复/生成统一阻塞、前端可忽略 AI 建议并保留原解析、采用后继续使用 confirmed map。
+
+已完成：
+
+1. 新增 `run_structure_ai_review_batch` 作为结构 AI 批量复核任务名；旧 `run_structure_ai_review` 仍注册为 worker 兼容别名，避免历史队列任务失效。
+2. `run_rules`、普通 `generate`、修复后重新生成统一检查 `session.structure_ai_review_gate`，存在未解决结构问题时分别返回 `rules_blocked_by_structure_ai_review`、`generation_blocked_by_structure_ai_review`、`fix_generation_blocked_by_structure_ai_review`。
+3. `confirm_structure` 会根据 accepted decision 的 `review_id` 解除对应 `structure_ai_review_gate` 问题，支持“忽略 AI 建议并保留原解析”。
+4. 契约测试覆盖 batch 任务名、accepted decision 解除 gate、结构阻断下生成和修复后生成不调用 engine。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_persists_backend_overrides \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_confirm_structure_acceptance_resolves_structure_ai_review_gate \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_document_blocks_when_structure_ai_review_is_blocked \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_fix_rerun_blocks_generation_when_structure_ai_review_is_blocked \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_blocks_when_parse_artifacts_are_missing
+PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest paper.backend.test.test_workflow_atomicity_contract
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：结构 AI 复核现在是规则检查、修复生成、普通生成之前的统一质量门。用户可以采用 AI 结果写 confirmed map，也可以确认保留原解析来解除对应阻塞；语义仍由 engine 负责，Web 只处理任务、gate 与用户决策。

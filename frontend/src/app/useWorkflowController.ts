@@ -1142,6 +1142,16 @@ export function useWorkflowController() {
       } else {
         await applyStructureAiReview(item);
       }
+    } else if (reviewStatus === "accepted") {
+      const confirmed = await submitStructureConfirmationDecisions(nextDecisions, {
+        actionId: "structure.aiReview.keepOriginal",
+        label: "正在保存保留原解析"
+      });
+      if (confirmed?.gate_status === "ready") {
+        await applyStructureConfirmation();
+      } else if (session?.session_id) {
+        await loadRuleReport(session.session_id, { silent: true });
+      }
     }
   }
 

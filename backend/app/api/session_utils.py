@@ -88,6 +88,34 @@ def missing_parse_block_result(session: dict[str, Any], *, status: str, gate_sta
     }
 
 
+def structure_ai_review_gate_status(session: dict[str, Any]) -> dict[str, Any]:
+    gate = session.get("structure_ai_review_gate") if isinstance(session.get("structure_ai_review_gate"), dict) else {}
+    summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+    issue_count = int(summary.get("issue_count") or 0)
+    ready = issue_count <= 0 or gate.get("gate_status") == "ready"
+    return {
+        "ready": ready,
+        "gate": gate,
+        "issue_count": issue_count,
+        "gate_status": gate.get("gate_status"),
+        "review_path": gate.get("review_path"),
+    }
+
+
+def structure_ai_review_block_result(session: dict[str, Any], *, status: str, gate_status: str) -> dict[str, Any]:
+    gate_status_payload = structure_ai_review_gate_status(session)
+    return {
+        "status": status,
+        "gate_status": gate_status,
+        "results_dir": str(session.get("artifacts_dir") or ""),
+        "summary": {
+            "reason": "structure_ai_review_blocked",
+            "blocking_structure_issue_count": gate_status_payload["issue_count"],
+        },
+        "structure_ai_review_gate": gate_status_payload["gate"],
+    }
+
+
 def queue_counts(queue: dict[str, Any]) -> dict[str, int]:
     items = queue.get("items") or []
     return {

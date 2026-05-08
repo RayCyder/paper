@@ -47,6 +47,9 @@ export function StructureReviewPage({
   const revisionNotes = suggestion
     ? `根据 AI 复核标记为需修改：${suggestion.reason ?? ""}`.trim()
     : "该结构项需要退修或补充规则。";
+  const keepOriginalNotes = suggestion
+    ? `忽略 AI 建议并保留原解析：${suggestion.reason ?? ""}`.trim()
+    : "用户确认保留当前结构解析。";
   const canRunReview = canAiReviewStructureItem(item);
 
   return (
@@ -163,6 +166,9 @@ export function StructureReviewPage({
           <div className="actions">
             <button type="button" className="selectedAction" onClick={() => onSaveDecision("accepted", adoptedNotes, true)}>
               采用AI结果
+            </button>
+            <button type="button" onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}>
+              忽略并保留原解析
             </button>
             <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>
               标记为需修改

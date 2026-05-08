@@ -10,6 +10,8 @@ from app.api.session_utils import (
     current_content_map_overrides,
     missing_parse_block_result,
     parse_artifacts_status,
+    structure_ai_review_block_result,
+    structure_ai_review_gate_status,
     structure_chapter_map_overrides,
     structure_content_map_overrides,
 )
@@ -280,21 +282,29 @@ def confirm_structure(session_id: str, payload: StructureConfirmationRequest, to
     session = get_authorized_session(session_id, token=token)
 
     def action() -> dict[str, Any]:
+        current_session = get_session(session_id)
         confirmation = formatter_service.confirm_structure(
-            results_dir=Path(session["artifacts_dir"]),
+            results_dir=Path(current_session["artifacts_dir"]),
             decisions=payload.decisions,
             notes=payload.notes,
             created_by=payload.confirmed_by,
         )
-        session["structure_confirmation"] = {
+        current_session["structure_confirmation"] = {
             "gate_status": confirmation["gate_status"],
             "confirmation_path": confirmation["confirmation_path"],
             "confirmation_markdown_path": confirmation["confirmation_markdown_path"],
             "summary": confirmation["summary"],
             "blockers": confirmation["blockers"],
         }
-        session["status"] = confirmation["status"]
-        save_session(session)
+        for decision in payload.decisions:
+            if str(decision.get("review_status") or "") != "accepted":
+                continue
+            target = decision.get("target") if isinstance(decision.get("target"), dict) else {}
+            review_id = str(target.get("review_id") or "").strip()
+            if review_id:
+                _mark_structure_ai_review_gate_resolved(current_session, review_id)
+        current_session["status"] = confirmation["status"]
+        save_session(current_session)
         return confirmation
 
     task, confirmation = run_tracked_task(
@@ -689,6 +699,25 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
                     {
                         "phase": "generate_blocked_by_missing_parse",
                         "missing": result["summary"].get("missing"),
+                    },
+                )
+                return {"status": result["status"], "generation": result}
+            gate_status = structure_ai_review_gate_status(current_session)
+            if not gate_status["ready"]:
+                result = structure_ai_review_block_result(
+                    current_session,
+                    status="generation_blocked_by_structure_ai_review",
+                    gate_status="blocked_by_structure_ai_review",
+                )
+                current_session["status"] = result["status"]
+                current_session["generation"] = result
+                save_session(current_session)
+                update_task_progress(
+                    task_id,
+                    {
+                        "phase": "generate_blocked_by_structure_ai_review",
+                        "issue_count": gate_status["issue_count"],
+                        "review_path": gate_status["review_path"],
                     },
                 )
                 return {"status": result["status"], "generation": result}

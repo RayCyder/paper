@@ -10,6 +10,8 @@ from app.api.session_utils import (
     parse_artifacts_status,
     queue_counts,
     refresh_queue_counts,
+    structure_ai_review_block_result,
+    structure_ai_review_gate_status,
     structure_content_map_overrides,
     structure_chapter_map_overrides,
 )
@@ -138,6 +140,28 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
                     {
                         "phase": "fix_generate_blocked_by_missing_parse",
                         "missing": generation["summary"].get("missing"),
+                    },
+                )
+                return {
+                    "application": application,
+                    "generation": generation,
+                }
+            gate_status = structure_ai_review_gate_status(current_session)
+            if not gate_status["ready"]:
+                generation = structure_ai_review_block_result(
+                    current_session,
+                    status="fix_generation_blocked_by_structure_ai_review",
+                    gate_status="blocked_by_structure_ai_review",
+                )
+                current_session["generation"] = generation
+                current_session["status"] = generation["status"]
+                save_session(current_session)
+                update_task_progress(
+                    task_id,
+                    {
+                        "phase": "fix_generate_blocked_by_structure_ai_review",
+                        "issue_count": gate_status["issue_count"],
+                        "review_path": gate_status["review_path"],
                     },
                 )
                 return {
