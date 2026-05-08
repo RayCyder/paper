@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import inspect
 import unittest
+from shutil import rmtree
+from uuid import uuid4
 
 
 class WorkflowAtomicityContractTests(unittest.TestCase):
@@ -67,6 +69,60 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
                 source = inspect.getsource(action)
                 self.assertIn("session_task_lock", source)
                 self.assertIn("SESSION_WORKSPACE_RUNTIME_LOCK", source)
+
+    def test_session_restore_hydrates_generated_comparison_from_latest_artifact(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import SESSIONS_DIR
+            from app.storage.filesystem import read_json, session_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"atomicity-{uuid4().hex[:8]}"
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        comparison_path = artifacts_dir / "generated-format-comparison.json"
+        batch = {
+            "skipped_count": 0,
+            "new_failed_rule_count": 0,
+            "source_unchecked_failed_rule_count": 3,
+            "unresolved_rule_count": 8,
+            "students": [
+                {
+                    "new_failed_rule_count": 0,
+                    "source_unchecked_failed_rule_count": 3,
+                    "source_unchecked_failed_rule_ids": ["abstract_zh.content.keywords_in_abstract"],
+                }
+            ],
+        }
+        write_json(comparison_path, batch)
+        session = {
+            "session_id": session_id,
+            "document_id": "doc",
+            "status": "generated_rules_new_failures",
+            "artifacts_dir": str(artifacts_dir),
+            "generated_rule_comparison": {
+                "status": "generated_rules_new_failures",
+                "summary": {
+                    "new_failed_rule_count": 7,
+                    "students": [{"new_failed_rule_count": 7}],
+                },
+            },
+        }
+        write_json(session_record_path(session_id), session)
+
+        try:
+            sessions._hydrate_generated_rule_comparison(session)
+
+            hydrated = read_json(session_record_path(session_id))
+            self.assertEqual(hydrated["status"], "generated_rules_unresolved")
+            summary = hydrated["generated_rule_comparison"]["summary"]
+            self.assertEqual(summary["new_failed_rule_count"], 0)
+            self.assertEqual(summary["source_unchecked_failed_rule_count"], 3)
+            self.assertEqual(summary["students"][0]["source_unchecked_failed_rule_ids"], ["abstract_zh.content.keywords_in_abstract"])
+        finally:
+            rmtree(session_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

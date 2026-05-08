@@ -91,10 +91,63 @@ def _read_structure_map(base_path: str, overrides: dict[str, str]) -> tuple[dict
     }
 
 
+def _generated_comparison_status(batch: dict[str, Any]) -> str:
+    if int(batch.get("skipped_count") or 0):
+        return "generated_rules_blocked"
+    if int(batch.get("new_failed_rule_count") or 0):
+        return "generated_rules_new_failures"
+    if int(batch.get("unresolved_rule_count") or 0):
+        return "generated_rules_unresolved"
+    return "generated_rules_compared"
+
+
+def _generated_rule_comparison_from_artifact(session: dict[str, Any]) -> dict[str, Any] | None:
+    artifacts_dir_value = session.get("artifacts_dir")
+    if not artifacts_dir_value:
+        return None
+    artifacts_dir = Path(str(artifacts_dir_value))
+    comparison_path = artifacts_dir / "generated-format-comparison.json"
+    if not comparison_path.exists():
+        return None
+    batch = read_json(comparison_path)
+    current = session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
+    return {
+        **current,
+        "status": _generated_comparison_status(batch),
+        "comparison_path": str(comparison_path),
+        "comparison_markdown_path": str(artifacts_dir / "generated-format-comparison.md"),
+        "repair_report_path": str(artifacts_dir / "format-repair-report.json"),
+        "repair_report_markdown_path": str(artifacts_dir / "format-repair-report.md"),
+        "summary": batch,
+    }
+
+
+def _hydrate_generated_rule_comparison(session: dict[str, Any]) -> None:
+    artifact_comparison = _generated_rule_comparison_from_artifact(session)
+    if not artifact_comparison:
+        return
+    current = session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
+    current_summary = current.get("summary") if isinstance(current.get("summary"), dict) else {}
+    artifact_summary = artifact_comparison.get("summary") if isinstance(artifact_comparison.get("summary"), dict) else {}
+    recovery_keys = [
+        "status",
+        "comparison_path",
+        "comparison_markdown_path",
+        "repair_report_path",
+        "repair_report_markdown_path",
+    ]
+    if current_summary == artifact_summary and all(current.get(key) == artifact_comparison.get(key) for key in recovery_keys):
+        return
+    session["generated_rule_comparison"] = artifact_comparison
+    session["status"] = artifact_comparison.get("status") or session.get("status")
+    save_session(session)
+
+
 @router.get("/{session_id}")
 def get_session_summary(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     _hydrate_structure_ai_review_tasks(session)
+    _hydrate_generated_rule_comparison(session)
     return {
         "session": session,
         "summary": summarize_session(session),

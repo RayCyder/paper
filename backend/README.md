@@ -4083,3 +4083,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这里的“原子性”不是数据库事务，而是文件型 session 工作区的一致性边界。写 artifacts 可以分阶段发生，但 session 只应在阶段产物完整后推进到可消费状态；会改变同一工作区事实的长任务必须互斥。
+
+### 2026-05-08 生成后对比恢复缓存修复
+
+用户反馈重跑论文生成后，修复页右侧窗体仍显示 7 个新增问题。定位结果：
+
+1. 最新 `artifacts/generated-format-comparison.json` 已经不再返回 7 个新增，源稿未检查项会单独归类。
+2. `session.json` 中的 `generated_rule_comparison` 仍保留旧摘要 `new_failed_rule_count=7`。
+3. 前端分享链接恢复时读取 `/api/sessions/{session_id}` 的 session 字段，因此旧缓存覆盖了最新 artifact。
+
+已完成：
+
+1. `GET /api/sessions/{session_id}` 增加生成后对比 hydrate：当 artifact 比 session 缓存更新或摘要不一致时，优先以 `generated-format-comparison.json` 回填 `session.generated_rule_comparison`。
+2. hydrate 同步恢复 comparison/report 路径和状态，避免刷新、分享链接恢复、右侧窗体读取到旧结论。
+3. `backend/test/test_workflow_atomicity_contract.py` 增加回归，固定“旧 session 缓存 7 个新增、最新 artifact 为源稿未检查 3 个”时必须恢复为最新 artifact。
+
+验证：
+
+```bash
+PYTHONPATH=backend conda run -n base python -m unittest -v backend/test/test_workflow_atomicity_contract.py
+PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_workflow_atomicity_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：后端不重新解释生成后规则语义，只保证“当前 session 事实”从最新引擎 artifact 恢复。这样前端右侧窗体继续保持薄展示逻辑，不需要为旧缓存额外分支。

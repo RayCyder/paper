@@ -7640,3 +7640,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：当前 Web 主流程可以继续保持三步展示，但后端任务边界要按“工作区事实一致性”管理。凡是会改变结构、规则、生成稿或生成后对比事实的任务，都必须在同一 session workspace 互斥域内完成。
+
+### 2026-05-08 修复页右侧新增问题缓存修复
+
+用户反馈重跑论文生成后，右侧窗体仍显示 7 个新增问题。定位结果：
+
+1. sibling `paper-formater` 当前生成后对比逻辑已经能把样例归类为 `new_failed_rule_count=0`，源稿未检查项不再混入新增问题。
+2. 页面恢复链路读取的是 `session.generated_rule_comparison`，而真实最新结果写在 `artifacts/generated-format-comparison.json`。
+3. 旧 session 缓存没有随 artifact 更新，导致右侧窗体继续显示旧的 7 个新增。
+
+处理结果：
+
+1. 后端 session 恢复接口新增 generated comparison hydrate，优先使用最新 artifact 回填 session 缓存。
+2. 右侧窗体无需新增前端判断，刷新或分享链接恢复时即可拿到最新分类。
+3. 对该现象补后端回归测试，防止生成后对比 artifact 与 session 缓存再次分叉。
+
+验证：
+
+```bash
+PYTHONPATH=backend conda run -n base python -m unittest -v backend/test/test_workflow_atomicity_contract.py
+PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_workflow_atomicity_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这个问题不是“新增问题仍为 7”的引擎判定错误，而是恢复态缓存过期。主流程上的事实来源应以 artifact 为准，session 中的摘要只是恢复和展示缓存。
