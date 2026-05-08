@@ -7297,3 +7297,22 @@ content_map:items[421] references [466, 466] content_items=1 content_segments=14
 3. Web 层不做临时拆分，继续消费引擎输出，避免前端重复论文结构语义。
 
 二次分析：旧 session 不会自动刷新已写入的 `content-map.json`。该链接要看到修复后的参考文献内容边界，需要重新解析该论文或创建新 session。
+
+### 2026-05-08 参考文献 AI 复核结果错误分析同步
+
+用户反馈在旧 session 上刚执行参考文献 AI 复核后，AI 复核结果没有正确识别参考文献列表，并把致谢正文中的“首先、其次”等内容划成不同段落。
+
+定位结论：
+
+1. Web 后端产物中本次复核文件是 `single-structure-review-chapter-map-back-matter-0-.task.json` 和 `.json`。
+2. task 目标正确指向 `back_matter[0]`，即参考文献区域 `[465, 479]`。
+3. 但旧 `content-map` 的 `reference_entries` 聚合块仍携带致谢内容，`paragraph_texts` 包含 13 条参考文献、`致 谢` 以及致谢正文。
+4. 旧复核证据包把 13 条参考文献压成一个超长 segment，却把致谢正文按普通中文句子拆成多个 segment；这会天然误导 AI，让它更容易关注“首先、其次”等正文段落，而不是参考文献列表结构。
+
+处理结果：
+
+1. sibling `paper-formater` 已增加结构复核证据包护栏：`reference_entries` 优先按 `paragraph_texts` 和 `[n]` 编号拆分，segment 中带 `role` 和编号 marker。
+2. 使用该旧 session 重建复核 task 后，`[1]` 到 `[13]` 已分别成为独立 reference segment，“首先/其次/同时/最后”不再被句子级拆碎。
+3. Web 层仍不修补旧 artifact；如果要在该链接上获得可信复核结果，需要先重新解析，让新的 content-map 消除致谢污染，再重新执行参考文献 AI 复核。
+
+二次分析：这次复核错误是“旧解析污染 + 复核证据包切分策略”共同造成，不是单纯前端显示问题。FastAPI 和 React 只应展示/提交引擎产物，结构复核输入质量必须在 `paper-formater` 中保证。
