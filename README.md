@@ -7416,3 +7416,32 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：采用 AI 结果后，正确链路应是“前端预览 + decision 携带 AI suggestion + engine 应用到 confirmed content-map”。只改前端展示不够，后续规则和生成必须读取 confirmed 产物。
+
+### 2026-05-08 参考文献 AI 复核输入包现象同步
+
+用户在旧链接上继续检查参考文献 AI 复核，发现传给 AI 的内容既有重复，又不是完整原文，而是切割后的碎片。
+
+定位结论：
+
+1. 旧 artifact 的单条复核 task 同时发送 `content_items[*].text` 和 `content_segments[*].text`，同一参考文献内容被重复放入 prompt。
+2. `content_items[*].text` 是 compact 摘要，旧参考文献块会被截断，因此用户看到的不是完整原文。
+3. `content_segments` 又按参考文献条目和句子切分；当旧 `content-map` 已把致谢混进 `reference_entries` 时，“首先/其次”等致谢正文会变成多个碎片，误导 AI 的结构判断。
+
+处理结果：
+
+1. sibling `paper-formater` 已把单条结构复核输入改为“元数据 + 完整原文证据”。
+2. Web 后端仍只负责调用 engine 和保存 task/result，不在 FastAPI 层重新解释论文结构。
+3. 前端展示逻辑可继续消费 `proposed_segments/split_points`，不需要为了这次输入修正增加页面逻辑。
+
+真实 session 重建验证：
+
+```text
+session_id=6cfb7b43-1cfb-444d-846b-2e63d204964e
+target_type=references
+content_items_have_text=false
+content_segment_count=2
+block-466-original role=reference_entries char_count=1885 paragraph_count=19
+block-466-original contains [13] and 致 谢
+```
+
+二次分析：旧 session 的历史 task/result 不会自动变更；需要后端加载新的 `paper-formater` 后重新运行参考文献 AI 复核，才会生成新的输入包。旧解析污染仍然存在，但新输入包会把污染块作为完整原文交给 AI，让 AI 返回原文 offset 分割点。
