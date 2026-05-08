@@ -94,6 +94,7 @@ const checks = [
       assertIncludes(files.generatePage, "generatedPaperRestore");
       assertIncludes(files.generatedIssueTable, "generateRiskRow");
       assertIncludes(files.generatePage, "生成诊断 JSON");
+      assertIncludes(files.generatedIssueTable, "generatedIssueEmptyTable");
       assertIncludes(files.styles, ".table");
       assertIncludes(files.styles, "overflow: hidden");
       assertIncludes(files.styles, ".json");

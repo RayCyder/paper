@@ -1941,6 +1941,36 @@ button.selectedAction {
   min-width: 720px;
 }
 
+.generatedIssueTable {
+  min-height: 220px;
+}
+
+.generatedIssueEmptyTable {
+  background: #ffffff;
+}
+
+.generatedIssueEmptyState {
+  align-content: center;
+  background: #fbfdff;
+  color: #607286;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  min-height: 164px;
+  padding: 24px;
+  text-align: center;
+}
+
+.generatedIssueEmptyState strong {
+  color: #18324a;
+  font-size: 15px;
+}
+
+.generatedIssueEmptyState span {
+  max-width: 520px;
+  overflow-wrap: anywhere;
+}
+
 .generatedPaperRestore {
   align-self: start;
   background: #ffffff;

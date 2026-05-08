@@ -20,6 +20,7 @@ const files = {
   paperPreview: read("src/components/structure/PaperMarkdownPreview.tsx"),
   fixesPage: read("src/pages/FixesPage.tsx"),
   generatePage: read("src/pages/GeneratePage.tsx"),
+  generatedIssueTable: read("src/components/generation/GeneratedIssueTable.tsx"),
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDetailPage: read("src/pages/RuleDetailPage.tsx"),
   structureReviewPage: read("src/pages/StructureReviewPage.tsx"),
@@ -328,6 +329,9 @@ const checks = [
       assertIncludes(files.generatePage, "generatedPaperCollapse");
       assertIncludes(files.styles, ".generatedIssueList");
       assertIncludes(files.styles, ".generatedIssueList .table");
+      assertIncludes(files.generatedIssueTable, "generatedIssueEmptyTable");
+      assertIncludes(files.generatedIssueTable, "generatedIssueEmptyState");
+      assertIncludes(files.styles, ".generatedIssueEmptyState");
       assertIncludes(files.styles, ".generatedPaperLocator .paperMarkdown");
       assertIncludes(files.styles, ".generatedIssueLocatorLayout.generatedPaperCollapsed");
       assertNotIncludes(files.generatePage, "GenerationStatusCards");

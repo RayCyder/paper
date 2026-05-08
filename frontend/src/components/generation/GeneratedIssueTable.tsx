@@ -12,11 +12,24 @@ export function GeneratedIssueTable({
   onSelectRow?: (row: GeneratedVerificationRow) => void;
 }) {
   if (rows.length === 0) {
-    return <div className="emptyPreview">{emptyText}</div>;
+    return (
+      <div className="table generatedIssueTable generatedIssueEmptyTable">
+        <div className="row generateRiskRow tableHeader">
+          <span>状态</span>
+          <span>位置</span>
+          <span>对象</span>
+          <span>规则与说明</span>
+        </div>
+        <div className="generatedIssueEmptyState">
+          <strong>暂无问题</strong>
+          <span>{emptyText}</span>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="table">
+    <div className="table generatedIssueTable">
       <div className="row generateRiskRow tableHeader">
         <span>状态</span>
         <span>位置</span>

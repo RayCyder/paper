@@ -130,6 +130,25 @@ npm run smoke:mobile-layout
 npm run build
 ```
 
+### 2026-05-08 修复页空问题列表默认窗体
+
+用户指出论文收起后，如果“未解决与新增问题”还没有出现，列表区域显示过空，建议增加默认窗体而不是像未展示。
+
+已完成：
+
+1. `GeneratedIssueTable` 在空列表时仍渲染完整表格窗体。
+2. 空态保留“状态 / 位置 / 对象 / 规则与说明”表头，并显示“暂无问题”和具体说明。
+3. 增加 `generatedIssueEmptyState` 样式，让论文收起后问题列表仍有稳定边界和最小高度。
+4. `workflow-ui-smoke` 和 `mobile-layout-smoke` 增加空态窗体契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
 ### 2026-05-08 修复页论文定位支持收起
 
 用户要求进一步支持论文内容收起到左边，问题列表暂时不用支持收起。
