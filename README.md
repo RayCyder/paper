@@ -8100,3 +8100,29 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 层这次不需要放宽生成条件。`parse_ready` 是生成前硬门禁，正确做法是修复结构确认产物的事实来源，而不是让后端跳过门禁。
+
+### 2026-05-08 2.1.2 内容丢失修复记录
+
+用户反馈当前修复页中 `2.1.2` 内容丢失。定位结果：
+
+1. session `5190233c-ebb4-475f-917f-3a906a098576` 的原始解析内容仍包含完整 `2.1.2Vite` 与 Vite 正文。
+2. 丢失发生在 AI 结构确认建议落盘后：AI 给出的 split offset 不准，confirmed map 出现 `Vu` / `e 3` 断裂文本。
+3. 同一源 block 被拆成多个合成项后，模板填充的 block 去重也可能跳过第二个合成段，放大为生成稿缺正文。
+
+处理结果：
+
+1. 根因修复在 `paper-formater`：用原文锚点校正 AI offset，把“标题 + 正文”拆成独立 heading/body，并允许同一源 block 的多个 AI 合成段参与填充。
+2. 当前 session 已重新归一化结构建议，confirmed map 现在包含：
+   - `subsection:2.1.1` 正文：完整 Vue/TypeScript 段落；
+   - `subsection:2.1.2` 标题：`2.1.2Vite`；
+   - `subsection:2.1.2` 正文：完整 Vite 段落。
+3. 已重新走后端生成任务，结果为 `generated`，`generated_count=1`；生成稿抽取文本确认存在 `Vite 是新一代前端构建工具...`，生成后新增失败数仍为 `0`。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline conda run -n base python -c "from app.api.sessions import _generate_document_for_session, GENERATE_DOCUMENT_ACTION; from app.services.tasks import run_tracked_task; sid='5190233c-ebb4-475f-917f-3a906a098576'; task,result=run_tracked_task(GENERATE_DOCUMENT_ACTION, lambda task_id: _generate_document_for_session(sid, task_id), context={'session_id': sid}, phase=GENERATE_DOCUMENT_ACTION); print({'task_status': task.get('status'), 'result_status': result.get('status'), 'review_task_id': result.get('review_task_id')})"
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 页面无需特殊补洞；只要 confirmed map 和生成输入恢复正确，论文展示、生成 DOCX、生成后对比会读取同一份干净结构。
