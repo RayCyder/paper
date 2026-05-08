@@ -96,6 +96,8 @@ const checks = [
       assertIncludes(files.styles, ".json");
       assertIncludes(files.styles, "overflow: auto");
       assertIncludes(mobileCss, ".generatedIssueLocatorLayout");
+      assertIncludes(mobileCss, ".generatedIssueList");
+      assertIncludes(mobileCss, "max-height: 48vh");
       assertIncludes(mobileCss, ".previewHeader");
     }
   },
