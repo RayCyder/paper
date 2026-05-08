@@ -4389,3 +4389,36 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这是 provider 参数兼容问题，不是规则逻辑或提示词问题。若线上环境显式设置了 `PAPER_WEB_DEEPSEEK_MODEL=DeepSeek-V4-Flash`，仍会覆盖默认值并继续报错，需要同步改为 `deepseek-v4-flash` 后重启后端。
+
+### 2026-05-09 自动主流程 review
+
+本轮按“上传后自动执行到最终问题列表”的目标复查后端编排。当前顺利路径：
+
+```text
+parse_document
+-> run_structure_ai_review_batch（开关 PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED）
+-> run_rules(rule_scope=all, use_ai=true)
+-> generate_document
+-> review_generated_document(validate_document + compare_generated_rules(use_ai=true))
+```
+
+review 结果：
+
+1. `parse_document` 完成后，如果结构 AI 复核开关打开，会提交 `run_structure_ai_review_batch`；否则直接提交 `run_rules`。
+2. `run_structure_ai_review_batch` 无未解决结构问题时，会提交 `run_rules`；存在结构问题时写入 `structure_ai_review_gate` 并阻断规则、生成、修复生成。
+3. `run_rules` 默认执行 `rule_scope=all/use_ai=true`，主流程中普通规则和 AI 规则合并在同一任务里运行。
+4. `generate_document` 只负责生成 DOCX；生成成功后自动提交 `review_generated_document`。
+5. `review_generated_document` 显式把当前 session 的 `rules.format_check_batch_path` 作为源报告传入 `compare_generated_rules`，并以 `use_ai=true` 执行生成稿规则复核与对比。
+6. 修复了人工结构确认交接缺口：`structure-confirmations/apply` 现在会在结构 gate ready 时返回 `gate_status=ready` 并提交 `run_rules`，trigger 为 `auto_after_structure_confirmation_apply`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_confirmation_auto_submits_rules_when_gate_ready \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_and_review_tasks_expose_stage_events
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：后端当前没有把 AI 规则拆成独立自动子任务，而是用 `use_ai=true` 放在规则任务和生成稿复核任务内执行。这样报告合并最简单，且不会出现同一工作目录并发写报告；代价是 AI 慢时整个规则任务会变慢。

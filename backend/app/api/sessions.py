@@ -567,6 +567,13 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
             context=task_context_for_session(session),
             phase="apply_structure_confirmation",
         )
+    gate_status = structure_ai_review_gate_status(get_session(session_id))
+    result["gate_status"] = "ready" if gate_status["ready"] else gate_status.get("gate_status") or "blocked"
+    if gate_status["ready"]:
+        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_confirmation_apply")
+        if auto_rules_task:
+            result["auto_rules_task"] = auto_rules_task
+            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

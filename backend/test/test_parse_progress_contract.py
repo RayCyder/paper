@@ -1076,6 +1076,115 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_apply_structure_confirmation_auto_submits_rules_when_gate_ready(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules, sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"confirm-auto-rules-doc-{uuid4().hex[:8]}"
+        session_id = f"confirm-auto-rules-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        student = "confirm-auto"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        student_dir = artifacts_dir / student
+        content_map = student_dir / "content-map.json"
+        chapter_map = student_dir / "chapter-map.json"
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            student_dir.mkdir(parents=True, exist_ok=True)
+            write_json(content_map, {"items": []})
+            write_json(chapter_map, {"chapters": []})
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "confirm.docx",
+                    "sha256": "d" * 64,
+                    "path": str(document_dir / "confirm.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_passed",
+                    "student": student,
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "student": student,
+                        "results_dir": str(artifacts_dir),
+                        "content_map_path": str(content_map),
+                        "chapter_map_path": str(chapter_map),
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                    },
+                },
+            )
+
+            application_result = {
+                "status": "structure_confirmation_applied",
+                "summary": {"application_count": 1},
+                "blockers": [],
+            }
+            rules_result = {
+                "status": "rules_ready",
+                "format_check_batch_path": str(artifacts_dir / "format-check-batch.json"),
+                "summary": {"failed": 0},
+            }
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(sessions.formatter_service, "apply_structure_confirmation", return_value=application_result),
+                patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
+            ):
+                response = client.post(
+                    f"/api/sessions/{session_id}/structure-confirmations/apply",
+                    params={"token": token},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+
+            run_rules.assert_called_once()
+            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
+            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
+            self.assertEqual(payload["result"]["gate_status"], "ready")
+            self.assertTrue(payload["result"]["auto_rules_task_id"])
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["status"], "rules_ready")
+            self.assertEqual(session["rules"]["status"], "rules_ready")
+            rules_task = read_json(TASKS_DIR / f"{payload['result']['auto_rules_task_id']}.json")
+            self.assertEqual(rules_task["kind"], "run_rules")
+            self.assertEqual(rules_task["context"]["trigger"], "auto_after_structure_confirmation_apply")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_confirm_structure_acceptance_resolves_structure_ai_review_gate(self) -> None:
         try:
             from fastapi.testclient import TestClient

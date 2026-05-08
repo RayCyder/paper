@@ -117,10 +117,19 @@ const checks = [
       assertIncludes(files.controller, 'setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。"');
       assertIncludes(files.controller, "autoRuleParseTasks");
       assertIncludes(files.controller, "autoRulesTaskIdFromParseTask");
+      assertIncludes(files.controller, "autoStructureAiReviewTaskIdFromParseTask");
+      assertIncludes(files.controller, "auto_structure_ai_review_task_id");
+      assertIncludes(files.controller, "autoRuleStructureReviewTasks");
       assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
       assertNotIncludes(files.controller, 'await runRules(targetSessionId)');
       assertOrder(files.controller, "await loadStructure(targetSessionId", "await loadTaskHistory(targetSessionId");
-      assertOrder(files.controller, "await loadTaskHistory(targetSessionId", "autoRulesTaskIdFromParseTask(lastTask)");
+      assertOrder(files.controller, "await loadTaskHistory(targetSessionId", "autoStructureAiReviewTaskIdFromParseTask(lastTask)");
+      assertOrder(files.controller, "autoStructureAiReviewTaskIdFromParseTask(lastTask)", "autoRulesTaskIdFromParseTask(lastTask)");
+      assertIncludes(files.controller, "await rememberTask(autoStructureTaskId, targetSessionId)");
+      assertIncludes(files.controller, 'lastTask?.kind !== "run_structure_ai_review_batch"');
+      assertIncludes(files.controller, 'lastTask?.kind !== "run_structure_ai_review"');
+      assertIncludes(files.controller, "const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result)");
+      assertIncludes(files.controller, "await rememberTask(autoRulesTaskId, targetSessionId)");
       assertIncludes(files.controller, 'setStage("rules")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "rules" })');
     }

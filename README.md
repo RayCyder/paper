@@ -8270,3 +8270,40 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：AI 规则现在属于默认质量门。只要 AI provider、结构 gate 和规则任务本身顺利完成，前端继续自动推进；如果 AI 调用失败或 gate 阻断，任务和报告会停下来暴露原因。
+
+### 2026-05-09 自动执行流程 review 与补丁
+
+本轮梳理自动主流程，并按代码 review 结果补齐两个交接缺口。当前顺利路径应为：
+
+```text
+上传论文
+-> parse_document 结构解析
+-> run_structure_ai_review_batch 结构 AI 复核（受 PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED 控制）
+-> run_rules(rule_scope=all, use_ai=true) 格式规则与 AI 规则检查
+-> generate_document 生成修复版论文
+-> review_generated_document 生成稿验收、规则复核、AI 复核与源/生成对比
+-> generated_rule_comparison 最终问题列表
+```
+
+review 结论：
+
+1. 后端主链路已经采用独立 task 串联，且 `parse_document`、`run_structure_ai_review_batch`、`run_rules`、`generate_document`、`review_generated_document` 共享 session 工作目录互斥锁，避免同一工作目录并发写产物。
+2. 规则检查和生成稿复核当前不是拆成“普通规则 task + AI 规则 task”，而是在同一个 `run_rules` / `review_generated_document` 中以 `use_ai=true` 合并执行。这是当前最小实现，任务列表更短，但 AI 慢时整个规则任务会一起等待。
+3. 已修复前端自动追踪缺口：结构 AI 复核开启后，解析任务返回 `auto_structure_ai_review_task_id`，前端现在会先追踪结构复核 task，再从结构复核结果中追踪 `auto_rules_task_id`，避免漏掉规则检查完成后自动生成。
+4. 已修复人工结构确认交接缺口：`structure-confirmations/apply` 在结构 gate ready 后会返回 `gate_status=ready` 并自动提交 `run_rules`，与采用结构 AI 建议后的行为保持一致。
+5. 当前最终问题列表仍以后端 `generated_rule_comparison` 为准；前端只展示“已解决、仍未解决、新增、源稿未检查”等对比语义，不解释规则判定本身。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready \
+  paper.backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_confirmation_auto_submits_rules_when_gate_ready \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_and_review_tasks_expose_stage_events
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：自动流程现在更接近“用户上传后等待最终报告”的产品形态。后续如果要把 AI 检查拆成可见子任务，应先定义报告合并与旧问题清理策略；当前实现优先保证同一工作目录串行、最终报告可对比、前端不会漏追踪任务。

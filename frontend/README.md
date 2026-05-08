@@ -6315,3 +6315,23 @@ npm run build
 ```
 
 二次分析：AI 规则已经并入默认后端规则任务，前端只需要准确表达任务语义，不应恢复单独的“运行 AI 检查”按钮。
+
+### 2026-05-09 自动主流程任务追踪 review
+
+本轮复查前端自动流转逻辑。问题点：结构 AI 复核开启后，解析任务完成时返回的是 `auto_structure_ai_review_task_id`，不是 `auto_rules_task_id`。旧前端只尝试从解析结果里读取自动规则任务，因此可能漏追踪结构复核之后才提交的 `run_rules`，进而漏掉 `run_rules completed -> generate_document` 的自动交接。
+
+已完成：
+
+1. `useWorkflowController` 新增 `autoStructureAiReviewTaskIdFromParseTask()`，解析完成后优先追踪结构 AI 复核任务。
+2. 新增结构复核任务完成 effect，兼容 `run_structure_ai_review_batch` 与历史别名 `run_structure_ai_review`。
+3. 结构复核完成后，从 task result 读取 `auto_rules_task_id` 并继续 `rememberTask()`，让后续规则完成、自动生成、生成稿复核链路继续运行。
+4. `workflow-ui-smoke` 固定上述自动任务追踪契约，避免后续 UI 清理时再次退化。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端仍不解释结构复核或规则判定，只负责追踪后端 task 并切换主流程。自动链路现在不再依赖任务历史轮询碰巧捕获中间 task。

@@ -125,6 +125,19 @@ function autoRulesTaskIdFromParseTask(task: TaskRecord): string {
   return autoRulesTaskIdFromResult(task.result);
 }
 
+function autoStructureAiReviewTaskIdFromParseTask(task: TaskRecord): string {
+  if (!task.result || typeof task.result !== "object" || Array.isArray(task.result)) return "";
+  const payload = task.result as {
+    auto_structure_ai_review_task_id?: unknown;
+    auto_structure_ai_review_task?: { task_id?: unknown };
+  };
+  if (typeof payload.auto_structure_ai_review_task_id === "string") return payload.auto_structure_ai_review_task_id;
+  if (typeof payload.auto_structure_ai_review_task?.task_id === "string") {
+    return payload.auto_structure_ai_review_task.task_id;
+  }
+  return "";
+}
+
 function autoRulesTaskIdFromResult(result: unknown): string {
   if (!result || typeof result !== "object" || Array.isArray(result)) return "";
   const payload = result as { auto_rules_task_id?: unknown; auto_rules_task?: { task_id?: unknown } };
@@ -218,6 +231,7 @@ export function useWorkflowController() {
   const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
+  const autoRuleStructureReviewTasks = useRef<Set<string>>(new Set());
   const autoGenerateRuleTasks = useRef<Set<string>>(new Set());
   const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
   const restoringWorkflow = useRef(true);
@@ -362,8 +376,35 @@ export function useWorkflowController() {
     void (async () => {
       await loadStructure(targetSessionId, { silent: true });
       await loadTaskHistory(targetSessionId, { silent: true });
-      const autoRulesTaskId = autoRulesTaskIdFromParseTask(lastTask);
+      const autoStructureTaskId = autoStructureAiReviewTaskIdFromParseTask(lastTask);
+      if (autoStructureTaskId) {
+        await rememberTask(autoStructureTaskId, targetSessionId);
+      } else {
+        const autoRulesTaskId = autoRulesTaskIdFromParseTask(lastTask);
+        if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
+      }
+      setStage("rules");
+    })();
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
+  useEffect(() => {
+    if (
+      lastTask?.kind !== "run_structure_ai_review_batch" &&
+      lastTask?.kind !== "run_structure_ai_review"
+    ) {
+      return;
+    }
+    if (lastTask.status !== "completed") return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    const targetSessionId = contextSessionId || session?.session_id || "";
+    if (!targetSessionId || autoRuleStructureReviewTasks.current.has(lastTask.task_id)) return;
+    autoRuleStructureReviewTasks.current.add(lastTask.task_id);
+    void (async () => {
+      await loadStructure(targetSessionId, { silent: true });
+      await loadTaskHistory(targetSessionId, { silent: true });
+      const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result);
       if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
+      await loadRuleReport(targetSessionId, { silent: true });
       setStage("rules");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
