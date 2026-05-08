@@ -301,7 +301,7 @@ export function useWorkflowController() {
     void (async () => {
       await loadStructure(targetSessionId, { silent: true });
       await loadTaskHistory(targetSessionId, { silent: true });
-      setStage("rules");
+      setStage("structure");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
@@ -318,7 +318,7 @@ export function useWorkflowController() {
       const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
       void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
     }
-    setStage("fixes");
+        setStage("generate");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -327,13 +327,13 @@ export function useWorkflowController() {
       setGenerated(lastTask.result as GeneratedWorkflowPayload);
     }
     void loadPreview(undefined, { silent: true });
-    setStage("fixes");
+    setStage("generate");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
     void loadPreview(undefined, { silent: true });
-    setStage("fixes");
+    setStage("generate");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
@@ -344,7 +344,7 @@ export function useWorkflowController() {
       setGenerated(result);
     }
     void loadPreview(undefined, { silent: true });
-    setStage("fixes");
+    setStage("generate");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   const isTaskPolling = Boolean(pollingTaskId);
@@ -790,7 +790,7 @@ export function useWorkflowController() {
     );
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
-      setStage("rules");
+      setStage("structure");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
       await loadDocumentSessions(documentRecord.document_id, { silent: true });
       if (!isTaskActive(task) && task?.status === "completed") {
@@ -1250,7 +1250,7 @@ export function useWorkflowController() {
           setGenerated(rerun);
           await loadPreview();
         }
-        setStage("fixes");
+    setStage("generate");
       }
     } finally {
       runningActions.current.delete("apply_preview_fixes_and_rerun");
@@ -1276,7 +1276,7 @@ export function useWorkflowController() {
         setGenerated(null);
         setPreview(null);
         await rememberTask(result.task_id);
-        setStage("fixes");
+        setStage("generate");
       }
     } finally {
       runningActions.current.delete("generate_document");
@@ -1297,7 +1297,7 @@ export function useWorkflowController() {
     try {
       if (validation) {
         await rememberTask(validation.task_id);
-        setStage("fixes");
+        setStage("generate");
       }
     } finally {
       runningActions.current.delete("validate_document");

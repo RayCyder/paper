@@ -13,6 +13,7 @@ import { StructureReviewPage } from "../pages/StructureReviewPage";
 import { UploadPage } from "../pages/UploadPage";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
+const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
 const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
 
 export default function App() {
@@ -25,12 +26,6 @@ export default function App() {
       setSupportOpen(true);
     }
   }, [currentStage.group]);
-
-  const uploadActive = workflow.stage === "upload";
-  const checkActive = workflow.stage === "structure" || workflow.stage === "rules";
-  const repairActive = workflow.stage === "fixes" || workflow.stage === "generate";
-  const canOpenCheck = Boolean(workflow.ruleReport || workflow.session);
-  const canOpenRepair = Boolean(workflow.session);
 
   return (
     <main className="shell" onClickCapture={markClickedButton}>
@@ -61,35 +56,22 @@ export default function App() {
         <div className="stageGroup mainStageGroup">
           <span>主流程</span>
           <div className="stageButtons primaryFlowButtons">
-            <button
-              className={uploadActive ? "active" : ""}
-              onClick={() => workflow.setStage("upload")}
-              title="进入论文上传和历史检查报告页面，当前解析结果会保留。"
-              type="button"
-            >
-              <strong>1</strong>
-              论文上传
-            </button>
-            <button
-              className={checkActive ? "active" : ""}
-              disabled={!canOpenCheck}
-              onClick={() => workflow.setStage("rules")}
-              title={!canOpenCheck ? "请先上传论文并新建或选择检查报告。" : undefined}
-              type="button"
-            >
-              <strong>2</strong>
-              论文检查
-            </button>
-            <button
-              className={repairActive ? "active" : ""}
-              disabled={!canOpenRepair}
-              onClick={() => workflow.setStage("fixes")}
-              title={!canOpenRepair ? "请先上传论文并生成检查报告。" : undefined}
-              type="button"
-            >
-              <strong>3</strong>
-              论文修复
-            </button>
+            {mainStages.map((item) => {
+              const disabled = !canOpenMainStage(item.id, workflow);
+              return (
+                <button
+                  key={item.id}
+                  className={workflow.stage === item.id ? "active" : ""}
+                  disabled={disabled}
+                  onClick={() => workflow.setStage(item.id)}
+                  title={disabled ? disabledMainStageTitle(item.id) : item.description}
+                  type="button"
+                >
+                  <strong>{item.order}</strong>
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
         <details
@@ -228,39 +210,26 @@ export default function App() {
           />
         )}
         {workflow.stage === "fixes" && (
-          <>
-            <FixesPage
-              engineContract={workflow.engineContract}
-              catalog={workflow.fixDefinitionCatalog}
-              executionAudit={workflow.fixExecutionAudit}
-              queue={workflow.fixQueue}
-              preview={workflow.fixPreview}
-              selectedPreviewIds={workflow.selectedPreviewIds}
-              postCheckPlan={workflow.session?.fix_post_check_plan ?? workflow.repairRerun?.application?.post_check_plan ?? null}
-              repairRerun={workflow.repairRerun}
-              onPreview={workflow.previewFixes}
-              onReloadCatalog={() => {
-                void workflow.loadFixDefinitionCatalog();
-                void workflow.loadFixExecutionAudit();
-              }}
-              onApplyPreview={workflow.applyPreviewFixes}
-              onTogglePreview={workflow.togglePreview}
-              onGenerate={workflow.generate}
-              canGenerate={workflow.canUseSession}
-              loadingActions={workflow.loadingActions}
-            />
-            <GeneratePage
-              generated={workflow.generated}
-              preview={workflow.preview}
-              structure={workflow.structure}
-              downloadUrl={workflow.downloadUrl}
-              canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
-              onGenerate={workflow.generate}
-              onPreview={workflow.loadPreview}
-              canPreview={workflow.canUseSession}
-              loadingActions={workflow.loadingActions}
-            />
-          </>
+          <FixesPage
+            engineContract={workflow.engineContract}
+            catalog={workflow.fixDefinitionCatalog}
+            executionAudit={workflow.fixExecutionAudit}
+            queue={workflow.fixQueue}
+            preview={workflow.fixPreview}
+            selectedPreviewIds={workflow.selectedPreviewIds}
+            postCheckPlan={workflow.session?.fix_post_check_plan ?? workflow.repairRerun?.application?.post_check_plan ?? null}
+            repairRerun={workflow.repairRerun}
+            onPreview={workflow.previewFixes}
+            onReloadCatalog={() => {
+              void workflow.loadFixDefinitionCatalog();
+              void workflow.loadFixExecutionAudit();
+            }}
+            onApplyPreview={workflow.applyPreviewFixes}
+            onTogglePreview={workflow.togglePreview}
+            onGenerate={workflow.generate}
+            canGenerate={workflow.canUseSession}
+            loadingActions={workflow.loadingActions}
+          />
         )}
         {workflow.stage === "marks" && (
           <MarksPage
@@ -289,6 +258,7 @@ export default function App() {
         )}
         {workflow.stage === "generate" && (
           <GeneratePage
+            view="compare"
             generated={workflow.generated}
             preview={workflow.preview}
             structure={workflow.structure}
@@ -296,6 +266,22 @@ export default function App() {
             canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
             onGenerate={workflow.generate}
             onPreview={workflow.loadPreview}
+            onOpenDownload={() => workflow.setStage("download")}
+            canPreview={workflow.canUseSession}
+            loadingActions={workflow.loadingActions}
+          />
+        )}
+        {workflow.stage === "download" && (
+          <GeneratePage
+            view="download"
+            generated={workflow.generated}
+            preview={workflow.preview}
+            structure={workflow.structure}
+            downloadUrl={workflow.downloadUrl}
+            canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
+            onGenerate={workflow.generate}
+            onPreview={workflow.loadPreview}
+            onOpenCompare={() => workflow.setStage("generate")}
             canPreview={workflow.canUseSession}
             loadingActions={workflow.loadingActions}
           />
@@ -318,6 +304,25 @@ export default function App() {
       )}
     </main>
   );
+}
+
+function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
+  if (stage === "upload") return true;
+  if (stage === "structure") return Boolean(workflow.session || workflow.structure);
+  if (stage === "rules") return Boolean(workflow.session);
+  if (stage === "fixes") return Boolean(workflow.session);
+  if (stage === "generate") return Boolean(workflow.session);
+  if (stage === "download") return Boolean(workflow.session);
+  return true;
+}
+
+function disabledMainStageTitle(stage: string) {
+  if (stage === "structure") return "请先上传论文并新建或选择解析流程。";
+  if (stage === "rules") return "请先完成论文上传和结构解析。";
+  if (stage === "fixes") return "请先生成规则检查报告。";
+  if (stage === "generate") return "请先生成修复版论文。";
+  if (stage === "download") return "请先查看对比报告并确认产物状态。";
+  return "请先完成前置流程。";
 }
 
 function markClickedButton(event: MouseEvent<HTMLElement>) {

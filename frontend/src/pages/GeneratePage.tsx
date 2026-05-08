@@ -10,6 +10,7 @@ import type { GeneratedVerificationRow } from "../lib/generation";
 import type { GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
 
 export function GeneratePage({
+  view = "compare",
   generated,
   preview,
   structure,
@@ -17,8 +18,11 @@ export function GeneratePage({
   canDownload,
   canPreview,
   onGenerate,
+  onOpenDownload,
+  onOpenCompare,
   loadingActions
 }: {
+  view?: "compare" | "download";
   generated: GeneratedWorkflowPayload | null;
   preview: PreviewPayload | null;
   structure: StructurePayload | null;
@@ -27,6 +31,8 @@ export function GeneratePage({
   canPreview: boolean;
   onGenerate: () => void;
   onPreview: () => void;
+  onOpenDownload?: () => void;
+  onOpenCompare?: () => void;
   loadingActions: Record<string, boolean>;
 }) {
   const comparison = generated?.comparison ?? null;
@@ -48,6 +54,7 @@ export function GeneratePage({
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
   const comparisonStatus = String(comparison?.status ?? "未验证");
   const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);
+  const isDownloadView = view === "download";
   const readinessText =
     !comparison
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
@@ -79,8 +86,12 @@ export function GeneratePage({
     <div className="panel">
       <div className="panelHeader">
         <div>
-          <h2>生成下载</h2>
-          <p className="panelLead">生成 DOCX 后优先查看仍未解决和新增问题，确认风险后再下载。</p>
+          <h2>{isDownloadView ? "下载论文" : "对比报告"}</h2>
+          <p className="panelLead">
+            {isDownloadView
+              ? "确认修复版 DOCX 的生成状态和下载状态，下载前可回到对比报告查看风险。"
+              : "生成 DOCX 后优先查看已解决、仍未解决和新增问题，确认风险后再进入下载。"}
+          </p>
         </div>
         <div className="actions">
           <LoadingButton
@@ -90,11 +101,22 @@ export function GeneratePage({
             loading={loadingActions["generate.document"]}
             loadingLabel="生成中"
           >
-            生成论文
+            {generatedReady ? "重新生成修复版" : "生成修复版论文"}
           </LoadingButton>
-          <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
-            下载 DOCX
-          </a>
+          {isDownloadView ? (
+            <>
+              <button type="button" onClick={onOpenCompare} disabled={!onOpenCompare}>
+                查看对比报告
+              </button>
+              <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
+                下载 DOCX
+              </a>
+            </>
+          ) : (
+            <button type="button" onClick={onOpenDownload} disabled={!onOpenDownload || !generatedReady}>
+              进入下载论文
+            </button>
+          )}
         </div>
       </div>
       <GenerationStatusCards
@@ -109,6 +131,38 @@ export function GeneratePage({
         generatedReady={generatedReady}
         generationStatus={generationStatus}
       />
+      {isDownloadView ? (
+        <section className="subpanel downloadReadinessPanel" aria-label="下载论文状态">
+          <div className="panelHeader compactHeader">
+            <div>
+              <h3>下载状态</h3>
+              <p className="panelLead">下载入口只展示修复版论文产物状态；风险判断以对比报告为准。</p>
+            </div>
+            <span className={downloadReady ? "statusPill ok" : "statusPill blocked"}>
+              {downloadReady ? "可下载" : "等待生成"}
+            </span>
+          </div>
+          <div className="metrics compactMetrics">
+            <div className="metric">
+              <span>生成状态</span>
+              <strong>{generationStatus}</strong>
+            </div>
+            <div className="metric">
+              <span>对比状态</span>
+              <strong>{comparisonLabel}</strong>
+            </div>
+            <div className="metric">
+              <span>下载状态</span>
+              <strong>{downloadReady ? "可下载" : "不可下载"}</strong>
+            </div>
+          </div>
+          <div className="notice">
+            {downloadReady
+              ? "修复版论文已生成。下载前如需确认风险，先返回对比报告查看未解决和新增问题。"
+              : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。"}
+          </div>
+        </section>
+      ) : (
       <section className="subpanel priorityIssuePanel">
         <div className="panelHeader compactHeader">
           <div>
@@ -148,6 +202,7 @@ export function GeneratePage({
           </GeneratedPaperLocator>
         </div>
       </section>
+      )}
       {resolvedRows.length > 0 && (
         <section className="subpanel">
           <details>

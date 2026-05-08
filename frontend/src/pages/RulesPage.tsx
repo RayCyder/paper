@@ -79,8 +79,8 @@ export const RulesPage = memo(function RulesPage({
     <div className="panel">
       <div className="panelHeader">
         <div>
-          <h2>论文检查报告</h2>
-          <p className="panelLead">上传解析后直接生成检查报告；结构复核是报告里的回退动作，不再阻断主流程。</p>
+          <h2>规则检查报告</h2>
+          <p className="panelLead">结构解析确认后生成规则检查报告；报告负责定位问题并交接到论文修复。</p>
         </div>
         <div className="actions">
           <LoadingButton

@@ -827,7 +827,7 @@ button.clickSpinning:not(:disabled)::before {
 }
 
 .primaryFlowButtons button {
-  min-width: 132px;
+  min-width: 118px;
 }
 
 .stageButtons button strong {

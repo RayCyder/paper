@@ -8,7 +8,8 @@ export type Stage =
   | "aiRepair"
   | "fixes"
   | "marks"
-  | "generate";
+  | "generate"
+  | "download";
 
 export type DocumentRecord = {
   document_id: string;

@@ -133,6 +133,28 @@ Web 改造先依赖引擎层稳定，而不是先堆页面。优先顺序固定�
 5. 后端和 `paper-formater` 语义不迁移到前端；本轮主要调整 React/Vite 编排和 README 契约。
 6. 实施后运行前端 smoke/build、后端部署检查，并提交独立改动。
 
+### 2026-05-08 六段主流程恢复结果
+
+已完成：
+
+1. `paper/frontend` 顶部主流程恢复为：论文上传、结构解析、规则检查报告、修复论文、对比报告、下载论文。
+2. `frontend/src/types/workflow.ts` 新增 `download` stage；`frontend/src/app/workflowSupport.ts` 将 `generate` 定义为对比报告，将下载作为独立末段。
+3. `frontend/src/app/App.tsx` 改为从主流程 stage 定义渲染六段导航，辅助工作区仍独立折叠。
+4. `frontend/src/pages/GeneratePage.tsx` 支持 `compare/download` 两种视图：对比报告展示未解决/新增/已解决问题，下载论文展示产物和下载状态。
+5. `frontend/src/app/useWorkflowController.ts` 调整新解析完成和生成完成后的跳转：新解析进入结构解析，生成/生成后复查进入对比报告；旧 `session_id` 链接仍默认进入规则检查报告。
+6. `frontend/test/workflow-ui-smoke.mjs` 固定六段主流程和下载 stage，避免后续回退为三入口或把对比下载混成一个页面。
+
+验证：
+
+```bash
+cd paper/frontend && npm run smoke:workflow
+cd paper/frontend && npm run smoke:mobile-layout
+cd paper/frontend && npm run build
+cd paper && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：本轮只调整 Web 前端编排和 README 契约，不改变后端 API 或 `paper-formater` 引擎语义。当前工作区仍有用户既有的生成后对比相关未提交改动，本次提交只应包含六段主流程相关文件。
+
 ## 2026-05-06 本轮执行记录
 
 本轮没有新增新的业务页面或后端接口，先完成了产品化收束：

@@ -54,24 +54,24 @@ const checks = [
     }
   },
   {
-    name: "main navigation is three-step workflow",
+    name: "main navigation is six-step workflow",
     run: () => {
-      assertIncludes(files.app, "论文上传");
-      assertIncludes(files.app, "论文检查");
-      assertIncludes(files.app, "论文修复");
-      assertIncludes(files.app, 'workflow.setStage("upload")');
       assertIncludes(files.app, "primaryFlowButtons");
-      assertIncludes(files.app, "canOpenCheck");
-      assertIncludes(files.app, "请先上传论文并新建或选择检查报告。");
-      assertIncludes(files.app, 'workflow.setStage("rules")');
-      assertIncludes(files.app, 'workflow.setStage("fixes")');
+      assertIncludes(files.app, "mainStages.map");
+      assertIncludes(files.app, "canOpenMainStage");
+      assertIncludes(files.app, "disabledMainStageTitle");
+      assertIncludes(files.app, 'stage === "download"');
+      assertIncludes(files.app, 'workflow.setStage("download")');
+      assertIncludes(files.app, "请先上传论文并新建或选择解析流程。");
       assertNotIncludes(files.app, "返回上传");
       assertNotIncludes(files.app, "returnUploadButton");
-      assertNotIncludes(files.app, "mainStages.map");
-      assertNotIncludes(files.app, "canOpenMainStage");
       assertIncludes(files.workflow, 'label: "论文上传"');
-      assertIncludes(files.workflow, 'label: "论文检查"');
-      assertIncludes(files.workflow, 'label: "论文修复"');
+      assertIncludes(files.workflow, 'label: "结构解析"');
+      assertIncludes(files.workflow, 'label: "规则检查报告"');
+      assertIncludes(files.workflow, 'label: "修复论文"');
+      assertIncludes(files.workflow, 'label: "对比报告"');
+      assertIncludes(files.workflow, 'label: "下载论文"');
+      assertIncludes(files.workflow, 'id: "download"');
       assertIncludes(files.styles, ".primaryFlowButtons");
       assertNotIncludes(files.styles, ".returnUploadButton");
     }
@@ -108,15 +108,15 @@ const checks = [
       assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
       assertNotIncludes(files.controller, 'await runRules(targetSessionId)');
       assertOrder(files.controller, "await loadStructure(targetSessionId", "await loadTaskHistory(targetSessionId");
-      assertIncludes(files.controller, 'setStage("rules")');
+      assertIncludes(files.controller, 'setStage("structure")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "rules" })');
     }
   },
   {
     name: "rules page is report workspace with repair entry",
     run: () => {
-      assertIncludes(files.rulesPage, "论文检查报告");
-      assertIncludes(files.rulesPage, "结构复核是报告里的回退动作");
+      assertIncludes(files.rulesPage, "规则检查报告");
+      assertIncludes(files.rulesPage, "结构解析确认后生成规则检查报告");
       assertIncludes(files.rulesPage, "ruleRunLabel");
       assertIncludes(files.rulesPage, "开始检查");
       assertIncludes(files.rulesPage, "检查中");
@@ -296,11 +296,18 @@ const checks = [
       assertIncludes(files.fixesPage, 'className="subpanel optionalRepairPanel"');
       assertIncludes(files.app, "workflow.stage === \"fixes\"");
       assertIncludes(files.app, "<GeneratePage");
+      assertIncludes(files.app, 'workflow.stage === "download"');
+      assertIncludes(files.generatePage, 'view?: "compare" | "download"');
+      assertIncludes(files.generatePage, "对比报告");
+      assertIncludes(files.generatePage, "下载论文");
+      assertIncludes(files.generatePage, "进入下载论文");
+      assertIncludes(files.generatePage, "查看对比报告");
       assertIncludes(files.generatePage, "下载 DOCX");
       assertIncludes(files.generatePage, "未解决与新增问题");
+      assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
       assertNotIncludes(files.generatePage, "模板生成契约");
       assertNotIncludes(files.generatePage, "TemplateGenerationContractPanel");
-      assertIncludes(files.controller, 'setStage("fixes")');
+      assertIncludes(files.controller, 'setStage("generate")');
       assertIncludes(files.fixesPage, 'className="repairProgress"');
       assertCount(files.fixesPage, 'className="metrics compactMetrics"', 2);
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");
@@ -505,13 +512,12 @@ const checks = [
     }
   },
   {
-    name: "README documents two-stage direction",
+    name: "README documents six-step direction",
     run: () => {
-      assertIncludes(files.readme, "两段式 UI 改造计划");
-      assertIncludes(files.readme, "检查流程");
-      assertIncludes(files.readme, "修复流程");
-      assertIncludes(files.readme, "规则修复和格式修复都自动执行，但必须分开执行");
-      assertIncludes(files.readme, "生成稿必须复跑解析和规则检查");
+      assertIncludes(files.readme, "六段主流程恢复计划");
+      assertIncludes(files.readme, "上传论文 -> 结构解析 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文");
+      assertIncludes(files.readme, "对比报告优先展示已解决、未解决和新增问题");
+      assertIncludes(files.readme, "下载页优先展示下载状态");
     }
   }
 ];
