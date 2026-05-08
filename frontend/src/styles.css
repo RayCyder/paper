@@ -1853,9 +1853,6 @@ button.selectedAction {
 }
 
 .deliveryActionBar {
-  position: sticky;
-  top: 8px;
-  z-index: 12;
   display: grid;
   grid-template-columns: minmax(260px, 1fr) auto auto;
   gap: 12px;
