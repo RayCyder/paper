@@ -62,6 +62,43 @@ class RuleReportPathContractTests(unittest.TestCase):
             self.assertEqual(batch["results"][0]["format_report_path"], str(report_path))
             self.assertEqual(len(reports), 1)
 
+    def test_structure_ai_review_issues_are_prepended_to_issue_view(self) -> None:
+        try:
+            from app.api.rules import _prepend_structure_ai_review_issues
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        issue_view = {
+            "schema": "paper_formater.rule_issue_view.v1",
+            "issue_count": 1,
+            "workflow_counts": {"结构阻断": 0, "格式问题": 1},
+            "severity_counts": {"一般": 1},
+            "issues": [{"issue_id": "format:1", "workflow_group": "格式问题", "severity": "一般"}],
+        }
+        structure_issue = {
+            "issue_id": "structure-ai-review:1",
+            "workflow_group": "结构阻断",
+            "severity": "严重",
+            "title": "结构复核需确认：2.1 前端技术栈",
+        }
+
+        merged = _prepend_structure_ai_review_issues(
+            issue_view,
+            {
+                "structure_ai_review_gate": {
+                    "status": "structure_ai_review_blocked",
+                    "gate_status": "blocked",
+                    "summary": {"issue_count": 1},
+                    "issues": [structure_issue],
+                }
+            },
+        )
+
+        self.assertEqual(merged["issue_count"], 2)
+        self.assertEqual(merged["issues"][0]["issue_id"], "structure-ai-review:1")
+        self.assertEqual(merged["workflow_counts"]["结构阻断"], 1)
+        self.assertEqual(merged["structure_ai_review"]["gate_status"], "blocked")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,11 +57,12 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
 8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `DeepSeek-V4-Flash`。
 9. `PAPER_WEB_DEEPSEEK_THINKING_TYPE`：默认 `disabled`，DeepSeek 请求体会发送 `thinking: {"type": "disabled"}`；仅接受 `enabled` 或 `disabled`。
-10. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
-11. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
-12. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
-13. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
-14. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
+10. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `0`；设为 `1` 后，结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。
+11. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
+12. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
+13. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
+14. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+15. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
 
 配置原则：
 
@@ -4233,3 +4234,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这次仍只调整 Web 后端默认模型；`PAPER_WEB_DEEPSEEK_MODEL` 环境变量保留最高优先级，线上若显式设置了旧值，需要同步改环境或重启时清理覆盖项。
+
+### 2026-05-09 章节结构 AI 复核门
+
+用户要求：结构解析后，按论文内容导航目录中的最小章节节点进行 AI 复核；这里的章节节点最多到三级标题。尤其要关注包含正文列表的章节。若 AI 复核结论与结构解析不一致，需要生成待用户复核的问题并阻塞后续流程；该结果要显示在规则检查报告问题列表最上方的子列表。
+
+已完成：
+
+1. 后端新增 `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED` 开关，默认关闭；打开后解析完成不再直接自动运行规则，而是先提交 `run_structure_ai_review` 任务。
+2. `run_structure_ai_review` 使用 `PaperFormatterService.review_chapter_structure_batch()` 执行 engine 批量章节结构复核。
+3. 如果复核无阻塞问题，后端继续自动提交 `run_rules`；如果存在问题，session 状态进入 `structure_ai_review_blocked`，后续规则检查返回 `rules_blocked_by_structure_ai_review`。
+4. 批量复核的每条 review 同步写入 `session.structure_ai_reviews`，用户采用 AI 建议时可复用既有单条应用接口；采用后会从 `structure_ai_review_gate.issues` 移除对应阻塞问题。
+5. `/api/sessions/{session_id}/rule-report` 会把 `structure_ai_review_gate.issues` 插到 `issue_view.issues` 最前，并归入 `结构阻断` 子列表。
+6. 契约测试覆盖了解析后复核再规则检查的任务链、批量 review 落库、采用后 gate 解除，以及结构复核 issue 置顶合并。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest -v backend.test.test_parse_progress_contract backend.test.test_rule_report_paths
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/core/config.py backend/app/services/ai_options.py backend/app/services/parse_tasks.py backend/app/api/rules.py backend/app/api/sessions.py backend/test/test_parse_progress_contract.py backend/test/test_rule_report_paths.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：章节结构 AI 复核属于结构质量门，不属于格式规则检查。Web 只负责排队、持久化和展示阻塞问题；“最小章节节点如何构造、含列表节点如何优先、AI 输出如何转为结构问题”继续放在 `paper-formater` 中。

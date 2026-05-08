@@ -83,6 +83,28 @@ def _run_rules_for_session(
         stale_seconds=max(float(max(PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS) + 60), 60.0),
     ):
         current_session = get_session(session_id)
+        gate = current_session.get("structure_ai_review_gate") if isinstance(current_session.get("structure_ai_review_gate"), dict) else {}
+        gate_summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+        if int(gate_summary.get("issue_count") or 0) > 0 and gate.get("gate_status") != "ready":
+            result = {
+                "status": "rules_blocked_by_structure_ai_review",
+                "gate_status": "blocked_by_structure_ai_review",
+                "results_dir": str(current_session.get("artifacts_dir") or ""),
+                "summary": {"blocking_structure_issue_count": int(gate_summary.get("issue_count") or 0)},
+                "structure_ai_review_gate": gate,
+            }
+            current_session["status"] = result["status"]
+            current_session[session_field] = result
+            save_session(current_session)
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "rules_blocked_by_structure_ai_review",
+                    "issue_count": gate_summary.get("issue_count"),
+                    "review_path": gate.get("review_path"),
+                },
+            )
+            return result
         try:
             current_session["status"] = "ai_rules_running" if rule_scope == "ai" else "rules_running"
             save_session(current_session)
@@ -329,10 +351,41 @@ def run_ai_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
 def get_rule_report(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     batch, reports = _combined_rule_batches(session)
+    issue_view = formatter_service.build_rule_issue_view(reports)
+    issue_view = _prepend_structure_ai_review_issues(issue_view, session)
     return {
         "batch": batch,
         "reports": reports,
-        "issue_view": formatter_service.build_rule_issue_view(reports),
+        "issue_view": issue_view,
+    }
+
+
+def _prepend_structure_ai_review_issues(issue_view: dict[str, Any], session: dict[str, Any]) -> dict[str, Any]:
+    gate = session.get("structure_ai_review_gate") if isinstance(session.get("structure_ai_review_gate"), dict) else {}
+    gate_issues = [item for item in (gate.get("issues") or []) if isinstance(item, dict)]
+    if not gate_issues:
+        return issue_view
+    existing = [item for item in (issue_view.get("issues") or []) if isinstance(item, dict)]
+    issues = [*gate_issues, *existing]
+    workflow_counts = dict(issue_view.get("workflow_counts") or {})
+    severity_counts = dict(issue_view.get("severity_counts") or {})
+    for issue in gate_issues:
+        workflow = str(issue.get("workflow_group") or "结构阻断")
+        severity = str(issue.get("severity") or "严重")
+        workflow_counts[workflow] = int(workflow_counts.get(workflow) or 0) + 1
+        severity_counts[severity] = int(severity_counts.get(severity) or 0) + 1
+    return {
+        **issue_view,
+        "issue_count": len(issues),
+        "workflow_counts": workflow_counts,
+        "severity_counts": severity_counts,
+        "issues": issues,
+        "structure_ai_review": {
+            "status": gate.get("status"),
+            "gate_status": gate.get("gate_status"),
+            "summary": gate.get("summary") or {},
+            "review_path": gate.get("review_path"),
+        },
     }
 
 
@@ -355,6 +408,8 @@ def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], lis
         reports.extend(read_json(Path(item["format_report_path"])) for item in (batch.get("results") or []))
     if not batches:
         batch_path = Path(session["artifacts_dir"]) / "format-check-batch.json"
+        if not batch_path.exists():
+            return {"status": "missing_format_check_batch", "results": [], "status_counts": {}}, []
         batch = read_json(batch_path)
         reports = [read_json(Path(item["format_report_path"])) for item in (batch.get("results") or [])]
         return batch, reports

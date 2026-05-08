@@ -443,6 +443,31 @@ def _merge_structure_application(existing: Any, result: dict[str, Any]) -> dict[
     return merged
 
 
+def _mark_structure_ai_review_gate_resolved(session: dict[str, Any], review_id: str) -> None:
+    gate = session.get("structure_ai_review_gate")
+    if not isinstance(gate, dict):
+        return
+    issues = [item for item in (gate.get("issues") or []) if isinstance(item, dict)]
+    remaining = [item for item in issues if not str(item.get("issue_id") or "").endswith(review_id)]
+    if len(remaining) == len(issues):
+        remaining = [item for item in issues if _structure_issue_review_id(item) != review_id]
+    gate["issues"] = remaining
+    summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+    summary["issue_count"] = len(remaining)
+    summary["resolved_issue_count"] = int(summary.get("resolved_issue_count") or 0) + max(len(issues) - len(remaining), 0)
+    gate["summary"] = summary
+    if not remaining:
+        gate["status"] = "structure_ai_review_passed"
+        gate["gate_status"] = "ready"
+    session["structure_ai_review_gate"] = gate
+
+
+def _structure_issue_review_id(issue: dict[str, Any]) -> str:
+    raw = issue.get("raw") if isinstance(issue.get("raw"), dict) else {}
+    target = raw.get("target") if isinstance(raw.get("target"), dict) else {}
+    return str(target.get("review_id") or "")
+
+
 @router.post("/{session_id}/structure/ai-review/apply")
 def apply_structure_ai_review(
     session_id: str,
@@ -478,6 +503,7 @@ def apply_structure_ai_review(
             reviews[review_id] = review
             current_session["structure_ai_reviews"] = reviews
             current_session["structure_application"] = _merge_structure_application(current_session.get("structure_application"), result)
+            _mark_structure_ai_review_gate_resolved(current_session, review_id)
             current_session["status"] = result["status"]
             save_session(current_session)
             return result

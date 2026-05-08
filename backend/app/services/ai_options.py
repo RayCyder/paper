@@ -13,6 +13,7 @@ from app.core.config import (
     AI_PROVIDERS,
     AI_TIMEOUT,
     PARSE_AI_ENABLED,
+    STRUCTURE_AI_REVIEW_ENABLED,
     TASK_TIMEOUT_SECONDS,
 )
 
@@ -53,6 +54,7 @@ def ai_runtime_summary() -> dict[str, Any]:
         "deepseek_thinking_type": AI_DEEPSEEK_THINKING_TYPE,
         "deepseek_api_key_configured": bool(AI_DEEPSEEK_API_KEY),
         "parse_use_ai": PARSE_AI_ENABLED,
+        "structure_ai_review_enabled": STRUCTURE_AI_REVIEW_ENABLED,
         "timeout": min(AI_TIMEOUT, TASK_TIMEOUT_SECONDS) if TASK_TIMEOUT_SECONDS > 0 else AI_TIMEOUT,
         "configured_timeout": AI_TIMEOUT,
         "task_timeout_seconds": TASK_TIMEOUT_SECONDS,
