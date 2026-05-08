@@ -3,7 +3,6 @@ import { AiAuditPage } from "../pages/AiAuditPage";
 import { AiRepairPage } from "../pages/AiRepairPage";
 import { TaskStatusPanel } from "../components/tasks/TaskStatusPanel";
 import { FixesPage } from "../pages/FixesPage";
-import { GeneratePage } from "../pages/GeneratePage";
 import { MarksPage } from "../pages/MarksPage";
 import { RuleCatalogPage } from "../pages/RuleCatalogPage";
 import { RuleDetailPage } from "../pages/RuleDetailPage";
@@ -13,7 +12,9 @@ import { StructureReviewPage } from "../pages/StructureReviewPage";
 import { UploadPage } from "../pages/UploadPage";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
-const mainStages = stages.filter((item) => item.group === "main" && item.id !== "structure").sort((a, b) => a.order - b.order);
+const mainStages = stages
+  .filter((item) => item.group === "main" && !["structure", "generate", "download"].includes(item.id))
+  .sort((a, b) => a.order - b.order);
 const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
 
 export default function App() {
@@ -210,7 +211,7 @@ export default function App() {
             loadingActions={workflow.loadingActions}
           />
         )}
-        {workflow.stage === "fixes" && (
+        {["fixes", "generate", "download"].includes(workflow.stage) && (
           <FixesPage
             engineContract={workflow.engineContract}
             catalog={workflow.fixDefinitionCatalog}
@@ -220,7 +221,13 @@ export default function App() {
             selectedPreviewIds={workflow.selectedPreviewIds}
             postCheckPlan={workflow.session?.fix_post_check_plan ?? workflow.repairRerun?.application?.post_check_plan ?? null}
             repairRerun={workflow.repairRerun}
+            generated={workflow.generated}
+            generatedPreview={workflow.preview}
+            structure={workflow.structure}
+            downloadUrl={workflow.downloadUrl}
+            canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
             onPreview={workflow.previewFixes}
+            onGeneratedPreview={workflow.loadPreview}
             onReloadCatalog={() => {
               void workflow.loadFixDefinitionCatalog();
               void workflow.loadFixExecutionAudit();
@@ -257,36 +264,6 @@ export default function App() {
             loadingActions={workflow.loadingActions}
           />
         )}
-        {workflow.stage === "generate" && (
-          <GeneratePage
-            view="compare"
-            generated={workflow.generated}
-            preview={workflow.preview}
-            structure={workflow.structure}
-            downloadUrl={workflow.downloadUrl}
-            canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
-            onGenerate={workflow.generate}
-            onPreview={workflow.loadPreview}
-            onOpenDownload={() => workflow.setStage("download")}
-            canPreview={workflow.canUseSession}
-            loadingActions={workflow.loadingActions}
-          />
-        )}
-        {workflow.stage === "download" && (
-          <GeneratePage
-            view="download"
-            generated={workflow.generated}
-            preview={workflow.preview}
-            structure={workflow.structure}
-            downloadUrl={workflow.downloadUrl}
-            canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
-            onGenerate={workflow.generate}
-            onPreview={workflow.loadPreview}
-            onOpenCompare={() => workflow.setStage("generate")}
-            canPreview={workflow.canUseSession}
-            loadingActions={workflow.loadingActions}
-          />
-        )}
       </section>
       {workflow.selectedStructureReviewItem && (
         <StructureReviewPage
@@ -312,8 +289,6 @@ function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflow
   if (stage === "structure") return Boolean(workflow.session || workflow.structure);
   if (stage === "rules") return Boolean(workflow.session);
   if (stage === "fixes") return Boolean(workflow.session);
-  if (stage === "generate") return Boolean(workflow.session);
-  if (stage === "download") return Boolean(workflow.session);
   return true;
 }
 
@@ -321,8 +296,6 @@ function disabledMainStageTitle(stage: string) {
   if (stage === "structure") return "请先上传论文并新建或选择解析流程。";
   if (stage === "rules") return "请先上传论文并等待解析完成。";
   if (stage === "fixes") return "请先生成规则检查报告。";
-  if (stage === "generate") return "请先生成修复版论文。";
-  if (stage === "download") return "请先查看对比报告并确认产物状态。";
   return "请先完成前置流程。";
 }
 

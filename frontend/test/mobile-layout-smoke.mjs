@@ -36,7 +36,7 @@ const checks = [
       assertIncludes(files.app, "mainStages.map((item, index)");
       assertIncludes(files.app, "const visibleOrder = index + 1");
       assertIncludes(files.app, "<strong>{visibleOrder}</strong>");
-      assertIncludes(files.app, 'item.id !== "structure"');
+      assertIncludes(files.app, '!["structure", "generate", "download"].includes(item.id)');
       assertNotIncludes(files.app, "<strong>{item.order}</strong>");
     }
   },

@@ -5767,3 +5767,25 @@ npm run build
 ```
 
 二次分析：前端按钮语义必须和 engine 应用门禁一致。`suggest_change` 代表 AI 建议修改结构，不代表用户拒绝；用户点击采用后，应作为 accepted decision 携带 AI suggestion 进入后续 confirmed content-map。
+
+### 2026-05-08 修复论文页合并交付视图
+
+本轮按用户要求复核并落实“修复论文、对比报告、下载论文”前端合并方案。
+
+已完成：
+
+1. 主流程导航只保留三步：论文上传、规则检查报告、修复论文。
+2. `generate/download/compare` 旧 stage 仍兼容，但统一落到 `fixes` 页面。
+3. 修复页内嵌 `GeneratedWorkflowPanel`，集中展示生成后规则对比、论文内容定位、下载状态和 DOCX 下载入口。
+4. “修复状态”从四宫格常驻展示改为默认折叠，summary 仅展示待处理数量和可选内容建议数量。
+5. 嵌入的复查与下载区不再重复提供“生成修复版论文”主按钮，只保留刷新预览和下载入口。
+
+验证：
+
+```bash
+npm run build
+npm run smoke:workflow
+npm run smoke:mobile-layout
+```
+
+浏览器复核确认：`stage=fixes` 页面顶部只显示三步主流程，修复状态默认折叠，复查与下载在修复页内展示。

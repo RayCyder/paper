@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { LoadingButton, Metric, SummaryCard } from "../components/common";
+import { GeneratedWorkflowPanel } from "./GeneratePage";
 import type {
   EngineContractPayload,
   FixDefinitionCatalogItem,
@@ -8,7 +9,10 @@ import type {
   FixPostCheckPlanPayload,
   FixPreviewPayload,
   FixQueuePayload,
-  RepairRerunPayload
+  GeneratedWorkflowPayload,
+  PreviewPayload,
+  RepairRerunPayload,
+  StructurePayload
 } from "../types/workflow";
 
 export function FixesPage({
@@ -20,7 +24,13 @@ export function FixesPage({
   selectedPreviewIds,
   postCheckPlan,
   repairRerun,
+  generated,
+  generatedPreview,
+  structure,
+  downloadUrl,
+  canDownload,
   onPreview,
+  onGeneratedPreview,
   onReloadCatalog,
   onApplyPreview,
   onTogglePreview,
@@ -36,7 +46,13 @@ export function FixesPage({
   selectedPreviewIds: string[];
   postCheckPlan: FixPostCheckPlanPayload | null;
   repairRerun: RepairRerunPayload | null;
+  generated: GeneratedWorkflowPayload | null;
+  generatedPreview: PreviewPayload | null;
+  structure: StructurePayload | null;
+  downloadUrl: string;
+  canDownload: boolean;
   onPreview: () => void;
+  onGeneratedPreview: () => void;
   onReloadCatalog: () => void;
   onApplyPreview: () => void;
   onTogglePreview: (previewId: string) => void;
@@ -96,28 +112,36 @@ export function FixesPage({
         </div>
       </section>
 
-      <section className="repairProgress" aria-label="修复处理进度">
-        <div>
-          <span>待处理问题</span>
-          <strong>{queueCount || "-"}</strong>
-          <p>来自检查报告，生成时进入规则/格式修复流程。</p>
-        </div>
-        <div>
-          <span>可选内容建议</span>
-          <strong>{repairableRows.length || previewReadyCount || "-"}</strong>
-          <p>展开内容修复后逐项确认，未确认则不改语义内容。</p>
-        </div>
-        <div>
-          <span>未能修复</span>
-          <strong>{blockedRows.length || skippedCount || "-"}</strong>
-          <p>保留在下方列表，供人工判断或转为标记。</p>
-        </div>
-        <div>
-          <span>已确认内容</span>
-          <strong>{selectedCount || "-"}</strong>
-          <p>需要执行应用后才会写入内容 overlay 并复查。</p>
-        </div>
-      </section>
+      <details className="subpanel repairStatusPanel">
+        <summary>
+          <div>
+            <strong>修复状态</strong>
+            <span>{queueCount || 0} 项待处理，{repairableRows.length || previewReadyCount || 0} 项可选内容建议</span>
+          </div>
+        </summary>
+        <section className="repairProgress" aria-label="修复处理进度">
+          <div>
+            <span>待处理问题</span>
+            <strong>{queueCount || "-"}</strong>
+            <p>来自检查报告，生成时进入规则/格式修复流程。</p>
+          </div>
+          <div>
+            <span>可选内容建议</span>
+            <strong>{repairableRows.length || previewReadyCount || "-"}</strong>
+            <p>展开内容修复后逐项确认，未确认则不改语义内容。</p>
+          </div>
+          <div>
+            <span>未能修复</span>
+            <strong>{blockedRows.length || skippedCount || "-"}</strong>
+            <p>保留在下方列表，供人工判断或转为标记。</p>
+          </div>
+          <div>
+            <span>已确认内容</span>
+            <strong>{selectedCount || "-"}</strong>
+            <p>需要执行应用后才会写入内容 overlay 并复查。</p>
+          </div>
+        </section>
+      </details>
 
       {!queue && (
         <div className="notice warningNotice">请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。</div>
@@ -125,6 +149,20 @@ export function FixesPage({
       {queue && previews.length === 0 && (
         <div className="notice">修复上下文已生成。可以直接生成修复版论文；需要改语义内容时，再展开“内容修复建议”。</div>
       )}
+
+      <GeneratedWorkflowPanel
+        embedded
+        view="compare"
+        generated={generated}
+        preview={generatedPreview}
+        structure={structure}
+        downloadUrl={downloadUrl}
+        canDownload={canDownload}
+        canPreview={canGenerate}
+        onGenerate={onGenerate}
+        onPreview={onGeneratedPreview}
+        loadingActions={loadingActions}
+      />
 
       <details className="subpanel optionalRepairPanel">
         <summary>

@@ -73,7 +73,7 @@ export const stages: Array<StageDefinition> = [
     label: "对比报告",
     group: "main",
     order: 5,
-    description: "查看生成后规则对比报告。",
+    description: "已合并到修复论文页，仅保留为旧链接兼容 stage。",
     goal: "确认源论文问题是否已解决，是否存在未解决或新增问题。",
     nextAction: "确认对比风险后进入下载论文。",
     scope: "查看生成后验证、未解决问题、新增问题和已解决问题。",
@@ -86,7 +86,7 @@ export const stages: Array<StageDefinition> = [
     label: "下载论文",
     group: "main",
     order: 6,
-    description: "查看产物状态并下载修复版 DOCX。",
+    description: "已合并到修复论文页，仅保留为旧链接兼容 stage。",
     goal: "确认生成稿可交付并下载论文。",
     nextAction: "下载 DOCX。",
     scope: "展示下载状态、生成状态和 DOCX 下载入口。",
@@ -272,14 +272,14 @@ export function workflowShareUrl(documentId?: string, sessionId?: string, token?
 
 function stageFromSharedParam(value: string): Stage | "" {
   const stage = value as SharedStageParam;
-  if (stage === "compare") return "generate";
+  if (stage === "compare" || stage === "generate" || stage === "download") return "fixes";
   if (isStage(stage)) return stage;
   return "";
 }
 
 function stageToSharedParam(stage?: Stage): SharedStageParam {
   if (!stage) return "";
-  if (stage === "generate") return "compare";
+  if (stage === "generate" || stage === "download") return "fixes";
   if (stage === "structure") return "rules";
   return stage;
 }

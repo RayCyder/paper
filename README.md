@@ -7521,3 +7521,35 @@ cd frontend && npm run smoke:workflow
 ```
 
 二次分析：采用 AI 复核结果不能只是弹窗内预览。页面状态、结构确认 decision、confirmed content-map 和后续规则检查必须指向同一份结构事实。
+
+### 2026-05-08 修复页合并对比与下载
+
+用户要求在后端主流程不变的情况下，合并前端的“修复论文、对比报告、下载论文”，并建议“修复状态”默认折叠。
+
+处理结果：
+
+1. 后端 workflow 不变，仍使用既有 `/fixes/*`、`/generate`、`/preview`、`/download` 接口。
+2. 顶部主流程隐藏 `generate/download` 两个 stage，只展示 `论文上传 -> 规则检查报告 -> 修复论文`。
+3. 旧分享链接兼容：`stage=compare`、`stage=generate`、`stage=download` 会进入 `stage=fixes`。
+4. 生成、验收、修复复跑完成后前端停留在 `fixes`，不再跳到独立“对比报告”页。
+5. `FixesPage` 内嵌生成后复查与下载区域，集中展示未解决/新增问题、论文定位、下载状态和 DOCX 下载入口。
+6. “修复状态”改为默认折叠的 `details`，只在 summary 上保留待处理数量和可选内容建议数量。
+
+浏览器复核：
+
+```text
+主流程：1 论文上传 / 2 规则检查报告 / 3 修复论文
+修复状态：默认折叠
+修复页内展示：复查与下载、未解决与新增问题、下载状态
+```
+
+验证：
+
+```bash
+cd frontend && npm run build
+cd frontend && npm run smoke:workflow
+cd frontend && npm run smoke:mobile-layout
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这次只合并前端工作台视图，不改变后端任务边界。对比报告和下载不再作为主流程页面暴露，而是作为“修复论文”交付状态的一部分呈现，减少用户在最终阶段的跳转成本。
