@@ -288,7 +288,7 @@ button.clickSpinning:not(:disabled)::before {
 
 .taskTitleLine {
   display: inline-flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   min-width: 0;
 }
@@ -339,24 +339,40 @@ button.clickSpinning:not(:disabled)::before {
 }
 
 .taskRetryButton {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
   border-radius: 999px;
-  border: 1px solid #cbd6df;
-  background: #ffffff;
-  color: #314a63;
+  border: 1px solid transparent;
+  background: #e9f0f6;
+  color: #3d5d78;
   padding: 0;
-  font-size: 14px;
   line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(61, 93, 120, 0.08);
+}
+
+.taskRetryButton svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .taskRetryButton:hover:not(:disabled) {
-  border-color: #6690bd;
+  border-color: #9fb6ca;
   color: #1d4f7a;
-  background: #eef5fb;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(31, 64, 96, 0.16);
+}
+
+.taskRetryButton:focus-visible {
+  outline: 2px solid rgba(59, 130, 196, 0.35);
+  outline-offset: 2px;
 }
 
 .taskError {

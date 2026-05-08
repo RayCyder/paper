@@ -53,7 +53,12 @@ export function TaskStatusPanel({
                     void onRetryStructureAiReview?.();
                   }}
                 >
-                  ↻
+                  <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                    <path d="M20 11a8 8 0 0 0-14.2-5" />
+                    <path d="M5 3v5h5" />
+                    <path d="M4 13a8 8 0 0 0 14.2 5" />
+                    <path d="M19 21v-5h-5" />
+                  </svg>
                 </button>
               )}
             </span>
