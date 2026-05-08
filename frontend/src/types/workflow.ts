@@ -95,6 +95,7 @@ export type StructurePayload = {
   session: SessionState;
   content_map: Record<string, unknown>;
   chapter_map: Record<string, unknown>;
+  structure_sources?: Record<string, Record<string, unknown>>;
   structure_confirmation?: StructureConfirmationPayload | {
     result?: StructureConfirmationPayload;
   };

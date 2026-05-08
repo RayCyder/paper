@@ -8,6 +8,8 @@ from fastapi.responses import FileResponse
 
 from app.api.session_utils import (
     current_content_map_overrides,
+    structure_chapter_map_overrides,
+    structure_content_map_overrides,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
 from app.schemas.requests import GenerationRequest, StructureAiReviewRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
@@ -58,6 +60,35 @@ def _generation_request_from_session(session: dict[str, Any]) -> GenerationReque
     if not isinstance(raw_request, dict):
         raw_request = {}
     return GenerationRequest(**raw_request)
+
+
+def _single_student_override(overrides: dict[str, str], base_path: str) -> str | None:
+    if not overrides:
+        return None
+    student = Path(base_path).parent.name
+    if student in overrides:
+        return overrides[student]
+    if len(overrides) == 1:
+        return next(iter(overrides.values()))
+    return None
+
+
+def _read_structure_map(base_path: str, overrides: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    selected_path = _single_student_override(overrides, base_path)
+    if selected_path:
+        try:
+            return read_json(Path(selected_path)), {
+                "path": selected_path,
+                "source": "structure_application_override",
+                "base_path": base_path,
+            }
+        except Exception:
+            pass
+    return read_json(Path(base_path)), {
+        "path": base_path,
+        "source": "parse_artifact",
+        "base_path": base_path,
+    }
 
 
 @router.get("/{session_id}")
@@ -126,10 +157,22 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
         raise HTTPException(status_code=409, detail="parse task has not completed")
     confirmation = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
+    content_map, content_source = _read_structure_map(
+        str(parse["content_map_path"]),
+        structure_content_map_overrides(session),
+    )
+    chapter_map, chapter_source = _read_structure_map(
+        str(parse["chapter_map_path"]),
+        structure_chapter_map_overrides(session),
+    )
     return {
         "session": session,
-        "content_map": read_json(Path(parse["content_map_path"])),
-        "chapter_map": read_json(Path(parse["chapter_map_path"])),
+        "content_map": content_map,
+        "chapter_map": chapter_map,
+        "structure_sources": {
+            "content_map": content_source,
+            "chapter_map": chapter_source,
+        },
         "structure_confirmation": confirmation,
     }
 

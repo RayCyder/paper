@@ -702,6 +702,99 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_structure_endpoint_uses_applied_structure_overrides(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"structure-override-doc-{uuid4().hex[:8]}"
+        session_id = f"structure-override-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        student = "student-a"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        student_dir = artifacts_dir / student
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            student_dir.mkdir(parents=True, exist_ok=True)
+            base_content_path = student_dir / "content-map.json"
+            base_chapter_path = student_dir / "chapter-map.json"
+            confirmed_content_path = student_dir / "content-map.confirmed.json"
+            confirmed_chapter_path = student_dir / "chapter-map.confirmed.json"
+            confirmation_path = artifacts_dir / "structure-confirmation.json"
+            confirmation_markdown_path = artifacts_dir / "structure-confirmation.md"
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "override.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "override.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(base_content_path, {"items": [{"block_index": 1, "role": "reference_entries", "text": "old"}]})
+            write_json(base_chapter_path, {"back_matter": [{"role": "references", "title": "old"}]})
+            write_json(confirmed_content_path, {"items": [{"block_index": 1, "role": "acknowledgements_body", "text": "new"}]})
+            write_json(confirmed_chapter_path, {"back_matter": [{"role": "acknowledgements", "title": "new"}]})
+            write_json(
+                confirmation_path,
+                {
+                    "gate_status": "ready",
+                    "decisions": [
+                        {
+                            "target": {"review_id": "chapter_map:back_matter[0]"},
+                            "review_status": "accepted",
+                            "action": "accept",
+                        }
+                    ],
+                },
+            )
+            confirmation_markdown_path.write_text("# structure confirmation\n", encoding="utf-8")
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_confirmation_applied",
+                    "student": student,
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "content_map_path": str(base_content_path),
+                        "chapter_map_path": str(base_chapter_path),
+                    },
+                    "structure_application": {
+                        "status": "structure_confirmation_applied",
+                        "gate_status": "ready",
+                        "content_map_overrides": {student: str(confirmed_content_path)},
+                        "chapter_map_overrides": {student: str(confirmed_chapter_path)},
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.get(f"/api/sessions/{session_id}/structure", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["content_map"]["items"][0]["role"], "acknowledgements_body")
+            self.assertEqual(payload["chapter_map"]["back_matter"][0]["role"], "acknowledgements")
+            self.assertEqual(payload["structure_sources"]["content_map"]["source"], "structure_application_override")
+            self.assertEqual(payload["structure_sources"]["chapter_map"]["source"], "structure_application_override")
+            self.assertEqual(payload["structure_confirmation"]["decisions"][0]["review_status"], "accepted")
+        finally:
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_single_structure_ai_review_usage_and_missing_target_are_readable(self) -> None:
         try:
             from fastapi.testclient import TestClient

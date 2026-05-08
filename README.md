@@ -7493,3 +7493,31 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：高级信息是审计面板，不能只依赖即时响应。session 恢复、分享链接和规则报告页复用时，都应能从持久化 task 或 task_path 还原 AI 输入证据。
+
+### 2026-05-08 采用 AI 复核后结构更新修正
+
+用户在规则报告弹窗中点击“采用AI结果”后，发现论文结构似乎没有正确更新。
+
+定位结论：
+
+1. “采用AI结果”原来会根据 AI `verdict` 生成 decision；当 AI 返回 `suggest_change` 时，前端把采用动作保存成 `needs_revision`。
+2. `needs_revision` 与“采用”语义冲突，后续结构确认/应用会阻塞或跳过 AI 的 `proposed_segments`。
+3. `/api/sessions/{session_id}/structure` 已有 `structure_application.content_map_overrides/chapter_map_overrides` 时，仍返回原始 parse artifact，刷新后论文内容会回到旧结构。
+4. 恢复 session 时没有把既有 `structure_confirmation.decisions` 放回前端状态，后续只改一条决策时容易丢掉全量确认上下文。
+
+处理结果：
+
+1. 前端“采用AI结果”固定保存为 `accepted`，并继续携带 `ai_review_suggestion`。
+2. `loadStructure()` 会从后端确认记录恢复已有 decisions，确保增量采用 AI 建议时保留原全量结构确认。
+3. 规则报告弹窗采用 AI 建议后，会立即提交结构确认、应用 confirmed content-map，并刷新当前结构视图。
+4. 后端 `/structure` 优先返回已应用的 confirmed content-map/chapter-map，并在 `structure_sources` 中标记来源。
+5. 后端增加回归测试，确认结构接口会读取 `structure_application` 的 override 产物。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+cd frontend && npm run smoke:workflow
+```
+
+二次分析：采用 AI 复核结果不能只是弹窗内预览。页面状态、结构确认 decision、confirmed content-map 和后续规则检查必须指向同一份结构事实。

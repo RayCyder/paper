@@ -162,7 +162,7 @@ export function StructureReviewPage({
         <footer className="structureReviewModalFooter">
           <span>AI 只给建议，保存后仍需提交结构确认并复跑规则。</span>
           <div className="actions">
-            <button type="button" className="selectedAction" onClick={() => onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes, true)}>
+            <button type="button" className="selectedAction" onClick={() => onSaveDecision("accepted", adoptedNotes, true)}>
               采用AI结果
             </button>
             <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>
@@ -204,10 +204,6 @@ function ReviewAdvancedInfo({
       </details>
     </div>
   );
-}
-
-function reviewStatusFromSuggestion(suggestion: StructureAiReviewPayload["suggestion"]): StructureDecision["review_status"] {
-  return suggestion?.verdict === "keep_current" ? "accepted" : "needs_revision";
 }
 
 function hasActionableFinding(finding: Record<string, unknown>) {

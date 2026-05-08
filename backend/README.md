@@ -4031,3 +4031,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：FastAPI 仍不解释 task 内容，只保证引擎产物在恢复链路中不丢。前端高级信息展示 `review.task`，因此 session 恢复 payload 必须补齐它。
+
+### 2026-05-08 结构接口读取已应用确认产物
+
+用户反馈规则报告弹窗采用 AI 复核后，页面结构没有正确更新。后端检查发现 session 中已经可能存在 `structure_application.content_map_overrides/chapter_map_overrides`，但 `/api/sessions/{session_id}/structure` 仍固定返回 parse 阶段的 `content-map.json` 和 `chapter-map.json`。
+
+已完成：
+
+1. `/structure` 增加结构 map 读取选择逻辑：优先按学生目录匹配 `structure_application` override。
+2. 如果只有一个 override，也可作为单学生 session 的兼容来源。
+3. 返回 payload 增加 `structure_sources`，标记当前 content-map/chapter-map 来自 `parse_artifact` 还是 `structure_application_override`。
+4. `backend/test/test_parse_progress_contract.py` 增加回归，确认已应用结构会返回 confirmed content-map/chapter-map。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-structure-override-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：FastAPI 不生成结构语义，但必须把 engine 已应用的 confirmed artifact 作为当前结构事实暴露给 Web，否则规则页和下载链路会看到不同的结构版本。

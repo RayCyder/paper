@@ -58,11 +58,10 @@ const checks = [
     run: () => {
       assertIncludes(files.app, "primaryFlowButtons");
       assertIncludes(files.app, "mainStages.map");
-      assertIncludes(files.app, 'item.id !== "structure"');
+      assertIncludes(files.app, '!["structure", "generate", "download"].includes(item.id)');
       assertIncludes(files.app, "canOpenMainStage");
       assertIncludes(files.app, "disabledMainStageTitle");
-      assertIncludes(files.app, 'stage === "download"');
-      assertIncludes(files.app, 'workflow.setStage("download")');
+      assertNotIncludes(files.app, 'workflow.setStage("download")');
       assertIncludes(files.app, "请先上传论文并新建或选择解析流程。");
       assertNotIncludes(files.app, "返回上传");
       assertNotIncludes(files.app, "returnUploadButton");
@@ -73,6 +72,7 @@ const checks = [
       assertIncludes(files.workflow, 'label: "对比报告"');
       assertIncludes(files.workflow, 'label: "下载论文"');
       assertIncludes(files.workflow, 'id: "download"');
+      assertIncludes(files.workflow, "已合并到修复论文页");
       assertIncludes(files.workflow, "暂不在顶部主流程显示独立 tab");
       assertIncludes(files.styles, ".primaryFlowButtons");
       assertNotIncludes(files.styles, ".returnUploadButton");
@@ -97,8 +97,8 @@ const checks = [
       assertIncludes(files.workflow, "stage: Stage | \"\"");
       assertIncludes(files.workflow, "params.get(\"stage\")");
       assertIncludes(files.workflow, "stage: stageFromSharedParam(stage)");
-      assertIncludes(files.workflow, 'if (stage === "compare") return "generate";');
-      assertIncludes(files.workflow, 'if (stage === "generate") return "compare";');
+      assertIncludes(files.workflow, 'if (stage === "compare" || stage === "generate" || stage === "download") return "fixes";');
+      assertIncludes(files.workflow, 'if (stage === "generate" || stage === "download") return "fixes";');
       assertIncludes(files.workflow, 'if (stage === "structure") return "rules";');
       assertIncludes(files.workflow, "stageToSharedParam(stage)");
       assertIncludes(files.workflow, "params.set(\"stage\", sharedStage)");
@@ -302,9 +302,12 @@ const checks = [
       assertIncludes(files.fixesPage, "内容修复建议");
       assertIncludes(files.fixesPage, "未能修复的问题");
       assertIncludes(files.fixesPage, 'className="subpanel optionalRepairPanel"');
-      assertIncludes(files.app, "workflow.stage === \"fixes\"");
-      assertIncludes(files.app, "<GeneratePage");
-      assertIncludes(files.app, 'workflow.stage === "download"');
+      assertIncludes(files.fixesPage, 'className="subpanel repairStatusPanel"');
+      assertIncludes(files.fixesPage, "<GeneratedWorkflowPanel");
+      assertIncludes(files.fixesPage, "修复状态");
+      assertIncludes(files.app, '["fixes", "generate", "download"].includes(workflow.stage)');
+      assertNotIncludes(files.app, "<GeneratePage");
+      assertNotIncludes(files.app, 'workflow.stage === "download"');
       assertIncludes(files.generatePage, 'view?: "compare" | "download"');
       assertIncludes(files.generatePage, "对比报告");
       assertIncludes(files.generatePage, "下载论文");
@@ -315,9 +318,9 @@ const checks = [
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
       assertNotIncludes(files.generatePage, "模板生成契约");
       assertNotIncludes(files.generatePage, "TemplateGenerationContractPanel");
-      assertIncludes(files.controller, 'setStage("generate")');
+      assertIncludes(files.controller, 'setStage("fixes")');
+      assertNotIncludes(files.controller, 'setStage("generate")');
       assertIncludes(files.fixesPage, 'className="repairProgress"');
-      assertCount(files.fixesPage, 'className="metrics compactMetrics"', 2);
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");
       assertNotIncludes(files.fixesPage, "生成一键修复预览");
     }
@@ -359,6 +362,10 @@ const checks = [
       assertIncludes(files.controller, "const review = session?.structure_ai_reviews?.[item.review_id];");
       assertIncludes(files.controller, "decision.ai_review_suggestion = review.suggestion");
       assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, review)");
+      assertIncludes(files.controller, "structureDecisionsByReviewId");
+      assertIncludes(files.controller, "submitStructureConfirmationDecisions");
+      assertIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
+      assertIncludes(files.controller, "await applyStructureConfirmation()");
       assertIncludes(files.controller, "暂不支持 AI 单条复核");
       assertIncludes(files.paperPreview, "paperHeadingRow");
       assertIncludes(files.paperPreview, "nodeReviewItem");
@@ -429,7 +436,8 @@ const checks = [
       assertIncludes(files.structureReviewPage, "block_role_updates");
       assertIncludes(files.structureReviewPage, "caption_bindings");
       assertIncludes(files.structureReviewPage, "StructureRecordCard");
-      assertIncludes(files.structureReviewPage, "onSaveDecision(reviewStatusFromSuggestion(suggestion), adoptedNotes, true)");
+      assertIncludes(files.structureReviewPage, 'onSaveDecision("accepted", adoptedNotes, true)');
+      assertNotIncludes(files.structureReviewPage, "reviewStatusFromSuggestion");
       assertIncludes(files.app, "{ applyAiSuggestion }");
       assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
       assertIncludes(files.structureLib, "proposed_segments");

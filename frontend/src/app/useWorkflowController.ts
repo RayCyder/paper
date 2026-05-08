@@ -96,6 +96,17 @@ function normalizeStructureConfirmation(
   return value as StructureConfirmationPayload;
 }
 
+function structureDecisionsByReviewId(
+  confirmation: StructureConfirmationPayload | null | undefined
+): Record<string, StructureDecision> {
+  const decisions: Record<string, StructureDecision> = {};
+  for (const decision of confirmation?.decisions ?? []) {
+    const reviewId = String(decision.target?.review_id ?? "");
+    if (reviewId) decisions[reviewId] = decision;
+  }
+  return decisions;
+}
+
 function isTaskActive(task: TaskRecord | null): boolean {
   return task?.status === "queued" || task?.status === "running";
 }
@@ -318,7 +329,7 @@ export function useWorkflowController() {
       const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
       void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
     }
-        setStage("generate");
+        setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -327,13 +338,13 @@ export function useWorkflowController() {
       setGenerated(lastTask.result as GeneratedWorkflowPayload);
     }
     void loadPreview(undefined, { silent: true });
-    setStage("generate");
+    setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
     void loadPreview(undefined, { silent: true });
-    setStage("generate");
+    setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
@@ -344,7 +355,7 @@ export function useWorkflowController() {
       setGenerated(result);
     }
     void loadPreview(undefined, { silent: true });
-    setStage("generate");
+    setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   const isTaskPolling = Boolean(pollingTaskId);
@@ -818,7 +829,9 @@ export function useWorkflowController() {
     if (loaded) {
       setStructure(loaded);
       setSession(loaded.session);
-      setStructureConfirmation(normalizeStructureConfirmation(loaded.structure_confirmation));
+      const normalizedConfirmation = normalizeStructureConfirmation(loaded.structure_confirmation);
+      setStructureConfirmation(normalizedConfirmation);
+      setStructureDecisions(structureDecisionsByReviewId(normalizedConfirmation));
       setStructureApplication(loaded.session.structure_application ?? null);
       await loadTaskHistory(sessionId, options);
     }
@@ -857,8 +870,35 @@ export function useWorkflowController() {
     }
   }
 
+  async function submitStructureConfirmationDecisions(
+    decisions: Record<string, StructureDecision>,
+    options: { actionId?: string; label?: string } = {}
+  ): Promise<StructureConfirmationPayload | null> {
+    if (!session) return null;
+    const confirmed = await run(
+      () =>
+        apiPost<ApiResult<Record<string, unknown>>, StructureConfirmationRequest>(
+          `/api/sessions/${session.session_id}/structure-confirmations`,
+          {
+            decisions: Object.values(decisions),
+            notes: "confirmed in web workspace"
+          }
+        ),
+      {
+        actionId: options.actionId ?? "structure.confirm",
+        label: options.label ?? "正在生成结构确认记录"
+      }
+    );
+    if (!confirmed) return null;
+    await rememberTask(confirmed.task_id);
+    const result = confirmed.result as StructureConfirmationPayload;
+    setStructureConfirmation(result);
+    setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
+    return result;
+  }
+
   async function confirmStructure(itemsToAccept: StructureReviewItem[] = []) {
-    if (!session) return;
+    if (!session) return null;
     const mergedDecisions = { ...structureDecisions };
     for (const item of itemsToAccept) {
       if (!mergedDecisions[item.review_id]) {
@@ -866,29 +906,11 @@ export function useWorkflowController() {
       }
     }
     setStructureDecisions(mergedDecisions);
-    const confirmed = await run(
-      () =>
-        apiPost<ApiResult<Record<string, unknown>>, StructureConfirmationRequest>(
-          `/api/sessions/${session.session_id}/structure-confirmations`,
-          {
-            decisions: Object.values(mergedDecisions),
-            notes: "confirmed in web workspace"
-          }
-        ),
-      {
-        actionId: "structure.confirm",
-        label: "正在生成结构确认记录"
-      }
-    );
-    if (confirmed) {
-      await rememberTask(confirmed.task_id);
-      setStructureConfirmation(confirmed.result as StructureConfirmationPayload);
-      setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
-    }
+    return submitStructureConfirmationDecisions(mergedDecisions);
   }
 
-  async function applyStructureConfirmation() {
-    if (!session) return;
+  async function applyStructureConfirmation(options: { reloadStructure?: boolean } = {}) {
+    if (!session) return null;
     const applied = await run(
       () =>
         apiPost<ApiResult<StructureApplicationPayload>>(
@@ -905,10 +927,15 @@ export function useWorkflowController() {
       setSession((current) =>
         current ? { ...current, status: String(applied.result.status ?? current.status) } : current
       );
+      if (options.reloadStructure !== false) {
+        await loadStructure(session.session_id, { silent: true });
+      }
       if (applied.result.gate_status === "ready") {
         setStage("rules");
       }
+      return applied.result;
     }
+    return null;
   }
 
   async function exportStructureRevisionMarks() {
@@ -995,7 +1022,7 @@ export function useWorkflowController() {
     });
   }
 
-  function saveStructureReviewDecision(
+  async function saveStructureReviewDecision(
     item: StructureReviewItem,
     reviewStatus: StructureDecision["review_status"],
     notes?: string,
@@ -1010,8 +1037,22 @@ export function useWorkflowController() {
       }
       setStructure((current) => applyStructureReviewSuggestionToStructure(current, item, review));
     }
-    setStructureDecisions((current) => ({ ...current, [item.review_id]: decision }));
+    const nextDecisions = {
+      ...structureDecisionsByReviewId(structureConfirmation),
+      ...structureDecisions,
+      [item.review_id]: decision
+    };
+    setStructureDecisions(nextDecisions);
     setSelectedStructureReviewItem(null);
+    if (options.applyAiSuggestion) {
+      const confirmed = await submitStructureConfirmationDecisions(nextDecisions, {
+        actionId: "structure.aiReview.apply",
+        label: "正在保存AI复核结构"
+      });
+      if (confirmed?.gate_status === "ready") {
+        await applyStructureConfirmation();
+      }
+    }
   }
 
   async function runRules(sessionId = session?.session_id) {
@@ -1253,7 +1294,7 @@ export function useWorkflowController() {
           setGenerated(rerun);
           await loadPreview();
         }
-    setStage("generate");
+    setStage("fixes");
       }
     } finally {
       runningActions.current.delete("apply_preview_fixes_and_rerun");
@@ -1279,7 +1320,7 @@ export function useWorkflowController() {
         setGenerated(null);
         setPreview(null);
         await rememberTask(result.task_id);
-        setStage("generate");
+        setStage("fixes");
       }
     } finally {
       runningActions.current.delete("generate_document");
@@ -1300,7 +1341,7 @@ export function useWorkflowController() {
     try {
       if (validation) {
         await rememberTask(validation.task_id);
-        setStage("generate");
+        setStage("fixes");
       }
     } finally {
       runningActions.current.delete("validate_document");

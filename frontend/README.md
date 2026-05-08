@@ -5740,3 +5740,30 @@ npm run build
 4. `workflow-ui-smoke` 固定高级信息拆分契约。
 
 二次分析：前端只改善可观察性，不修改 AI 输入语义。AI 输入压缩和参考文献输出归一化仍由 sibling `paper-formater` 负责。
+
+### 2026-05-08 采用 AI 复核结果的前端语义修正
+
+用户在规则报告弹窗中点击“采用AI结果”后，发现结果没有正确进入当前结构。
+
+定位：
+
+1. 旧按钮把 `reviewStatusFromSuggestion(suggestion)` 作为保存状态；当 AI 返回 `suggest_change` 时，保存状态变成 `needs_revision`。
+2. “采用AI结果”语义应表示用户接受 AI 建议，不应因为建议类型是“需要改变”而进入退修状态。
+3. session 恢复后，前端没有从 `structure_confirmation.decisions` 重建本地 decision map，后续只更新单条时缺少全量确认上下文。
+
+已完成：
+
+1. “采用AI结果”固定调用 `onSaveDecision("accepted", adoptedNotes, true)`。
+2. `loadStructure()` 从确认记录恢复 decisions 到 `structureDecisions`。
+3. 采用 AI 建议后，前端会立即提交结构确认、应用确认结果，并刷新结构视图。
+4. `StructurePayload` 增加可选 `structure_sources`，用于接收后端返回的当前结构来源。
+5. `workflow-ui-smoke` 固定“采用=accepted”、自动应用和决策恢复契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端按钮语义必须和 engine 应用门禁一致。`suggest_change` 代表 AI 建议修改结构，不代表用户拒绝；用户点击采用后，应作为 accepted decision 携带 AI suggestion 进入后续 confirmed content-map。
