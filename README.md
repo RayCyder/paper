@@ -7553,3 +7553,30 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这次只合并前端工作台视图，不改变后端任务边界。对比报告和下载不再作为主流程页面暴露，而是作为“修复论文”交付状态的一部分呈现，减少用户在最终阶段的跳转成本。
+
+### 2026-05-08 生成稿章标题新增问题误报修复同步
+
+用户在修复页分析 `chapter_title.style.heading_1` 时看到：论文 `202241010112-黄信霖...` 的 `第3章 系统设计` 被展示为生成后问题，失败示例同时包含 `actual=none` 和 `actual=图片位置`。
+
+定位结论：
+
+1. 这条不是生成稿真实新增样式错误，而是 sibling `paper-formater` 的生成后 trace 定位错误。
+2. 生成稿模板使用 Word 自动编号，真实段落文本是 `系统设计` / `结论与展望`，样式是 `heading 1`。
+3. 旧 trace 用源文本 `第3章 系统设计` 直接匹配生成稿文本，无法识别自动编号等价关系。
+4. 目录条目曾通过 compact 匹配抢占 `系统设计` heading 块；第6章还误连到空文本图片段，才出现 `actual=图片位置`。
+
+处理结果：
+
+1. sibling `paper-formater` 已新增 `heading_number_normalized` trace 策略。
+2. 生成后对比会按 heading 角色去掉源标题编号，再匹配生成稿的 heading 文本和样式。
+3. compact fallback 增加角色/样式兼容约束，目录项不能占用 heading，普通文本不能匹配图片段。
+
+真实 session 临时复查：
+
+```text
+block 177 第3章 系统设计 -> generated block 120 系统设计 / heading 1
+block 452 第6章 结论与展望 -> generated block 372 结论与展望 / heading 1
+chapter_title.style.heading_1 -> passed
+```
+
+二次分析：旧页面上的已生成 comparison artifact 不会自动变更；需要用新版 engine 重新执行生成稿规则对比，或重新生成/复查修复版论文，前端才会展示修正后的结果。
