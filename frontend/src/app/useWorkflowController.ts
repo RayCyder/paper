@@ -1391,13 +1391,14 @@ export function useWorkflowController() {
     }
   }
 
-  async function generate(sessionId = session?.session_id) {
-    if (!sessionId) return;
+  async function generate(sessionId?: string) {
+    const targetSessionId = typeof sessionId === "string" ? sessionId : session?.session_id;
+    if (!targetSessionId) return;
     if (runningActions.current.has("generate_document")) return;
     runningActions.current.add("generate_document");
     const result = await run(
       () =>
-        apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${sessionId}/generate`, {
+        apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${targetSessionId}/generate`, {
           table_fill_mode: "structured-cells"
         }),
       {
@@ -1409,7 +1410,7 @@ export function useWorkflowController() {
       if (result) {
         setGenerated(null);
         setPreview(null);
-        await rememberTask(result.task_id, sessionId);
+        await rememberTask(result.task_id, targetSessionId);
         setStage("fixes");
       }
     } finally {

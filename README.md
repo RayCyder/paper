@@ -8041,3 +8041,33 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 侧无需新增展示分支；只要后端 session hydrate 和当前 artifact 都读取最新生成后对比，右侧窗体会自然从“新增问题”退回到“未解决旧问题”。
+
+### 2026-05-08 生成按钮 `[object Object]` 会话 ID 修复
+
+用户反馈浏览器控制台出现：
+
+```text
+/api/sessions/[object%20Object]/generate?token=... 404
+```
+
+定位结果：
+
+1. `generate(sessionId = session?.session_id)` 允许接收 `sessionId` 参数。
+2. 修复页和对比页按钮使用 `onClick={onGenerate}`，React 点击时会把 MouseEvent 作为第一个参数传入。
+3. MouseEvent 被模板字符串拼入 URL 后变成 `[object Object]`，导致后端查找不存在的 session 并返回 404。
+
+处理结果：
+
+1. `useWorkflowController.generate()` 只接受字符串 session id；非字符串参数统一回退到当前 `session.session_id`。
+2. 修复页和对比/下载页生成按钮全部改为 `onClick={() => onGenerate()}`，不再透传点击事件。
+3. `workflow-ui-smoke` 增加断言，固定生成按钮必须零参数调用，并检查 URL 使用 `targetSessionId`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这是前端事件处理边界问题，不是后端路由问题。后端 404 是正确反馈；真正需要修的是按钮回调不能把 React 事件对象当业务参数传入。

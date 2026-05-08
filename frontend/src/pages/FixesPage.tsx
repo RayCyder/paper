@@ -92,7 +92,7 @@ export function FixesPage({
         <div className="actions repairPrimaryActions" aria-label="修复处理主动作">
           <LoadingButton
             type="button"
-            onClick={onGenerate}
+            onClick={() => onGenerate()}
             disabled={!canGenerate}
             loading={loadingActions["generate.document"]}
             loadingLabel="生成中"

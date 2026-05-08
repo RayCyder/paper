@@ -370,6 +370,13 @@ const checks = [
       assertNotIncludes(files.generatePage, "TemplateGenerationContractPanel");
       assertIncludes(files.controller, 'setStage("fixes")');
       assertNotIncludes(files.controller, 'setStage("generate")');
+      assertIncludes(files.controller, 'const targetSessionId = typeof sessionId === "string" ? sessionId : session?.session_id;');
+      assertIncludes(files.controller, "`/api/sessions/${targetSessionId}/generate`");
+      assertIncludes(files.controller, "await rememberTask(result.task_id, targetSessionId)");
+      assertCount(files.fixesPage, "onClick={() => onGenerate()}", 1);
+      assertCount(files.generatePage, "onClick={() => onGenerate()}", 2);
+      assertNotIncludes(files.fixesPage, "onClick={onGenerate}");
+      assertNotIncludes(files.generatePage, "onClick={onGenerate}");
       assertIncludes(files.fixesPage, 'className="repairProgress"');
       assertIncludes(files.fixesPage, 'generatedReady ? "重新生成修复版" : "生成修复版论文"');
       assertIncludes(files.styles, ".deliveryActionBar");

@@ -6176,3 +6176,17 @@ npm run build
 ```
 
 二次分析：报告页仍可保留“再次检查”作为人工复跑入口，但新上传论文的默认路径不再要求用户手工点击规则检查或进入修复，适合把主流程收敛成“看任务状态和结果”。
+### 2026-05-08 生成按钮事件参数修复
+
+修复控制台请求 `/api/sessions/[object%20Object]/generate` 的问题：
+
+1. `FixesPage`、`GeneratePage` 的生成按钮改为 `onClick={() => onGenerate()}`。
+2. `useWorkflowController.generate()` 增加参数类型兜底，只在传入字符串时把参数当作 session id。
+3. `workflow-ui-smoke` 固定按钮零参数调用，避免 React MouseEvent 再次被拼入 session URL。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```

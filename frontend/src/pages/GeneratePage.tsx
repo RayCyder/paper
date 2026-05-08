@@ -119,7 +119,7 @@ export function GeneratedWorkflowPanel({
               <>
                 <LoadingButton
                   type="button"
-                  onClick={onGenerate}
+                  onClick={() => onGenerate()}
                   disabled={!canPreview}
                   loading={loadingActions["generate.document"]}
                   loadingLabel="生成中"
@@ -137,7 +137,7 @@ export function GeneratedWorkflowPanel({
               <>
                 <LoadingButton
                   type="button"
-                  onClick={onGenerate}
+                  onClick={() => onGenerate()}
                   disabled={!canPreview}
                   loading={loadingActions["generate.document"]}
                   loadingLabel="生成中"
