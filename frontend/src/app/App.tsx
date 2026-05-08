@@ -335,10 +335,10 @@ function hasUsableRuleReport(workflow: ReturnType<typeof useWorkflowController>)
   const report = workflow.ruleReport;
   if (!report) return false;
   const batchStatus = String(report.batch?.status ?? "");
-  if (!batchStatus || batchStatus === "missing_format_check_batch") return false;
+  if (batchStatus === "missing_format_check_batch") return false;
   if (batchStatus.includes("blocked_by_structure_ai_review")) return false;
   if (Array.isArray(report.reports) && report.reports.length > 0) return true;
-  return Boolean(report.issue_view);
+  return Boolean(report.issue_view?.issue_count || Object.keys(report.issue_view?.workflow_counts ?? {}).length > 0);
 }
 
 function hasStructureBlockers(workflow: ReturnType<typeof useWorkflowController>) {

@@ -6485,3 +6485,5 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：上传页是论文记录入口，不等于检查报告入口；规则检查报告以 session 为边界。修复论文依赖稳定的结构 gate 和规则报告基线，否则会在缺少源报告或结构仍阻断时生成错误的修复状态。
+
+补充修复：用户检查 session `21a4272b-2110-474c-b545-51d1f3e7d753` 时发现“修复论文”仍为灰色。排查发现该 session 的规则报告已有 `reports.length=1`、结构阻断为 0，但合并 batch 的 `status` 为空；前端此前把空 `batch.status` 误判为无效报告。`hasUsableRuleReport()` 已改为只排除明确的 `missing_format_check_batch` 或结构阻断 batch，存在 `reports` 或 `issue_view` 时即可启用修复论文。

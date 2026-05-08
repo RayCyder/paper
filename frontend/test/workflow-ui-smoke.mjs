@@ -80,6 +80,7 @@ const checks = [
       assertIncludes(files.app, "disabledMainStageTitle");
       assertIncludes(files.app, 'if (stage === "rules") return Boolean(workflow.session);');
       assertIncludes(files.app, 'hasUsableRuleReport(workflow)');
+      assertNotIncludes(files.app, '!batchStatus || batchStatus === "missing_format_check_batch"');
       assertIncludes(files.app, 'hasStructureBlockers(workflow)');
       assertIncludes(files.app, 'workflow.setStage(fallback)');
       assertIncludes(files.app, 'workflow.isParseTaskRunning');
