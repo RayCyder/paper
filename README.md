@@ -7937,6 +7937,29 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：这是一次跨 engine/backend/frontend 的一致性修复。Web 展示可以即时反馈，但采用后的权威状态必须回到后端 artifact，否则后续生成论文仍会基于旧结构。
 
+### 2026-05-08 生成稿图片缺失复核
+
+用户反馈右侧窗体生成稿中 `图2.1`、`图2.2` 图片丢失，并要求逐一复核图片是否丢失。
+
+处理结果：
+
+1. `paper-formater` 生成后对比增加 `figure_asset_preservation`，逐个图题复核源稿图片对象是否在生成稿保留。
+2. 缺失时新增问题 `figure_asset.preservation.source_image_present`，不再只依赖题注绑定规则间接暴露。
+3. 当前 session 已重新写入生成后对比：`missing_generated_figure_count=12`，包括 `图2.1` 和 `图2.2`。
+4. 前端对该规则按 `failure_details` 展开为逐图行，右侧窗体不再把多张缺失图片折叠成一条规则行。
+5. 前端恢复流程改为以 session 中最新生成后对比为准，并标记恢复阶段加载的最近任务，避免旧任务 result 覆盖右侧窗体。
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests/test_generated_format_compare.py tests/test_vml_image_support.py
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：本次丢图根因是当前 session 使用旧解析产物，旧 content-map 未识别 VML/OLE/Visio 图片。当前 analyzer 已能识别这些图片，但生成后仍需要独立图片保真复核，防止旧解析或未来解析遗漏静默进入下载稿。
+
 ### 2026-05-08 AI 复核合并正文多级列表修复
 
 用户反馈新 session `8834a56c-09e1-47db-bfb2-20ee4a538aee` 中，右侧 AI 复核后仍未正确切分 `2.1.1` 下的多级列表：

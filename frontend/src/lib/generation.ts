@@ -20,16 +20,16 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
     const student = String(result.student ?? "论文");
     const itemComparison = result.comparison ?? {};
     for (const item of itemComparison.resolved_rules ?? []) {
-      rows.push(toVerificationRow("已自动解决", student, item));
+      rows.push(...toVerificationRows("已自动解决", student, item));
     }
     for (const item of itemComparison.unresolved_rules ?? []) {
-      rows.push(toVerificationRow("仍未解决", student, firstRecord(item.generated, item.source, item)));
+      rows.push(...toVerificationRows("仍未解决", student, firstRecord(item.generated, item.source, item)));
     }
     for (const item of itemComparison.new_failed_rules ?? []) {
-      rows.push(toVerificationRow("新增问题", student, item));
+      rows.push(...toVerificationRows("新增问题", student, item));
     }
     for (const item of itemComparison.source_unchecked_failed_rules ?? []) {
-      rows.push(toVerificationRow("源稿未检查", student, item));
+      rows.push(...toVerificationRows("源稿未检查", student, item));
     }
   }
   return rows;
@@ -53,6 +53,23 @@ export function hasSourceReportMissing(comparison: GeneratedRuleComparisonPayloa
 
 function firstRecord(...values: unknown[]): Record<string, unknown> {
   return values.find((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value)) ?? {};
+}
+
+function toVerificationRows(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {
+  if (item.rule_id === "figure_asset.preservation.source_image_present" && Array.isArray(item.failure_details)) {
+    const failures = readFailures(item);
+    return item.failure_details.map((detail, index) => {
+      const singleDetail = detail && typeof detail === "object" && !Array.isArray(detail) ? detail as Record<string, unknown> : {};
+      return toVerificationRow(status, student, {
+        ...item,
+        failure_count: 1,
+        failures: failures[index] ? [failures[index]] : [],
+        failure_details: [singleDetail],
+        caption_text: singleDetail.caption_text ?? item.caption_text
+      });
+    });
+  }
+  return [toVerificationRow(status, student, item)];
 }
 
 function toVerificationRow(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {

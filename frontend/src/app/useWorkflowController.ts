@@ -89,6 +89,29 @@ function readTaskSummary<T>(task: TaskRecord | null, fallback: { result?: { summ
   return fallback.result?.summary;
 }
 
+function generatedWorkflowFromSession(session: SessionState): GeneratedWorkflowPayload | null {
+  if (!session.generation && !session.validation && !session.generated_rule_comparison) return null;
+  return {
+    status: session.generated_rule_comparison?.status ?? session.status,
+    generation: session.generation,
+    validation: session.validation,
+    comparison: session.generated_rule_comparison
+  };
+}
+
+function mergeGeneratedWorkflowFromRestoredTask(
+  current: GeneratedWorkflowPayload | null,
+  incoming: GeneratedWorkflowPayload | RepairRerunPayload
+): GeneratedWorkflowPayload {
+  const comparison = current?.comparison ?? incoming.comparison;
+  return {
+    ...current,
+    ...incoming,
+    status: comparison?.status ?? (incoming as GeneratedWorkflowPayload).status ?? current?.status,
+    comparison
+  };
+}
+
 function normalizeStructureConfirmation(
   value: StructurePayload["structure_confirmation"]
 ): StructureConfirmationPayload | null {
@@ -178,6 +201,7 @@ export function useWorkflowController() {
   const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
+  const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
   const restoringWorkflow = useRef(true);
 
   const canUseSession = Boolean(session?.session_id);
@@ -322,7 +346,12 @@ export function useWorkflowController() {
     let reviewTaskId = "";
     if (lastTask.result && typeof lastTask.result === "object") {
       const generatedResult = lastTask.result as GeneratedWorkflowPayload;
-      setGenerated(generatedResult);
+      if (restoredGeneratedTaskIds.current.has(lastTask.task_id)) {
+        setGenerated((current) => mergeGeneratedWorkflowFromRestoredTask(current, generatedResult));
+        restoredGeneratedTaskIds.current.delete(lastTask.task_id);
+      } else {
+        setGenerated(generatedResult);
+      }
       reviewTaskId = generatedResult.review_task_id ?? "";
     }
     void loadPreview(undefined, { silent: true });
@@ -336,7 +365,13 @@ export function useWorkflowController() {
   useEffect(() => {
     if (lastTask?.kind !== "review_generated_document" || lastTask.status !== "completed") return;
     if (lastTask.result && typeof lastTask.result === "object") {
-      setGenerated(lastTask.result as GeneratedWorkflowPayload);
+      const generatedResult = lastTask.result as GeneratedWorkflowPayload;
+      if (restoredGeneratedTaskIds.current.has(lastTask.task_id)) {
+        setGenerated((current) => mergeGeneratedWorkflowFromRestoredTask(current, generatedResult));
+        restoredGeneratedTaskIds.current.delete(lastTask.task_id);
+      } else {
+        setGenerated(generatedResult);
+      }
     }
     void loadPreview(undefined, { silent: true });
     setStage("fixes");
@@ -353,7 +388,12 @@ export function useWorkflowController() {
     if (lastTask.result && typeof lastTask.result === "object") {
       const result = lastTask.result as RepairRerunPayload;
       setRepairRerun(result);
-      setGenerated(result);
+      if (restoredGeneratedTaskIds.current.has(lastTask.task_id)) {
+        setGenerated((current) => mergeGeneratedWorkflowFromRestoredTask(current, result));
+        restoredGeneratedTaskIds.current.delete(lastTask.task_id);
+      } else {
+        setGenerated(result);
+      }
     }
     void loadPreview(undefined, { silent: true });
     setStage("fixes");
@@ -495,23 +535,19 @@ export function useWorkflowController() {
     const documentId = restoredSession.document_id;
     clearSessionArtifacts();
     setSession(restoredSession);
-    if (restoredSession.generation || restoredSession.validation || restoredSession.generated_rule_comparison) {
-      setGenerated({
-        status: restoredSession.generated_rule_comparison?.status ?? restoredSession.status,
-        generation: restoredSession.generation,
-        validation: restoredSession.validation,
-        comparison: restoredSession.generated_rule_comparison
-      });
-    }
+    const restoredGenerated = generatedWorkflowFromSession(restoredSession);
+    if (restoredGenerated) setGenerated(restoredGenerated);
     if (documentId && !options.skipDocumentRestore) {
       await restoreDocument(documentId);
     }
     const history = await loadTaskHistory(sessionId, { silent: true });
     const latestTaskId = history?.[0]?.task_id || "";
     if (latestTaskId) {
+      if (restoredGenerated) restoredGeneratedTaskIds.current.add(latestTaskId);
       setLastTaskId(latestTaskId);
       await loadTask(latestTaskId, { silent: true });
     }
+    if (restoredGenerated) setGenerated(restoredGenerated);
     await restoreOptional(() => loadStructure(sessionId, { silent: true }));
     await restoreOptional(() => loadRuleReport(sessionId, { silent: true }));
     await restoreOptional(() => loadFixQueue(sessionId, { silent: true }));

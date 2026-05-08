@@ -6064,3 +6064,24 @@ npm run build
 ```
 
 二次分析：前端仍只负责交互编排。AI 结果的真正生效点在后端 session 与 engine artifact，避免刷新、规则检查或生成时回退到旧结构。
+
+### 2026-05-08 修复页恢复最新生成后对比
+
+用户反馈右侧窗体需要逐一复核图片缺失。排查时发现刷新分享链接后，session 已经恢复到最新生成后对比，但随后加载最近任务时可能用旧 `review_generated_document` task result 覆盖当前 `generated` 状态。
+
+已完成：
+
+1. 新增 `generatedWorkflowFromSession`，把 session 中的 `generation/validation/generated_rule_comparison` 作为恢复权威来源。
+2. `restoreSession` 在加载最近任务后再次回填 session 里的 generated 状态，避免旧 task result 覆盖最新 artifact hydrate 结果。
+3. `figure_asset.preservation.source_image_present` 按 `failure_details` 拆成逐图行展示，避免 12 张缺失图被折叠成 1 条规则行。
+4. 对恢复阶段加载的最近任务做标记，任务 effect 只能补充生成信息，不能覆盖 session 中更新过的生成后对比。
+5. `workflow-ui-smoke` 增加恢复路径与逐图展示契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：任务历史用于展示执行状态，生成后对比的当前事实应以 session/artifact hydrate 为准。否则后端已经补齐的图片保真报告会被旧任务 result 遮住；恢复流程中的任务 effect 必须被约束为补充而非覆盖。

@@ -402,6 +402,13 @@ const checks = [
       assertIncludes(files.controller, "applyStructureAiReview");
       assertIncludes(files.controller, "/structure/ai-review/apply");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
+      assertIncludes(files.controller, "generatedWorkflowFromSession");
+      assertIncludes(files.controller, "mergeGeneratedWorkflowFromRestoredTask");
+      assertIncludes(files.controller, "restoredGeneratedTaskIds");
+      assertIncludes(files.controller, "if (restoredGenerated) setGenerated(restoredGenerated);");
+      assertIncludes(files.controller, "if (restoredGenerated) restoredGeneratedTaskIds.current.add(latestTaskId);");
+      assertIncludes(files.generationLib, "figure_asset.preservation.source_image_present");
+      assertIncludes(files.generationLib, "failure_details: [singleDetail]");
       assertIncludes(files.controller, "structureDecisionsByReviewId");
       assertIncludes(files.controller, "submitStructureConfirmationDecisions");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
