@@ -282,7 +282,7 @@ function buildStructureNode(
   const role = firstText(value.role);
   const title = firstText(value.title, value.text, value.name, role);
   const roleLabel = displayRoleLabel(role);
-  const label = number ? `${labelPrefix} ${number}` : roleLabel || labelPrefix;
+  const label = structureNodeLabel(kind, labelPrefix, number, roleLabel);
   return {
     node_id: `chapter_map:${path}`,
     source: "chapter_map",
@@ -298,6 +298,13 @@ function buildStructureNode(
     children: [],
     items: []
   };
+}
+
+function structureNodeLabel(kind: PaperStructureNode["kind"], labelPrefix: string, number: string, roleLabel: string) {
+  if (!number) return roleLabel || labelPrefix;
+  if (kind === "chapter") return `第${number}章`;
+  if (kind === "section" || kind === "subsection") return number;
+  return `${labelPrefix} ${number}`;
 }
 
 function attachContentItems(node: PaperStructureNode, contentItems: PaperContentItem[]) {

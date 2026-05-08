@@ -272,6 +272,9 @@ const checks = [
       assertIncludes(files.paperPreview, "paperOutlineNav");
       assertIncludes(files.paperPreview, "outlineLevel");
       assertIncludes(files.paperPreview, "scrollIntoView");
+      assertIncludes(files.structureLib, "function structureNodeLabel");
+      assertIncludes(files.structureLib, 'if (kind === "chapter") return `第${number}章`;');
+      assertIncludes(files.structureLib, 'if (kind === "section" || kind === "subsection") return number;');
       assertIncludes(files.structureLib, 'role === "references"');
       assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "references", 0, "后置")');
       assertIncludes(files.structureLib, 'role === "acknowledgements"');
