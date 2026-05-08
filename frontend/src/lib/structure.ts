@@ -190,6 +190,9 @@ function reviewProposedSegments(review: StructureAiReviewPayload | undefined) {
   if (suggestionSegments.length > 0) {
     return suggestionSegments.map((segment) => withTaskSegmentText(segment, review?.task));
   }
+  if (Array.isArray(review?.suggestion?.split_points) && review.suggestion.split_points.length > 0) {
+    return [];
+  }
   return taskContentSegments(review?.task).map((segment, index) => {
     const text = firstText(segment.text, segment.evidence_text, segment.normalized_text);
     const blockIndex = numericValue(segment.block_index);

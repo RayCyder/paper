@@ -7355,3 +7355,24 @@ cd frontend && npm run build
 ```
 
 二次分析：AI 可以正确返回“参考文献是一级标题”，但必须以结构化字段返回：`role=references_title`、`heading_level=1`。旧 session 要得到可信结果，需要重新解析并确保后端进程加载最新 `paper-formater` 后，再重新运行参考文献 AI 复核。
+
+### 2026-05-08 结构 AI 复核分割点优先同步
+
+用户建议先约定 AI 复核只返回分割点或偏移位置，输入侧暂时仍发送所有相关论文原文。
+
+处理结果：
+
+1. sibling `paper-formater` 已将单条结构 AI 复核输出契约调整为 `split_points` 优先。
+2. Web 后端仍透传 engine 的 task/result，不解释分割点语义。
+3. 前端结构复核弹窗优先展示“建议分割点”，包括 `segment_id`、`block_index`、`offset`、切分前后文本、左右角色和原因。
+4. 若 AI 只返回 `split_points`、不返回 `proposed_segments`，前端不会再用 task 分段自动合成“AI 复核后结构”并应用，避免把分割点建议误当成完整内容图谱。
+
+验证：
+
+```bash
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这个版本先降低 AI 输出复杂度，减少 completion/reasoning token。输入仍保留完整相关原文，后续再做第二阶段输入裁剪或边界窗口化。

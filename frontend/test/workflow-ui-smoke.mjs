@@ -417,6 +417,8 @@ const checks = [
       assertIncludes(files.structureReviewPage, "taskContentSegmentText");
       assertIncludes(files.structureReviewPage, "isBodyListSegment");
       assertIncludes(files.structureReviewPage, "aiAppliedSegmentLines");
+      assertIncludes(files.structureReviewPage, "建议分割点");
+      assertIncludes(files.structureReviewPage, "split_points");
       assertIncludes(files.structureReviewPage, "proposed_segments");
       assertIncludes(files.structureReviewPage, "block_role_updates");
       assertIncludes(files.structureReviewPage, "caption_bindings");
@@ -425,6 +427,7 @@ const checks = [
       assertIncludes(files.app, "{ applyAiSuggestion }");
       assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
       assertIncludes(files.structureLib, "proposed_segments");
+      assertIncludes(files.structureLib, "split_points");
       assertIncludes(files.structureLib, "reviewProposedSegments");
       assertIncludes(files.structureLib, "taskContentSegments");
       assertIncludes(files.structureLib, "taskContentSegmentText");

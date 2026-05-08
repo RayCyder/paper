@@ -35,6 +35,7 @@ export function StructureReviewPage({
 
   const suggestion = review?.suggestion;
   const findings = suggestion?.content_segment_findings ?? [];
+  const splitPoints = suggestion?.split_points ?? [];
   const proposedSegments = suggestion?.proposed_segments ?? [];
   const blockRoleUpdates = suggestion?.block_role_updates ?? [];
   const captionBindings = suggestion?.caption_bindings ?? [];
@@ -74,6 +75,36 @@ export function StructureReviewPage({
         <div className="structureReviewModalBody">
           <main className="structureReviewMain">
             <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
+
+            {splitPoints.length > 0 && (
+              <section className="reviewFindingPanel structureProposalPanel" aria-label="AI 复核分割点">
+                <div className="sectionHeader">
+                  <h3>建议分割点</h3>
+                  <span className="issueMeta">{splitPoints.length} 个候选边界，待确认</span>
+                </div>
+                <div className="structureProposalList">
+                  {splitPoints.map((point, index) => (
+                    <StructureRecordCard
+                      key={`split-${point.segment_id ?? point.block_index ?? index}`}
+                      title={`分割点 ${index + 1}`}
+                      record={point}
+                      preferredKeys={[
+                        "segment_id",
+                        "block_index",
+                        "offset",
+                        "before_text",
+                        "after_text",
+                        "left_role",
+                        "right_role",
+                        "right_heading_level",
+                        "action",
+                        "reason"
+                      ]}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
 
             {(blockRoleUpdates.length > 0 || captionBindings.length > 0 || structureFindings.length > 0) && (
               <section className="reviewFindingPanel structureProposalPanel" aria-label="结构调整与题注绑定建议">
@@ -116,6 +147,7 @@ export function StructureReviewPage({
               <summary>高级信息</summary>
               <div className="metrics compactMetrics">
                 <Metric label="分段数" value={findings.length} />
+                <Metric label="分割点" value={splitPoints.length} />
                 <Metric label="建议划分" value={proposedSegments.length} />
                 <Metric label="角色调整" value={blockRoleUpdates.length} />
                 <Metric label="题注绑定" value={captionBindings.length} />
@@ -451,6 +483,14 @@ function formatStructureKey(key: string) {
     issue_type: "疑点类型",
     severity: "等级",
     suggested_action: "建议动作",
+    segment_id: "片段",
+    offset: "偏移",
+    before_text: "切分前",
+    after_text: "切分后",
+    left_role: "左侧角色",
+    right_role: "右侧角色",
+    right_heading_level: "右侧标题级别",
+    action: "动作",
     reason: "原因",
     text: "文本",
     evidence_text: "证据"

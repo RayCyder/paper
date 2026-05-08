@@ -5669,3 +5669,24 @@ npm run build
 ```
 
 二次分析：前端只负责保留结构节点类型并提交给后端，不解释参考文献标题级别。`heading_level=1`、`references_title`、`reference_entries` 等语义仍由 `paper-formater` 的结构复核契约定义。
+
+### 2026-05-08 结构 AI 复核分割点展示
+
+用户建议结构 AI 复核先只返回分割点或偏移位置，输入侧暂时仍保留所有相关论文原文。
+
+已完成：
+
+1. `StructureAiReviewPayload.suggestion` 增加 `split_points`。
+2. `StructureReviewPage` 在复核内容对比下方展示“建议分割点”。
+3. 分割点卡片优先展示 `segment_id`、`block_index`、`offset`、`before_text`、`after_text`、左右角色、右侧标题级别、动作和原因。
+4. `reviewProposedSegments()` 在存在 `split_points` 且没有 `proposed_segments` 时不再回退应用 task 分段，避免把边界建议误当成完整结构改写。
+5. `workflow-ui-smoke` 增加 `split_points` 展示与应用边界断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端不根据分割点直接改内容图谱，只呈现候选边界并交给用户确认；真正执行拆分应继续放在 engine 的规则/修复流程中。
