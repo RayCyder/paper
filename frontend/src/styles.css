@@ -4345,10 +4345,25 @@ button.selectedAction {
 
 .keywordCoverageHeader {
   align-items: center;
+  cursor: pointer;
   display: flex;
   gap: 8px;
   justify-content: space-between;
   min-width: 0;
+}
+
+.keywordCoverageHeader::-webkit-details-marker {
+  display: none;
+}
+
+.keywordCoverageHeader::before {
+  color: #607286;
+  content: "展开";
+  font-size: 12px;
+}
+
+.keywordCoverageEvidence[open] .keywordCoverageHeader::before {
+  content: "收起";
 }
 
 .keywordCoverageHeader strong,

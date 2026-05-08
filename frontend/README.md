@@ -6548,3 +6548,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：前端仍然只展示后端对比报告，不重新判定 AI 规则；AI 证据来自 engine 产物，避免 Web 层重新解释模型输出。
+
+### 2026-05-09 AI 覆盖证据默认折叠
+
+用户要求问题列表中 `AI/人工确认` 子列表的 `AI 覆盖证据` 默认折叠，避免右侧问题列表被长证据挤满。
+
+已完成：
+
+1. `RuleReportDrilldown` 将 `KeywordCoverageEvidence` 从普通内容块改为默认关闭的 `details`。
+2. 折叠标题保留 provider、已覆盖数量和缺少覆盖数量，展开后才显示逐条证据。
+3. 证据展开点击不触发问题卡片选择，减少右侧列表内的误操作。
+4. `workflow-ui-smoke` 增加静态契约，固定 `AI 覆盖证据` 默认不带 `open`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 覆盖证据属于判定依据，不是问题列表的首屏摘要。默认折叠后，`AI/人工确认` 列表保留标题、位置、期望、当前值和摘要片段，详细证据仍可按需展开查看。

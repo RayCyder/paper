@@ -205,12 +205,16 @@ function KeywordCoverageEvidence({ issue }: { issue: RuleIssue }) {
   const uncovered = evidence.uncovered_keywords ?? [];
   const hasCoverage = covered.length > 0 || uncovered.length > 0;
   if (!hasCoverage && !stringValue(evidence.reason)) return null;
+  const summaryParts = [
+    covered.length ? `已覆盖 ${covered.length}` : "",
+    uncovered.length ? `缺少 ${uncovered.length}` : ""
+  ].filter(Boolean);
   return (
-    <div className="keywordCoverageEvidence">
-      <div className="keywordCoverageHeader">
+    <details className="keywordCoverageEvidence" onClick={(event) => event.stopPropagation()}>
+      <summary className="keywordCoverageHeader">
         <strong>AI 覆盖证据</strong>
-        {stringValue(evidence.provider) && <span>{stringValue(evidence.provider)}</span>}
-      </div>
+        <span>{[stringValue(evidence.provider), summaryParts.join(" / ")].filter(Boolean).join(" · ")}</span>
+      </summary>
       {covered.length > 0 && (
         <div>
           <span className="coverageLabel">已覆盖</span>
@@ -240,7 +244,7 @@ function KeywordCoverageEvidence({ issue }: { issue: RuleIssue }) {
         </div>
       )}
       {stringValue(evidence.reason) && <p className="coverageReason">{stringValue(evidence.reason)}</p>}
-    </div>
+    </details>
   );
 }
 

@@ -275,7 +275,10 @@ const checks = [
       assertNotIncludes(files.ruleDrilldown, "处理建议");
       assertNotIncludes(files.ruleDrilldown, "KeywordCoverageEvidencePanel");
       assertIncludes(files.ruleDrilldown, "KeywordCoverageEvidence");
+      assertIncludes(files.ruleDrilldown, "<details className=\"keywordCoverageEvidence\"");
       assertIncludes(files.ruleDrilldown, "AI 覆盖证据");
+      assertNotIncludes(files.ruleDrilldown, "<details className=\"keywordCoverageEvidence\" open");
+      assertIncludes(files.ruleDrilldown, "summaryParts");
       assertIncludes(files.ruleDrilldown, "缺少覆盖");
       assertIncludes(files.ruleDrilldown, "建议证据");
       assertIncludes(files.ruleDrilldown, "AiReviewEvidence");
@@ -310,6 +313,7 @@ const checks = [
       assertIncludes(files.styles, ".issueGroup:not([open]) .issueGroupHeader");
       assertIncludes(files.styles, ".issueGroupHeader::-webkit-details-marker");
       assertIncludes(files.styles, ".keywordCoverageEvidence");
+      assertIncludes(files.styles, ".keywordCoverageEvidence[open] .keywordCoverageHeader::before");
       assertIncludes(files.styles, ".paperTitleActions");
       assertIncludes(files.rulesPage, "structureTree.length > 0 || reportReady");
     }
