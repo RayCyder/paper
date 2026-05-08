@@ -3,7 +3,12 @@ import type { ReactNode } from "react";
 import { JsonPreview, LoadingButton } from "../components/common";
 import { GeneratedIssueTable } from "../components/generation/GeneratedIssueTable";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
-import { buildGeneratedVerificationRows, hasSourceReportMissing, labelComparisonStatus } from "../lib/generation";
+import {
+  buildGeneratedVerificationRows,
+  buildGenerationBlockedRows,
+  hasSourceReportMissing,
+  labelComparisonStatus
+} from "../lib/generation";
 import { buildPaperStructureTree } from "../lib/structure";
 import type { GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
 
@@ -45,11 +50,12 @@ export function GeneratedWorkflowPanel({
 }: GeneratePageProps & { embedded?: boolean }) {
   const comparison = generated?.comparison ?? null;
   const verificationRows = buildGeneratedVerificationRows(comparison);
+  const generationBlockedRows = buildGenerationBlockedRows(generated);
   const unresolvedRows = verificationRows.filter((item) => item.status === "仍未解决");
   const newRows = verificationRows.filter((item) => item.status === "新增问题");
   const sourceUncheckedRows = verificationRows.filter((item) => item.status === "源稿未检查");
   const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
-  const blockingRows = [...unresolvedRows, ...newRows, ...sourceUncheckedRows];
+  const blockingRows = [...generationBlockedRows, ...unresolvedRows, ...newRows, ...sourceUncheckedRows];
   const [selectedRowId, setSelectedRowId] = useState("");
   const [paperCollapsed, setPaperCollapsed] = useState(() => defaultGeneratedPaperCollapsed(embedded));
   const selectedIssue = blockingRows.find((item) => item.id === selectedRowId) ?? blockingRows[0] ?? null;
@@ -57,7 +63,7 @@ export function GeneratedWorkflowPanel({
   const activeBlockIndexes = useMemo(() => new Set(selectedIssue?.blockIndexes ?? []), [selectedIssue]);
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
-  const blockingRiskCount = unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
+  const blockingRiskCount = generationBlockedRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
@@ -70,11 +76,15 @@ export function GeneratedWorkflowPanel({
     ? "等待生成修复版论文"
     : sourceReportMissing
       ? "已生成，源报告缺失"
+      : generationBlockedRows.length > 0
+        ? "生成受阻，需先处理前置问题"
       : blockingRiskCount > 0
         ? `已生成，仍有 ${blockingRiskCount} 个风险`
         : "已生成，未发现新增风险";
   const readinessText =
-    !comparison
+    generationBlockedRows.length > 0
+      ? generationBlockedRows[0].description
+    : !comparison
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
     : sourceReportMissing
       ? "源规则报告缺失，无法对比旧问题和新增问题。请先重新运行论文检查，再重新生成修复版论文。"
@@ -163,6 +173,7 @@ export function GeneratedWorkflowPanel({
             <span>未解决 <strong>{unresolvedRows.length}</strong></span>
             <span>新增 <strong>{newRows.length}</strong></span>
             <span>源稿未检查 <strong>{sourceUncheckedRows.length}</strong></span>
+            <span>生成受阻 <strong>{generationBlockedRows.length}</strong></span>
             <span>可下载 <strong>{downloadReady ? "是" : "否"}</strong></span>
           </div>
           <div className="actions deliveryActions">
@@ -195,7 +206,7 @@ export function GeneratedWorkflowPanel({
               <p className="panelLead">选择问题后查看论文内容和高亮块，用于辅助定位发生位置。</p>
             </div>
             <span className={sourceReportMissing || blockingRiskCount > 0 ? "statusPill blocked" : "statusPill ok"}>
-              {sourceReportMissing ? "源报告缺失" : blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
+              {generationBlockedRows.length > 0 ? "生成受阻" : sourceReportMissing ? "源报告缺失" : blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
             </span>
           </div>
           {sourceUncheckedRows.length > 0 && (

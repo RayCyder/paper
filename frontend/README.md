@@ -4100,6 +4100,27 @@ npm run smoke:workflow
 npm run build
 ```
 
+### 2026-05-09 生成受阻问题展示
+
+用户反馈右侧生成复查区域只显示 `generation_blocked_by_missing_parse`，但问题列表没有展示需要处理的具体问题。
+
+已完成：
+
+1. `generation.ts` 新增 `buildGenerationBlockedRows()`，把生成前置门禁阻断转成“生成受阻”问题行。
+2. `generation_blocked_by_missing_parse` 会展示缺失的 `content-map.json` / `chapter-map.json`，并提示先重新解析论文。
+3. `generation_blocked_by_structure_ai_review` / `fix_generation_blocked_by_structure_ai_review` 会展示待处理结构复核问题数量。
+4. 生成复查面板把“生成受阻”纳入待处理计数，不再显示“暂无待处理”。
+5. `generation-lib-smoke` 增加缺解析产物阻断场景。
+
+验证：
+
+```bash
+npm run smoke:generation
+npm run build
+```
+
+二次分析：后端已经提供阻断原因和缺失字段；本轮修复前端解释层，把 gate payload 转为用户可处理的问题列表项。
+
 ### 2026-05-09 结构复核保留原解析入口
 
 用户要求结构 AI 复核支持“忽略并保留原解析”，并与后端结构阻塞门协同。

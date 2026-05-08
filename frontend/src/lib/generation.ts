@@ -1,6 +1,6 @@
-import type { GeneratedRuleComparisonPayload } from "../types/workflow";
+import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload } from "../types/workflow";
 
-export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题" | "源稿未检查";
+export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题" | "源稿未检查" | "生成受阻";
 
 export type GeneratedVerificationRow = {
   id: string;
@@ -35,6 +35,61 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
   return rows;
 }
 
+export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload | null) {
+  const generation = firstRecord(generated?.generation);
+  const status = String(generation.status ?? generated?.status ?? "");
+  if (!status.includes("blocked")) return [];
+  const summary = firstRecord(generation.summary);
+  const reason = String(summary.reason ?? "");
+  const missing = Array.isArray(summary.missing) ? summary.missing.map((item) => String(item)).filter(Boolean) : [];
+  if (status.includes("missing_parse") || reason === "parse_artifacts_missing") {
+    return [
+      {
+        id: `生成受阻:${status}:parse_artifacts_missing:${missing.join(",")}`,
+        status: "生成受阻" as const,
+        source: "生成前置检查",
+        ruleId: "parse_artifacts_missing",
+        failureCount: String(missing.length || 1),
+        blockIndexes: [],
+        location: "结构解析产物缺失",
+        target: missing.length
+          ? `缺失：${missing.map(labelMissingParseField).join("、")}`
+          : "缺失：content-map / chapter-map",
+        description: "生成修复版论文前必须先完成论文结构解析。请返回论文上传/解析流程重新解析，再运行规则检查和生成。"
+      }
+    ];
+  }
+  if (status.includes("structure_ai_review")) {
+    const issueCount = Number(summary.blocking_structure_issue_count ?? 0);
+    return [
+      {
+        id: `生成受阻:${status}:structure_ai_review:${issueCount}`,
+        status: "生成受阻" as const,
+        source: "结构复核门",
+        ruleId: "structure_ai_review_blocked",
+        failureCount: String(issueCount || 1),
+        blockIndexes: [],
+        location: "结构 AI 复核未通过",
+        target: issueCount > 0 ? `待处理结构问题：${issueCount} 项` : "存在未处理结构问题",
+        description: "生成修复版论文前必须先处理结构复核问题。请回到论文检查报告中的结构阻断问题，采用 AI 建议或保留原解析。"
+      }
+    ];
+  }
+  return [
+    {
+      id: `生成受阻:${status}`,
+      status: "生成受阻" as const,
+      source: "生成前置检查",
+      ruleId: status || "generation_blocked",
+      failureCount: "1",
+      blockIndexes: [],
+      location: "生成流程受阻",
+      target: "需要查看生成诊断 JSON",
+      description: "生成任务被后端前置门禁阻断，请根据诊断 JSON 处理后重新生成。"
+    }
+  ];
+}
+
 export function labelComparisonStatus(status: string, blockingRiskCount: number) {
   if (!status || status === "未验证") return "未验证";
   if (status.includes("blocked")) return "对比受阻";
@@ -53,6 +108,14 @@ export function hasSourceReportMissing(comparison: GeneratedRuleComparisonPayloa
 
 function firstRecord(...values: unknown[]): Record<string, unknown> {
   return values.find((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value)) ?? {};
+}
+
+function labelMissingParseField(value: string) {
+  const labels: Record<string, string> = {
+    content_map_path: "content-map.json",
+    chapter_map_path: "chapter-map.json"
+  };
+  return labels[value] ?? value;
 }
 
 function toVerificationRows(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {

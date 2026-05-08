@@ -19,7 +19,7 @@ mkdirSync(outDir, { recursive: true });
 const modulePath = join(outDir, "generation.mjs");
 writeFileSync(modulePath, compiled);
 
-const { buildGeneratedVerificationRows, labelComparisonStatus } = await import(`file://${modulePath}?t=${Date.now()}`);
+const { buildGeneratedVerificationRows, buildGenerationBlockedRows, labelComparisonStatus } = await import(`file://${modulePath}?t=${Date.now()}`);
 
 const rows = buildGeneratedVerificationRows({
   status: "generated_rules_new_failures",
@@ -149,6 +149,22 @@ assertIncludes(resolved.target, "角色：正文段落");
 
 assert(labelComparisonStatus("generated_rules_compared", 0) === "已完成", "expected compared status to be complete");
 assert(labelComparisonStatus("generated_rules_new_failures", 1) === "有待处理", "expected blocking risk to take precedence");
+
+const blockedRows = buildGenerationBlockedRows({
+  status: "generation_blocked_by_missing_parse",
+  generation: {
+    status: "generation_blocked_by_missing_parse",
+    summary: {
+      reason: "parse_artifacts_missing",
+      missing: ["content_map_path", "chapter_map_path"]
+    }
+  }
+});
+assert(blockedRows.length === 1, `expected one blocked generation row, got ${blockedRows.length}`);
+assert(blockedRows[0].status === "生成受阻", "blocked row should be visible as a blocking issue");
+assertIncludes(blockedRows[0].target, "content-map.json");
+assertIncludes(blockedRows[0].target, "chapter-map.json");
+assertIncludes(blockedRows[0].description, "重新解析");
 
 console.log("generation lib smoke passed");
 
