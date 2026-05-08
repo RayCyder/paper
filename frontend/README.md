@@ -5503,6 +5503,32 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：双折叠是恢复态，不是报告详情态。面板不承载处理建议、规则摘要或修复入口，只负责把用户带回论文或问题列表。
 
+### 2026-05-08 分享链接子页面记录结果
+
+用户反馈分享链接只有 `document_id`、`token`、`session_id`，无法记录当前子页面，例如不能直接分享论文修复页。本轮将工作台 stage 纳入前端共享链接契约。
+
+已完成：
+
+1. `SharedWorkflowLocation` 增加 `stage` 字段，并通过现有 `Stage` 定义校验 URL 参数。
+2. `readSharedWorkflowLocation()` 读取 `?stage=...`，非法 stage 自动忽略。
+3. `writeSharedWorkflowLocation()` 与 `workflowShareUrl()` 支持写入/删除 `stage`。
+4. 当前浏览器 URL 在已有 session 时随 `stage` 变化同步更新；复制流程链接会带上当前子页面。
+5. 恢复链接时：`session_id + stage=fixes` 进入论文修复；`session_id` 无 stage 仍默认进入论文检查 `rules`，兼容旧链接。
+6. 只有 `document_id` 时仍自动恢复最近历史报告，若 URL 有合法 stage，则恢复最近 session 后进入该 stage。
+7. `workflow-ui-smoke` 增加共享链接 stage 契约，固定默认检查页和显式修复页分享行为。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这是前端 URL 状态同步问题，不需要后端新增接口。后端继续按 session 恢复 artifacts，前端负责把用户分享时所在的工作台子页面编码进 query string。
+
 ### 2026-05-08 论文修复页生成优先简化结果
 
 用户要求论文修复页面去除模板生成契约，简化 UI 并突出“生成修复版论文”；内容修复是可选流程，默认折叠。

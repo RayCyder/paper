@@ -181,9 +181,10 @@ export function useWorkflowController() {
     () => workflowShareUrl(
       documentRecord?.document_id || session?.document_id,
       session?.session_id,
-      documentRecord?.share_token
+      documentRecord?.share_token,
+      stage
     ),
-    [documentRecord?.document_id, documentRecord?.share_token, session?.document_id, session?.session_id]
+    [documentRecord?.document_id, documentRecord?.share_token, session?.document_id, session?.session_id, stage]
   );
 
   const activeActionEntries = Object.entries(activeActions);
@@ -364,7 +365,8 @@ export function useWorkflowController() {
     writeSharedWorkflowLocation(
       documentRecord?.document_id || session?.document_id,
       session?.session_id,
-      documentRecord?.share_token
+      documentRecord?.share_token,
+      session?.session_id ? stage : undefined
     );
   }, [stage, documentRecord, session, lastTaskId]);
 
@@ -389,7 +391,8 @@ export function useWorkflowController() {
       writeSharedWorkflowLocation(
         shared.documentId || cached.documentRecord.document_id,
         shared.sessionId || cached.session?.session_id,
-        cached.documentRecord.share_token
+        cached.documentRecord.share_token,
+        shared.stage || cached.stage
       );
     }
     if (!shared.documentId && !shared.sessionId) {
@@ -405,12 +408,15 @@ export function useWorkflowController() {
     }
     try {
       if (shared.sessionId) {
-        await restoreSession(shared.sessionId, { stage: "rules" });
+        await restoreSession(shared.sessionId, { stage: shared.stage || "rules" });
         return;
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
       if (documentId) {
-        const restoredSessionId = await restoreDocument(documentId, { autoSelectLatestSession: true });
+        const restoredSessionId = await restoreDocument(documentId, {
+          autoSelectLatestSession: true,
+          stage: shared.stage || "rules"
+        });
         if (restoredSessionId) return;
       }
       if (!shared.documentId && !shared.sessionId && cached.lastTaskId) {
@@ -436,14 +442,14 @@ export function useWorkflowController() {
     }
   }
 
-  async function restoreDocument(documentId: string, options: { autoSelectLatestSession?: boolean } = {}) {
+  async function restoreDocument(documentId: string, options: { autoSelectLatestSession?: boolean; stage?: Stage } = {}) {
     const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${documentId}`);
     setDocumentRecord(restoredDocument);
     const sessions = await loadDocumentSessions(documentId, { silent: true });
     if (options.autoSelectLatestSession) {
       const targetSessionId = latestSessionId(sessions);
       if (targetSessionId) {
-        await restoreSession(targetSessionId, { stage: "rules", skipDocumentRestore: true });
+        await restoreSession(targetSessionId, { stage: options.stage ?? "rules", skipDocumentRestore: true });
         return targetSessionId;
       }
     }

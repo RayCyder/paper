@@ -6949,6 +6949,31 @@ backend/scripts/setup_backend.sh --check
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
+### 2026-05-08 分享链接子页面记录
+
+本轮按用户要求修复分享链接不记录当前子页面的问题。旧链接只有 `document_id`、`token`、`session_id` 时继续默认进入论文检查；需要分享论文修复页时，链接会显式携带 `stage=fixes`。
+
+同步边界：
+
+1. 分享链接新增可选 `stage` 参数，值复用前端 `Stage` 定义。
+2. `session_id` 存在但无 `stage` 时默认进入 `rules`，兼容旧链接。
+3. `session_id + stage=fixes` 进入论文修复页。
+4. 非法 `stage` 被忽略并回退默认检查页。
+5. 前端 URL 与流程链接随当前 stage 更新，后端接口和 session artifact 契约不变。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
 ### 2026-05-08 论文修复页生成优先简化记录
 
 本轮按用户反馈简化论文修复页面：去除“生成下载”页的模板生成契约展示，修复页主流程突出“生成修复版论文”，内容修复改为可选流程并默认折叠。

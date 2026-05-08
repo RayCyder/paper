@@ -165,6 +165,7 @@ export type SharedWorkflowLocation = {
   documentId: string;
   sessionId: string;
   token: string;
+  stage: Stage | "";
 };
 
 export function readWorkflowCache(): WorkflowCache {
@@ -193,14 +194,16 @@ export function clearWorkflowCache() {
 
 export function readSharedWorkflowLocation(): SharedWorkflowLocation {
   const params = new URLSearchParams(window.location.search);
+  const stage = params.get("stage") || "";
   return {
     documentId: params.get("document_id") || "",
     sessionId: params.get("session_id") || "",
-    token: params.get("token") || ""
+    token: params.get("token") || "",
+    stage: isStage(stage) ? stage : ""
   };
 }
 
-export function writeSharedWorkflowLocation(documentId?: string, sessionId?: string, token?: string) {
+export function writeSharedWorkflowLocation(documentId?: string, sessionId?: string, token?: string, stage?: Stage) {
   const params = new URLSearchParams(window.location.search);
   if (documentId) {
     params.set("document_id", documentId);
@@ -217,12 +220,17 @@ export function writeSharedWorkflowLocation(documentId?: string, sessionId?: str
   } else if (!documentId && !sessionId) {
     params.delete("token");
   }
+  if (stage) {
+    params.set("stage", stage);
+  } else {
+    params.delete("stage");
+  }
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
   window.history.replaceState(null, "", nextUrl);
 }
 
-export function workflowShareUrl(documentId?: string, sessionId?: string, token?: string): string {
+export function workflowShareUrl(documentId?: string, sessionId?: string, token?: string, stage?: Stage): string {
   const url = new URL(window.location.href);
   if (documentId) {
     url.searchParams.set("document_id", documentId);
@@ -236,6 +244,11 @@ export function workflowShareUrl(documentId?: string, sessionId?: string, token?
   }
   if (token) {
     url.searchParams.set("token", token);
+  }
+  if (stage) {
+    url.searchParams.set("stage", stage);
+  } else {
+    url.searchParams.delete("stage");
   }
   return url.toString();
 }

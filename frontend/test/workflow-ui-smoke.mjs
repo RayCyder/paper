@@ -91,6 +91,15 @@ const checks = [
       assertIncludes(files.controller, "function latestSessionId");
       assertIncludes(files.controller, "autoSelectLatestSession");
       assertIncludes(files.controller, "skipDocumentRestore");
+      assertIncludes(files.workflow, "stage: Stage | \"\"");
+      assertIncludes(files.workflow, "params.get(\"stage\")");
+      assertIncludes(files.workflow, "stage: isStage(stage) ? stage : \"\"");
+      assertIncludes(files.workflow, "params.set(\"stage\", stage)");
+      assertIncludes(files.workflow, "params.delete(\"stage\")");
+      assertIncludes(files.workflow, "workflowShareUrl(documentId?: string, sessionId?: string, token?: string, stage?: Stage)");
+      assertIncludes(files.controller, "session?.session_id ? stage : undefined");
+      assertIncludes(files.controller, "stage: shared.stage || \"rules\"");
+      assertIncludes(files.controller, "stage: options.stage ?? \"rules\"");
       assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId");
       assertOrder(files.controller, "await loadDocumentSessions(documentId", "await restoreSession(targetSessionId");
       assertIncludes(files.controller, 'setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。"');
