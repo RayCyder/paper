@@ -12,6 +12,7 @@ export type GeneratedVerificationRow = {
   location: string;
   target: string;
   description: string;
+  aiEvidence?: string;
 };
 
 export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparisonPayload | null) {
@@ -170,7 +171,8 @@ function toVerificationRow(status: GeneratedVerificationStatus, student: string,
     blockIndexes,
     location,
     target,
-    description
+    description,
+    aiEvidence: buildAiEvidence(item)
   };
 }
 
@@ -240,9 +242,10 @@ function buildIssueDescription(item: Record<string, unknown>, failures: string[]
   const ruleDescription = firstString(item, ["rule_description", "description"]) || firstString(item, ["node_id"]) || "规则检查问题";
   const evidence = failureEvidence(failures);
   const diagnosis = failureDiagnosis(item, failures);
+  const aiEvidence = buildAiEvidence(item);
   const comparison = comparisonEvidence(item);
   const normalizedRuleDescription = ruleDescription.replace(/[。；;,\s]+$/g, "");
-  return [normalizedRuleDescription, diagnosis, evidence, comparison].filter(Boolean).join("。");
+  return [normalizedRuleDescription, diagnosis, evidence, aiEvidence, comparison].filter(Boolean).join("。");
 }
 
 function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
@@ -358,6 +361,37 @@ function comparisonEvidence(item: Record<string, unknown>) {
   if (!source && !generated) return "";
   if (source && generated && source !== generated) return `对比：源稿失败 ${source} 项，生成稿仍失败 ${generated} 项`;
   return `对比：生成稿仍保留源稿中的 ${generated || source} 项失败`;
+}
+
+function buildAiEvidence(item: Record<string, unknown>) {
+  const aiReview = firstRecord(item.ai_review);
+  const used = String(aiReview.used ?? "").toLowerCase() === "true";
+  const providers = Array.isArray(aiReview.providers) ? aiReview.providers.map((value) => String(value)).filter(Boolean) : [];
+  const coverage = Array.isArray(item.ai_keyword_coverage) ? item.ai_keyword_coverage : [];
+  const uncovered = coverage
+    .flatMap((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+      const keywords = (entry as Record<string, unknown>).uncovered_keywords;
+      return Array.isArray(keywords)
+        ? keywords.map((keyword) => firstString(keyword && typeof keyword === "object" && !Array.isArray(keyword) ? keyword as Record<string, unknown> : {}, ["keyword"])).filter(Boolean)
+        : [];
+    });
+  const resultIssues = Array.isArray(aiReview.results)
+    ? aiReview.results.flatMap((entry) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+        const parsed = firstRecord((entry as Record<string, unknown>).parsed_json);
+        const issues = parsed.issues;
+        if (Array.isArray(issues)) return issues.map((value) => String(value)).filter(Boolean);
+        const reason = firstString(parsed, ["reason", "diagnosis"]);
+        return reason ? [reason] : [];
+      })
+    : [];
+  const parts = [
+    used ? `AI复核：${providers.length ? providers.join("、") : "已执行"}` : "",
+    uncovered.length ? `AI未覆盖关键词：${unique(uncovered).slice(0, 4).join("、")}` : "",
+    resultIssues.length ? `AI结论：${unique(resultIssues).slice(0, 2).join("；")}` : ""
+  ].filter(Boolean);
+  return parts.join("；");
 }
 
 function citationLabel(value: string) {

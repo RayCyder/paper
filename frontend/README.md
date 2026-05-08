@@ -6530,3 +6530,21 @@ backend/scripts/setup_backend.sh --check
 二次分析：上传页是论文记录入口，不等于检查报告入口；规则检查报告以 session 为边界。修复论文依赖稳定的结构 gate 和规则报告基线，否则会在缺少源报告或结构仍阻断时生成错误的修复状态。
 
 补充修复：用户检查 session `21a4272b-2110-474c-b545-51d1f3e7d753` 时发现“修复论文”仍为灰色。排查发现该 session 的规则报告已有 `reports.length=1`、结构阻断为 0，但合并 batch 的 `status` 为空；前端此前把空 `batch.status` 误判为无效报告。`hasUsableRuleReport()` 已改为只排除明确的 `missing_format_check_batch` 或结构阻断 batch，存在 `reports` 或 `issue_view` 时即可启用修复论文。
+
+### 2026-05-09 生成稿对比展示 AI 规则证据
+
+用户反馈“对比的结果中，AI 规则的部分也丢失了”。后端对比报告现在会在 `resolved/unresolved/new` 规则项中保留 `ai_review` 与 `ai_keyword_coverage` 等证据，本轮前端同步展示：
+
+1. `GeneratedVerificationRow` 增加 `aiEvidence` 字段。
+2. `buildIssueDescription()` 把 AI 复核 provider、AI 未覆盖关键词、AI 结论拼入规则说明。
+3. `generation-lib-smoke` 增加 AI 辅助摘要关键词对比样例，固定 `AI复核：deepseek-api`、`AI未覆盖关键词` 和 `AI结论` 的展示契约。
+
+验证：
+
+```bash
+npm run smoke:generation
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：前端仍然只展示后端对比报告，不重新判定 AI 规则；AI 证据来自 engine 产物，避免 Web 层重新解释模型输出。

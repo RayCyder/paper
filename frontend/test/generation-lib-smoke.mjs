@@ -78,6 +78,40 @@ const rows = buildGeneratedVerificationRows({
                 }
               ],
               failures: ["rule:figure.reference:block:27:text=缺少正文引用"]
+            },
+            {
+              rule_id: "abstract_zh.content.keywords_in_abstract",
+              rule_description: "中文摘要应概括主要技术与主要业务。",
+              failure_count: 1,
+              failures: [
+                "block:43:ai_provider=deepseek-api:missing_keywords:教研室管理:reason:缺少直接表述"
+              ],
+              ai_review: {
+                used: true,
+                providers: ["deepseek-api"],
+                results: [
+                  {
+                    parsed_json: {
+                      issues: ["摘要缺少教研室管理的直接表述"]
+                    }
+                  }
+                ]
+              },
+              ai_keyword_coverage: [
+                {
+                  uncovered_keywords: [
+                    { keyword: "教研室管理", reason: "缺少直接表述" }
+                  ]
+                }
+              ],
+              failure_details: [
+                {
+                  block_index: 43,
+                  chapter_title: "中文摘要",
+                  text: "关键词：教研室管理",
+                  role: "abstract_zh_keywords"
+                }
+              ]
             }
           ],
           source_unchecked_failed_rules: [
@@ -116,7 +150,7 @@ const rows = buildGeneratedVerificationRows({
   }
 });
 
-assert(rows.length === 5, `expected 5 verification rows, got ${rows.length}`);
+assert(rows.length === 6, `expected 6 verification rows, got ${rows.length}`);
 
 const unresolved = rows.find((item) => item.status === "仍未解决");
 assert(unresolved, "missing unresolved row");
@@ -145,6 +179,13 @@ assertIncludes(created.target, "小节：4.1 登录实现");
 assertIncludes(created.target, "题注：图4-1 登录流程图");
 assertIncludes(created.target, "角色：图标题");
 assert(created.blockIndexes.includes(27), "new failure row should keep block index 27");
+
+const aiIssue = rows.find((item) => item.ruleId === "abstract_zh.content.keywords_in_abstract");
+assert(aiIssue, "missing AI assisted comparison row");
+assertIncludes(aiIssue.description, "AI复核：deepseek-api");
+assertIncludes(aiIssue.description, "AI未覆盖关键词：教研室管理");
+assertIncludes(aiIssue.description, "AI结论：摘要缺少教研室管理的直接表述");
+assert(aiIssue.blockIndexes.includes(43), "AI row should keep block index 43");
 
 const sourceUnchecked = rows.find((item) => item.status === "源稿未检查");
 assert(sourceUnchecked, "missing source unchecked row");
