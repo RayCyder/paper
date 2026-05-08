@@ -31,11 +31,17 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 核心工作流固定为：
 
 ```text
-upload -> document history -> parse task -> structure review -> structure confirmation
-       -> rule task -> issue_view report -> fix preview
-       -> user approval -> apply derived artifact -> generate task
-       -> validate task -> generated-format compare -> preview/download
+upload -> structure parse -> rule report -> repair paper
+       -> generated-format compare -> download paper
 ```
+
+用户侧主流程固定为：
+
+```text
+上传论文 -> 结构解析 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文
+```
+
+内容修复、AI 审计、规则库排查、主动标记和规则/修复候选治理均是支撑能力，不进入默认主流程。
 
 论文和解析流程的用户侧入口固定为：
 
@@ -74,7 +80,7 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 本仓库不再把“做一个 Web 页面”视为目标，而是把 `paper-formater` 引擎能力产品化为受控工作流。后续实施拆成两个并行工作面：
 
-1. 主流程工作面：上传论文、解析结构、用户确认、规则检查、修复处理、生成下载。
+1. 主流程工作面：上传论文、结构解析、规则检查报告、修复论文、查看对比报告、下载论文。
 2. 治理工作面：规则库只读目录、AI 审计、主动标记候选治理、规则/修复晋级与验收门。
 
 对应的仓库边界固定为：
@@ -109,6 +115,23 @@ Web 改造先依赖引擎层稳定，而不是先堆页面。优先顺序固定�
 3. `paper/frontend/test`
 
 每轮实现必须至少补一项对应层级的自动验证，并把简要结果写回相关 README。
+
+### 2026-05-08 六段主流程恢复计划
+
+用户确认当前重点主流程调整为：
+
+```text
+上传论文 -> 结构解析 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文
+```
+
+计划：
+
+1. 前端主导航恢复六段业务链路，不再把结构解析隐藏在检查页，也不把对比报告和下载混成一个末页。
+2. `structure`、`rules`、`fixes`、`generate` 继续复用现有 stage；新增或重标 stage 时保持分享链接兼容。
+3. 修复页保留内容修复折叠区，生成修复版论文仍是主动作。
+4. 对比报告页展示生成后规则对比，下载页展示产物状态和 DOCX 下载入口。
+5. 后端和 `paper-formater` 语义不迁移到前端；本轮主要调整 React/Vite 编排和 README 契约。
+6. 实施后运行前端 smoke/build、后端部署检查，并提交独立改动。
 
 ## 2026-05-06 本轮执行记录
 
