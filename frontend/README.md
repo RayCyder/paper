@@ -5648,3 +5648,24 @@ npm run build
 ```
 
 二次分析：主流程仍保持“左侧论文内容 + 右侧问题列表”的边界，不新增按钮说明卡、重复状态面板或第二套修复入口。按钮只作为贴近文本的单条操作出现。
+
+### 2026-05-08 参考文献 AI 复核 target type 保留
+
+用户再次运行参考文献 AI 复核后，结果仍按普通后置正文处理，无法正确表达“参考文献是一级标题”。
+
+已完成：
+
+1. `PaperStructureNode.kind` 增加 `references` 和 `acknowledgements`。
+2. `buildBackMatterStructureNode()` 对 `role=references` 的后置节点返回 `kind=references`；对 `role=acknowledgements` 返回 `kind=acknowledgements`。
+3. `canAiReviewStructureNode()` 支持这两个专用类型。
+4. `reviewStructureItem()` 因复用 `item.object_type`，后续会向后端提交 `target_type=references/acknowledgements`，不再把参考文献泛化为 `back_matter`。
+5. `workflow-ui-smoke` 增加契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端只负责保留结构节点类型并提交给后端，不解释参考文献标题级别。`heading_level=1`、`references_title`、`reference_entries` 等语义仍由 `paper-formater` 的结构复核契约定义。

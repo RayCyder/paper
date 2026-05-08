@@ -271,8 +271,10 @@ const checks = [
       assertIncludes(files.paperPreview, "paperOutlineNav");
       assertIncludes(files.paperPreview, "outlineLevel");
       assertIncludes(files.paperPreview, "scrollIntoView");
+      assertIncludes(files.structureLib, 'role === "references"');
+      assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "references", 0, "后置")');
       assertIncludes(files.structureLib, 'role === "acknowledgements"');
-      assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "chapter", 0, "章")');
+      assertIncludes(files.structureLib, 'buildStructureNode(value, `back_matter[${index}]`, "acknowledgements", 0, "后置")');
       assertIncludes(files.styles, ".paperReaderLayout");
       assertIncludes(files.styles, ".paperReaderLayout.outlineClosed");
       assertIncludes(files.styles, "grid-template-columns: 44px minmax(0, 1fr)");
@@ -347,7 +349,8 @@ const checks = [
       assertIncludes(files.structureLib, "canAiReviewStructureNode");
       assertIncludes(files.structureLib, "canAiReviewStructureTargetType");
       assertIncludes(files.structureLib, "canAiReviewStructureItem");
-      assertIncludes(files.structureLib, 'node.kind === "chapter" || node.kind === "section" || node.kind === "subsection" || node.kind === "back_matter"');
+      assertIncludes(files.structureLib, 'node.kind === "references"');
+      assertIncludes(files.structureLib, 'node.kind === "acknowledgements"');
       assertIncludes(files.structureLib, '["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image"]');
       assertIncludes(files.structureLib, "markerCount < lines.length");
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");

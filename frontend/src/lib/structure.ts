@@ -259,8 +259,11 @@ function paragraphTextsFromTaskSegment(segment: Record<string, unknown>, fallbac
 
 function buildBackMatterStructureNode(value: Record<string, unknown>, index: number): PaperStructureNode {
   const role = firstText(value.role);
+  if (role === "references") {
+    return buildStructureNode(value, `back_matter[${index}]`, "references", 0, "后置");
+  }
   if (role === "acknowledgements") {
-    return buildStructureNode(value, `back_matter[${index}]`, "chapter", 0, "章");
+    return buildStructureNode(value, `back_matter[${index}]`, "acknowledgements", 0, "后置");
   }
   return buildStructureNode(value, `back_matter[${index}]`, "back_matter", 0, "后置");
 }
@@ -364,7 +367,14 @@ export function structureNodeToReviewItem(node: PaperStructureNode): StructureRe
 }
 
 export function canAiReviewStructureNode(node: PaperStructureNode): boolean {
-  return node.kind === "chapter" || node.kind === "section" || node.kind === "subsection" || node.kind === "back_matter";
+  return (
+    node.kind === "chapter" ||
+    node.kind === "section" ||
+    node.kind === "subsection" ||
+    node.kind === "back_matter" ||
+    node.kind === "references" ||
+    node.kind === "acknowledgements"
+  );
 }
 
 export function canAiReviewStructureTargetType(targetType: string | undefined): boolean {

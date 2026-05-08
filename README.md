@@ -7329,3 +7329,29 @@ content_map:items[421] references [466, 466] content_items=1 content_segments=14
 3. Web 层仍不修补旧 artifact；如果要在该链接上获得可信复核结果，需要先重新解析，让新的 content-map 消除致谢污染，再重新执行参考文献 AI 复核。
 
 二次分析：这次复核错误是“旧解析污染 + 复核证据包切分策略”共同造成，不是单纯前端显示问题。FastAPI 和 React 只应展示/提交引擎产物，结构复核输入质量必须在 `paper-formater` 中保证。
+
+### 2026-05-08 参考文献标题级别 AI 复核契约同步
+
+用户再次运行参考文献 AI 复核后，结果仍未正确拆分参考文献，并询问 AI 是否可能正确返回“参考文献是一级标题”。
+
+定位结论：
+
+1. 最新 artifact 仍是 `single-structure-review-chapter-map-back-matter-0-.task.json`，task 中 `target_type=back_matter`。
+2. 复核提示类型为 `single_structure_review:back_matter`，而不是 `single_structure_review:references`。
+3. 旧 schema 没有 `heading_level`，也没有 `references_title/reference_entries` 这些参考文献专用角色；AI 只能把混入的致谢正文写成 `subsection_body` 一类普通正文角色。
+4. 因此旧结果不是前端渲染问题，而是 Web 传参和 engine schema 都没有给 AI 一个正确表达标题级别的出口。
+
+处理结果：
+
+1. sibling `paper-formater` 已修正：`back_matter[0]` 的 role 是 `references` 时，engine 会提升为 `target_type=references`，并在 schema/prompt 中允许 `references_title`、`reference_entries`、`heading_level=1`。
+2. 前端结构树已保留后置结构专用类型：参考文献节点发送 `target_type=references`，致谢节点发送 `target_type=acknowledgements`，不再泛化为 `back_matter`。
+3. `workflow-ui-smoke` 固定该契约，避免后续 UI 简化时再次把后置节点类型抹平。
+
+验证：
+
+```bash
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+```
+
+二次分析：AI 可以正确返回“参考文献是一级标题”，但必须以结构化字段返回：`role=references_title`、`heading_level=1`。旧 session 要得到可信结果，需要重新解析并确保后端进程加载最新 `paper-formater` 后，再重新运行参考文献 AI 复核。
