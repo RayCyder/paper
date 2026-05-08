@@ -345,12 +345,11 @@ button.clickSpinning:not(:disabled)::before {
   place-items: center;
   flex: 0 0 auto;
   border-radius: 999px;
-  border: 1px solid transparent;
-  background: #e9f0f6;
+  border: 0;
+  background: transparent;
   color: #3d5d78;
   padding: 0;
   line-height: 1;
-  box-shadow: inset 0 0 0 1px rgba(61, 93, 120, 0.08);
 }
 
 .taskRetryButton svg {
@@ -364,10 +363,8 @@ button.clickSpinning:not(:disabled)::before {
 }
 
 .taskRetryButton:hover:not(:disabled) {
-  border-color: #9fb6ca;
   color: #1d4f7a;
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgba(31, 64, 96, 0.16);
+  background: rgba(102, 144, 189, 0.12);
 }
 
 .taskRetryButton:focus-visible {

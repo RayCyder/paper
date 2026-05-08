@@ -6440,3 +6440,5 @@ npm run build
 补充调整：用户要求重试放在最近任务名称后面，并且任务失败时也要出现。`TaskStatusPanel` 已改为 `taskTitleLine` 内联按钮，`isRetryableStructureAiReviewTask()` 同时覆盖 `failed` 与 blocked completed 状态；按钮常驻显示，只在当前存在活跃任务时隐藏。
 
 形态优化：用户反馈 `↻` 文字符号不好看，本轮改为内联 SVG 刷新图标，24px 圆形底、轻边框、hover 阴影和 focus-visible 焦点态，保持工具按钮形态而不增加文字噪声。
+
+补充样式：重试按钮常态取消边框和背景，改为透明工具图标；hover 仅显示浅色圆形反馈，降低任务标题旁的视觉重量。
