@@ -5871,3 +5871,20 @@ npm run build
 ```
 
 二次分析：修复页已经有交付状态条和问题列表，再保留生成后摘要卡与当前问题详情会重复解释同一件事。删除后主线更短：看交付状态、选问题、看论文高亮、下载。
+
+### 2026-05-08 修复页重复操作按钮清理
+
+用户指出“刷新预览”“下载 DOCX”在修复页重复出现。定位为嵌入式 `GeneratedWorkflowPanel` 的标题区和 `deliveryActionBar` 同时渲染同一组动作。
+
+已完成：
+
+1. 嵌入到修复页时，标题区不再渲染操作按钮。
+2. “刷新预览”“下载 DOCX”只保留在交付状态条中。
+3. `workflow-ui-smoke` 增加 `generate.preview.reload` 只出现一次的断言，避免按钮再次重复。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```

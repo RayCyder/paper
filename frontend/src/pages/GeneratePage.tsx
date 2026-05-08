@@ -109,57 +109,44 @@ export function GeneratedWorkflowPanel({
               : "生成 DOCX 后优先查看已解决、仍未解决和新增问题，确认风险后再进入下载。"}
           </p>
         </div>
-        <div className="actions">
-          {embedded ? (
-            <>
-              <LoadingButton
-                type="button"
-                onClick={onPreview}
-                disabled={!canPreview}
-                loading={loadingActions["generate.preview.reload"]}
-                loadingLabel="刷新中"
-              >
-                刷新预览
-              </LoadingButton>
-              <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
-                下载 DOCX
-              </a>
-            </>
-          ) : isDownloadView ? (
-            <>
-              <LoadingButton
-                type="button"
-                onClick={onGenerate}
-                disabled={!canPreview}
-                loading={loadingActions["generate.document"]}
-                loadingLabel="生成中"
-              >
-                {generatedReady ? "重新生成修复版" : "生成修复版论文"}
-              </LoadingButton>
-              <button type="button" onClick={onOpenCompare} disabled={!onOpenCompare}>
-                查看对比报告
-              </button>
-              <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
-                下载 DOCX
-              </a>
-            </>
-          ) : (
-            <>
-              <LoadingButton
-                type="button"
-                onClick={onGenerate}
-                disabled={!canPreview}
-                loading={loadingActions["generate.document"]}
-                loadingLabel="生成中"
-              >
-                {generatedReady ? "重新生成修复版" : "生成修复版论文"}
-              </LoadingButton>
-              <button type="button" onClick={onOpenDownload} disabled={!onOpenDownload || !generatedReady}>
-                进入下载论文
-              </button>
-            </>
-          )}
-        </div>
+        {!embedded && (
+          <div className="actions">
+            {isDownloadView ? (
+              <>
+                <LoadingButton
+                  type="button"
+                  onClick={onGenerate}
+                  disabled={!canPreview}
+                  loading={loadingActions["generate.document"]}
+                  loadingLabel="生成中"
+                >
+                  {generatedReady ? "重新生成修复版" : "生成修复版论文"}
+                </LoadingButton>
+                <button type="button" onClick={onOpenCompare} disabled={!onOpenCompare}>
+                  查看对比报告
+                </button>
+                <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
+                  下载 DOCX
+                </a>
+              </>
+            ) : (
+              <>
+                <LoadingButton
+                  type="button"
+                  onClick={onGenerate}
+                  disabled={!canPreview}
+                  loading={loadingActions["generate.document"]}
+                  loadingLabel="生成中"
+                >
+                  {generatedReady ? "重新生成修复版" : "生成修复版论文"}
+                </LoadingButton>
+                <button type="button" onClick={onOpenDownload} disabled={!onOpenDownload || !generatedReady}>
+                  进入下载论文
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
       {embedded && (
         <section className={`deliveryActionBar ${blockingRiskCount > 0 || sourceReportMissing ? "hasRisk" : "ready"}`} aria-label="修复版论文交付状态">

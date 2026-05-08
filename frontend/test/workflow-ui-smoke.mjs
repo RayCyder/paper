@@ -318,6 +318,7 @@ const checks = [
       assertIncludes(files.generatePage, "当前结论");
       assertIncludes(files.generatePage, "readinessHeadline");
       assertIncludes(files.generatePage, "deliveryCounters");
+      assertCount(files.generatePage, 'loadingActions["generate.preview.reload"]', 1);
       assertIncludes(files.generatePage, "未解决与新增问题");
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
       assertNotIncludes(files.generatePage, "GenerationStatusCards");
