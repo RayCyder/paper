@@ -6949,6 +6949,32 @@ backend/scripts/setup_backend.sh --check
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
 
+### 2026-05-08 论文修复页生成优先简化记录
+
+本轮按用户反馈简化论文修复页面：去除“生成下载”页的模板生成契约展示，修复页主流程突出“生成修复版论文”，内容修复改为可选流程并默认折叠。
+
+同步边界：
+
+1. 前端修复页顶部只保留“生成修复版论文”为主动作。
+2. 内容修复建议保留 before/after 确认能力，但默认折叠；未确认的语义内容不会自动写入。
+3. “生成下载”页不再展示模板生成契约，不再把模板契约作为普通用户修复流程的一部分。
+4. 修复 DSL 诊断、后置复跑计划继续保留在折叠诊断区，供排查使用。
+5. 本轮只调整 Web 信息架构，不改变 `paper-formater` 引擎契约和后端 API 编排。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke、移动端布局 smoke、Vite build、后端 55 项测试、diff 空白检查和后端部署脚本 check-only 均通过。
+
 ### 2026-05-07 检查报告双折叠恢复面板记录
 
 本轮按用户确认实现检查报告双折叠恢复态：论文内容和问题列表都折叠后，不留空白页面，也不只依赖边缘竖条，而是展示中间恢复面板。

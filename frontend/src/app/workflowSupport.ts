@@ -60,13 +60,13 @@ export const stages: Array<StageDefinition> = [
     label: "论文修复",
     group: "main",
     order: 4,
-    description: "以内容修复确认为主，规则和格式修复自动分阶段执行。",
-    goal: "用户只确认语义改动，生成后验收未修复和新增问题。",
-    nextAction: "确认内容修复后生成修复版论文并复查。",
-    scope: "内容 before/after 确认、自动规则修复、自动格式修复、预览下载。",
+    description: "以生成修复版论文为主，内容修复作为可选确认流程。",
+    goal: "先生成修复版论文，再验收未修复和新增问题。",
+    nextAction: "生成修复版论文并查看复查结果。",
+    scope: "自动规则修复、自动格式修复、可选内容 before/after 确认、预览下载。",
     outOfScope: "不逐项审批规则/格式修复，也不新增正式规则。",
     handoff: "生成复查完成后在预览下载区确认下载状态。",
-    actionOrder: ["逐项确认内容问题", "自动执行规则修复", "自动执行格式修复", "复查生成稿并下载"]
+    actionOrder: ["生成修复版论文", "自动执行规则修复", "自动执行格式修复", "复查生成稿并下载"]
   },
   {
     id: "generate",

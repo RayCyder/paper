@@ -59,17 +59,18 @@ const checks = [
     }
   },
   {
-    name: "fix, governance, and template panels collapse",
+    name: "fix and governance panels collapse",
     run: () => {
+      assertIncludes(files.styles, ".repairHero");
+      assertIncludes(files.styles, ".optionalRepairIntro");
       assertIncludes(files.fixesPage, "postCheckGrid");
       assertIncludes(files.fixesPage, "修复 DSL 执行契约诊断");
       assertIncludes(files.marksPage, "governanceFlow");
-      assertIncludes(files.generatePage, "templateContractGrid");
-      assertIncludes(files.generatePage, "contractDistribution");
+      assertNotIncludes(files.generatePage, "模板生成契约");
+      assertNotIncludes(files.generatePage, "templateContractGrid");
       assertIncludes(mobileCss, ".postCheckGrid");
       assertIncludes(mobileCss, ".governanceFlow");
-      assertIncludes(mobileCss, ".templateContractGrid");
-      assertIncludes(mobileCss, ".contractDistribution p");
+      assertIncludes(mobileCss, ".repairHero");
       assertIncludes(mobileCss, "flex-direction: column");
     }
   },
@@ -185,5 +186,11 @@ function mediaBlock(content, marker) {
 function assertIncludes(content, expected) {
   if (!content.includes(expected)) {
     throw new Error(`missing expected text: ${expected}`);
+  }
+}
+
+function assertNotIncludes(content, unexpected) {
+  if (content.includes(unexpected)) {
+    throw new Error(`unexpected text found: ${unexpected}`);
   }
 }

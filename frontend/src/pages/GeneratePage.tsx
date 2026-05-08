@@ -7,10 +7,9 @@ import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPrevi
 import { buildGeneratedVerificationRows, labelComparisonStatus } from "../lib/generation";
 import { buildPaperStructureTree } from "../lib/structure";
 import type { GeneratedVerificationRow } from "../lib/generation";
-import type { EngineContractPayload, GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
+import type { GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
 
 export function GeneratePage({
-  engineContract,
   generated,
   preview,
   structure,
@@ -20,7 +19,6 @@ export function GeneratePage({
   onGenerate,
   loadingActions
 }: {
-  engineContract: EngineContractPayload | null;
   generated: GeneratedWorkflowPayload | null;
   preview: PreviewPayload | null;
   structure: StructurePayload | null;
@@ -108,7 +106,6 @@ export function GeneratePage({
         generatedReady={generatedReady}
         generationStatus={generationStatus}
       />
-      <TemplateGenerationContractPanel engineContract={engineContract} />
       <section className="subpanel priorityIssuePanel">
         <div className="panelHeader compactHeader">
           <div>
@@ -158,98 +155,6 @@ export function GeneratePage({
       </details>
     </div>
   );
-}
-
-function TemplateGenerationContractPanel({ engineContract }: { engineContract: EngineContractPayload | null }) {
-  const template = engineContract?.template;
-  const aiCapability = engineContract?.ai_capability;
-  return (
-    <section className="subpanel templateGenerationContract" aria-label="模板生成契约">
-      <div className="sectionHeader compactHeader">
-        <div>
-          <h3>模板生成契约</h3>
-          <p>只读展示引擎定义的生成门禁和填充车道；生成页不解释模板规则或直接修改 DOCX。</p>
-        </div>
-        <span className={`statusPill ${template?.status === "ready" ? "ok" : "blocked"}`}>
-          {template?.status === "ready" ? "契约可用" : "等待契约"}
-        </span>
-      </div>
-      <div className="templateContractGrid">
-        <div className="contractMetric">
-          <span>封面字段</span>
-          <strong>{metricValue(template?.fixed_cover_field_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>签名槽位</span>
-          <strong>{metricValue(template?.required_signature_slot_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>保留对象</span>
-          <strong>{metricValue(template?.preserved_native_object_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>AI 填充修复</span>
-          <strong>{metricValue(aiCapability?.ai_template_fill_lane_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>生成输入</span>
-          <strong>{metricValue(template?.required_generation_input_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>填充对象</span>
-          <strong>{metricValue(template?.fill_object_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>输出产物</span>
-          <strong>{metricValue(template?.output_artifact_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>交付门禁</span>
-          <strong>{metricValue(template?.delivery_gate_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>预览下载边界</span>
-          <strong>{metricValue(template?.preview_download_boundary_count)}</strong>
-        </div>
-        <div className="contractMetric">
-          <span>AI 修复边界</span>
-          <strong>{metricValue(template?.ai_repair_boundary_count)}</strong>
-        </div>
-        <ContractDistribution title="模板生成门禁" items={contractEntries(template?.gate_policy_counts)} />
-        <ContractDistribution title="模板填充车道" items={contractEntries(template?.fill_lane_counts)} />
-        <ContractDistribution title="AI 填充就绪" items={contractEntries(aiCapability?.template_fill_lane_counts)} />
-      </div>
-    </section>
-  );
-}
-
-function ContractDistribution({ title, items }: { title: string; items: Array<[string, unknown]> }) {
-  return (
-    <div className="contractDistribution">
-      <h4>{title}</h4>
-      {items.slice(0, 6).map(([label, count]) => (
-        <p key={label}>
-          <span>{label}</span>
-          <strong>{String(count ?? 0)}</strong>
-        </p>
-      ))}
-      {!items.length && (
-        <p>
-          <span>暂无数据</span>
-          <strong>-</strong>
-        </p>
-      )}
-    </div>
-  );
-}
-
-function contractEntries(counts: Record<string, unknown> | undefined): Array<[string, unknown]> {
-  return Object.entries(counts ?? {}).sort((left, right) => Number(right[1] ?? 0) - Number(left[1] ?? 0));
-}
-
-function metricValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "-";
-  return String(value);
 }
 
 function GeneratedPaperLocator({

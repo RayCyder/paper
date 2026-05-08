@@ -68,27 +68,9 @@ export function FixesPage({
       <div className="panelHeader">
         <div>
           <h2>论文修复</h2>
-          <p className="panelLead">以内容修复确认为主；规则修复和格式修复自动分阶段执行，最终在预览下载区验收。</p>
+          <p className="panelLead">主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。</p>
         </div>
         <div className="actions repairPrimaryActions" aria-label="修复处理主动作">
-          <LoadingButton
-            type="button"
-            onClick={onPreview}
-            disabled={!queue}
-            loading={loadingActions["fixes.preview"]}
-            loadingLabel="预览生成中"
-          >
-            生成内容修复建议
-          </LoadingButton>
-          <LoadingButton
-            type="button"
-            onClick={onApplyPreview}
-            disabled={selectedCount === 0}
-            loading={loadingActions["fixes.applyPreview"]}
-            loadingLabel="复跑中"
-          >
-            应用内容修复并复查
-          </LoadingButton>
           <LoadingButton
             type="button"
             onClick={onGenerate}
@@ -101,16 +83,29 @@ export function FixesPage({
         </div>
       </div>
 
+      <section className="repairHero" aria-label="论文修复主流程">
+        <div>
+          <span>当前重点</span>
+          <strong>生成修复版论文</strong>
+          <p>先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。</p>
+        </div>
+        <div className="repairHeroSteps">
+          <p>1. 自动应用规则与格式修复</p>
+          <p>2. 生成修复版论文</p>
+          <p>3. 复跑检查并展示新增/未解决问题</p>
+        </div>
+      </section>
+
       <section className="repairProgress" aria-label="修复处理进度">
         <div>
-          <span>内容问题</span>
+          <span>待处理问题</span>
           <strong>{queueCount || "-"}</strong>
-          <p>来自检查报告，逐项确认或跳过。</p>
+          <p>来自检查报告，生成时进入规则/格式修复流程。</p>
         </div>
         <div>
-          <span>可确认建议</span>
+          <span>可选内容建议</span>
           <strong>{repairableRows.length || previewReadyCount || "-"}</strong>
-          <p>已具备 before/after，内容改动需要确认。</p>
+          <p>展开内容修复后逐项确认，未确认则不改语义内容。</p>
         </div>
         <div>
           <span>未能修复</span>
@@ -120,7 +115,7 @@ export function FixesPage({
         <div>
           <span>已确认内容</span>
           <strong>{selectedCount || "-"}</strong>
-          <p>点击应用后写入内容 overlay 并复查。</p>
+          <p>需要执行应用后才会写入内容 overlay 并复查。</p>
         </div>
       </section>
 
@@ -128,16 +123,37 @@ export function FixesPage({
         <div className="notice warningNotice">请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。</div>
       )}
       {queue && previews.length === 0 && (
-        <div className="notice">修复上下文已生成。点击“生成内容修复建议”后，内容问题会显示 before/after；规则和格式修复将在生成修复版论文时自动执行。</div>
+        <div className="notice">修复上下文已生成。可以直接生成修复版论文；需要改语义内容时，再展开“内容修复建议”。</div>
       )}
 
-      <PostCheckPlanPanel plan={visiblePostCheckPlan} />
-
-      <section className="subpanel">
-        <div className="panelHeader">
+      <details className="subpanel optionalRepairPanel">
+        <summary>
           <div>
-            <h3>内容修复</h3>
-            <p className="panelLead">逐项查看定位、原文和建议内容；内容改动确认后才会被应用。</p>
+            <strong>内容修复建议</strong>
+            <span>可选流程，{repairableRows.length || previewReadyCount || 0} 项可确认，{selectedCount} 项已确认</span>
+          </div>
+        </summary>
+        <div className="optionalRepairIntro">
+          <p>内容修复只处理语义改写或 AI/规则建议内容。默认不执行，用户确认后才会被应用到后续生成。</p>
+          <div className="actions">
+            <LoadingButton
+              type="button"
+              onClick={onPreview}
+              disabled={!queue}
+              loading={loadingActions["fixes.preview"]}
+              loadingLabel="建议生成中"
+            >
+              生成内容修复建议
+            </LoadingButton>
+            <LoadingButton
+              type="button"
+              onClick={onApplyPreview}
+              disabled={selectedCount === 0}
+              loading={loadingActions["fixes.applyPreview"]}
+              loadingLabel="应用中"
+            >
+              应用已确认内容修复
+            </LoadingButton>
           </div>
         </div>
         <div className="fixIssueList">
@@ -151,18 +167,28 @@ export function FixesPage({
             />
           ))}
         </div>
-      </section>
+      </details>
 
       {blockedRows.length > 0 && (
-        <section className="subpanel">
-          <h3>未能修复的问题</h3>
+        <details className="subpanel optionalRepairPanel">
+          <summary>
+            <div>
+              <strong>未能修复的问题</strong>
+              <span>{blockedRows.length} 项需要人工判断或转为主动标记</span>
+            </div>
+          </summary>
           <div className="fixIssueList">
             {blockedRows.slice(0, 30).map((item) => (
               <FixIssueCard key={item.id} item={item} selected={false} onToggle={() => undefined} />
             ))}
           </div>
-        </section>
+        </details>
       )}
+
+      <details className="rawStructure">
+        <summary>后置复跑计划</summary>
+        <PostCheckPlanPanel plan={visiblePostCheckPlan} />
+      </details>
 
       <details className="rawStructure">
         <summary>修复能力诊断</summary>
@@ -254,7 +280,7 @@ function PostCheckPlanPanel({ plan }: { plan: FixPostCheckPlanPayload | null }) 
             <p className="panelLead">应用修复并复跑后，这里展示由修复 DSL 生成的规则复查和审计复查范围。</p>
           </div>
         </div>
-        <div className="notice">尚未生成后置复跑计划。先选择可修复项并执行“应用已确认修复并复跑”。</div>
+        <div className="notice">尚未生成后置复跑计划。生成修复版论文或应用已确认内容修复后，这里会展示复跑范围。</div>
       </section>
     );
   }

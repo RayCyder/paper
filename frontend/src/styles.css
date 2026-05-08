@@ -1246,7 +1246,57 @@ button.clickSpinning:not(:disabled)::before {
 }
 
 .repairPrimaryActions {
-  max-width: 560px;
+  max-width: 280px;
+}
+
+.repairHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #cfdce8;
+  border-radius: 6px;
+  background: #f8fbfd;
+}
+
+.repairHero > div {
+  min-width: 0;
+}
+
+.repairHero span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.repairHero strong {
+  display: block;
+  margin-top: 4px;
+  color: #162c3d;
+  font-size: 22px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.repairHero p {
+  margin: 6px 0 0;
+  color: #526578;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.repairHeroSteps {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+}
+
+.repairHeroSteps p {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #18324a;
 }
 
 .repairProgress {
@@ -1285,6 +1335,55 @@ button.clickSpinning:not(:disabled)::before {
   color: #607286;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.optionalRepairPanel {
+  display: block;
+}
+
+.optionalRepairPanel summary {
+  cursor: pointer;
+  color: #18324a;
+  list-style-position: inside;
+}
+
+.optionalRepairPanel summary > div {
+  display: inline-grid;
+  gap: 3px;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.optionalRepairPanel summary strong,
+.optionalRepairPanel summary span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.optionalRepairPanel summary span {
+  color: #607286;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.optionalRepairPanel[open] {
+  display: grid;
+  gap: 12px;
+}
+
+.optionalRepairIntro {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  padding-top: 10px;
+}
+
+.optionalRepairIntro p {
+  margin: 0;
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 button.selectedAction {
@@ -1622,17 +1721,6 @@ button.selectedAction {
   color: #607286;
   font-size: 13px;
   line-height: 1.5;
-}
-
-.templateGenerationContract {
-  display: grid;
-  gap: 14px;
-}
-
-.templateContractGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
 }
 
 .contractMetric,
@@ -3948,6 +4036,7 @@ button.selectedAction {
 
   .workflowNav,
   .stageGuide,
+  .repairHero,
   .repairProgress,
   .postCheckGrid,
   .postCheckStudents,
@@ -3986,7 +4075,6 @@ button.selectedAction {
   .ruleCatalogCards,
   .ruleCatalogCard dl,
   .generateStatusGrid,
-  .templateContractGrid,
   .generatedIssueLocatorLayout,
   .structureOverview,
   .structureReaderLayout,
@@ -4116,6 +4204,11 @@ button.selectedAction {
   }
 
   .actionOrder {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .optionalRepairIntro {
     align-items: stretch;
     flex-direction: column;
   }

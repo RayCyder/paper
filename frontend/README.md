@@ -5502,3 +5502,31 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：双折叠是恢复态，不是报告详情态。面板不承载处理建议、规则摘要或修复入口，只负责把用户带回论文或问题列表。
+
+### 2026-05-08 论文修复页生成优先简化结果
+
+用户要求论文修复页面去除模板生成契约，简化 UI 并突出“生成修复版论文”；内容修复是可选流程，默认折叠。
+
+已完成：
+
+1. `FixesPage` 主标题文案改为生成优先，主动作区只保留“生成修复版论文”。
+2. 新增修复主流程提示区，明确生成修复版论文、自动规则/格式修复、复跑检查三个步骤。
+3. 内容修复建议改为默认折叠的可选区，展开后才显示“生成内容修复建议”和“应用已确认内容修复”。
+4. 未能修复的问题、后置复跑计划和修复能力诊断均降级到折叠区。
+5. `GeneratePage` 删除模板生成契约面板，生成下载页只保留生成状态、未解决/新增问题、论文定位、诊断 JSON 和下载入口。
+6. `workflow-ui-smoke` 与 `mobile-layout-smoke` 更新为生成优先、内容可选、生成页无模板契约的契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+cd ..
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 workflow smoke 9 项、移动端布局 smoke 7 项、Vite build、后端 55 项测试和后端部署脚本 check-only 均通过。
+
+二次分析：模板契约属于引擎治理信息，不应出现在普通用户的生成下载路径。修复页的主心智应是“生成修复版论文并检查结果”；内容修复只有在用户需要语义改写时才展开处理。

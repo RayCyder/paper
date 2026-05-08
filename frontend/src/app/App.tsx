@@ -250,7 +250,6 @@ export default function App() {
               loadingActions={workflow.loadingActions}
             />
             <GeneratePage
-              engineContract={workflow.engineContract}
               generated={workflow.generated}
               preview={workflow.preview}
               structure={workflow.structure}
@@ -290,7 +289,6 @@ export default function App() {
         )}
         {workflow.stage === "generate" && (
           <GeneratePage
-            engineContract={workflow.engineContract}
             generated={workflow.generated}
             preview={workflow.preview}
             structure={workflow.structure}

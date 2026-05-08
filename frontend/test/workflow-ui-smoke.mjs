@@ -255,26 +255,31 @@ const checks = [
     }
   },
   {
-    name: "repair page is content-first with preview/download below",
+    name: "repair page prioritizes fixed document generation",
     run: () => {
       assertIncludes(files.fixesPage, "论文修复");
-      assertIncludes(files.fixesPage, "以内容修复确认为主");
-      assertIncludes(files.fixesPage, "规则修复和格式修复自动分阶段执行");
+      assertIncludes(files.fixesPage, "主流程聚焦生成修复版论文");
+      assertIncludes(files.fixesPage, "规则修复和格式修复随生成流程执行");
+      assertIncludes(files.fixesPage, "内容修复作为可选确认流程");
+      assertIncludes(files.fixesPage, "repairHero");
       assertIncludes(files.fixesPage, "生成内容修复建议");
-      assertIncludes(files.fixesPage, "应用内容修复并复查");
+      assertIncludes(files.fixesPage, "应用已确认内容修复");
       assertIncludes(files.fixesPage, "生成修复版论文");
       assertIncludes(files.fixesPage, "<span>未能修复</span>");
       assertIncludes(files.fixesPage, "供人工判断或转为标记");
-      assertIncludes(files.fixesPage, "内容修复");
+      assertIncludes(files.fixesPage, "内容修复建议");
       assertIncludes(files.fixesPage, "未能修复的问题");
+      assertIncludes(files.fixesPage, 'className="subpanel optionalRepairPanel"');
       assertIncludes(files.app, "workflow.stage === \"fixes\"");
       assertIncludes(files.app, "<GeneratePage");
       assertIncludes(files.generatePage, "下载 DOCX");
       assertIncludes(files.generatePage, "未解决与新增问题");
+      assertNotIncludes(files.generatePage, "模板生成契约");
+      assertNotIncludes(files.generatePage, "TemplateGenerationContractPanel");
       assertIncludes(files.controller, 'setStage("fixes")');
       assertIncludes(files.fixesPage, 'className="repairProgress"');
       assertCount(files.fixesPage, 'className="metrics compactMetrics"', 2);
-      assertOrder(files.fixesPage, 'className="repairProgress"', "PostCheckPlanPanel");
+      assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");
       assertNotIncludes(files.fixesPage, "生成一键修复预览");
     }
   },
