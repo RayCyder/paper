@@ -7136,3 +7136,16 @@ backend/scripts/setup_backend.sh --check
 结果：引擎聚焦测试、引擎全量测试、Web 后端测试和后端部署脚本 check-only 均通过。
 
 二次分析：旧 session artifact 不会因为代码修改自动刷新。用户当前链接对应报告若仍显示旧顺序，需要在 Web 端重新解析该论文或重新生成修复版论文，让新的 `signature_image_slots` 写入后续生成链路。
+
+### 2026-05-08 规则报告统一命名同步
+
+用户反馈“论文修复页点击生成修复版论文后，没有再次执行规则检查流程，也没有对比新增/已解决问题”。定位后确认后端已经提交 `review_generated_document`，但生成后对比结果显示 `source_format_report_missing`：源论文普通规则报告是 `format-check-report-non_ai.json`，而对比器读取 canonical `format-check-report.json`。
+
+本轮基础修复：
+
+1. sibling `paper-formater` 已统一规则报告文件名：无论 `rule_scope=all/non_ai/ai`，都写 `format-check-report.json` 和 `format-check-batch.json`。
+2. Web 后端 `_combined_rule_batches()` 的默认 fallback 改为 canonical `format-check-batch.json`。
+3. 当 `rules` 与 `ai_rules` 指向同一个 canonical batch path 时，后端读取时去重，避免报告列表重复。
+4. 新增后端契约测试，固定 canonical batch path 去重行为。
+
+后续注意：独立 AI 规则任务与普通规则任务仍需要更清晰的合并策略。当前先修复“生成后对比找不到源规则报告”的基础问题；如果 AI 规则单独运行并写入同一目录，canonical 报告会代表最近一次规则执行。

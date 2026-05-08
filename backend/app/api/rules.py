@@ -339,12 +339,17 @@ def get_rule_report(session_id: str, token: str | None = None) -> dict[str, Any]
 def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     batches: list[dict[str, Any]] = []
     reports: list[dict[str, Any]] = []
-    for field, fallback_name in (("rules", "format-check-batch-non_ai.json"), ("ai_rules", "format-check-batch-ai.json")):
+    seen_batch_paths: set[Path] = set()
+    for field in ("rules", "ai_rules"):
         payload = session.get(field) if isinstance(session.get(field), dict) else {}
         batch_path_value = payload.get("format_check_batch_path")
-        batch_path = Path(batch_path_value) if batch_path_value else Path(session["artifacts_dir"]) / fallback_name
+        batch_path = Path(batch_path_value) if batch_path_value else Path(session["artifacts_dir"]) / "format-check-batch.json"
         if not batch_path.exists():
             continue
+        resolved_batch_path = batch_path.resolve()
+        if resolved_batch_path in seen_batch_paths:
+            continue
+        seen_batch_paths.add(resolved_batch_path)
         batch = read_json(batch_path)
         batches.append(batch)
         reports.extend(read_json(Path(item["format_report_path"])) for item in (batch.get("results") or []))
