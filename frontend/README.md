@@ -6176,6 +6176,31 @@ npm run build
 ```
 
 二次分析：报告页仍可保留“再次检查”作为人工复跑入口，但新上传论文的默认路径不再要求用户手工点击规则检查或进入修复，适合把主流程收敛成“看任务状态和结果”。
+
+### 2026-05-08 生成复核参考文献问题描述优化
+
+用户反馈修复页右侧生成复核中，`reference_entries.content.cited_in_body` 只显示 `missing body citation`，无法知道哪个参考文献序号未被引用。
+
+已完成：
+
+1. `generation.ts` 对 `missing_body_citation:[n]` 增加专门中文描述。
+2. 生成复核描述从“示例：missing body citation”改为“未引用序号：参考文献 [n]”。
+3. 同步支持 `citation_without_reference:[n]`，显示为“越界引用：正文引用 [n]”。
+4. 去掉规则描述末尾已有句号时产生的双句号。
+5. `generation-lib-smoke` 固定 `[4]` 场景，确保不再暴露 raw failure 文本。
+
+验证：
+
+```bash
+npm run smoke:generation
+npm run build
+```
+
+当前 session `5190233c-ebb4-475f-917f-3a906a098576` 的生成复核描述已变为：
+
+```text
+每条参考文献都必须在正文中有对应引用，且正文引用编号不能超出参考文献范围。未引用序号：参考文献 [4]
+```
 ### 2026-05-08 生成按钮事件参数修复
 
 修复控制台请求 `/api/sessions/[object%20Object]/generate` 的问题：

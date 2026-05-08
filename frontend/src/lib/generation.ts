@@ -153,7 +153,8 @@ function buildIssueChapterPath(item: Record<string, unknown>, details: Array<Rec
 function buildIssueDescription(item: Record<string, unknown>, failures: string[]) {
   const ruleDescription = firstString(item, ["rule_description", "description"]) || firstString(item, ["node_id"]) || "规则检查问题";
   const evidence = failureEvidence(failures);
-  return evidence ? `${ruleDescription}。${evidence}` : ruleDescription;
+  const normalizedRuleDescription = ruleDescription.replace(/[。；;,\s]+$/g, "");
+  return evidence ? `${normalizedRuleDescription}。${evidence}` : normalizedRuleDescription;
 }
 
 function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
@@ -225,11 +226,33 @@ function textFromFailures(failures: string[]) {
 }
 
 function failureEvidence(failures: string[]) {
+  const missingCitations = failures.map(missingBodyCitationLabel).filter(Boolean);
+  if (missingCitations.length > 0) return `未引用序号：${missingCitations.join("、")}`;
+  const outOfRangeCitations = failures.map(citationWithoutReferenceLabel).filter(Boolean);
+  if (outOfRangeCitations.length > 0) return `越界引用：${outOfRangeCitations.join("、")}`;
   const samples = failures.slice(0, 2).map((failure) => humanizeFailure(failure)).filter(Boolean);
   return samples.length > 0 ? `示例：${samples.join("；")}` : "";
 }
 
+function citationLabel(value: string) {
+  return value.startsWith("[") ? value : `[${value}]`;
+}
+
+function missingBodyCitationLabel(failure: string) {
+  const match = failure.match(/^missing_body_citation:(\[[^\]]+\]|\d+)$/);
+  return match ? `参考文献 ${citationLabel(match[1])}` : "";
+}
+
+function citationWithoutReferenceLabel(failure: string) {
+  const match = failure.match(/^citation_without_reference:(\[[^\]]+\]|\d+)$/);
+  return match ? `正文引用 ${citationLabel(match[1])}` : "";
+}
+
 function humanizeFailure(failure: string) {
+  const missingCitation = missingBodyCitationLabel(failure);
+  if (missingCitation) return `${missingCitation} 未在正文引用`;
+  const outOfRangeCitation = citationWithoutReferenceLabel(failure);
+  if (outOfRangeCitation) return `${outOfRangeCitation} 没有对应参考文献条目`;
   const text = firstMatch([failure], /(?:^|:)text=([^:]+)/);
   const actual = firstMatch([failure], /(?:^|:)actual=([^:]+)/);
   const expected = firstMatch([failure], /(?:^|:)expected=([^:]+)/);

@@ -46,6 +46,15 @@ const rows = buildGeneratedVerificationRows({
                 ],
                 failures: ["rule:table.caption.font:block:18:actual=小四:expected=五号"]
               }
+            },
+            {
+              rule_id: "reference_entries.content.cited_in_body",
+              generated: {
+                rule_id: "reference_entries.content.cited_in_body",
+                rule_description: "每条参考文献都必须在正文中有对应引用，且正文引用编号不能超出参考文献范围。",
+                failure_count: 1,
+                failures: ["missing_body_citation:[4]"]
+              }
             }
           ],
           new_failed_rules: [
@@ -101,7 +110,7 @@ const rows = buildGeneratedVerificationRows({
   }
 });
 
-assert(rows.length === 4, `expected 4 verification rows, got ${rows.length}`);
+assert(rows.length === 5, `expected 5 verification rows, got ${rows.length}`);
 
 const unresolved = rows.find((item) => item.status === "仍未解决");
 assert(unresolved, "missing unresolved row");
@@ -112,6 +121,12 @@ assertIncludes(unresolved.target, "角色：表标题");
 assertIncludes(unresolved.description, "实际「小四」");
 assertIncludes(unresolved.description, "期望「五号」");
 assert(unresolved.blockIndexes.includes(18), "unresolved row should keep block index 18");
+
+const citationIssue = rows.find((item) => item.ruleId === "reference_entries.content.cited_in_body");
+assert(citationIssue, "missing reference citation row");
+assertIncludes(citationIssue.description, "未引用序号：参考文献 [4]");
+assert(!citationIssue.description.includes("。。"), "reference citation row should not duplicate punctuation");
+assert(!citationIssue.description.includes("missing body citation"), "reference citation row should not expose raw failure text");
 
 const created = rows.find((item) => item.status === "新增问题");
 assert(created, "missing new failure row");
