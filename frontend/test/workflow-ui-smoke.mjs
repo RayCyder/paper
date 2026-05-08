@@ -78,10 +78,16 @@ const checks = [
       assertIncludes(files.app, '!["structure", "generate", "download"].includes(item.id)');
       assertIncludes(files.app, "canOpenMainStage");
       assertIncludes(files.app, "disabledMainStageTitle");
+      assertIncludes(files.app, 'if (stage === "rules") return Boolean(workflow.session);');
+      assertIncludes(files.app, 'hasUsableRuleReport(workflow)');
+      assertIncludes(files.app, 'hasStructureBlockers(workflow)');
+      assertIncludes(files.app, 'workflow.setStage(fallback)');
       assertIncludes(files.app, 'workflow.isParseTaskRunning');
       assertIncludes(files.app, 'workflow.isStructureAiReviewTaskRunning');
       assertIncludes(files.app, "结构解析执行中，完成后才能检查规则。");
       assertIncludes(files.app, "结构 AI 复核执行中，完成后才能检查规则。");
+      assertIncludes(files.app, "请先上传论文，并点击新建检查报告或选择历史检查报告。");
+      assertIncludes(files.app, "请先完成规则检查报告。");
       assertNotIncludes(files.app, 'workflow.setStage("download")');
       assertIncludes(files.app, "请先上传论文并新建或选择解析流程。");
       assertNotIncludes(files.app, "返回上传");

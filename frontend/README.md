@@ -6463,3 +6463,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：任务重试是围绕最近任务的操作，目标 session 应来自任务自身上下文，而不是页面当前状态的瞬时值。URL 同步也不能在 task-only 过渡状态下清掉 session，否则刷新或轮询期间会回到上传页。
+
+### 2026-05-09 主流程阶段按 session 与报告顺序启用
+
+用户要求：论文上传后，只有点击“新建检查报告”或点击历史检查报告进入 session，才能使用规则检查报告；主流程三阶段必须有次序，只有结构复核没问题并完成规则检查，或已经存在检查报告后，才能启用“修复论文”。
+
+已完成：
+
+1. 顶部主流程 `rules` 阶段改为只在存在 `session` 时启用；上传文件本身不再让规则页可用。
+2. `fixes` 阶段增加顺序门禁：必须存在 session、没有解析/结构 AI 复核任务运行、存在有效规则报告、且规则报告中没有“结构阻断”。
+3. 直接通过 URL 访问不可用主流程阶段时，前端会回退到当前可用阶段：有 session 回到 `rules`，没有 session 回到 `upload`。
+4. `FixesPage.canGenerate` 复用同一门禁，避免页面按钮绕过主流程顺序。
+5. `workflow-ui-smoke` 增加静态契约，固定 `hasUsableRuleReport()`、`hasStructureBlockers()` 和不可用阶段回退逻辑。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：上传页是论文记录入口，不等于检查报告入口；规则检查报告以 session 为边界。修复论文依赖稳定的结构 gate 和规则报告基线，否则会在缺少源报告或结构仍阻断时生成错误的修复状态。

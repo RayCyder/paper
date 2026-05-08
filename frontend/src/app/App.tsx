@@ -28,6 +28,20 @@ export default function App() {
     }
   }, [currentStage.group]);
 
+  useEffect(() => {
+    if (currentStage.group !== "main") return;
+    if (canOpenMainStage(workflow.stage, workflow)) return;
+    const fallback = workflow.session?.session_id && canOpenMainStage("rules", workflow) ? "rules" : "upload";
+    if (workflow.stage !== fallback) workflow.setStage(fallback);
+  }, [
+    currentStage.group,
+    workflow.stage,
+    workflow.session?.session_id,
+    workflow.ruleReport,
+    workflow.isParseTaskRunning,
+    workflow.isStructureAiReviewTaskRunning
+  ]);
+
   return (
     <main className="shell" onClickCapture={markClickedButton}>
       <header className="topbar">
@@ -234,7 +248,7 @@ export default function App() {
             onTogglePreview={workflow.togglePreview}
             onGenerate={workflow.generate}
             onOpenRules={() => workflow.setStage("rules")}
-            canGenerate={workflow.canUseSession}
+            canGenerate={canOpenMainStage("fixes", workflow)}
             loadingActions={workflow.loadingActions}
           />
         )}
@@ -286,17 +300,27 @@ export default function App() {
 function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
   if (stage === "upload") return true;
   if (stage === "structure") return Boolean(workflow.session || workflow.structure);
-  if (stage === "rules") return Boolean(workflow.session) && !workflow.isParseTaskRunning && !workflow.isStructureAiReviewTaskRunning;
-  if (stage === "fixes") return Boolean(workflow.session);
+  if (stage === "rules") return Boolean(workflow.session);
+  if (stage === "fixes") {
+    return (
+      Boolean(workflow.session) &&
+      !workflow.isParseTaskRunning &&
+      !workflow.isStructureAiReviewTaskRunning &&
+      hasUsableRuleReport(workflow) &&
+      !hasStructureBlockers(workflow)
+    );
+  }
   return true;
 }
 
 function disabledMainStageTitle(stage: string, workflow?: ReturnType<typeof useWorkflowController>) {
-  if (stage === "rules" && workflow?.isParseTaskRunning) return "结构解析执行中，完成后才能检查规则。";
-  if (stage === "rules" && workflow?.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成后才能检查规则。";
   if (stage === "structure") return "请先上传论文并新建或选择解析流程。";
-  if (stage === "rules") return "请先上传论文并等待解析完成。";
-  if (stage === "fixes") return "请先生成规则检查报告。";
+  if (stage === "rules") return "请先上传论文，并点击新建检查报告或选择历史检查报告。";
+  if (stage === "fixes" && !workflow?.session) return "请先进入一个检查报告。";
+  if (stage === "fixes" && workflow?.isParseTaskRunning) return "结构解析执行中，完成规则检查后才能修复论文。";
+  if (stage === "fixes" && workflow?.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成规则检查后才能修复论文。";
+  if (stage === "fixes" && workflow && hasStructureBlockers(workflow)) return "结构复核仍有阻断项，确认后才能修复论文。";
+  if (stage === "fixes") return "请先完成规则检查报告。";
   return "请先完成前置流程。";
 }
 
@@ -305,6 +329,22 @@ function rulesRunDisabledReason(workflow: ReturnType<typeof useWorkflowControlle
   if (workflow.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成后才能检查规则。";
   if (!workflow.canUseSession) return "请先上传论文并新建或选择解析流程。";
   return "";
+}
+
+function hasUsableRuleReport(workflow: ReturnType<typeof useWorkflowController>) {
+  const report = workflow.ruleReport;
+  if (!report) return false;
+  const batchStatus = String(report.batch?.status ?? "");
+  if (!batchStatus || batchStatus === "missing_format_check_batch") return false;
+  if (batchStatus.includes("blocked_by_structure_ai_review")) return false;
+  if (Array.isArray(report.reports) && report.reports.length > 0) return true;
+  return Boolean(report.issue_view);
+}
+
+function hasStructureBlockers(workflow: ReturnType<typeof useWorkflowController>) {
+  const workflowCounts = workflow.ruleReport?.issue_view?.workflow_counts ?? {};
+  const structureCount = Number(workflowCounts["结构阻断"] ?? 0);
+  return Number.isFinite(structureCount) && structureCount > 0;
 }
 
 function markClickedButton(event: MouseEvent<HTMLElement>) {
