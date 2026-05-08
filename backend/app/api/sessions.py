@@ -8,6 +8,8 @@ from fastapi.responses import FileResponse
 
 from app.api.session_utils import (
     current_content_map_overrides,
+    missing_parse_block_result,
+    parse_artifacts_status,
     structure_chapter_map_overrides,
     structure_content_map_overrides,
 )
@@ -672,6 +674,24 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
         try:
             current_session = get_session(session_id)
             payload = _generation_request_from_session(current_session)
+            parse_status = parse_artifacts_status(current_session)
+            if not parse_status.get("ready"):
+                result = missing_parse_block_result(
+                    current_session,
+                    status="generation_blocked_by_missing_parse",
+                    gate_status="blocked_by_missing_parse",
+                )
+                current_session["status"] = result["status"]
+                current_session["generation"] = result
+                save_session(current_session)
+                update_task_progress(
+                    task_id,
+                    {
+                        "phase": "generate_blocked_by_missing_parse",
+                        "missing": result["summary"].get("missing"),
+                    },
+                )
+                return {"status": result["status"], "generation": result}
             current_session["status"] = "generating"
             save_session(current_session)
             update_task_progress(task_id, {"phase": "generate_document_running"})

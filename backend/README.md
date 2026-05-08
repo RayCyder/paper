@@ -4276,3 +4276,30 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：仓库中没有现成 `.env` 覆盖项，因此本轮改为后端默认开启，避免部署环境未写变量时仍保持关闭。若线上已有 `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED=0`，环境变量仍会覆盖默认值。
+
+### 2026-05-09 生成任务缺解析产物阻断
+
+用户反馈规则页右侧出现 `generation_failed`。定位 session 后发现当前工作目录只有 `student-manifest.json`、空的 `format-check-batch.json` 和空的 `generated-docx-batch.json`，没有 `content-map.json` / `chapter-map.json`；后端仍允许规则检查和生成进入 engine，最终把空批次显示为生成失败。
+
+已完成：
+
+1. `app/api/session_utils.py` 新增解析产物就绪判断，要求 session parse 路径或 artifacts 学生目录中同时存在 `content-map.json` 与 `chapter-map.json`。
+2. 规则检查入口在解析产物缺失时返回 `rules_blocked_by_missing_parse`，不再生成空规则报告。
+3. 普通论文生成入口在解析产物缺失时返回 `generation_blocked_by_missing_parse`，不再调用生成引擎写空批次。
+4. 修复后重新生成入口在解析产物缺失时返回 `fix_generation_blocked_by_missing_parse`，避免修复流程继续做无意义的校验与对比。
+5. 任务契约测试新增缺解析阻断覆盖，并补齐成功路径的最小解析产物 fixture。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_blocks_when_parse_artifacts_are_missing \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_and_review_tasks_expose_stage_events \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_document_worker_action_writes_session_and_sanitizes_dispatch \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_document_blocks_when_parse_artifacts_are_missing \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_fix_rerun_blocks_generation_when_parse_artifacts_are_missing \
+  paper.backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_fix_rerun_worker_action_writes_session_and_sanitizes_dispatch
+```
+
+二次分析：本次故障不是模板生成异常，而是 session 缺少结构解析产物。当前会明确阻断并给出 `parse_artifacts_missing`，用户需要先重新执行论文解析，再进入规则检查与生成。

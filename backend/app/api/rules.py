@@ -5,7 +5,12 @@ from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException
 
-from app.api.session_utils import structure_chapter_map_overrides, structure_content_map_overrides
+from app.api.session_utils import (
+    missing_parse_block_result,
+    parse_artifacts_status,
+    structure_chapter_map_overrides,
+    structure_content_map_overrides,
+)
 from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import formatter_service
@@ -85,6 +90,24 @@ def _run_rules_for_session(
         current_session = get_session(session_id)
         gate = current_session.get("structure_ai_review_gate") if isinstance(current_session.get("structure_ai_review_gate"), dict) else {}
         gate_summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+        parse_status = parse_artifacts_status(current_session)
+        if not parse_status.get("ready"):
+            result = missing_parse_block_result(
+                current_session,
+                status="rules_blocked_by_missing_parse",
+                gate_status="blocked_by_missing_parse",
+            )
+            current_session["status"] = result["status"]
+            current_session[session_field] = result
+            save_session(current_session)
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "rules_blocked_by_missing_parse",
+                    "missing": result["summary"].get("missing"),
+                },
+            )
+            return result
         if int(gate_summary.get("issue_count") or 0) > 0 and gate.get("gate_status") != "ready":
             result = {
                 "status": "rules_blocked_by_structure_ai_review",

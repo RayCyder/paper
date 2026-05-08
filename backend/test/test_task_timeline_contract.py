@@ -5,6 +5,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 
+def _write_ready_parse_artifacts(write_json, artifacts_dir, student: str = "student") -> None:
+    student_dir = artifacts_dir / student
+    write_json(student_dir / "content-map.json", {"student": student, "content": []})
+    write_json(student_dir / "chapter-map.json", {"student": student, "chapters": []})
+
+
 class BackendTaskTimelineContractTests(unittest.TestCase):
     def test_ai_rule_readiness_exposes_audit_stage_events(self) -> None:
         try:
@@ -247,6 +253,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         }
 
         try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "rules-worker")
             write_json(
                 document_dir / "document.json",
                 {
@@ -329,6 +336,75 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_run_rules_blocks_when_parse_artifacts_are_missing(self) -> None:
+        try:
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"rules-missing-parse-doc-{uuid4().hex[:8]}"
+        session_id = f"rules-missing-parse-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "rules-missing-parse.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "rules-missing-parse.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_done",
+                    "student": "rules-missing-parse",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                },
+            )
+            task = create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": rules.RUN_RULES_ACTION, "payload": {"session_id": session_id}},
+                phase=rules.RUN_RULES_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with patch.object(rules.formatter_service, "run_rules") as run_rules:
+                worker_result = run_task_worker_once(worker_id="worker:rules-missing-parse-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            run_rules.assert_not_called()
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["result"]["status"], "rules_blocked_by_missing_parse")
+            self.assertEqual(task_payload["result"]["gate_status"], "blocked_by_missing_parse")
+            self.assertEqual(task_payload["result"]["summary"]["reason"], "parse_artifacts_missing")
+            self.assertIn("rules_blocked_by_missing_parse", [event["phase"] for event in task_payload["progress_events"]])
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "rules_blocked_by_missing_parse")
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_run_rules_worker_action_marks_session_failed_on_error(self) -> None:
         try:
             from app.api import rules
@@ -345,6 +421,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         artifacts_dir = session_dir / "artifacts"
 
         try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "rules-worker-fail")
             write_json(
                 document_dir / "document.json",
                 {
@@ -423,6 +500,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         comparison_payload = {"status": "generated_rules_ready"}
 
         try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "fix-rerun-worker")
             write_json(
                 document_dir / "document.json",
                 {
@@ -526,6 +604,84 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             completed_message = read_json(task_message_path(task_id))
             self.assertEqual(completed_message["status"], "completed")
             self.assertNotIn("share_token", str(completed_message))
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_fix_rerun_blocks_generation_when_parse_artifacts_are_missing(self) -> None:
+        try:
+            from app.api import fixes
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"fix-rerun-missing-parse-doc-{uuid4().hex[:8]}"
+        session_id = f"fix-rerun-missing-parse-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        application_payload = {"status": "fix_plan_applied", "post_check_plan": {}}
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "fix-rerun-missing-parse.docx",
+                    "sha256": "0" * 64,
+                    "path": str(document_dir / "fix-rerun-missing-parse.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "fix_rerun_queued",
+                    "student": "fix-rerun-missing-parse",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "fix_preview": {"preview_path": str(artifacts_dir / "preview.json")},
+                    "fix_rerun_request": {"approved_preview_ids": ["fix-1"]},
+                },
+            )
+            task = create_task(
+                fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": fixes.APPLY_PREVIEW_AND_RERUN_ACTION, "payload": {"session_id": session_id}},
+                phase=fixes.APPLY_PREVIEW_AND_RERUN_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with (
+                patch.object(fixes.formatter_service, "apply_fix_plan", return_value=application_payload),
+                patch.object(fixes.formatter_service, "generate_document") as generate,
+                patch.object(fixes.formatter_service, "validate_document") as validate,
+                patch.object(fixes.formatter_service, "compare_generated_rules") as compare,
+            ):
+                worker_result = run_task_worker_once(worker_id="worker:fix-rerun-missing-parse-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            generate.assert_not_called()
+            validate.assert_not_called()
+            compare.assert_not_called()
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["result"]["generation"]["status"], "fix_generation_blocked_by_missing_parse")
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("fix_generate_blocked_by_missing_parse", phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "fix_generation_blocked_by_missing_parse")
         finally:
             if "task_id" in locals():
                 (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
@@ -1541,6 +1697,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         artifacts_dir = session_dir / "artifacts"
 
         try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "timeline-student")
             write_json(
                 document_dir / "document.json",
                 {
@@ -1636,6 +1793,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         artifacts_dir = session_dir / "artifacts"
 
         try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "generate-worker")
             write_json(
                 document_dir / "document.json",
                 {
@@ -1748,6 +1906,75 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                 if (payload.get("context") or {}).get("session_id") == session_id:
                     task_path.unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True) if "task_id" in locals() else None
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_generate_document_blocks_when_parse_artifacts_are_missing(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"generate-missing-parse-doc-{uuid4().hex[:8]}"
+        session_id = f"generate-missing-parse-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "generate-missing-parse.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "generate-missing-parse.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_applied",
+                    "student": "generate-missing-parse",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                },
+            )
+            task = create_task(
+                sessions.GENERATE_DOCUMENT_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": sessions.GENERATE_DOCUMENT_ACTION, "payload": {"session_id": session_id}},
+                phase=sessions.GENERATE_DOCUMENT_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            with patch.object(sessions.formatter_service, "generate_document") as generate:
+                worker_result = run_task_worker_once(worker_id="worker:generate-missing-parse-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
+            generate.assert_not_called()
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["result"]["status"], "generation_blocked_by_missing_parse")
+            self.assertEqual(task_payload["result"]["generation"]["summary"]["reason"], "parse_artifacts_missing")
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("generate_blocked_by_missing_parse", phases)
+            saved_session = read_json(session_dir / "session.json")
+            self.assertEqual(saved_session["status"], "generation_blocked_by_missing_parse")
+        finally:
+            if "task_id" in locals():
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 

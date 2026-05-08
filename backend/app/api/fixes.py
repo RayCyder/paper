@@ -6,6 +6,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from app.api.session_utils import (
+    missing_parse_block_result,
+    parse_artifacts_status,
     queue_counts,
     refresh_queue_counts,
     structure_content_map_overrides,
@@ -121,6 +123,27 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
             current_session = get_session(session_id)
             current_session["fix_dsl_application"] = application
             current_session["fix_post_check_plan"] = application.get("post_check_plan") or {}
+            parse_status = parse_artifacts_status(current_session)
+            if not parse_status.get("ready"):
+                generation = missing_parse_block_result(
+                    current_session,
+                    status="fix_generation_blocked_by_missing_parse",
+                    gate_status="blocked_by_missing_parse",
+                )
+                current_session["generation"] = generation
+                current_session["status"] = generation["status"]
+                save_session(current_session)
+                update_task_progress(
+                    task_id,
+                    {
+                        "phase": "fix_generate_blocked_by_missing_parse",
+                        "missing": generation["summary"].get("missing"),
+                    },
+                )
+                return {
+                    "application": application,
+                    "generation": generation,
+                }
             current_session["status"] = "generating_after_fix"
             save_session(current_session)
             update_task_progress(task_id, {"phase": "fix_generate_document_running"})

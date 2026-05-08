@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 
@@ -20,6 +21,71 @@ def current_content_map_overrides(session: dict[str, Any]) -> dict[str, str] | N
     )
     combined = {**structure_overrides, **fix_overrides}
     return combined or None
+
+
+def parse_artifacts_status(session: dict[str, Any]) -> dict[str, Any]:
+    parse_meta = session.get("parse") if isinstance(session.get("parse"), dict) else {}
+    content_map_path = str(parse_meta.get("content_map_path") or "").strip()
+    chapter_map_path = str(parse_meta.get("chapter_map_path") or "").strip()
+    paths = {
+        "content_map_path": content_map_path,
+        "chapter_map_path": chapter_map_path,
+    }
+    exists = {key: bool(value and Path(value).exists()) for key, value in paths.items()}
+    if all(exists.values()):
+        return {
+            "ready": True,
+            "source": "session_parse",
+            "paths": paths,
+            "missing": [],
+        }
+
+    artifact_pairs: list[dict[str, str]] = []
+    artifacts_dir_value = str(session.get("artifacts_dir") or "").strip()
+    artifacts_dir = Path(artifacts_dir_value) if artifacts_dir_value else None
+    if artifacts_dir and artifacts_dir.exists():
+        for content_path in artifacts_dir.glob("*/content-map.json"):
+            chapter_path = content_path.parent / "chapter-map.json"
+            if chapter_path.exists():
+                artifact_pairs.append(
+                    {
+                        "student": content_path.parent.name,
+                        "content_map_path": str(content_path),
+                        "chapter_map_path": str(chapter_path),
+                    }
+                )
+    if artifact_pairs:
+        return {
+            "ready": True,
+            "source": "artifact_scan",
+            "paths": artifact_pairs[0],
+            "student_count": len(artifact_pairs),
+            "missing": [],
+        }
+
+    missing = [key for key, found in exists.items() if not found]
+    return {
+        "ready": False,
+        "source": "missing",
+        "paths": paths,
+        "missing": missing,
+        "reason": "parse artifacts missing; run document parsing before rules or generation",
+    }
+
+
+def missing_parse_block_result(session: dict[str, Any], *, status: str, gate_status: str) -> dict[str, Any]:
+    parse_status = parse_artifacts_status(session)
+    return {
+        "status": status,
+        "gate_status": gate_status,
+        "results_dir": str(session.get("artifacts_dir") or ""),
+        "summary": {
+            "reason": "parse_artifacts_missing",
+            "missing": parse_status.get("missing") or [],
+            "parse_status": (session.get("parse") or {}).get("status") if isinstance(session.get("parse"), dict) else None,
+        },
+        "parse_artifacts": parse_status,
+    }
 
 
 def queue_counts(queue: dict[str, Any]) -> dict[str, int]:
