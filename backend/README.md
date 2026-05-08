@@ -55,7 +55,7 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔。
 6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
-8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-v4-pro`。
+8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `DeepSeek-V4-Flash`。
 9. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
 10. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
 11. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
@@ -1150,7 +1150,7 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
     "use_ai": true,
     "providers": ["deepseek-api"],
     "deepseek_base_url": "https://api.deepseek.com",
-    "deepseek_model": "deepseek-v4-pro",
+    "deepseek_model": "DeepSeek-V4-Flash",
     "deepseek_api_key_configured": false,
     "timeout": 300
   }
@@ -4152,3 +4152,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：生成后对比属于质量门，不应默认调用 AI。AI 仍保留在用户主动复核、内容理解和修复建议场景；生成后右侧窗体应以确定性规则给出稳定可复现的归类。
+
+### 2026-05-08 DeepSeek 默认模型切换
+
+用户要求 Web 后端 DeepSeek 模型切换为 `DeepSeek-V4-Flash`。
+
+已完成：
+
+1. `app/core/config.py` 中 `PAPER_WEB_DEEPSEEK_MODEL` 的默认值从 `deepseek-v4-pro` 改为 `DeepSeek-V4-Flash`。
+2. `/api/health` 的后端契约测试固定默认返回 `ai.deepseek_model=DeepSeek-V4-Flash`，并继续确认响应中不泄露 `deepseek_api_key`。
+3. README 环境变量说明和 AI runtime 示例同步更新。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest -v backend.test.test_engine_contract
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/core/config.py backend/app/services/ai_options.py backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 端所有默认 AI 调用都经 `app.services.ai_options.default_ai_options()` 读取该配置，因此解析、规则检查、AI 修复建议和生成后复核会统一使用新默认模型。若运行环境显式设置了 `PAPER_WEB_DEEPSEEK_MODEL`，环境变量仍优先生效。

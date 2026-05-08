@@ -3,6 +3,23 @@ import unittest
 
 
 class BackendEngineContractTests(unittest.TestCase):
+    def test_health_reports_default_deepseek_flash_model(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.main import app
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        client = TestClient(app)
+        response = client.get("/api/health")
+        self.assertEqual(response.status_code, 200, response.text)
+
+        payload = response.json()
+        self.assertEqual(payload["ai"]["providers"], ["deepseek-api"])
+        self.assertEqual(payload["ai"]["deepseek_model"], "DeepSeek-V4-Flash")
+        self.assertNotIn("deepseek_api_key", payload["ai"])
+
     def test_engine_contract_endpoint_returns_summary_only(self) -> None:
         try:
             from fastapi.testclient import TestClient
