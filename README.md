@@ -7754,3 +7754,33 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 提供“回到规则检查报告”的入口是必要的，但基线完整性必须由 engine 的规则 scope 保证。普通源稿检查不能跳过带本地判定能力的 AI-assisted 规则。
+
+### 2026-05-08 正文子列表解析修复记录
+
+用户反馈当前结构解析把 block 139 的正文列表整体合并：
+
+```text
+（一）用户
+（1）用户特征
+```
+
+导致一级/二级列表复用同一个 `body_list_group`。定位结果：
+
+1. Web 只展示 engine 的 `content-map`，问题源头在 `paper-formater` 的 prose span 本地规则。
+2. 旧规则找到第一个正文列表 marker 后，把后续连续列表区整体作为一个 `body_list_group`，没有拆子列表，也没有持久化 `list_level`。
+3. 修复阶段如果继续按正则猜层级，会误修三级以上列表，因此修复边界必须依赖解析出的 `list_level`。
+
+处理结果：
+
+1. `paper-formater` 已按正文列表 marker 拆分连续列表区，当前样例临时复跑中 block 139 为 `list_level=0`，block 140/141 等子项为 `list_level=1`。
+2. `content-map` 会保留 `body_list_label`、`body_list_marker_kinds`、`list_level` 和证据。
+3. 模板修复器只修复明确前两级的正文列表编号样式，未知层级和三级以上保持原样。
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests/test_prose_span_resume.py tests/test_content_map_heading.py tests/test_format_rule_targets.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：当前页面 session 的 `content-map.confirmed.json` 是旧确认产物；这次 engine 修复生效后，需要重新解析并重新确认结构，新的子列表层级才会进入规则检查、修复和生成。
