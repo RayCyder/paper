@@ -57,7 +57,7 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
 8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `DeepSeek-V4-Flash`。
 9. `PAPER_WEB_DEEPSEEK_THINKING_TYPE`：默认 `disabled`，DeepSeek 请求体会发送 `thinking: {"type": "disabled"}`；仅接受 `enabled` 或 `disabled`。
-10. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `0`；设为 `1` 后，结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。
+10. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `1`；结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。如需临时关闭可设为 `0`。
 11. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
 12. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
 13. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
@@ -4257,3 +4257,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：章节结构 AI 复核属于结构质量门，不属于格式规则检查。Web 只负责排队、持久化和展示阻塞问题；“最小章节节点如何构造、含列表节点如何优先、AI 输出如何转为结构问题”继续放在 `paper-formater` 中。
+
+### 2026-05-09 默认开启章节结构 AI 复核
+
+用户要求开启 `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`。
+
+已完成：
+
+1. `app/core/config.py` 中 `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED` 的默认值从关闭改为开启。
+2. README 环境变量说明同步更新：默认 `1`，如需临时关闭可显式设置 `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED=0`。
+3. 运行时摘要 `/api/health` 仍通过 `ai.structure_ai_review_enabled` 暴露当前配置，便于确认环境变量是否覆盖。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/core/config.py backend/app/services/ai_options.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：仓库中没有现成 `.env` 覆盖项，因此本轮改为后端默认开启，避免部署环境未写变量时仍保持关闭。若线上已有 `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED=0`，环境变量仍会覆盖默认值。
