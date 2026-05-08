@@ -7913,3 +7913,37 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这是纯 Web 展示体验修复，不改变后端 AI 复核接口和结构应用流程。空结果也要有稳定占位，避免用户误判为页面卡住或渲染失败。
+
+### 2026-05-08 AI 复核合并正文多级列表修复
+
+用户反馈新 session `8834a56c-09e1-47db-bfb2-20ee4a538aee` 中，右侧 AI 复核后仍未正确切分 `2.1.1` 下的多级列表：
+
+```text
+（一）用户
+（1）用户特征
+```
+
+定位结果：
+
+1. 当前基础 `content-map` 仍有一个粗粒度 block 141 `body_list_group`。
+2. AI 复核返回的 `proposed_segments` 也把整个列表作为一个 `body_list_group`，`reason` 认为它是“包含二级嵌套列表”的合理结构。
+3. 问题不在前端展示，而在 engine 的 AI 单条复核标准化缺少确定性兜底。
+
+处理结果：
+
+1. `paper-formater` 的 AI 单条复核 prompt 增加列表拆分硬约束。
+2. AI 输出标准化阶段增加本地后处理：合并的 `body_list_group` 会按行首 marker 强制拆分。
+3. 当前 session 的既有 AI 复核结果已重新标准化，刷新后弹窗 `AI 复核后` 已显示：
+   - `（一）用户`：`0级列表`
+   - `（1）用户特征`：`1级列表`
+   - 后续 `（2）（3）（二）（三）` 也按层级拆分
+4. 浏览器已验证弹窗中可见拆分后的 `AI 复核后` 片段。
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests/test_structure_single_review.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这次不是 Web 展示层问题。AI 可以辅助判断边界，但正文列表 marker 的层级规则应由 engine 标准化兜底，避免模型把“嵌套关系正确”误解为“结构项可以合并”。
