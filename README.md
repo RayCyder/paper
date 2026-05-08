@@ -7599,3 +7599,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：前端无需新增展示逻辑。生成后规则报告只消费 engine 产出的 generated content-map；只要重新执行生成稿复查，列表和章节编号归一化后的定位结果会自然反映到“修复论文”的对比结果中。
+
+### 2026-05-08 修复页新增问题逐条复核分类
+
+用户要求逐一复核右侧窗体中的“新增问题”是否真新增、错误检查或之前遗漏。处理结果：
+
+1. 当前旧页面 artifact 中 8 条“新增问题”均不能判定为真实生成新增。
+2. `section_title.style.heading_2`、`subsection_title.style.heading_3`、`acknowledgements_body.style.ack_body`、`acknowledgements_title.style.ack_title`、`chapter_summary.title.pattern` 属于错误检查/旧 artifact 定位问题；sibling `paper-formater` 已修正 trace 回填和自动编号 heading label。
+3. `abstract_zh.content.keywords_in_abstract`、`abstract_en.content.keywords_in_abstract`、`figure_caption.numbering.figure_prefix` 属于源报告未检查同一规则导致的之前遗漏，不应标为“新增问题”。
+4. 前端新增第三类状态“源稿未检查”，在修复页风险统计和问题表中与“仍未解决”“新增问题”分开展示。
+5. 重新执行 generated-format 对比后，本样例临时复跑结果为 `new_failed_rule_count=0`、`source_unchecked_failed_rule_count=3`、`unresolved_rule_count=8`、`resolved_rule_count=10`。
+
+验证：
+
+```bash
+cd ../paper-formater && PYTHONPATH=src conda run -n base python -m unittest -v tests/test_generated_format_compare.py
+cd frontend && npm run smoke:generation
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：右侧窗体需要表达“风险来源”，而不是把所有生成后出现的失败都压成“新增”。真正的新增必须满足源报告已执行同一规则且未失败；源报告没跑过的规则失败，应提示用户先补齐源稿规则检查或按“源稿未检查”处理。

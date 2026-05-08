@@ -45,8 +45,9 @@ export function GeneratedWorkflowPanel({
   const verificationRows = buildGeneratedVerificationRows(comparison);
   const unresolvedRows = verificationRows.filter((item) => item.status === "仍未解决");
   const newRows = verificationRows.filter((item) => item.status === "新增问题");
+  const sourceUncheckedRows = verificationRows.filter((item) => item.status === "源稿未检查");
   const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
-  const blockingRows = [...unresolvedRows, ...newRows];
+  const blockingRows = [...unresolvedRows, ...newRows, ...sourceUncheckedRows];
   const [selectedRowId, setSelectedRowId] = useState("");
   const [paperCollapsed, setPaperCollapsed] = useState(() => defaultGeneratedPaperCollapsed());
   const selectedIssue = blockingRows.find((item) => item.id === selectedRowId) ?? blockingRows[0] ?? null;
@@ -54,7 +55,7 @@ export function GeneratedWorkflowPanel({
   const activeBlockIndexes = useMemo(() => new Set(selectedIssue?.blockIndexes ?? []), [selectedIssue]);
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
-  const blockingRiskCount = unresolvedRows.length + newRows.length;
+  const blockingRiskCount = unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
@@ -76,9 +77,9 @@ export function GeneratedWorkflowPanel({
     : sourceReportMissing
       ? "源规则报告缺失，无法对比旧问题和新增问题。请先重新运行论文检查，再重新生成修复版论文。"
     : blockingRiskCount === 0
-        ? "生成后规则对比没有发现未解决或新增问题，可以结合验收结果下载。"
+        ? "生成后规则对比没有发现未解决、新增或源稿未检查问题，可以结合验收结果下载。"
       : blockingRiskCount > 0
-        ? "生成后仍有未解决或新增问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
+        ? "生成后仍有未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
       : "生成后对比已完成。";
 
   useEffect(() => {
@@ -159,6 +160,7 @@ export function GeneratedWorkflowPanel({
           <div className="deliveryCounters" aria-label="生成后风险统计">
             <span>未解决 <strong>{unresolvedRows.length}</strong></span>
             <span>新增 <strong>{newRows.length}</strong></span>
+            <span>源稿未检查 <strong>{sourceUncheckedRows.length}</strong></span>
             <span>可下载 <strong>{downloadReady ? "是" : "否"}</strong></span>
           </div>
           <div className="actions deliveryActions">
@@ -187,7 +189,7 @@ export function GeneratedWorkflowPanel({
         <section className="subpanel priorityIssuePanel">
           <div className="panelHeader compactHeader">
             <div>
-              <h3>未解决与新增问题</h3>
+              <h3>未解决、新增与源稿未检查问题</h3>
               <p className="panelLead">选择问题后查看论文内容和高亮块，用于辅助定位发生位置。</p>
             </div>
             <span className={sourceReportMissing || blockingRiskCount > 0 ? "statusPill blocked" : "statusPill ok"}>

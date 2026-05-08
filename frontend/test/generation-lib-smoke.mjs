@@ -65,6 +65,22 @@ const rows = buildGeneratedVerificationRows({
               failures: ["rule:figure.reference:block:27:text=缺少正文引用"]
             }
           ],
+          source_unchecked_failed_rules: [
+            {
+              rule_id: "abstract.keyword.coverage",
+              failure_count: 1,
+              chapter_title: "英文摘要",
+              failure_details: [
+                {
+                  block_index: 31,
+                  chapter_title: "英文摘要",
+                  text: "Key words: Online payment",
+                  role: "abstract_en_keywords"
+                }
+              ],
+              failures: ["rule:abstract.keyword.coverage:block:31:text=源报告未检查"]
+            }
+          ],
           resolved_rules: [
             {
               rule_id: "abstract.keyword.count",
@@ -85,7 +101,7 @@ const rows = buildGeneratedVerificationRows({
   }
 });
 
-assert(rows.length === 3, `expected 3 verification rows, got ${rows.length}`);
+assert(rows.length === 4, `expected 4 verification rows, got ${rows.length}`);
 
 const unresolved = rows.find((item) => item.status === "仍未解决");
 assert(unresolved, "missing unresolved row");
@@ -104,6 +120,12 @@ assertIncludes(created.target, "小节：4.1 登录实现");
 assertIncludes(created.target, "题注：图4-1 登录流程图");
 assertIncludes(created.target, "角色：图标题");
 assert(created.blockIndexes.includes(27), "new failure row should keep block index 27");
+
+const sourceUnchecked = rows.find((item) => item.status === "源稿未检查");
+assert(sourceUnchecked, "missing source unchecked row");
+assertIncludes(sourceUnchecked.target, "章节：英文摘要");
+assertIncludes(sourceUnchecked.target, "角色：英文关键词");
+assert(sourceUnchecked.blockIndexes.includes(31), "source unchecked row should keep block index 31");
 
 const resolved = rows.find((item) => item.status === "已自动解决");
 assert(resolved, "missing resolved row");

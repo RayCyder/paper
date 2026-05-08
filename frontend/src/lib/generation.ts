@@ -1,6 +1,6 @@
 import type { GeneratedRuleComparisonPayload } from "../types/workflow";
 
-export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题";
+export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题" | "源稿未检查";
 
 export type GeneratedVerificationRow = {
   id: string;
@@ -27,6 +27,9 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
     }
     for (const item of itemComparison.new_failed_rules ?? []) {
       rows.push(toVerificationRow("新增问题", student, item));
+    }
+    for (const item of itemComparison.source_unchecked_failed_rules ?? []) {
+      rows.push(toVerificationRow("源稿未检查", student, item));
     }
   }
   return rows;
@@ -181,6 +184,8 @@ function humanRole(role: string) {
     table_body: "表格",
     figure_body: "图片",
     code_table: "代码框",
+    abstract_zh_keywords: "中文关键词",
+    abstract_en_keywords: "英文关键词",
     section_body: "正文段落",
     subsection_body: "正文段落",
     chapter_lead_text: "章节正文"

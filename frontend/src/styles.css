@@ -2940,6 +2940,10 @@ button.selectedAction {
   background: #fff4f4;
 }
 
+.uncheckedIssueRow {
+  background: #f6f7fb;
+}
+
 .resolvedIssueRow {
   background: #f7fbf8;
 }

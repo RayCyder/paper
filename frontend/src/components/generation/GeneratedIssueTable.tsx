@@ -66,6 +66,7 @@ export function GeneratedIssueTable({
 
 function rowClassName(status: GeneratedVerificationRow["status"]) {
   if (status === "新增问题") return "newIssueRow";
+  if (status === "源稿未检查") return "uncheckedIssueRow";
   if (status === "仍未解决") return "unresolvedIssueRow";
   return "resolvedIssueRow";
 }

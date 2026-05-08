@@ -461,6 +461,7 @@ export type GeneratedRuleComparisonPayload = {
     resolved_rule_count?: number;
     unresolved_rule_count?: number;
     new_failed_rule_count?: number;
+    source_unchecked_failed_rule_count?: number;
     all_source_failures_resolved?: boolean;
     repair_report?: {
       resolved_rule_count?: number;
@@ -478,6 +479,7 @@ export type GeneratedRuleComparisonPayload = {
         resolved_rules?: Array<Record<string, unknown>>;
         unresolved_rules?: Array<Record<string, unknown>>;
         new_failed_rules?: Array<Record<string, unknown>>;
+        source_unchecked_failed_rules?: Array<Record<string, unknown>>;
       };
     }>;
   };
