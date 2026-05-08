@@ -4634,6 +4634,28 @@ npm run smoke:workflow
 npm run build
 ```
 
+### 2026-05-09 AI/人工确认子列表展示覆盖证据
+
+用户查看右侧 `AI/人工确认` 子列表时，发现 `AI 判定关键词覆盖不足：教研室管理,排课调课` 只有结论和关键词行，缺少可判断依据。排查后确认后端 `issue_view` 已返回 `coverage_evidence`，问题在前端没有把结构化证据展示到子列表条目中。
+
+已完成：
+
+1. `RuleReportDrilldown` 在问题条目内直接渲染 `coverage_evidence`。
+2. `已覆盖` 展示关键词、覆盖类型和摘要支撑句。
+3. `缺少覆盖` 展示关键词、AI 原因和 `建议证据`。
+4. 保持前端只展示后端结论，不重新判定关键词覆盖。
+5. `workflow-ui-smoke` 增加覆盖证据展示契约断言。
+
+验证：
+
+```bash
+cd paper/frontend
+npm run smoke:workflow
+npm run build
+cd ..
+backend/scripts/setup_backend.sh --check
+```
+
 ### 2026-05-07 展示 AI 关键词覆盖证据
 
 用户反馈：`AI 判定关键词覆盖不足` 只展示缺少覆盖结论，不说明哪些已覆盖、哪些未覆盖以及证据。本轮前端配合 engine 增强：

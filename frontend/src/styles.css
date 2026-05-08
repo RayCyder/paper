@@ -4379,6 +4379,11 @@ button.selectedAction {
   padding-left: 8px;
 }
 
+.keywordCoverageEvidence li strong {
+  color: #18324a;
+  font-size: 12px;
+}
+
 .coverageLabel.warning + ul li {
   border-left-color: #d39a44;
 }

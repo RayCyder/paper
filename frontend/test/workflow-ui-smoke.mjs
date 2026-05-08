@@ -274,7 +274,10 @@ const checks = [
       assertNotIncludes(files.ruleDrilldown, "selectedIssueDetail");
       assertNotIncludes(files.ruleDrilldown, "处理建议");
       assertNotIncludes(files.ruleDrilldown, "KeywordCoverageEvidencePanel");
-      assertNotIncludes(files.ruleDrilldown, "AI 关键词覆盖证据");
+      assertIncludes(files.ruleDrilldown, "KeywordCoverageEvidence");
+      assertIncludes(files.ruleDrilldown, "AI 覆盖证据");
+      assertIncludes(files.ruleDrilldown, "缺少覆盖");
+      assertIncludes(files.ruleDrilldown, "建议证据");
       assertNotIncludes(files.ruleDrilldown, "建议动作");
       assertIncludes(files.rulesLib, "格式问题");
       assertIncludes(files.rulesLib, "coverage_evidence");
@@ -283,6 +286,7 @@ const checks = [
       assertIncludes(files.paperPreview, "paperTitleActions");
       assertIncludes(files.styles, ".ruleReportLayout");
       assertIncludes(files.styles, ".ruleReportLayout.paperCollapsed");
+      assertIncludes(files.styles, ".keywordCoverageEvidence li strong");
       assertIncludes(files.styles, ".paperPaneRestore");
       assertIncludes(files.styles, ".paperPaneCollapse");
       assertIncludes(files.styles, ".reportRestorePanel");

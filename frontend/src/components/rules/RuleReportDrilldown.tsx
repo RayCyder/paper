@@ -183,6 +183,7 @@ export function RuleReportDrilldown({
                     <span className="issueExpectation">期望：{issue.expected}</span>
                     <span className="issueActual">当前：{issue.actual}</span>
                     <span className="issueExcerpt">{issue.original_excerpt}</span>
+                    <KeywordCoverageEvidence issue={issue} />
                     <span className="issueReportHint">{reportHint(issue)}</span>
                     <StructureBlockerActions issue={issue} onAiReview={onAiReview} />
                   </article>
@@ -192,6 +193,52 @@ export function RuleReportDrilldown({
           );
         })}
       </section>
+    </div>
+  );
+}
+
+function KeywordCoverageEvidence({ issue }: { issue: RuleIssue }) {
+  const evidence = issue.coverage_evidence;
+  if (!evidence) return null;
+  const covered = evidence.covered_keywords ?? [];
+  const uncovered = evidence.uncovered_keywords ?? [];
+  const hasCoverage = covered.length > 0 || uncovered.length > 0;
+  if (!hasCoverage && !stringValue(evidence.reason)) return null;
+  return (
+    <div className="keywordCoverageEvidence">
+      <div className="keywordCoverageHeader">
+        <strong>AI 覆盖证据</strong>
+        {stringValue(evidence.provider) && <span>{stringValue(evidence.provider)}</span>}
+      </div>
+      {covered.length > 0 && (
+        <div>
+          <span className="coverageLabel">已覆盖</span>
+          <ul>
+            {covered.slice(0, 4).map((item, index) => (
+              <li key={`covered-${recordText(item, "keyword") || index}`}>
+                <strong>{recordText(item, "keyword") || "关键词"}</strong>
+                {recordText(item, "coverage_type") && <span>{recordText(item, "coverage_type")}</span>}
+                {recordText(item, "evidence") && <em>{recordText(item, "evidence")}</em>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {uncovered.length > 0 && (
+        <div>
+          <span className="coverageLabel warning">缺少覆盖</span>
+          <ul>
+            {uncovered.slice(0, 4).map((item, index) => (
+              <li key={`uncovered-${recordText(item, "keyword") || index}`}>
+                <strong>{recordText(item, "keyword") || "关键词"}</strong>
+                {recordText(item, "reason") && <span>{recordText(item, "reason")}</span>}
+                {recordText(item, "needed_evidence") && <em>建议证据：{recordText(item, "needed_evidence")}</em>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {stringValue(evidence.reason) && <p className="coverageReason">{stringValue(evidence.reason)}</p>}
     </div>
   );
 }
@@ -261,6 +308,10 @@ function readRecord(value: unknown): Record<string, unknown> {
 
 function stringValue(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function recordText(record: Record<string, unknown>, key: string) {
+  return stringValue(record[key]);
 }
 
 function numericValue(value: unknown) {
