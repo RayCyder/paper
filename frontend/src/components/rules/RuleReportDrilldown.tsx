@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PaperMarkdownPreview } from "../structure/PaperMarkdownPreview";
 import type { RuleIssue, RuleIssueGroup } from "../../lib/rules";
 import type {
@@ -34,11 +34,16 @@ export function RuleReportDrilldown({
   const [issuePaneCollapsed, setIssuePaneCollapsed] = useState(false);
   const [paperCollapsed, setPaperCollapsed] = useState(() => defaultPaperCollapsed());
   const allPanesCollapsed = paperCollapsed && issuePaneCollapsed;
+  const activeBlockIndexes = useMemo(() => {
+    const indexes = issueBlockIndexes(selectedIssue, structureTree);
+    return indexes.length ? new Set(indexes) : highlightedBlocks;
+  }, [highlightedBlocks, selectedIssue, structureTree]);
 
   function selectIssue(issue: RuleIssue) {
     onSelectIssue(issue);
-    const firstBlock = issue.block_indexes[0];
+    const firstBlock = issueBlockIndexes(issue, structureTree)[0];
     if (firstBlock !== undefined) {
+      setPaperCollapsed(false);
       window.setTimeout(() => {
         blockRefs.current[String(firstBlock)]?.scrollIntoView({ block: "center", behavior: "smooth" });
       }, 0);
@@ -72,7 +77,7 @@ export function RuleReportDrilldown({
         <PaperMarkdownPreview
           nodes={structureTree}
           activeNodeId=""
-          activeBlockIndexes={highlightedBlocks}
+          activeBlockIndexes={activeBlockIndexes}
           nodeRefs={paperNodeRefs}
           blockRefs={blockRefs}
           title="论文内容"
@@ -196,6 +201,28 @@ function defaultPaperCollapsed() {
 
 function defaultIssueGroupOpen(label: string) {
   return label !== "内容风险";
+}
+
+function issueBlockIndexes(issue: RuleIssue | null, structureTree: PaperStructureNode[]) {
+  if (!issue) return [];
+  if (issue.block_indexes.length > 0) return issue.block_indexes;
+  const target = String(issue.node_id ?? "").trim();
+  if (!target) return [];
+  const blockIndex = findFirstContentBlockForTarget(structureTree, target);
+  return blockIndex === undefined ? [] : [blockIndex];
+}
+
+function findFirstContentBlockForTarget(nodes: PaperStructureNode[], target: string): number | undefined {
+  for (const node of nodes) {
+    if (node.kind === target && node.start_block !== undefined) return node.start_block;
+    for (const item of node.items) {
+      if (item.block_index === undefined) continue;
+      if (item.role === target || item.owner === target || item.kind === target) return item.block_index;
+    }
+    const childMatch = findFirstContentBlockForTarget(node.children, target);
+    if (childMatch !== undefined) return childMatch;
+  }
+  return undefined;
 }
 
 function reportHint(issue: RuleIssue) {

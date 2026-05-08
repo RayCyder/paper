@@ -172,6 +172,10 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "paperPaneRestoreInline");
       assertIncludes(files.ruleDrilldown, "展开论文");
       assertIncludes(files.ruleDrilldown, "收起论文");
+      assertIncludes(files.ruleDrilldown, "issueBlockIndexes");
+      assertIncludes(files.ruleDrilldown, "findFirstContentBlockForTarget");
+      assertIncludes(files.ruleDrilldown, "item.role === target || item.owner === target || item.kind === target");
+      assertIncludes(files.ruleDrilldown, "setPaperCollapsed(false)");
       assertIncludes(files.ruleDrilldown, "allPanesCollapsed");
       assertIncludes(files.ruleDrilldown, "reportRestorePanel");
       assertIncludes(files.ruleDrilldown, "论文内容已收起 · 问题列表已收起");

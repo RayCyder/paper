@@ -6130,3 +6130,25 @@ npm run smoke:workflow
 npm run smoke:mobile-layout
 npm run build
 ```
+
+### 2026-05-08 规则报告无块号问题定位修复
+
+用户反馈规则检查报告页面中论文与问题列表联动失效。复查当前页面后发现，很多“结构阻断”问题是全局问题，`block_indexes` 为空；旧逻辑只按 `block_indexes[0]` 滚动，导致点击问题后无法定位论文内容。
+
+已完成：
+
+1. `RuleReportDrilldown` 增加 `issueBlockIndexes()` 定位兜底。
+2. 优先使用规则报告提供的 `block_indexes`。
+3. 若没有块号，则用问题的 `node_id` 在论文结构树中查找匹配的 content item：`role/owner/kind` 任一匹配即可定位。
+4. 找到兜底块后，同步用于论文高亮和滚动。
+5. 若论文处于收起状态，点击问题会先展开论文，再滚动到对应内容。
+6. `workflow-ui-smoke` 增加无块号问题定位契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：规则报告中的“全局问题”并不一定真的无法定位；很多只是缺少精确 block evidence，但仍有 `node_id`，例如 `abstract_zh_body`、`body_list_group`。前端应把这些结构语义定位到论文内容，避免用户点击问题后没有反馈。
