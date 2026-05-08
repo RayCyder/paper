@@ -96,8 +96,12 @@ const checks = [
       assertIncludes(files.controller, "skipDocumentRestore");
       assertIncludes(files.workflow, "stage: Stage | \"\"");
       assertIncludes(files.workflow, "params.get(\"stage\")");
-      assertIncludes(files.workflow, "stage: isStage(stage) ? stage : \"\"");
-      assertIncludes(files.workflow, "params.set(\"stage\", stage)");
+      assertIncludes(files.workflow, "stage: stageFromSharedParam(stage)");
+      assertIncludes(files.workflow, 'if (stage === "compare") return "generate";');
+      assertIncludes(files.workflow, 'if (stage === "generate") return "compare";');
+      assertIncludes(files.workflow, 'if (stage === "structure") return "rules";');
+      assertIncludes(files.workflow, "stageToSharedParam(stage)");
+      assertIncludes(files.workflow, "params.set(\"stage\", sharedStage)");
       assertIncludes(files.workflow, "params.delete(\"stage\")");
       assertIncludes(files.workflow, "workflowShareUrl(documentId?: string, sessionId?: string, token?: string, stage?: Stage)");
       assertIncludes(files.controller, "session?.session_id ? stage : undefined");

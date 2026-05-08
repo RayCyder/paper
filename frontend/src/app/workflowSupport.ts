@@ -181,6 +181,8 @@ export type SharedWorkflowLocation = {
   stage: Stage | "";
 };
 
+type SharedStageParam = Stage | "compare" | "";
+
 export function readWorkflowCache(): WorkflowCache {
   try {
     const raw = window.localStorage.getItem(WORKFLOW_CACHE_KEY);
@@ -212,7 +214,7 @@ export function readSharedWorkflowLocation(): SharedWorkflowLocation {
     documentId: params.get("document_id") || "",
     sessionId: params.get("session_id") || "",
     token: params.get("token") || "",
-    stage: isStage(stage) ? stage : ""
+    stage: stageFromSharedParam(stage)
   };
 }
 
@@ -233,8 +235,9 @@ export function writeSharedWorkflowLocation(documentId?: string, sessionId?: str
   } else if (!documentId && !sessionId) {
     params.delete("token");
   }
-  if (stage) {
-    params.set("stage", stage);
+  const sharedStage = stageToSharedParam(stage);
+  if (sharedStage) {
+    params.set("stage", sharedStage);
   } else {
     params.delete("stage");
   }
@@ -258,12 +261,27 @@ export function workflowShareUrl(documentId?: string, sessionId?: string, token?
   if (token) {
     url.searchParams.set("token", token);
   }
-  if (stage) {
-    url.searchParams.set("stage", stage);
+  const sharedStage = stageToSharedParam(stage);
+  if (sharedStage) {
+    url.searchParams.set("stage", sharedStage);
   } else {
     url.searchParams.delete("stage");
   }
   return url.toString();
+}
+
+function stageFromSharedParam(value: string): Stage | "" {
+  const stage = value as SharedStageParam;
+  if (stage === "compare") return "generate";
+  if (isStage(stage)) return stage;
+  return "";
+}
+
+function stageToSharedParam(stage?: Stage): SharedStageParam {
+  if (!stage) return "";
+  if (stage === "generate") return "compare";
+  if (stage === "structure") return "rules";
+  return stage;
 }
 
 export async function sha256File(file: File): Promise<string> {

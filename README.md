@@ -168,6 +168,27 @@ cd paper && backend/scripts/setup_backend.sh --check
 
 二次分析：结构解析事实没有被移除，只是从显式 tab 变成规则报告的前置事实和局部复核来源。后端 API 与 `paper-formater` 引擎语义未变。
 
+### 2026-05-08 分享链接 stage 语义修复结果
+
+本轮修复新主流程下的分享链接 stage 语义。
+
+已完成：
+
+1. `frontend/src/app/workflowSupport.ts` 增加 URL stage 映射：`compare -> generate` 用于读取，`generate -> compare` 用于写出。
+2. `structure` 旧链接仍可恢复结构页，但新生成分享链接会规范化为 `stage=rules`。
+3. `rules`、`fixes`、`download` 保持原 stage 名。
+4. `frontend/test/workflow-ui-smoke.mjs` 固定 URL 读写映射，防止对比报告再次写回 `stage=generate` 或隐藏结构页被新分享链接暴露。
+
+验证：
+
+```bash
+cd paper/frontend && npm run smoke:workflow
+cd paper/frontend && npm run build
+cd paper && backend/scripts/setup_backend.sh --check
+```
+
+二次分析：内部 stage 继续复用现有 `generate`，只在 URL 层对用户暴露 `compare`。这能保持旧链接兼容，同时让新主流程的分享链接表达更清晰。
+
 ## 2026-05-06 本轮执行记录
 
 本轮没有新增新的业务页面或后端接口，先完成了产品化收束：

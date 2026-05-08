@@ -152,6 +152,18 @@ npm run build
 二次分析：这次是导航层收敛，不是取消结构解析。结构解析继续由后端和 `paper-formater` 产出结构事实，规则报告继续消费结构结果并承载局部结构复核。
 结构解析仍是后台事实阶段，只是暂时不作为顶部独立 tab。
 
+### 2026-05-08 分享链接 stage 语义修复结果
+
+本轮完善新主流程下的分享链接 stage：
+
+1. URL 读取接受 `stage=compare`，并映射到内部 `generate` stage 打开“对比报告”。
+2. 旧链接 `stage=generate` 继续兼容，仍打开“对比报告”。
+3. 新生成分享链接将内部 `generate` 写成 `stage=compare`，避免用户看到旧的生成语义。
+4. `structure` stage 保留恢复兼容，但新生成分享链接会写成 `stage=rules`，避免进入顶部不可见的结构页。
+5. Workflow smoke 固定 `compare/generate/structure` 的读写映射。
+
+二次分析：这次只调整 URL 语义层，不改变内部 stage 状态机。用户可分享的主流程链接现在与可见页面一致：`rules`、`fixes`、`compare`、`download`。
+
 ### 2026-05-06 引擎契约前端展示计划
 
 本轮前端只消费后端 `/api/engine-contract` 的汇总状态，不读取规则 JSON、不解析修复 Markdown、不判断 DOCX 是否合规。该状态放在“格式规则库”辅助页，因为它属于规则/修复/模板前置条件检查，不属于单篇论文主流程。
