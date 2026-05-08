@@ -6044,3 +6044,23 @@ npm run build
 浏览器验证：打开当前规则页论文内容中的 AI 复核弹窗，DOM 显示 `dialog "结构复核"`、`AI 复核后`、`暂无 AI 复核结果。`，不再出现可见的 `AI 单条复核`。
 
 二次分析：复核界面应该保持三栏对照的边界稳定，即使 AI 未返回结构，也要给用户一个明确的空结果状态，而不是让右侧区域消失。
+
+### 2026-05-08 采用 AI 复核结果同步后端
+
+用户指出结构复核弹窗采用 AI 结果后不能只改前端。定位结果：原流程会先把 AI proposed segments 应用到当前 React 结构视图，但只有整份结构确认 gate ready 时才触发后端结构应用。
+
+已完成：
+
+1. 前端新增 `applyStructureAiReview`，调用后端 `POST /structure/ai-review/apply`。
+2. 当用户采用 AI 结果且整份结构确认尚未 ready 时，仍会立即把该单条 AI 复核结果写入后端 confirmed map。
+3. 后端返回应用结果后，前端刷新 `/structure`，确保弹窗预览、论文结构页和后续流程读取同一份结构。
+4. `workflow-ui-smoke` 增加接口路径和 action 契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端仍只负责交互编排。AI 结果的真正生效点在后端 session 与 engine artifact，避免刷新、规则检查或生成时回退到旧结构。

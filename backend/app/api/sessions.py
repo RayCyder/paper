@@ -12,7 +12,13 @@ from app.api.session_utils import (
     structure_content_map_overrides,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
-from app.schemas.requests import GenerationRequest, StructureAiReviewRequest, StructureConfirmationRequest, StructureRevisionMarksRequest
+from app.schemas.requests import (
+    GenerationRequest,
+    StructureAiReviewApplyRequest,
+    StructureAiReviewRequest,
+    StructureConfirmationRequest,
+    StructureRevisionMarksRequest,
+)
 from app.services.ai_options import default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_session
@@ -420,6 +426,72 @@ def review_structure_item(
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
+def _merge_structure_application(existing: Any, result: dict[str, Any]) -> dict[str, Any]:
+    previous = existing if isinstance(existing, dict) else {}
+    merged = {**previous, **result}
+    merged["content_map_overrides"] = {
+        **(previous.get("content_map_overrides") if isinstance(previous.get("content_map_overrides"), dict) else {}),
+        **(result.get("content_map_overrides") if isinstance(result.get("content_map_overrides"), dict) else {}),
+    }
+    merged["chapter_map_overrides"] = {
+        **(previous.get("chapter_map_overrides") if isinstance(previous.get("chapter_map_overrides"), dict) else {}),
+        **(result.get("chapter_map_overrides") if isinstance(result.get("chapter_map_overrides"), dict) else {}),
+    }
+    return merged
+
+
+@router.post("/{session_id}/structure/ai-review/apply")
+def apply_structure_ai_review(
+    session_id: str,
+    payload: StructureAiReviewApplyRequest,
+    token: str | None = None,
+) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    review_id = str(payload.review_id or payload.target.get("review_id") or "").strip()
+    if not review_id:
+        raise HTTPException(status_code=400, detail="review_id is required")
+
+    def action(task_id: str) -> dict[str, Any]:
+        with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
+            current_session = get_session(session_id)
+            reviews = current_session.get("structure_ai_reviews") if isinstance(current_session.get("structure_ai_reviews"), dict) else {}
+            review = reviews.get(review_id) if isinstance(reviews, dict) else None
+            if not isinstance(review, dict):
+                raise HTTPException(status_code=404, detail="structure ai review result not found")
+            suggestion = review.get("suggestion")
+            if not isinstance(suggestion, dict) or not suggestion:
+                raise HTTPException(status_code=400, detail="structure ai review has no suggestion to apply")
+            target = payload.target or review.get("target") or suggestion.get("target") or {}
+            result = formatter_service.apply_structure_ai_review(
+                results_dir=Path(current_session["artifacts_dir"]),
+                review_id=review_id,
+                suggestion=suggestion,
+                target=target if isinstance(target, dict) else {},
+            )
+            review["applied_at"] = now_iso()
+            review["application_path"] = result.get("application_path")
+            review["application_markdown_path"] = result.get("application_markdown_path")
+            review["application_status"] = result.get("status")
+            reviews[review_id] = review
+            current_session["structure_ai_reviews"] = reviews
+            current_session["structure_application"] = _merge_structure_application(current_session.get("structure_application"), result)
+            current_session["status"] = result["status"]
+            save_session(current_session)
+            return result
+
+    with session_task_lock(session_id, "structure-ai-review-apply"):
+        blocking_task = find_active_workspace_task(session_id)
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        task, result = run_tracked_task(
+            "apply_structure_ai_review",
+            action,
+            context=task_context_for_session(session),
+            phase="apply_structure_ai_review",
+        )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

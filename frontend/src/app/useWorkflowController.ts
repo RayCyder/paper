@@ -9,6 +9,7 @@ import {
   type ApiResult,
   type ApplyPreviewAndRerunRequest,
   type GenerationRequest,
+  type StructureAiReviewApplyRequest,
   type StructureAiReviewRequest,
   type StructureConfirmationRequest,
   type StructureRevisionMarksRequest,
@@ -938,6 +939,39 @@ export function useWorkflowController() {
     return null;
   }
 
+  async function applyStructureAiReview(item: StructureReviewItem) {
+    if (!session) return null;
+    const target = {
+      source: item.source,
+      path: item.path,
+      review_id: item.review_id,
+      target_type: item.object_type,
+      index: item.index,
+      evidence: item.evidence
+    };
+    const applied = await run(
+      () =>
+        apiPost<ApiResult<StructureApplicationPayload>, StructureAiReviewApplyRequest>(
+          `/api/sessions/${session.session_id}/structure/ai-review/apply`,
+          { review_id: item.review_id, target }
+        ),
+      {
+        actionId: "structure.aiReview.apply.persist",
+        label: "正在应用AI复核结构"
+      }
+    );
+    if (applied) {
+      await rememberTask(applied.task_id);
+      setStructureApplication(applied.result);
+      setSession((current) =>
+        current ? { ...current, status: String(applied.result.status ?? current.status) } : current
+      );
+      await loadStructure(session.session_id, { silent: true });
+      return applied.result;
+    }
+    return null;
+  }
+
   async function exportStructureRevisionMarks() {
     if (!session) return;
     const exported = await run(
@@ -1051,6 +1085,8 @@ export function useWorkflowController() {
       });
       if (confirmed?.gate_status === "ready") {
         await applyStructureConfirmation();
+      } else {
+        await applyStructureAiReview(item);
       }
     }
   }

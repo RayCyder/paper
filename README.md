@@ -7914,6 +7914,29 @@ backend/scripts/setup_backend.sh --check
 
 二次分析：这是纯 Web 展示体验修复，不改变后端 AI 复核接口和结构应用流程。空结果也要有稳定占位，避免用户误判为页面卡住或渲染失败。
 
+### 2026-05-08 AI 复核采用结果端到端落盘
+
+用户指出“采用 AI 结果”后需要同步写后端，而不是只改前端。
+
+处理结果：
+
+1. `paper-formater` 增加单条 AI 结构复核应用能力，写出 confirmed content/chapter map。
+2. FastAPI 增加 `POST /api/sessions/{session_id}/structure/ai-review/apply`，把采用结果登记到 `session.structure_application`。
+3. React 在采用 AI 结果后调用该接口，并刷新 `/structure`，确保当前页面、规则检查、修复生成共用后端结构事实。
+4. 保留整份结构确认主流程不变；单条 AI 采用只是补齐“用户已确认的局部结构事实”。
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests/test_structure_derivation.py tests/test_structure_single_review.py
+PYTHONPATH=backend conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这是一次跨 engine/backend/frontend 的一致性修复。Web 展示可以即时反馈，但采用后的权威状态必须回到后端 artifact，否则后续生成论文仍会基于旧结构。
+
 ### 2026-05-08 AI 复核合并正文多级列表修复
 
 用户反馈新 session `8834a56c-09e1-47db-bfb2-20ee4a538aee` 中，右侧 AI 复核后仍未正确切分 `2.1.1` 下的多级列表：

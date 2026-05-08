@@ -20,6 +20,11 @@ class StructureAiReviewRequest(BaseModel):
     target: dict[str, Any] = Field(default_factory=dict)
 
 
+class StructureAiReviewApplyRequest(BaseModel):
+    review_id: str = ""
+    target: dict[str, Any] = Field(default_factory=dict)
+
+
 class GenerationRequest(BaseModel):
     template_docx: str | None = None
     strict: bool = False

@@ -4107,3 +4107,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：后端不重新解释生成后规则语义，只保证“当前 session 事实”从最新引擎 artifact 恢复。这样前端右侧窗体继续保持薄展示逻辑，不需要为旧缓存额外分支。
+
+### 2026-05-08 AI 复核采用结果后端落盘
+
+用户指出结构复核弹窗“采用 AI 结果”不能只更新前端状态。定位结果：前端会保存确认决策，但后端原先只有整份结构确认 gate ready 时才执行 confirmed map 应用；当仍有未确认项时，单条 AI proposed segments 不会写入当前结构 artifact。
+
+已完成：
+
+1. 新增 `POST /api/sessions/{session_id}/structure/ai-review/apply`。
+2. 接口从 session 中读取对应 `structure_ai_reviews[review_id].suggestion`，调用 engine 单条应用能力写 confirmed content/chapter map。
+3. 应用结果合并进 `session.structure_application.content_map_overrides/chapter_map_overrides`，后续 `/structure`、规则检查、生成链路可读取同一份结构事实。
+4. 已记录 `applied_at/application_status/application_path`，便于追踪用户采用的 AI 复核结果。
+5. 增加后端契约测试，覆盖接口落盘 session override 与 task 记录。
+
+验证：
+
+```bash
+PYTHONPATH=backend conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/app/schemas/requests.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：FastAPI 不解释 AI 切割语义，但必须在用户采用时把 engine 写出的 confirmed artifact 注册为当前 session 结构，否则刷新和后续论文生成会与弹窗展示不一致。

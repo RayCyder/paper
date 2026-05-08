@@ -399,6 +399,9 @@ const checks = [
       assertIncludes(files.controller, "const review = session?.structure_ai_reviews?.[item.review_id];");
       assertIncludes(files.controller, "decision.ai_review_suggestion = review.suggestion");
       assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, review)");
+      assertIncludes(files.controller, "applyStructureAiReview");
+      assertIncludes(files.controller, "/structure/ai-review/apply");
+      assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
       assertIncludes(files.controller, "structureDecisionsByReviewId");
       assertIncludes(files.controller, "submitStructureConfirmationDecisions");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
