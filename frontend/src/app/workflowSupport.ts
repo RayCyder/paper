@@ -34,12 +34,12 @@ export const stages: Array<StageDefinition> = [
     label: "结构解析",
     group: "main",
     order: 2,
-    description: "审阅论文结构解析结果。",
+    description: "结构解析事实阶段，暂不在顶部主流程显示独立 tab。",
     goal: "确认章节、图表、摘要、签名页等结构可作为规则检查定位基础。",
     nextAction: "提交结构确认后进入规则检查报告。",
     scope: "复核解析结果、阅读结构树、生成确认记录并应用到后续流程。",
     outOfScope: "不在这里执行规则检查或修复 DOCX。",
-    handoff: "结构确认后进入规则检查报告。",
+    handoff: "结构复核入口融合到规则检查报告，默认交接到规则检查报告。",
     actionOrder: ["阅读论文内容和结构树", "确认章节与图表归属", "提交结构确认并应用"]
   },
   {

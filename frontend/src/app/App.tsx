@@ -13,7 +13,7 @@ import { StructureReviewPage } from "../pages/StructureReviewPage";
 import { UploadPage } from "../pages/UploadPage";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
-const mainStages = stages.filter((item) => item.group === "main").sort((a, b) => a.order - b.order);
+const mainStages = stages.filter((item) => item.group === "main" && item.id !== "structure").sort((a, b) => a.order - b.order);
 const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
 
 export default function App() {
@@ -318,7 +318,7 @@ function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflow
 
 function disabledMainStageTitle(stage: string) {
   if (stage === "structure") return "请先上传论文并新建或选择解析流程。";
-  if (stage === "rules") return "请先完成论文上传和结构解析。";
+  if (stage === "rules") return "请先上传论文并等待解析完成。";
   if (stage === "fixes") return "请先生成规则检查报告。";
   if (stage === "generate") return "请先生成修复版论文。";
   if (stage === "download") return "请先查看对比报告并确认产物状态。";

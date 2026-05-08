@@ -301,7 +301,7 @@ export function useWorkflowController() {
     void (async () => {
       await loadStructure(targetSessionId, { silent: true });
       await loadTaskHistory(targetSessionId, { silent: true });
-      setStage("structure");
+      setStage("rules");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
@@ -790,7 +790,7 @@ export function useWorkflowController() {
     );
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
-      setStage("structure");
+      setStage("rules");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
       await loadDocumentSessions(documentRecord.document_id, { silent: true });
       if (!isTaskActive(task) && task?.status === "completed") {

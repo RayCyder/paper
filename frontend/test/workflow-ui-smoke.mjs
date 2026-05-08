@@ -54,10 +54,11 @@ const checks = [
     }
   },
   {
-    name: "main navigation is six-step workflow",
+    name: "main navigation hides structure tab",
     run: () => {
       assertIncludes(files.app, "primaryFlowButtons");
       assertIncludes(files.app, "mainStages.map");
+      assertIncludes(files.app, 'item.id !== "structure"');
       assertIncludes(files.app, "canOpenMainStage");
       assertIncludes(files.app, "disabledMainStageTitle");
       assertIncludes(files.app, 'stage === "download"');
@@ -72,6 +73,7 @@ const checks = [
       assertIncludes(files.workflow, 'label: "对比报告"');
       assertIncludes(files.workflow, 'label: "下载论文"');
       assertIncludes(files.workflow, 'id: "download"');
+      assertIncludes(files.workflow, "暂不在顶部主流程显示独立 tab");
       assertIncludes(files.styles, ".primaryFlowButtons");
       assertNotIncludes(files.styles, ".returnUploadButton");
     }
@@ -108,7 +110,7 @@ const checks = [
       assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
       assertNotIncludes(files.controller, 'await runRules(targetSessionId)');
       assertOrder(files.controller, "await loadStructure(targetSessionId", "await loadTaskHistory(targetSessionId");
-      assertIncludes(files.controller, 'setStage("structure")');
+      assertIncludes(files.controller, 'setStage("rules")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "rules" })');
     }
   },
@@ -514,8 +516,9 @@ const checks = [
   {
     name: "README documents six-step direction",
     run: () => {
-      assertIncludes(files.readme, "六段主流程恢复计划");
-      assertIncludes(files.readme, "上传论文 -> 结构解析 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文");
+      assertIncludes(files.readme, "结构解析 tab 暂时隐藏结果");
+      assertIncludes(files.readme, "上传论文 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文");
+      assertIncludes(files.readme, "结构解析仍是后台事实阶段");
       assertIncludes(files.readme, "对比报告优先展示已解决、未解决和新增问题");
       assertIncludes(files.readme, "下载页优先展示下载状态");
     }
