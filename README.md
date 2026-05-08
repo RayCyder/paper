@@ -7784,3 +7784,27 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：当前页面 session 的 `content-map.confirmed.json` 是旧确认产物；这次 engine 修复生效后，需要重新解析并重新确认结构，新的子列表层级才会进入规则检查、修复和生成。
+
+### 2026-05-08 生成稿动态目录后置标题修复
+
+用户反馈生成论文目录仍少了参考文献与致谢，但模板目录中有。定位结果：
+
+1. 当前生成稿 XML 的静态目录段落已包含 `参考文献` 和 `致谢`。
+2. 正文末尾也已生成 `参考文献` 与 `致谢`。
+3. 缺失原因是动态 TOC 字段刷新：正文后置标题使用自定义样式 `参考文献标题/致谢标题`，此前没有 `outlineLvl`，而生成稿设置了 `updateFields=true`，预览器或 Word 刷新目录时会按大纲级别重建目录并排除这两个标题。
+
+处理结果：
+
+1. 修复点在 `paper-formater`：生成 back matter 标题段落时写入 `outlineLvl=0`。
+2. 当前 session 已用修复后的 engine 重新生成。
+3. 检查生成稿 DOCX XML：目录静态行仍有 `参考文献/致谢`，正文后置标题分别为 `style=参考文献标题 outlineLvl=0`、`style=致谢标题 outlineLvl=0`。
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests/test_template_toc_back_matter.py
+conda run -n base env PYTHONPATH=backend python -c '...formatter_service.generate_document(...)...'
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这不是模板目录文字缺失，也不是 back matter 内容没生成，而是目录字段刷新依据没有覆盖自定义后置标题样式。后端主流程不变，目录兼容性由 engine 生成的 DOCX 结构保证。
