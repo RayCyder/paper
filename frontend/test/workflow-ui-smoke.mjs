@@ -116,15 +116,17 @@ const checks = [
       assertOrder(files.controller, "await loadDocumentSessions(documentId", "await restoreSession(targetSessionId");
       assertIncludes(files.controller, 'setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。"');
       assertIncludes(files.controller, "autoRuleParseTasks");
+      assertIncludes(files.controller, "autoRulesTaskIdFromParseTask");
       assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
       assertNotIncludes(files.controller, 'await runRules(targetSessionId)');
       assertOrder(files.controller, "await loadStructure(targetSessionId", "await loadTaskHistory(targetSessionId");
+      assertOrder(files.controller, "await loadTaskHistory(targetSessionId", "autoRulesTaskIdFromParseTask(lastTask)");
       assertIncludes(files.controller, 'setStage("rules")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "rules" })');
     }
   },
   {
-    name: "rules page is report workspace with repair entry",
+    name: "rules page auto-hands off to repair generation",
     run: () => {
       assertIncludes(files.rulesPage, "规则检查报告");
       assertIncludes(files.rulesPage, "结构解析确认后生成规则检查报告");
@@ -133,17 +135,24 @@ const checks = [
       assertIncludes(files.rulesPage, "检查中");
       assertIncludes(files.rulesPage, "再次检查");
       assertIncludes(files.rulesPage, "onClick={() => onRun()}");
-      assertIncludes(files.rulesPage, "运行AI检查");
-      assertIncludes(files.rulesPage, "AI检查中");
-      assertIncludes(files.rulesPage, "onClick={() => onRunAi()}");
+      assertNotIncludes(files.rulesPage, "运行AI检查");
+      assertNotIncludes(files.rulesPage, "AI检查中");
+      assertNotIncludes(files.rulesPage, "onClick={() => onRunAi()}");
       assertIncludes(files.controller, "runAiRules");
       assertIncludes(files.controller, "/rules/run-ai");
       assertIncludes(files.taskStatusPanel, "run_ai_rules");
       assertNotIncludes(files.rulesPage, "运行规则");
       assertNotIncludes(files.rulesPage, "规则检查中");
-      assertIncludes(files.rulesPage, "进入论文修复");
+      assertNotIncludes(files.rulesPage, "进入论文修复");
       assertNotIncludes(files.rulesPage, "复核结构并刷新报告");
-      assertIncludes(files.rulesPage, 'onClick={fixQueue ? onOpenFixes : onFixes}');
+      assertNotIncludes(files.rulesPage, "onOpenFixes");
+      assertNotIncludes(files.rulesPage, "onFixes");
+      assertIncludes(files.controller, "autoGenerateRuleTasks");
+      assertIncludes(files.controller, "await loadRuleReport(targetSessionId, { silent: true })");
+      assertIncludes(files.controller, 'setStage("fixes")');
+      assertIncludes(files.controller, "await generate(targetSessionId)");
+      assertOrder(files.controller, "await loadRuleReport(targetSessionId, { silent: true })", 'setStage("fixes")');
+      assertOrder(files.controller, 'setStage("fixes")', "await generate(targetSessionId)");
       assertNotIncludes(files.rulesPage, "ruleWorkflowConsole");
       assertNotIncludes(files.rulesPage, "buildRuleWorkflowSteps");
       assertNotIncludes(files.styles, ".ruleWorkflowConsole");

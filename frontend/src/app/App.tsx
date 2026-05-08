@@ -144,19 +144,14 @@ export default function App() {
             report={workflow.ruleReport}
             structure={workflow.structure}
             aiRuleReadiness={workflow.aiRuleReadiness}
-            fixQueue={workflow.fixQueue}
             onRun={workflow.runRules}
-            onRunAi={workflow.runAiRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
-            onFixes={workflow.proposeFixes}
-            onOpenFixes={() => workflow.setStage("fixes")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             canRun={workflow.canUseSession}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
-            aiRulesRunning={workflow.isAiRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
             loadingActions={workflow.loadingActions}
           />

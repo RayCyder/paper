@@ -11,7 +11,6 @@ import {
 import { buildPaperStructureTree } from "../lib/structure";
 import type {
   AiRuleReadinessPayload,
-  FixQueuePayload,
   FormatRuleCatalogPayload,
   RuleReportPayload,
   StructureAiReviewPayload,
@@ -24,19 +23,14 @@ type RulesPageProps = {
   report: RuleReportPayload | null;
   structure: StructurePayload | null;
   aiRuleReadiness: AiRuleReadinessPayload | null;
-  fixQueue: FixQueuePayload | null;
   onRun: () => void;
-  onRunAi: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
-  onFixes: () => void;
-  onOpenFixes: () => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   canRun: boolean;
   busy: boolean;
   rulesRunning: boolean;
-  aiRulesRunning: boolean;
   aiRuleReadinessRunning: boolean;
   loadingActions: Record<string, boolean>;
 };
@@ -46,19 +40,14 @@ export const RulesPage = memo(function RulesPage({
   report,
   structure,
   aiRuleReadiness,
-  fixQueue,
   onRun,
-  onRunAi,
   onAuditAiRuleReadiness,
   onOpenCatalog,
-  onFixes,
-  onOpenFixes,
   onAiReview,
   aiReviews,
   canRun,
   busy,
   rulesRunning,
-  aiRulesRunning,
   aiRuleReadinessRunning,
   loadingActions
 }: RulesPageProps) {
@@ -73,7 +62,6 @@ export const RulesPage = memo(function RulesPage({
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const reportReady = Boolean(report);
   const ruleRunLabel = rulesRunning ? "检查中" : reportReady ? "再次检查" : "开始检查";
-  const aiRuleRunLabel = aiRulesRunning ? "AI检查中" : "运行AI检查";
 
   return (
     <div className="panel">
@@ -91,24 +79,6 @@ export const RulesPage = memo(function RulesPage({
             loadingLabel="检查中"
           >
             {ruleRunLabel}
-          </LoadingButton>
-          <LoadingButton
-            type="button"
-            onClick={() => onRunAi()}
-            disabled={!canRun || busy || aiRulesRunning}
-            loading={loadingActions["rules.runAi"] || aiRulesRunning}
-            loadingLabel="AI检查中"
-          >
-            {aiRuleRunLabel}
-          </LoadingButton>
-          <LoadingButton
-            type="button"
-            onClick={fixQueue ? onOpenFixes : onFixes}
-            disabled={!report}
-            loading={loadingActions["rules.proposeFixes"]}
-            loadingLabel="准备修复页"
-          >
-            进入论文修复
           </LoadingButton>
         </div>
       </div>
@@ -167,13 +137,11 @@ function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) 
     previous.report === next.report &&
     previous.structure === next.structure &&
     previous.aiRuleReadiness === next.aiRuleReadiness &&
-    previous.fixQueue === next.fixQueue &&
     previous.aiReviews === next.aiReviews &&
     previous.loadingActions === next.loadingActions &&
     previous.canRun === next.canRun &&
     previous.busy === next.busy &&
     previous.rulesRunning === next.rulesRunning &&
-    previous.aiRulesRunning === next.aiRulesRunning &&
     previous.aiRuleReadinessRunning === next.aiRuleReadinessRunning
   );
 }

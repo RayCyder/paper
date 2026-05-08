@@ -120,6 +120,14 @@ function normalizeStructureConfirmation(
   return value as StructureConfirmationPayload;
 }
 
+function autoRulesTaskIdFromParseTask(task: TaskRecord): string {
+  if (!task.result || typeof task.result !== "object" || Array.isArray(task.result)) return "";
+  const result = task.result as { auto_rules_task_id?: unknown; auto_rules_task?: { task_id?: unknown } };
+  if (typeof result.auto_rules_task_id === "string") return result.auto_rules_task_id;
+  if (typeof result.auto_rules_task?.task_id === "string") return result.auto_rules_task.task_id;
+  return "";
+}
+
 function structureDecisionsByReviewId(
   confirmation: StructureConfirmationPayload | null | undefined
 ): Record<string, StructureDecision> {
@@ -201,6 +209,7 @@ export function useWorkflowController() {
   const [uploadNotice, setUploadNotice] = useState("");
   const runningActions = useRef<Set<string>>(new Set());
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
+  const autoGenerateRuleTasks = useRef<Set<string>>(new Set());
   const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
   const restoringWorkflow = useRef(true);
 
@@ -325,7 +334,14 @@ export function useWorkflowController() {
   useEffect(() => {
     if (lastTask?.kind !== "run_rules" || lastTask.status !== "completed") return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
-    void loadRuleReport(contextSessionId || session?.session_id, { silent: true });
+    const targetSessionId = contextSessionId || session?.session_id || "";
+    if (!targetSessionId || autoGenerateRuleTasks.current.has(lastTask.task_id)) return;
+    autoGenerateRuleTasks.current.add(lastTask.task_id);
+    void (async () => {
+      await loadRuleReport(targetSessionId, { silent: true });
+      setStage("fixes");
+      await generate(targetSessionId);
+    })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -337,6 +353,8 @@ export function useWorkflowController() {
     void (async () => {
       await loadStructure(targetSessionId, { silent: true });
       await loadTaskHistory(targetSessionId, { silent: true });
+      const autoRulesTaskId = autoRulesTaskIdFromParseTask(lastTask);
+      if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
       setStage("rules");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
@@ -1373,13 +1391,13 @@ export function useWorkflowController() {
     }
   }
 
-  async function generate() {
-    if (!session) return;
+  async function generate(sessionId = session?.session_id) {
+    if (!sessionId) return;
     if (runningActions.current.has("generate_document")) return;
     runningActions.current.add("generate_document");
     const result = await run(
       () =>
-        apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${session.session_id}/generate`, {
+        apiPost<ApiResult<Record<string, unknown>>, GenerationRequest>(`/api/sessions/${sessionId}/generate`, {
           table_fill_mode: "structured-cells"
         }),
       {
@@ -1391,7 +1409,7 @@ export function useWorkflowController() {
       if (result) {
         setGenerated(null);
         setPreview(null);
-        await rememberTask(result.task_id);
+        await rememberTask(result.task_id, sessionId);
         setStage("fixes");
       }
     } finally {
