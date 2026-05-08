@@ -8226,3 +8226,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 现在不只是“解析完成/失败”，还能解释章节骨架对 content-map 做了多少确定性修正。后续如果用户看到结构变动，可以从任务面板直接看到恢复标题数量。
+
+### 2026-05-09 结构 AI 复核采用后自动流转
+
+用户要求结构复核采用 AI 结果后，自动进入规则检查，并在规则检查后自动进入论文生成。
+
+已完成：
+
+1. 后端单条 `structure/ai-review/apply` 在结构 gate ready 后自动提交 `run_rules`。
+2. 前端采用 AI 结果后会记录自动规则任务，任务完成后沿用既有自动链路进入“修复论文”并触发 `generate_document`。
+3. 普通结构确认应用 ready 后也自动触发规则检查，避免同一结构确认流程有两套交接行为。
+4. 自动规则任务新增 trigger：`auto_after_structure_ai_review_apply`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_persists_backend_overrides
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：结构 AI 复核采用后的下一步应是任务链推进，而不是让用户再手工点规则和生成。规则判定与论文生成仍由 engine/backend task 执行，前端只追踪任务并切换主流程。

@@ -4330,3 +4330,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：结构 AI 复核现在是规则检查、修复生成、普通生成之前的统一质量门。用户可以采用 AI 结果写 confirmed map，也可以确认保留原解析来解除对应阻塞；语义仍由 engine 负责，Web 只处理任务、gate 与用户决策。
+
+### 2026-05-09 采用结构 AI 复核后自动进入规则与生成
+
+用户要求：结构复核中采用 AI 复核结果后，不再停留在结构页，需要自动进入规则检查流程，并在规则检查完成后自动进入论文生成流程。
+
+已完成：
+
+1. `apply_structure_ai_review` 在单条 AI 复核采用后，如果 `structure_ai_review_gate` 已变为 ready，会自动提交 `run_rules` 任务。
+2. 自动规则任务的 `context.trigger` 标记为 `auto_after_structure_ai_review_apply`，便于任务面板和审计区分解析后自动检查与 AI 采用后自动检查。
+3. 前端收到 `auto_rules_task_id` 后会记住并轮询该任务；现有 `run_rules completed -> fixes -> generate_document` effect 会继续自动进入修复论文页并生成论文。
+4. 普通结构确认应用 `gate_status=ready` 后也会自动调用规则检查，保持结构确认与 AI 复核采用的交接一致。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_persists_backend_overrides
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：自动推进只发生在结构 gate ready 后；若仍有未解决结构 AI 复核问题，规则和生成继续被质量门阻断。Web 不解释结构语义，只根据后端任务结果衔接下一阶段。

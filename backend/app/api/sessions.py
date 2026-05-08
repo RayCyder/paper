@@ -25,7 +25,7 @@ from app.schemas.requests import (
 )
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
-from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_session
+from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, _submit_auto_rules_task, run_parse_for_session
 from app.services.preview import build_session_preview
 from app.services.tasks import (
     accepted_task_payload,
@@ -530,6 +530,11 @@ def apply_structure_ai_review(
             context=task_context_for_session(session),
             phase="apply_structure_ai_review",
         )
+    if structure_ai_review_gate_status(get_session(session_id))["ready"]:
+        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_ai_review_apply")
+        if auto_rules_task:
+            result["auto_rules_task"] = auto_rules_task
+            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

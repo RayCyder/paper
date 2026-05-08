@@ -122,10 +122,19 @@ function normalizeStructureConfirmation(
 
 function autoRulesTaskIdFromParseTask(task: TaskRecord): string {
   if (!task.result || typeof task.result !== "object" || Array.isArray(task.result)) return "";
-  const result = task.result as { auto_rules_task_id?: unknown; auto_rules_task?: { task_id?: unknown } };
-  if (typeof result.auto_rules_task_id === "string") return result.auto_rules_task_id;
-  if (typeof result.auto_rules_task?.task_id === "string") return result.auto_rules_task.task_id;
+  return autoRulesTaskIdFromResult(task.result);
+}
+
+function autoRulesTaskIdFromResult(result: unknown): string {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return "";
+  const payload = result as { auto_rules_task_id?: unknown; auto_rules_task?: { task_id?: unknown } };
+  if (typeof payload.auto_rules_task_id === "string") return payload.auto_rules_task_id;
+  if (typeof payload.auto_rules_task?.task_id === "string") return payload.auto_rules_task.task_id;
   return "";
+}
+
+function autoRulesTaskIdFromAppliedResult(result: unknown): string {
+  return autoRulesTaskIdFromResult(result);
 }
 
 function structureDecisionsByReviewId(
@@ -987,6 +996,7 @@ export function useWorkflowController() {
       }
       if (applied.result.gate_status === "ready") {
         setStage("rules");
+        await runRules(session.session_id);
       }
       return applied.result;
     }
@@ -1021,6 +1031,14 @@ export function useWorkflowController() {
         current ? { ...current, status: String(applied.result.status ?? current.status) } : current
       );
       await loadStructure(session.session_id, { silent: true });
+      const autoRulesTaskId = autoRulesTaskIdFromAppliedResult(applied.result);
+      if (autoRulesTaskId) {
+        setStage("rules");
+        await rememberTask(autoRulesTaskId, session.session_id);
+      } else if (applied.result.gate_status === "ready") {
+        setStage("rules");
+        await runRules(session.session_id);
+      }
       return applied.result;
     }
     return null;

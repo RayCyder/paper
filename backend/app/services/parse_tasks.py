@@ -35,7 +35,7 @@ def _parse_result_ready_for_rules(result: dict[str, Any]) -> bool:
     return all(path and Path(path).exists() for path in paths)
 
 
-def _submit_auto_rules_task(session_id: str) -> dict[str, Any] | None:
+def _submit_auto_rules_task(session_id: str, *, trigger: str = "auto_after_parse") -> dict[str, Any] | None:
     if find_active_session_task(session_id, RUN_RULES_ACTION):
         return None
     current_session = get_session(session_id)
@@ -54,13 +54,13 @@ def _submit_auto_rules_task(session_id: str) -> dict[str, Any] | None:
             "document_id": current_session.get("document_id"),
             "paper_id": current_session.get("document_id"),
             "session_id": session_id,
-            "trigger": "auto_after_parse",
+            "trigger": trigger,
         },
         dispatch={
             "action": RUN_RULES_ACTION,
             "payload": {
                 "session_id": session_id,
-                "trigger": "auto_after_parse",
+                "trigger": trigger,
             },
         },
         phase=RUN_RULES_ACTION,

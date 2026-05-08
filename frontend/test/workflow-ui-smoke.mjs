@@ -426,6 +426,9 @@ const checks = [
       assertIncludes(files.controller, "applyStructureAiReview");
       assertIncludes(files.controller, "/structure/ai-review/apply");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
+      assertIncludes(files.controller, "autoRulesTaskIdFromAppliedResult");
+      assertIncludes(files.controller, "await rememberTask(autoRulesTaskId, session.session_id)");
+      assertIncludes(files.controller, "await runRules(session.session_id)");
       assertIncludes(files.controller, "generatedWorkflowFromSession");
       assertIncludes(files.controller, "mergeGeneratedWorkflowFromRestoredTask");
       assertIncludes(files.controller, "restoredGeneratedTaskIds");
