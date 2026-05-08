@@ -5627,3 +5627,24 @@ backend/scripts/setup_backend.sh --check
 结果：前端 workflow smoke 9 项、移动端布局 smoke 7 项、Vite build、后端 55 项测试和后端部署脚本 check-only 均通过。
 
 二次分析：模板契约属于引擎治理信息，不应出现在普通用户的生成下载路径。修复页的主心智应是“生成修复版论文并检查结果”；内容修复只有在用户需要语义改写时才展开处理。
+
+### 2026-05-08 规则报告论文内容 AI 复核入口补齐
+
+用户反馈规则报告左侧论文内容中“第6章 结论与展望”和“参考文献”没有 AI 修复按钮。本页实际按钮职责是结构 AI 复核，用于确认标题层级、章节边界、参考文献条目归属等结构问题。
+
+已完成：
+
+1. `canAiReviewStructureNode()` 支持 `chapter/back_matter`，无小节的章级内容也能出现单条复核入口。
+2. `canAiReviewStructureTargetType()` 支持 `chapter/back_matter/references/acknowledgements`，与引擎支持范围一致。
+3. `PaperMarkdownPreview` 在参考文献专用渲染分支中加入同一个内联 `AI复核` 按钮。
+4. `isTextReviewableContent()` 支持标题类 role，让“参考文献”标题和章标题可复用节点级复核 target。
+5. `workflow-ui-smoke` 固定这些入口，避免后续简化 UI 时误删。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：主流程仍保持“左侧论文内容 + 右侧问题列表”的边界，不新增按钮说明卡、重复状态面板或第二套修复入口。按钮只作为贴近文本的单条操作出现。

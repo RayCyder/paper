@@ -347,8 +347,8 @@ const checks = [
       assertIncludes(files.structureLib, "canAiReviewStructureNode");
       assertIncludes(files.structureLib, "canAiReviewStructureTargetType");
       assertIncludes(files.structureLib, "canAiReviewStructureItem");
-      assertIncludes(files.structureLib, 'node.kind === "section" || node.kind === "subsection"');
-      assertIncludes(files.structureLib, '["section", "subsection", "table", "figure", "image"]');
+      assertIncludes(files.structureLib, 'node.kind === "chapter" || node.kind === "section" || node.kind === "subsection" || node.kind === "back_matter"');
+      assertIncludes(files.structureLib, '["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image"]');
       assertIncludes(files.structureLib, "markerCount < lines.length");
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
@@ -361,6 +361,8 @@ const checks = [
       assertIncludes(files.paperPreview, "isTextReviewableContent");
       assertIncludes(files.paperPreview, "canAiReviewStructureNode(node) ? structureNodeToReviewItem(node) : undefined");
       assertIncludes(files.paperPreview, "const review = nodeReviewItem && isTextReviewableContent(item) ? contentReviewItemFromNode(nodeReviewItem, item) : undefined;");
+      assertIncludes(files.paperPreview, 'contentReviewItem(item, "references")');
+      assertIncludes(files.paperPreview, 'role.endsWith("_title")');
       assertIncludes(files.paperPreview, "paperListBlock");
       assertIncludes(files.paperPreview, "<AiReviewInlineButton");
       assertIncludes(files.paperPreview, "contentReviewItemFromNode");

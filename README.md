@@ -7241,3 +7241,30 @@ backend/scripts/setup_backend.sh --check
 4. 增加 Web 后端测试，确认生成复核和修复复跑会传递 `source_format_batch_path`；增加前端 smoke 保护缺失态文案。
 
 二次分析：这轮解决的是“对比是否可信”的显式状态。生成后规则检查运行失败或源报告缺失时，页面必须表达为对比受阻，而不是无问题。旧 session 若已有缺失状态，需要重新运行论文检查并重新生成，才能写入新的 comparison。
+
+### 2026-05-08 规则报告论文内容 AI 复核按钮补齐记录
+
+用户反馈分享链接 `session_id=6cfb7b43-1cfb-444d-846b-2e63d204964e&stage=rules` 中，规则报告左侧论文内容里的“第6章 结论与展望”和“参考文献”没有 AI 修复/复核按钮。
+
+定位结论：
+
+1. 前端 `canAiReviewStructureNode()` 只允许 `section/subsection`，第 6 章没有下级小节时无法生成单条 AI 复核入口。
+2. 参考文献在 `PaperMarkdownPreview` 中走 `reference_entries` 专用渲染分支，该分支只展示条目文本，没有注入复核按钮。
+3. 后端诊断入口仍只声明 `section/subsection/table/figure/image`，与需要复核章级、后置内容边界的真实场景不一致。
+
+已完成：
+
+1. Web 前端允许 `chapter/back_matter/references/acknowledgements` 进入单条结构 AI 复核。
+2. 章标题、参考文献标题和参考文献条目都复用同一个内联 `AI复核` 按钮，不新增解释卡片，保持规则报告主流程简洁。
+3. 后端 `/structure/ai-review` 诊断返回的 `supported_target_types` 同步扩展。
+4. sibling `paper-formater` 已扩展单条复核引擎 target type，保证按钮点击后能生成 AI 证据包，而不是只做前端展示。
+
+真实 session 验证：
+
+```text
+chapter_map:chapters[4] chapter [452, 464] content_items=9 content_segments=5
+chapter_map:back_matter[0] references [465, 479] content_items=3 content_segments=15
+content_map:items[421] references [466, 466] content_items=1 content_segments=14
+```
+
+二次分析：这里的按钮仍属于“结构 AI 复核/边界复核”，不是直接自动改论文内容。第 6 章和参考文献的问题需要先通过复核确认结构边界和条目归属，再交给规则修复或内容修复流程处理。

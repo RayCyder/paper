@@ -364,11 +364,11 @@ export function structureNodeToReviewItem(node: PaperStructureNode): StructureRe
 }
 
 export function canAiReviewStructureNode(node: PaperStructureNode): boolean {
-  return node.kind === "section" || node.kind === "subsection";
+  return node.kind === "chapter" || node.kind === "section" || node.kind === "subsection" || node.kind === "back_matter";
 }
 
 export function canAiReviewStructureTargetType(targetType: string | undefined): boolean {
-  return ["section", "subsection", "table", "figure", "image"].includes(String(targetType ?? ""));
+  return ["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image"].includes(String(targetType ?? ""));
 }
 
 export function canAiReviewStructureItem(item: StructureReviewItem): boolean {

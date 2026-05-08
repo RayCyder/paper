@@ -3991,3 +3991,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：后端职责是保存结构复核证据和任务阶段事实。AI 应判断哪些段落、图题、表题、图表对象被解析错；内容表达问题应交给规则或用户标记治理链路。
+
+### 2026-05-08 章级与参考文献 AI 复核接口范围同步
+
+用户反馈规则报告论文内容中第 6 章和参考文献没有 AI 修复/复核入口。后端定位到接口诊断声明的支持类型仍停留在 `section/subsection/table/figure/image`，与前端和引擎需要覆盖章级、后置内容边界的场景不一致。
+
+已完成：
+
+1. `GET /api/sessions/{session_id}/structure/ai-review` 的 `supported_target_types` 增加 `chapter/back_matter/references/acknowledgements`。
+2. POST 路由仍只校验 `source/path` 并透传给 `paper-formater`，不在 FastAPI 中解释论文结构语义。
+3. 使用真实 session artifact 验证第 6 章和参考文献 target 可由引擎生成复核证据包。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-ai-review-targets-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：后端只负责让可复核范围的 HTTP 契约可发现、可提交、可观测。AI 复核的 target type 白名单和证据包内容仍由 `paper-formater` 维护。

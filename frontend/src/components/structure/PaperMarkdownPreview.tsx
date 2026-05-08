@@ -398,9 +398,18 @@ function PaperMarkdownBlock({
   }
   const referenceLines = referenceLinesFromContentItem(item);
   if (referenceLines.length > 0) {
+    const review = nodeReviewItem ? contentReviewItemFromNode(nodeReviewItem, item) : contentReviewItem(item, "references");
     return (
       <div className={`${blockClass} paperReferenceBlock`} data-block-index={item.block_index} ref={blockRef}>
-        <span className="paperBlockMeta">#{item.block_index ?? "-"} · {item.role || item.kind || "references"}</span>
+        <span className="paperBlockMeta">
+          #{item.block_index ?? "-"} · {item.role || item.kind || "references"}
+          <AiReviewInlineButton
+            item={review}
+            onAiReview={onAiReview}
+            review={aiReviews[review.review_id]}
+            loading={loadingActions[`structure.aiReview.${review.review_id}`]}
+          />
+        </span>
         <div className="paperReferenceLines">
           {referenceLines.map((line, index) => (
             <p className="paperReferenceLine" key={`${item.path}:reference:${index}`}>
@@ -492,7 +501,7 @@ function PaperMarkdownBlock({
 
 function isTextReviewableContent(item: PaperContentItem) {
   const role = String(item.role ?? "").toLowerCase();
-  return role.includes("body") || role.includes("heading") || role === "body";
+  return role.includes("body") || role.includes("heading") || role.endsWith("_title") || role === "body" || role === "reference_entries";
 }
 
 function contentReviewItemFromNode(nodeReviewItem: StructureReviewItem, item: PaperContentItem): StructureReviewItem {
@@ -516,7 +525,7 @@ function contentReviewItemFromNode(nodeReviewItem: StructureReviewItem, item: Pa
   };
 }
 
-function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure"): StructureReviewItem {
+function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure" | "references"): StructureReviewItem {
   return {
     review_id: `content_map:${item.path}`,
     source: "content_map",
@@ -525,7 +534,7 @@ function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure
     object_type: targetType,
     confidence: item.confidence,
     needs_review: item.needs_review,
-    reason: `AI 复核${targetType === "table" ? "表格" : "图像"}结构归属与题注证据。`,
+    reason: `AI 复核${contentReviewTargetLabel(targetType)}结构归属与边界证据。`,
     text: item.text || summarizeStructureText(item.raw),
     evidence: {
       source: "paper_markdown_preview",
@@ -534,6 +543,12 @@ function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure
       kind: item.kind
     }
   };
+}
+
+function contentReviewTargetLabel(targetType: "table" | "figure" | "references") {
+  if (targetType === "table") return "表格";
+  if (targetType === "references") return "参考文献";
+  return "图像";
 }
 
 function AiReviewInlineButton({
