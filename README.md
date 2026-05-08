@@ -7580,3 +7580,22 @@ chapter_title.style.heading_1 -> passed
 ```
 
 二次分析：旧页面上的已生成 comparison artifact 不会自动变更；需要用新版 engine 重新执行生成稿规则对比，或重新生成/复查修复版论文，前端才会展示修正后的结果。
+
+### 2026-05-08 生成稿章节与列表编号 trace 同步
+
+用户补充要求全局 review 章节和列表编号都要处理同类问题。处理结果在 sibling `paper-formater` 完成，Web 主流程不变：
+
+1. 章节标题继续通过 `heading_number_normalized` 识别“源文本含编号、生成稿由 Word 自动编号展示”的等价关系。
+2. 列表段落新增 `list_marker_normalized`，用于识别 `body_list_group` 源文本带 `（1）/1./一、` 等编号、生成稿正文不带编号的场景。
+3. trace 顺序为 `bookmark -> exact_text -> heading_number_normalized -> list_marker_normalized -> compact_text`；bookmark 仍是最高优先级。
+4. 真实 session 中现有列表块目前由 bookmark 命中；新策略主要保护后续重新生成/复查时编号进入 Word 自动编号系统的情况。
+
+验证：
+
+```bash
+cd ../paper-formater && PYTHONPATH=src conda run -n base python -m py_compile src/paper_formater/generated_format_fast.py tests/test_generated_format_fast.py
+cd ../paper-formater && PYTHONPATH=src conda run -n base python -c '...manual generated_format_fast tests...'
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：前端无需新增展示逻辑。生成后规则报告只消费 engine 产出的 generated content-map；只要重新执行生成稿复查，列表和章节编号归一化后的定位结果会自然反映到“修复论文”的对比结果中。
