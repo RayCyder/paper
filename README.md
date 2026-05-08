@@ -7855,3 +7855,40 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：解析结构本身没有退化；这次修复保持后端和 engine 数据契约不变，只修正 Web 对 `number/title/kind` 的呈现方式。
+
+### 2026-05-08 规则页正文同段多级列表解析修复
+
+用户反馈新 session `a104b8b6-9d73-4042-98b4-27a079a24c8d` 的规则页右侧仍显示 `2.1.1` 中 block 139 为一个 `body_list_group`，内容同时包含：
+
+```text
+（一）用户
+
+（1）用户特征
+```
+
+定位结果：
+
+1. 该 session 的 `content-map.json` 中 block 139 确实是单个 `body_list_group`，`list_level` 为空，文本包含 `（一）用户`、`（1）用户特征`、`（2）核心需求`、`（二）商户` 等整段列表。
+2. 根因在 `paper-formater`：上一轮只拆跨 block 的列表，这次样例是同一个 DOCX 段落 block 内有多个行首 marker。
+3. Web 右侧只是展示 engine 结构结果，没有额外合并列表。
+
+处理结果：
+
+1. 修复 `paper-formater` 同段内正文列表 marker 切分。
+2. 已用本地修复后的 engine 重跑当前 session 的结构解析和规则检查。
+3. 当前 session 结构验证：
+   - block 139：`list_level=0`，`label=（一）`，`text=（一）用户`
+   - block 140：`list_level=1`，`label=（1）`，`text=（1）用户特征...`
+   - block 141/142：继续为二级列表
+   - block 143：`list_level=0`，`label=（二）`
+   - block 147：`list_level=0`，`label=（三）`
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests/test_prose_span_resume.py tests/test_content_map_heading.py tests/test_format_rule_targets.py
+conda run -n base env PYTHONPATH=/Volumes/Apple/code/tools/paper/backend:/Volumes/Apple/code/tools/paper-formater/src python -c '...write_content_artifacts(...); write_chapter_artifacts(...); formatter_service.run_rules(...)...'
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这类问题属于解析粒度不足，不应交给前端或规则修复阶段补猜。当前 session 已更新为新的细粒度 `content-map`，规则页刷新后应看到拆分后的正文列表结构。
