@@ -6423,7 +6423,7 @@ npm run build
 已完成：
 
 1. `TaskStatusPanel` 新增 `onRetryStructureAiReview` 与 `retryStructureAiReviewDisabled`。
-2. 最近任务为 `run_structure_ai_review_batch` / `run_structure_ai_review`、task completed 且业务状态包含 blocked 时，在任务 meta 区显示 `↻` 小图标。
+2. 最近任务为 `run_structure_ai_review_batch` / `run_structure_ai_review`、task completed 且业务状态包含 blocked，或 task failed 时，在任务名称后常驻显示 `↻` 圆形小图标。
 3. 点击小图标调用 `/api/sessions/{session_id}/structure/ai-review/retry`，并把返回 task 交给既有 `rememberTask()` 轮询。
 4. 有活跃任务或正在结构复核时禁用重试，避免重复提交。
 5. `workflow-ui-smoke` 固定按钮、接口和样式契约。
@@ -6435,4 +6435,6 @@ npm run smoke:workflow
 npm run build
 ```
 
-二次分析：重试入口放在全局任务状态条，而不是规则报告列表里，能更贴近“最近任务失败/阻断后重跑”的用户心智；前端不解释结构复核内容，只提交后端 retry task 并继续展示任务状态。
+二次分析：重试入口放在全局任务状态条，而不是规则报告列表里，能更贴近“最近任务失败/阻断后重跑”的用户心智；按钮贴近任务名称，用户能立即看到它属于哪一个任务。前端不解释结构复核内容，只提交后端 retry task 并继续展示任务状态。
+
+补充调整：用户要求重试放在最近任务名称后面，并且任务失败时也要出现。`TaskStatusPanel` 已改为 `taskTitleLine` 内联按钮，`isRetryableStructureAiReviewTask()` 同时覆盖 `failed` 与 blocked completed 状态；按钮常驻显示，只在当前存在活跃任务时隐藏。

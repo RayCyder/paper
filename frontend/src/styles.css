@@ -286,6 +286,13 @@ button.clickSpinning:not(:disabled)::before {
   font-size: 14px;
 }
 
+.taskTitleLine {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
 .taskStatusMain span,
 .taskStatusMeta span {
   color: #607286;
@@ -332,16 +339,17 @@ button.clickSpinning:not(:disabled)::before {
 }
 
 .taskRetryButton {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   display: inline-grid;
   place-items: center;
+  flex: 0 0 auto;
   border-radius: 999px;
   border: 1px solid #cbd6df;
   background: #ffffff;
   color: #314a63;
   padding: 0;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1;
 }
 
