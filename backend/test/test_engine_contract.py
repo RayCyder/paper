@@ -3,7 +3,7 @@ import unittest
 
 
 class BackendEngineContractTests(unittest.TestCase):
-    def test_health_reports_default_deepseek_flash_model(self) -> None:
+    def test_health_reports_default_deepseek_pro_model(self) -> None:
         try:
             from fastapi.testclient import TestClient
 
@@ -17,7 +17,7 @@ class BackendEngineContractTests(unittest.TestCase):
 
         payload = response.json()
         self.assertEqual(payload["ai"]["providers"], ["deepseek-api"])
-        self.assertEqual(payload["ai"]["deepseek_model"], "DeepSeek-V4-Flash")
+        self.assertEqual(payload["ai"]["deepseek_model"], "deepseek-v4-pro")
         self.assertEqual(payload["ai"]["deepseek_thinking_type"], "disabled")
         self.assertNotIn("deepseek_api_key", payload["ai"])
 

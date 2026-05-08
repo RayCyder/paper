@@ -55,7 +55,7 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔。
 6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
-8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `DeepSeek-V4-Flash`。
+8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-v4-pro`。
 9. `PAPER_WEB_DEEPSEEK_THINKING_TYPE`：默认 `disabled`，DeepSeek 请求体会发送 `thinking: {"type": "disabled"}`；仅接受 `enabled` 或 `disabled`。
 10. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
 11. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
@@ -1151,7 +1151,7 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
     "use_ai": true,
     "providers": ["deepseek-api"],
     "deepseek_base_url": "https://api.deepseek.com",
-    "deepseek_model": "DeepSeek-V4-Flash",
+    "deepseek_model": "deepseek-v4-pro",
     "deepseek_api_key_configured": false,
     "timeout": 300
   }
@@ -4193,3 +4193,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：思考开关属于 provider 请求参数，不应由前端参与。Web 只负责提供统一运行时配置，实际请求体由 `paper-formater` 的 DeepSeek provider 构造，保证解析、规则检查、AI 修复建议等路径一致。
+
+### 2026-05-09 DeepSeek 默认模型回切
+
+用户要求 DeepSeek 模型改为 `deepseek-v4-pro`。
+
+已完成：
+
+1. `app/core/config.py` 中 `PAPER_WEB_DEEPSEEK_MODEL` 的默认值改为 `deepseek-v4-pro`。
+2. `/api/health` 的后端契约测试同步固定默认返回 `ai.deepseek_model=deepseek-v4-pro`。
+3. README 环境变量说明和 AI runtime 示例同步更新。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest -v backend.test.test_engine_contract
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/core/config.py backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：本次只改变 Web 后端默认模型，不改变 `paper-formater` provider 能力与思考开关。若部署环境显式设置了 `PAPER_WEB_DEEPSEEK_MODEL`，仍以环境变量为准。
