@@ -89,6 +89,16 @@ function readTaskSummary<T>(task: TaskRecord | null, fallback: { result?: { summ
   return fallback.result?.summary;
 }
 
+function taskContextSessionId(task: TaskRecord | null): string {
+  const contextSessionId = task?.context?.session_id;
+  if (typeof contextSessionId === "string" && contextSessionId.trim()) return contextSessionId.trim();
+  if (task?.result && typeof task.result === "object" && !Array.isArray(task.result)) {
+    const resultSessionId = (task.result as { session_id?: unknown }).session_id;
+    if (typeof resultSessionId === "string" && resultSessionId.trim()) return resultSessionId.trim();
+  }
+  return "";
+}
+
 function generatedWorkflowFromSession(session: SessionState): GeneratedWorkflowPayload | null {
   if (!session.generation && !session.validation && !session.generated_rule_comparison) return null;
   return {
@@ -486,19 +496,30 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (restoringWorkflow.current) return;
+    const lastTaskSessionId = taskContextSessionId(lastTask);
+    const shared = readSharedWorkflowLocation();
     if (!documentRecord && !session && !lastTaskId && stage === "upload") {
       clearWorkflowCache();
       writeSharedWorkflowLocation();
       return;
     }
     writeWorkflowCache({ stage, documentRecord, session, lastTaskId });
+    if (!session?.session_id && lastTaskSessionId) {
+      writeSharedWorkflowLocation(
+        documentRecord?.document_id || shared.documentId,
+        lastTaskSessionId,
+        documentRecord?.share_token || shared.token,
+        stage
+      );
+      return;
+    }
     writeSharedWorkflowLocation(
       documentRecord?.document_id || session?.document_id,
       session?.session_id,
       documentRecord?.share_token,
       session?.session_id ? stage : undefined
     );
-  }, [stage, documentRecord, session, lastTaskId]);
+  }, [stage, documentRecord, session, lastTaskId, lastTask]);
 
   useEffect(() => {
     void loadEngineContract({ silent: true });

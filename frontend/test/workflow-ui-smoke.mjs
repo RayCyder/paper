@@ -51,10 +51,14 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "taskRetryButton");
       assertIncludes(files.taskStatusPanel, "taskTitleLine");
       assertIncludes(files.taskStatusPanel, "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"");
+      assertIncludes(files.taskStatusPanel, "taskSessionId(currentTask)");
+      assertIncludes(files.taskStatusPanel, "onRetryStructureAiReview?.(retrySessionId || undefined)");
       assertIncludes(files.taskStatusPanel, 'task.status === "failed"');
       assertIncludes(files.taskStatusPanel, "重新执行结构 AI 批量复核");
       assertIncludes(files.app, "onRetryStructureAiReview={workflow.retryStructureAiReview}");
       assertIncludes(files.controller, "/structure/ai-review/retry");
+      assertIncludes(files.controller, "taskContextSessionId(lastTask)");
+      assertIncludes(files.controller, "lastTaskSessionId");
       assertOrder(files.taskStatusPanel, "const phaseRows = useMemo", "return null");
       assertIncludes(files.styles, ".taskGantt");
       assertIncludes(files.styles, ".taskPhaseGantt");

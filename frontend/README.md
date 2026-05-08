@@ -6442,3 +6442,24 @@ npm run build
 形态优化：用户反馈 `↻` 文字符号不好看，本轮改为内联 SVG 刷新图标，24px 圆形底、轻边框、hover 阴影和 focus-visible 焦点态，保持工具按钮形态而不增加文字噪声。
 
 补充样式：重试按钮常态取消边框和背景，改为透明工具图标；hover 仅显示浅色圆形反馈，降低任务标题旁的视觉重量。
+
+### 2026-05-09 结构复核重试保持当前 session
+
+用户反馈点击 `run_structure_ai_review_batch` 重试后，看起来会导致 session 发生变化，并让阶段倒退到论文上传。
+
+已完成：
+
+1. `TaskStatusPanel` 点击重试时不再只依赖当前 React `session` 状态，而是优先读取最近任务的 `context.session_id`，其次读取 task result 的 `session_id`。
+2. `retryStructureAiReview(sessionId)` 接收显式 session id，确保重试的是最近任务所属 session。
+3. URL/cache 同步增加保护：当 `session` 状态短暂为空但 `lastTask.context.session_id` 仍存在时，继续把该 session 写入共享链接，不把 `session_id/stage` 擦掉。
+4. `workflow-ui-smoke` 增加静态契约，固定 `taskSessionId(currentTask)`、`taskContextSessionId(lastTask)` 和 `/structure/ai-review/retry`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：任务重试是围绕最近任务的操作，目标 session 应来自任务自身上下文，而不是页面当前状态的瞬时值。URL 同步也不能在 task-only 过渡状态下清掉 session，否则刷新或轮询期间会回到上传页。

@@ -6,7 +6,7 @@ type Props = {
   taskId: string;
   history: TaskRecord[];
   autoRefresh: boolean;
-  onRetryStructureAiReview?: () => void | Promise<void>;
+  onRetryStructureAiReview?: (sessionId?: string) => void | Promise<void>;
   retryStructureAiReviewDisabled?: boolean;
 };
 
@@ -30,6 +30,7 @@ export function TaskStatusPanel({
   const currentProgressFacts = buildProgressFacts(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
   const canRetryStructureAiReview = Boolean(onRetryStructureAiReview && isRetryableStructureAiReviewTask(currentTask) && !activeTask);
+  const retrySessionId = taskSessionId(currentTask);
   if (!taskId && history.length === 0) return null;
 
   return (
@@ -50,7 +51,7 @@ export function TaskStatusPanel({
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    void onRetryStructureAiReview?.();
+                    void onRetryStructureAiReview?.(retrySessionId || undefined);
                   }}
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
@@ -510,6 +511,16 @@ function isRetryableStructureAiReviewTask(task: TaskRecord | null) {
   const businessStatus = String(result?.status ?? task.progress?.status ?? "");
   const gateStatus = String(result?.gate_status ?? "");
   return task.status === "failed" || (task.status === "completed" && (businessStatus.includes("blocked") || gateStatus === "blocked"));
+}
+
+function taskSessionId(task: TaskRecord | null) {
+  const context = asRecord(task?.context);
+  const result = asRecord(task?.result);
+  const contextSessionId = context?.session_id;
+  if (typeof contextSessionId === "string" && contextSessionId.trim()) return contextSessionId.trim();
+  const resultSessionId = result?.session_id;
+  if (typeof resultSessionId === "string" && resultSessionId.trim()) return resultSessionId.trim();
+  return "";
 }
 
 function taskTime(task: TaskRecord) {
