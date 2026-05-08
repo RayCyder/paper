@@ -8181,3 +8181,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这是“chapter skeleton first”重构的第一步。Web 不需要补逻辑；刷新结构/重新规则检查时会读取修正后的 engine 产物。
+
+### 2026-05-08 Chapter skeleton reconciliation 进度记录
+
+继续完善 skeleton-first 过渡实现。`paper-formater` 现在不仅会用 `chapter-map.title_block` 回写 `content-map`，还会在解析进度和返回 summary 中暴露修正计数。
+
+新增可观测字段：
+
+1. `chapter_heading_reconciliation_split_item_count`
+2. `chapter_heading_reconciliation_restored_heading_count`
+
+这些字段会出现在 `content_map_done`、`chapter_map_done`、`parse_artifacts_ready` 任务进度里，也会进入 `parse_document.summary.chapter_heading_reconciliation` 和 `content-map-batch.json`。
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests.test_parse_progress_contract tests.test_structure_contract tests.test_content_map_heading
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 页面暂时不需要新增交互，但后续任务状态栏可以直接展示“章节骨架恢复标题边界数”，便于解释为什么 content-map 在 chapter-map 后发生了变化。
