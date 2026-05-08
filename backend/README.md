@@ -56,11 +56,12 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
 8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `DeepSeek-V4-Flash`。
-9. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
-10. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
-11. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
-12. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
-13. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
+9. `PAPER_WEB_DEEPSEEK_THINKING_TYPE`：默认 `disabled`，DeepSeek 请求体会发送 `thinking: {"type": "disabled"}`；仅接受 `enabled` 或 `disabled`。
+10. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
+11. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
+12. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
+13. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+14. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
 
 配置原则：
 
@@ -4172,3 +4173,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 端所有默认 AI 调用都经 `app.services.ai_options.default_ai_options()` 读取该配置，因此解析、规则检查、AI 修复建议和生成后复核会统一使用新默认模型。若运行环境显式设置了 `PAPER_WEB_DEEPSEEK_MODEL`，环境变量仍优先生效。
+
+### 2026-05-08 DeepSeek 思考模式关闭
+
+用户要求 DeepSeek 调用关闭思考模式，参考请求体为 `thinking: {"type": "disabled"}`。
+
+已完成：
+
+1. Web 后端新增 `PAPER_WEB_DEEPSEEK_THINKING_TYPE`，默认值为 `disabled`。
+2. `default_ai_options()` 将该配置传入 `paper-formater` 的 `AiOptions`。
+3. `/api/health` 暴露脱敏后的 `ai.deepseek_thinking_type=disabled`，用于确认运行时配置，不暴露 API key。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest -v backend.test.test_engine_contract
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/core/config.py backend/app/services/ai_options.py backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：思考开关属于 provider 请求参数，不应由前端参与。Web 只负责提供统一运行时配置，实际请求体由 `paper-formater` 的 DeepSeek provider 构造，保证解析、规则检查、AI 修复建议等路径一致。

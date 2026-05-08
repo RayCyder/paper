@@ -7,6 +7,7 @@ from app.core.config import (
     AI_DEEPSEEK_API_KEY,
     AI_DEEPSEEK_BASE_URL,
     AI_DEEPSEEK_MODEL,
+    AI_DEEPSEEK_THINKING_TYPE,
     AI_ENABLED,
     AI_GEMINI_COMMAND,
     AI_PROVIDERS,
@@ -38,6 +39,7 @@ def build_ai_options(*, use_ai: bool) -> AiOptions:
         deepseek_api_key=AI_DEEPSEEK_API_KEY,
         deepseek_base_url=AI_DEEPSEEK_BASE_URL,
         deepseek_model=AI_DEEPSEEK_MODEL,
+        deepseek_thinking_type=AI_DEEPSEEK_THINKING_TYPE,
         timeout=provider_timeout,
     )
 
@@ -48,6 +50,7 @@ def ai_runtime_summary() -> dict[str, Any]:
         "providers": list(AI_PROVIDERS),
         "deepseek_base_url": AI_DEEPSEEK_BASE_URL,
         "deepseek_model": AI_DEEPSEEK_MODEL,
+        "deepseek_thinking_type": AI_DEEPSEEK_THINKING_TYPE,
         "deepseek_api_key_configured": bool(AI_DEEPSEEK_API_KEY),
         "parse_use_ai": PARSE_AI_ENABLED,
         "timeout": min(AI_TIMEOUT, TASK_TIMEOUT_SECONDS) if TASK_TIMEOUT_SECONDS > 0 else AI_TIMEOUT,
