@@ -4220,6 +4220,38 @@ button.selectedAction {
   font-size: 12px;
 }
 
+.structureBlockerActions {
+  align-items: center;
+  background: #f7fafc;
+  border: 1px solid #d9e4ee;
+  border-radius: 6px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding: 8px;
+}
+
+.structureBlockerActions div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.structureBlockerActions strong {
+  color: #18324a;
+  font-size: 12px;
+}
+
+.structureBlockerActions span {
+  color: #607286;
+  font-size: 12px;
+}
+
+.structureBlockerActions button {
+  flex: 0 0 auto;
+}
+
 .ruleRepairActions {
   justify-content: flex-start;
 }

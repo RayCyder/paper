@@ -49,8 +49,9 @@ export function StructureReviewPage({
     : "该结构项需要退修或补充规则。";
   const keepOriginalNotes = suggestion
     ? `忽略 AI 建议并保留原解析：${suggestion.reason ?? ""}`.trim()
-    : "用户确认保留当前结构解析。";
+    : "保留当前结构解析。";
   const canRunReview = canAiReviewStructureItem(item);
+  const canApplyAiSuggestion = hasActionableSuggestion(suggestion);
 
   return (
     <div className="structureReviewOverlay">
@@ -164,10 +165,19 @@ export function StructureReviewPage({
         <footer className="structureReviewModalFooter">
           <span>AI 只给建议，保存后仍需提交结构确认并复跑规则。</span>
           <div className="actions">
-            <button type="button" className="selectedAction" onClick={() => onSaveDecision("accepted", adoptedNotes, true)}>
+            <button
+              type="button"
+              className={canApplyAiSuggestion ? "selectedAction" : ""}
+              disabled={!canApplyAiSuggestion}
+              onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
+            >
               采用AI结果
             </button>
-            <button type="button" onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}>
+            <button
+              type="button"
+              className={canApplyAiSuggestion ? "" : "selectedAction"}
+              onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}
+            >
               忽略并保留原解析
             </button>
             <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>
@@ -213,6 +223,17 @@ function ReviewAdvancedInfo({
 
 function hasActionableFinding(finding: Record<string, unknown>) {
   return Boolean(finding.issue || finding.reason || finding.description || finding.evidence_text || finding.suggested_action);
+}
+
+function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestion"] | undefined) {
+  if (!suggestion || suggestion.status === "ai_unavailable") return false;
+  return (
+    (suggestion.split_points ?? []).length > 0 ||
+    (suggestion.proposed_segments ?? []).length > 0 ||
+    (suggestion.block_role_updates ?? []).length > 0 ||
+    (suggestion.caption_bindings ?? []).length > 0 ||
+    String(suggestion.verdict ?? "") === "suggest_change"
+  );
 }
 
 function ReviewContentPreview({

@@ -184,6 +184,7 @@ export function RuleReportDrilldown({
                     <span className="issueActual">当前：{issue.actual}</span>
                     <span className="issueExcerpt">{issue.original_excerpt}</span>
                     <span className="issueReportHint">{reportHint(issue)}</span>
+                    <StructureBlockerActions issue={issue} onAiReview={onAiReview} />
                   </article>
                 );
               })}
@@ -193,6 +194,87 @@ export function RuleReportDrilldown({
       </section>
     </div>
   );
+}
+
+function StructureBlockerActions({
+  issue,
+  onAiReview
+}: {
+  issue: RuleIssue;
+  onAiReview: (item: StructureReviewItem) => void;
+}) {
+  const item = structureIssueToReviewItem(issue);
+  if (!item) return null;
+  return (
+    <div className="structureBlockerActions" onClick={(event) => event.stopPropagation()}>
+      <div>
+        <strong>待确认结构</strong>
+        <span>{item.text || item.path}</span>
+      </div>
+      <button type="button" onClick={() => onAiReview(item)}>
+        确认处理
+      </button>
+    </div>
+  );
+}
+
+function structureIssueToReviewItem(issue: RuleIssue): StructureReviewItem | null {
+  if (issue.workflow_group !== "结构阻断" && issue.fixability !== "先处理结构") return null;
+  const rawTarget = readRecord(issue.raw.target);
+  const nestedTarget = readRecord(rawTarget.target);
+  const detailTarget = issue.failure_details.map((detail) => readRecord(detail.target)).find((target) => Object.keys(target).length > 0) ?? {};
+  const target = Object.keys(rawTarget).length ? rawTarget : detailTarget;
+  const reviewId = stringValue(target.review_id) || stringValue(nestedTarget.review_id) || issue.issue_id.replace(/^structure-ai-review:/, "");
+  const source = stringValue(target.source) || stringValue(nestedTarget.source) || "chapter_map";
+  const path = stringValue(target.path) || stringValue(nestedTarget.path) || String(issue.node_id ?? "");
+  if (!reviewId || !path) return null;
+  const title = stringValue(target.title) || issue.original_excerpt || issue.title.replace(/^结构复核需确认：/, "");
+  const objectType = stringValue(target.target_type) || stringValue(nestedTarget.target_type) || sourceLabelFromLocation(issue.location);
+  const blockIndexes = issue.block_indexes.length ? issue.block_indexes : uniqueNumbers([target.block_index]);
+  return {
+    review_id: reviewId,
+    source: source === "content_map" ? "content_map" : "chapter_map",
+    path,
+    index: blockIndexes[0],
+    object_type: objectType || "section",
+    confidence: numericValue(target.confidence),
+    needs_review: true,
+    reason: issue.reason || issue.actual,
+    text: title,
+    evidence: {
+      source: "rule_report_structure_blocker",
+      issue_id: issue.issue_id,
+      title,
+      location: issue.location,
+      expected: issue.expected,
+      actual: issue.actual,
+      reason: issue.reason,
+      block_indexes: issue.block_indexes,
+      raw_target: target
+    }
+  };
+}
+
+function readRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function numericValue(value: unknown) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function sourceLabelFromLocation(location: string) {
+  const value = location.split("/")[0]?.trim();
+  return value && value !== "chapter_map" ? value : "";
+}
+
+function uniqueNumbers(values: unknown[]) {
+  return Array.from(new Set(values.map((value) => Number(value)).filter((value) => Number.isInteger(value) && value >= 0)));
 }
 
 function defaultPaperCollapsed() {
