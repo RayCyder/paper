@@ -7070,3 +7070,19 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：前端 smoke、移动端布局 smoke、Vite build 和后端部署脚本 check-only 均通过。
+
+### 2026-05-08 导师签名顺序反转 bug 记录
+
+用户反馈链接 `https://oslua.com:20014/?document_id=b7586963a5a96dc0&token=...&session_id=6cfb7b43-1cfb-444d-846b-2e63d204964e` 中，论文获取到的 2 个导师签名顺序反了。
+
+定位结论：
+
+1. 这是 `paper-formater` 的签名槽位分配问题，不是 React 展示或 FastAPI 路由问题。
+2. 原始文档在 `paper/backend/.data/documents/b7586963a5a96dc0/`，结构解析可识别作者 1 个、导师 2 个签名图片。
+3. 当前引擎按 Word 锚点顺序分配右侧导师签名，没有优先按浮动图片纵向视觉位置排序，导致上方导师签名进入第二导师槽位。
+
+执行计划：
+
+1. 在 `paper-formater` 中修复导师签名视觉顺序分配，并增加回归测试。
+2. Web 层保持透传引擎解析与生成结果，不在前端/后端重排签名槽位。
+3. 修复后运行引擎测试、Web 后端测试和 `backend/scripts/setup_backend.sh --check`，并在两个 README 记录结果。
