@@ -6,6 +6,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const files = {
   packageJson: read("package.json"),
+  app: read("src/app/App.tsx"),
   styles: read("src/styles.css"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
@@ -27,6 +28,16 @@ const checks = [
     run: () => {
       assertIncludes(files.packageJson, '"smoke:mobile-layout": "node test/mobile-layout-smoke.mjs"');
       assertIncludes(files.readme, "移动布局契约 Smoke");
+    }
+  },
+  {
+    name: "visible main flow uses continuous numbering",
+    run: () => {
+      assertIncludes(files.app, "mainStages.map((item, index)");
+      assertIncludes(files.app, "const visibleOrder = index + 1");
+      assertIncludes(files.app, "<strong>{visibleOrder}</strong>");
+      assertIncludes(files.app, 'item.id !== "structure"');
+      assertNotIncludes(files.app, "<strong>{item.order}</strong>");
     }
   },
   {

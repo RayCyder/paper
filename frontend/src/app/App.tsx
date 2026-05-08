@@ -56,8 +56,9 @@ export default function App() {
         <div className="stageGroup mainStageGroup">
           <span>主流程</span>
           <div className="stageButtons primaryFlowButtons">
-            {mainStages.map((item) => {
+            {mainStages.map((item, index) => {
               const disabled = !canOpenMainStage(item.id, workflow);
+              const visibleOrder = index + 1;
               return (
                 <button
                   key={item.id}
@@ -67,7 +68,7 @@ export default function App() {
                   title={disabled ? disabledMainStageTitle(item.id) : item.description}
                   type="button"
                 >
-                  <strong>{item.order}</strong>
+                  <strong>{visibleOrder}</strong>
                   {item.label}
                 </button>
               );
