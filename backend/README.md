@@ -55,7 +55,7 @@ python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔。
 6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
-8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `DeepSeek-V4-Flash`。
+8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-v4-flash`。
 9. `PAPER_WEB_DEEPSEEK_THINKING_TYPE`：默认 `disabled`，DeepSeek 请求体会发送 `thinking: {"type": "disabled"}`；仅接受 `enabled` 或 `disabled`。
 10. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `1`；结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。如需临时关闭可设为 `0`。
 11. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
@@ -1152,7 +1152,7 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
     "use_ai": true,
     "providers": ["deepseek-api"],
     "deepseek_base_url": "https://api.deepseek.com",
-    "deepseek_model": "DeepSeek-V4-Flash",
+    "deepseek_model": "deepseek-v4-flash",
     "deepseek_api_key_configured": false,
     "timeout": 300
   }
@@ -4370,3 +4370,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：AI 检查现在是主流程规则质量门的一部分，而不是单独按钮路径。若 AI provider 正常返回，流程会继续自动推进；若 provider 或结构 gate 阻断，仍应停在报告/任务状态中暴露原因。
+
+### 2026-05-09 DeepSeek Flash 模型名小写修复
+
+用户在规则页看到 AI 规则执行错误：`HTTP Error 400: Bad Request: The supported API model names are deepseek-v4-pro or deepseek-v4-flash, but you passed DeepSeek-V4-Flash.`。
+
+已完成：
+
+1. `app/core/config.py` 中 `PAPER_WEB_DEEPSEEK_MODEL` 默认值从 `DeepSeek-V4-Flash` 改为 DeepSeek API 接受的 `deepseek-v4-flash`。
+2. `/api/health` 契约测试同步固定默认返回 `ai.deepseek_model=deepseek-v4-flash`。
+3. README 当前配置说明同步更新为小写模型名。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper_backend_pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest paper.backend.test.test_engine_contract
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这是 provider 参数兼容问题，不是规则逻辑或提示词问题。若线上环境显式设置了 `PAPER_WEB_DEEPSEEK_MODEL=DeepSeek-V4-Flash`，仍会覆盖默认值并继续报错，需要同步改为 `deepseek-v4-flash` 后重启后端。

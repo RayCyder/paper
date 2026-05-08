@@ -17,7 +17,7 @@ class BackendEngineContractTests(unittest.TestCase):
 
         payload = response.json()
         self.assertEqual(payload["ai"]["providers"], ["deepseek-api"])
-        self.assertEqual(payload["ai"]["deepseek_model"], "DeepSeek-V4-Flash")
+        self.assertEqual(payload["ai"]["deepseek_model"], "deepseek-v4-flash")
         self.assertEqual(payload["ai"]["deepseek_thinking_type"], "disabled")
         self.assertNotIn("deepseek_api_key", payload["ai"])
 
