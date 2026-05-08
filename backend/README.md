@@ -4129,3 +4129,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：FastAPI 不解释 AI 切割语义，但必须在用户采用时把 engine 写出的 confirmed artifact 注册为当前 session 结构，否则刷新和后续论文生成会与弹窗展示不一致。
+
+### 2026-05-08 生成后对比默认确定性复核
+
+用户要求继续修复右侧窗体新增问题。定位结果：修复/生成后的规则对比仍使用 `default_ai_options()`，导致生成后复核可能触发 AI 规则，带来速度慢和结果漂移；右侧新增问题排查时也会混入 AI 判定噪声。
+
+处理结果：
+
+1. `apply_preview_fixes_and_rerun` 的生成后对比改为 `build_ai_options(use_ai=False)`。
+2. 单独生成后的 `review_generated_document` 也改为确定性规则对比。
+3. 后端任务流测试增加断言，确保 `compare_generated_rules` 在生成后复核阶段不会启用 AI。
+4. 当前 session 已用确定性规则重跑并同步 session 缓存：
+   - `status=generated_rules_unresolved`
+   - `new_failed_rule_count=0`
+   - `missing_generated_figure_count=0`
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_fix_rerun_worker_action_writes_session_and_sanitizes_dispatch backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_and_review_tasks_expose_stage_events backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_generate_document_worker_action_writes_session_and_sanitizes_dispatch
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：生成后对比属于质量门，不应默认调用 AI。AI 仍保留在用户主动复核、内容理解和修复建议场景；生成后右侧窗体应以确定性规则给出稳定可复现的归类。

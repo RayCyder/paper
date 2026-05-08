@@ -19,7 +19,7 @@ from app.schemas.requests import (
     StructureConfirmationRequest,
     StructureRevisionMarksRequest,
 )
-from app.services.ai_options import default_ai_options
+from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
 from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, run_parse_for_session
 from app.services.preview import build_session_preview
@@ -582,7 +582,7 @@ def _review_generated_document_action(session_id: str, task_id: str | None = Non
                 update_task_progress(task_id, {"phase": "generated_compare_rules_running"})
             comparison = formatter_service.compare_generated_rules(
                 results_dir=Path(current_session["artifacts_dir"]),
-                ai_options=default_ai_options(),
+                ai_options=build_ai_options(use_ai=False),
                 source_format_batch_path=(current_session.get("rules") or {}).get("format_check_batch_path"),
             )
             if task_id:

@@ -501,6 +501,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertTrue(generate.call_args.kwargs["generation_options"].strict)
             validate.assert_called_once()
             compare.assert_called_once()
+            self.assertFalse(compare.call_args.kwargs["ai_options"].use_ai)
             self.assertEqual(
                 compare.call_args.kwargs["source_format_batch_path"],
                 str(artifacts_dir / "format-check-batch.json"),
@@ -1589,6 +1590,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     compare.call_args.kwargs["source_format_batch_path"],
                     str(artifacts_dir / "format-check-batch.json"),
                 )
+                self.assertFalse(compare.call_args.kwargs["ai_options"].use_ai)
 
             timeline = client.get(
                 f"/api/sessions/{session_id}/tasks",
