@@ -893,13 +893,16 @@ export function useWorkflowController() {
       writeSharedWorkflowLocation(uploaded.document_id, undefined, uploaded.share_token);
       clearSessionArtifacts();
       const sessions = await loadDocumentSessions(uploaded.document_id);
-      const targetSessionId = latestSessionId(sessions);
-      if (targetSessionId) {
-        setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。" : "已进入最近一次历史报告。");
-        await restoreSession(targetSessionId, { stage: "rules", skipDocumentRestore: true });
-        return;
-      }
-      setUploadNotice(uploadResult.duplicate ? "检测到重复文件，暂无历史报告，可新建检查报告。" : "");
+      const hasHistory = sessions.length > 0;
+      setUploadNotice(
+        hasHistory
+          ? uploadResult.duplicate
+            ? "检测到重复文件，已保留在上传页，请从历史检查报告中选择或新建检查报告。"
+            : "该论文已有历史检查报告，请从历史检查报告中选择或新建检查报告。"
+          : uploadResult.duplicate
+            ? "检测到重复文件，暂无历史报告，可新建检查报告。"
+            : ""
+      );
       setStage("upload");
     }
   }

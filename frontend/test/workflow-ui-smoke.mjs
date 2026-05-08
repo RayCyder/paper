@@ -120,7 +120,10 @@ const checks = [
       assertIncludes(files.controller, "if (restoredTaskIds.current.has(lastTask.task_id)) return;");
       assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId");
       assertOrder(files.controller, "await loadDocumentSessions(documentId", "await restoreSession(targetSessionId");
-      assertIncludes(files.controller, 'setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。"');
+      assertIncludes(files.controller, "const hasHistory = sessions.length > 0;");
+      assertIncludes(files.controller, "已保留在上传页，请从历史检查报告中选择或新建检查报告。");
+      assertIncludes(files.controller, "该论文已有历史检查报告，请从历史检查报告中选择或新建检查报告。");
+      assertNotIncludes(files.controller, "已进入最近一次历史报告。");
       assertIncludes(files.controller, "autoRuleParseTasks");
       assertIncludes(files.controller, "autoRulesTaskIdFromParseTask");
       assertIncludes(files.controller, "autoStructureAiReviewTaskIdFromParseTask");
