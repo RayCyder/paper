@@ -8071,3 +8071,32 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这是前端事件处理边界问题，不是后端路由问题。后端 404 是正确反馈；真正需要修的是按钮回调不能把 React 事件对象当业务参数传入。
+
+### 2026-05-08 生成前 parse_ready 门禁失败修复记录
+
+用户反馈修复页生成 DOCX 时出现：
+
+```text
+Document is not parse_ready; refusing to generate docx.
+```
+
+定位结果：
+
+1. Web session `5190233c-ebb4-475f-917f-3a906a098576` 的解析和规则检查均已完成。
+2. 后端生成流程读取的是结构确认后的 `content-map.confirmed.json`。
+3. confirmed map 中 AI 拆分出来的两个 `section:2.1` 结构项共享了同一个旧 `prose_span`，导致生成器门禁拒绝继续。
+
+处理结果：
+
+1. 根因修复在 `paper-formater`：AI 结构建议生成项不再继承被拆分源项的旧字符跨度。
+2. 当前 session 已重新应用已接受的结构建议，`content-map.confirmed.json + chapter-map.confirmed.json` 实时门禁为 `parse_ready=true`。
+3. 已从后端生成任务路径复验，任务完成且生成结果为 `generated`，`generated_count=1`，并提交了生成后复核任务。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline conda run -n base python -c "from app.api.sessions import _generate_document_for_session, GENERATE_DOCUMENT_ACTION; from app.services.tasks import run_tracked_task; sid='5190233c-ebb4-475f-917f-3a906a098576'; task,result=run_tracked_task(GENERATE_DOCUMENT_ACTION, lambda task_id: _generate_document_for_session(sid, task_id), context={'session_id': sid}, phase=GENERATE_DOCUMENT_ACTION); print({'task_status': task.get('status'), 'result_status': result.get('status'), 'review_task_id': result.get('review_task_id')})"
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 层这次不需要放宽生成条件。`parse_ready` 是生成前硬门禁，正确做法是修复结构确认产物的事实来源，而不是让后端跳过门禁。
