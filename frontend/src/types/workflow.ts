@@ -734,6 +734,7 @@ export type StructureDecision = {
   review_status: "accepted" | "needs_revision";
   confidence?: number;
   notes?: string;
+  ai_review_suggestion?: StructureAiReviewPayload["suggestion"];
 };
 
 export type StructureConfirmationPayload = {

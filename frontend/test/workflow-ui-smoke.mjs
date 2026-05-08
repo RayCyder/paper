@@ -357,6 +357,7 @@ const checks = [
       assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");
       assertIncludes(files.controller, "const review = session?.structure_ai_reviews?.[item.review_id];");
+      assertIncludes(files.controller, "decision.ai_review_suggestion = review.suggestion");
       assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, review)");
       assertIncludes(files.controller, "暂不支持 AI 单条复核");
       assertIncludes(files.paperPreview, "paperHeadingRow");

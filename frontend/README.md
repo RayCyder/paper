@@ -5702,3 +5702,28 @@ npm run build
 ```
 
 二次分析：前端不根据分割点直接改内容图谱，只呈现候选边界并交给用户确认；真正执行拆分应继续放在 engine 的规则/修复流程中。
+
+### 2026-05-08 采用 AI 复核结果提交链路
+
+用户要求检查“采用 AI 复核结果”后是否能正确更新论文结构。
+
+定位：
+
+1. 旧逻辑点击“采用AI结果”后会更新当前页面内存里的 `structure`，但提交结构确认时只发送普通 decision。
+2. 普通 decision 不包含 AI suggestion，后端和 engine 无法知道要把哪些 `proposed_segments` 写入 confirmed content-map。
+
+已完成：
+
+1. `StructureDecision` 增加 `ai_review_suggestion`。
+2. `saveStructureReviewDecision()` 在 `applyAiSuggestion=true` 时，把当前 `review.suggestion` 写入 decision。
+3. 页面仍调用 `applyStructureReviewSuggestionToStructure()` 做即时预览。
+4. `workflow-ui-smoke` 增加 `decision.ai_review_suggestion = review.suggestion` 断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端职责是把“用户采用了哪次 AI 建议”随 decision 交给后端，并提供即时预览；实际结构写入仍由 engine 在应用确认时完成。

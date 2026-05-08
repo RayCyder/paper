@@ -7388,3 +7388,31 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这个版本先降低 AI 输出复杂度，减少 completion/reasoning token。输入仍保留完整相关原文，后续再做第二阶段输入裁剪或边界窗口化。
+
+### 2026-05-08 采用 AI 复核结果结构应用检查
+
+用户要求检查“采用 AI 复核结果”之后，是否能正确更新论文结构。
+
+定位结论：
+
+1. 旧前端在点击“采用AI结果”后，只调用 `applyStructureReviewSuggestionToStructure()` 更新当前页面内存中的结构展示。
+2. 后续 `confirmStructure()` 提交给后端的 decision 没有携带 AI suggestion。
+3. 因此后端结构确认和 engine 应用确认时，只能标记该结构项已接受，不能把 AI 切割后的 `proposed_segments` 写入 confirmed content-map。
+4. 结果是页面预览看起来更新，但规则检查、模板生成和下载可能仍使用未应用 AI 切割结果的结构产物。
+
+处理结果：
+
+1. 前端 `saveStructureReviewDecision()` 在 `applyAiSuggestion=true` 时，会把 `review.suggestion` 写入 decision 的 `ai_review_suggestion`。
+2. sibling `paper-formater` 已在结构确认应用阶段读取 `ai_review_suggestion.proposed_segments`，并写入 confirmed content-map。
+3. 后端仍不解释 AI 结构语义，只负责接收 decision 并调用 engine。
+4. `workflow-ui-smoke` 增加前端提交 `ai_review_suggestion` 的契约断言。
+
+验证：
+
+```bash
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：采用 AI 结果后，正确链路应是“前端预览 + decision 携带 AI suggestion + engine 应用到 confirmed content-map”。只改前端展示不够，后续规则和生成必须读取 confirmed 产物。
