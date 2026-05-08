@@ -320,6 +320,10 @@ const checks = [
       assertIncludes(files.generatePage, "deliveryCounters");
       assertIncludes(files.generatePage, "未解决与新增问题");
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
+      assertNotIncludes(files.generatePage, "GenerationStatusCards");
+      assertNotIncludes(files.generatePage, "当前问题");
+      assertNotIncludes(files.styles, ".selectedIssueDetail");
+      assertNotIncludes(files.styles, ".issueDetailGrid");
       assertNotIncludes(files.generatePage, "模板生成契约");
       assertNotIncludes(files.generatePage, "TemplateGenerationContractPanel");
       assertIncludes(files.controller, 'setStage("fixes")');

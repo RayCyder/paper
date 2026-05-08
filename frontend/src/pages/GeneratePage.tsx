@@ -2,11 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { JsonPreview, LoadingButton } from "../components/common";
 import { GeneratedIssueTable } from "../components/generation/GeneratedIssueTable";
-import { GenerationStatusCards } from "../components/generation/GenerationStatusCards";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
 import { buildGeneratedVerificationRows, hasSourceReportMissing, labelComparisonStatus } from "../lib/generation";
 import { buildPaperStructureTree } from "../lib/structure";
-import type { GeneratedVerificationRow } from "../lib/generation";
 import type { GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
 
 type GeneratePageProps = {
@@ -163,18 +161,6 @@ export function GeneratedWorkflowPanel({
           )}
         </div>
       </div>
-      <GenerationStatusCards
-        blockingRiskCount={blockingRiskCount}
-        unresolvedCount={unresolvedRows.length}
-        newCount={newRows.length}
-        resolvedCount={resolvedRows.length}
-        comparisonReady={Boolean(comparison)}
-        comparisonLabel={comparisonLabel}
-        readinessText={readinessText}
-        downloadReady={downloadReady}
-        generatedReady={generatedReady}
-        generationStatus={generationStatus}
-      />
       {embedded && (
         <section className={`deliveryActionBar ${blockingRiskCount > 0 || sourceReportMissing ? "hasRisk" : "ready"}`} aria-label="修复版论文交付状态">
           <div className="deliverySummary">
@@ -233,10 +219,7 @@ export function GeneratedWorkflowPanel({
                 onSelectRow={(row) => setSelectedRowId(row.id)}
               />
             </div>
-            <GeneratedPaperLocator
-              selectedIssue={selectedIssue}
-              structureTreeLength={structureTree.length}
-            >
+            <GeneratedPaperLocator>
               <PaperMarkdownPreview
                 nodes={structureTree}
                 activeNodeId=""
@@ -317,33 +300,12 @@ function DownloadReadinessPanel({
 }
 
 function GeneratedPaperLocator({
-  selectedIssue,
-  structureTreeLength,
   children
 }: {
-  selectedIssue: GeneratedVerificationRow | null;
-  structureTreeLength: number;
   children: ReactNode;
 }) {
-  const blockLabel = selectedIssue?.blockIndexes.length
-    ? `高亮块：${selectedIssue.blockIndexes.map((item) => `#${item}`).join("、")}`
-    : "暂无块号证据";
   return (
     <aside className="generatedPaperLocator">
-      <div className="selectedIssueDetail">
-        <div className="issueDetailGrid">
-          <span>当前问题</span>
-          <strong>{selectedIssue ? `${selectedIssue.status} · ${selectedIssue.ruleId}` : "暂无待处理问题"}</strong>
-          <span>位置</span>
-          <p>{selectedIssue?.location || "未定位"}</p>
-          <span>定位块</span>
-          <p>{blockLabel}</p>
-          <span>摘要</span>
-          <p>{selectedIssue?.description || "暂无摘要"}</p>
-          <span>提示</span>
-          <p>{structureTreeLength > 0 ? "论文内容来自结构解析结果；高亮仅辅助定位，正式结论以规则报告为准。" : "等待结构解析结果后显示论文内容。"}</p>
-        </div>
-      </div>
       {children}
     </aside>
   );
