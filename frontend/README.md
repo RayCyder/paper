@@ -5809,3 +5809,23 @@ npx tsc -b --pretty false
 ```
 
 二次分析：前端不应推断参考文献和致谢的语义边界；它应消费 engine 给出的显式 content item 归属。这样同一 block 内 offset 拆分出的不同 owner，可以正确显示在不同章节节点下。
+
+### 2026-05-08 旧确认产物的致谢归属兜底
+
+用户在当前规则报告页看到致谢内容仍出现在参考文献正文之后。定位后确认：当前 session 的 `chapter-map.confirmed.json` 仍是旧产物，没有 `content_item_refs`，但 `content-map.confirmed.json` 中已经有 `owner=acknowledgements` 的 `acknowledgements_title/body`。前端缺少 refs 时回退到 block range，导致 block 466 的致谢内容仍落入 references 的 `465-479` 范围。
+
+已完成：
+
+1. 后置节点没有 `content_item_refs` 时，`references/acknowledgements` 会优先按 content item 的 `owner` 挂载。
+2. 只有没有 refs 且不是这两个后置语义节点时，才继续回退到 `start_block/end_block`。
+3. 兜底挂载会跳过 `blank` item，避免空段干扰显示。
+4. `workflow-ui-smoke` 增加 owner fallback 契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：新 engine 产物应使用 `content_item_refs`；旧 session/旧 confirmed chapter-map 可以通过 content item owner 暂时正确展示，避免用户必须重跑结构确认才能看到正确归属。

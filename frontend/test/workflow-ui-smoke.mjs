@@ -442,6 +442,8 @@ const checks = [
       assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
       assertIncludes(files.structureLib, "content_item_refs");
       assertIncludes(files.structureLib, "refs.has(item.path)");
+      assertIncludes(files.structureLib, 'node.kind === "references" || node.kind === "acknowledgements"');
+      assertIncludes(files.structureLib, "item.owner === node.kind");
       assertIncludes(files.structureLib, "proposed_segments");
       assertIncludes(files.structureLib, "split_points");
       assertIncludes(files.structureLib, "reviewProposedSegments");

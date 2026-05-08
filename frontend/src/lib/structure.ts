@@ -309,6 +309,10 @@ function attachContentItems(node: PaperStructureNode, contentItems: PaperContent
     }
     return;
   }
+  if (node.kind === "references" || node.kind === "acknowledgements") {
+    node.items = contentItems.filter((item) => item.owner === node.kind && item.role !== "blank");
+    return;
+  }
   const childRanges = node.children.map((child) => ({
     start: child.start_block,
     end: child.end_block
