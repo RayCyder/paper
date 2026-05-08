@@ -419,7 +419,7 @@ const checks = [
       assertIncludes(files.paperPreview, "selected_original_lines");
       assertIncludes(files.paperPreview, "selected_list_items: listBlock?.items");
       assertIncludes(files.paperPreview, "selected_list_ordered: listBlock?.ordered");
-      assertIncludes(files.structureReviewPage, "AI 单条复核");
+      assertNotIncludes(files.structureReviewPage, "AI 单条复核");
       assertIncludes(files.structureReviewPage, "structureReviewOverlay");
       assertIncludes(files.structureReviewPage, "structureReviewModal");
       assertNotIncludes(files.structureReviewPage, "structureReviewSide");
@@ -459,6 +459,8 @@ const checks = [
       assertIncludes(files.structureReviewPage, "paperListBlock aiAppliedSegment");
       assertIncludes(files.structureReviewPage, "selected_list_items");
       assertIncludes(files.structureReviewPage, "AiAppliedStructurePreview");
+      assertIncludes(files.structureReviewPage, "EmptyAiReviewResultTable");
+      assertIncludes(files.structureReviewPage, "暂无 AI 复核结果。");
       assertIncludes(files.structureReviewPage, "原文、正则划分和 AI 复核后结构并列对照");
       assertIncludes(files.structureReviewPage, "AI 未返回建议结构，右侧展示本次复核使用的分段证据");
       assertIncludes(files.structureReviewPage, "aiAppliedPaperPreview");

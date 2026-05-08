@@ -51,10 +51,9 @@ export function StructureReviewPage({
 
   return (
     <div className="structureReviewOverlay">
-      <section className="structureReviewModal" role="dialog" aria-modal="true" aria-label="AI 单条复核">
+      <section className="structureReviewModal" role="dialog" aria-modal="true" aria-label="结构复核">
         <header className="structureReviewModalHeader">
           <div>
-            <span className="modalEyebrow">AI 单条复核</span>
             <h2>{item.text || item.review_id}</h2>
             <p>{item.source} / {item.path}</p>
           </div>
@@ -243,12 +242,14 @@ function ReviewContentPreview({
           <div className="reviewCompareLabel">复核前（正则划分）</div>
           <CurrentReviewContentPreview item={item} />
         </div>
-        {hasAiSegments ? (
-          <div>
-            <div className="reviewCompareLabel">AI 复核后</div>
+        <div>
+          <div className="reviewCompareLabel">AI 复核后</div>
+          {hasAiSegments ? (
             <AiAppliedStructurePreview segments={displaySegments} task={task} />
-          </div>
-        ) : null}
+          ) : (
+            <EmptyAiReviewResultTable />
+          )}
+        </div>
       </div>
     </section>
   );
@@ -308,6 +309,27 @@ function AiAppliedStructurePreview({ segments, task }: { segments: Array<Record<
           />
         ))}
       </article>
+    </div>
+  );
+}
+
+function EmptyAiReviewResultTable() {
+  return (
+    <div className="aiAppliedPreview emptyAiReviewTable" aria-label="AI 复核后暂无内容">
+      <div className="table">
+        <div className="row tableHeader">
+          <span>片段</span>
+          <span>建议角色</span>
+          <span>归属</span>
+          <span>说明</span>
+        </div>
+        <div className="row emptyAiReviewRow">
+          <span>-</span>
+          <span>-</span>
+          <span>-</span>
+          <span>暂无 AI 复核结果。</span>
+        </div>
+      </div>
     </div>
   );
 }

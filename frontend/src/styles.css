@@ -3092,6 +3092,42 @@ button.selectedAction {
   border-color: #dfe7ef;
 }
 
+.emptyAiReviewTable {
+  border-color: #dfe7ef;
+  margin-bottom: 12px;
+  padding: 0;
+}
+
+.emptyAiReviewTable .table {
+  border: 0;
+  border-radius: 6px;
+}
+
+.emptyAiReviewTable .row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 0.7fr 1fr 1fr minmax(0, 1.6fr);
+  min-width: 0;
+}
+
+.emptyAiReviewTable .row span {
+  border-top: 1px solid #edf2f7;
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+}
+
+.emptyAiReviewTable .tableHeader span {
+  background: #f3f7fb;
+  border-top: 0;
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .originalReviewPreview {
   border-color: #d7e8dc;
 }
