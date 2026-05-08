@@ -8159,3 +8159,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 侧继续发送 section 节点目标即可；复核上下文完整性由 engine 保证。
+
+### 2026-05-08 Chapter skeleton 约束 content-map 记录
+
+用户指出：`2.1.2Vite` 单独一行且已在 `chapter-map` 中识别为三级标题，因此应先用章节骨架约束正文结构，而不是依赖 AI 复核后修正。
+
+处理结果：
+
+1. 根因修复在 `paper-formater`：新增 `chapter-map.title_block` 反向约束 `content-map` 的 reconciliation。
+2. 解析流程中 `write_chapter_artifacts()` 生成 `chapter-map` 后，会把已确认的 heading block 作为硬边界回写 `content-map.json` 和 `content-map.md`。
+3. 当前 session `5190233c-ebb4-475f-917f-3a906a098576` 的原始 `content-map.json` 已修正：
+   - block `96` 为 `subsection_heading / subsection:2.1.2 / 2.1.2 Vite`
+   - block `97` 为 `subsection_body / subsection:2.1.2`
+   - `parse_ready=True`
+
+验证：
+
+```bash
+PYTHONPATH=src conda run -n base python -m unittest -v tests.test_content_map_heading
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这是“chapter skeleton first”重构的第一步。Web 不需要补逻辑；刷新结构/重新规则检查时会读取修正后的 engine 产物。
