@@ -89,6 +89,9 @@ const checks = [
     name: "generated report and raw diagnostics stay scrollable",
     run: () => {
       assertIncludes(files.generatePage, "generatedIssueLocatorLayout");
+      assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed");
+      assertIncludes(files.generatePage, "window.matchMedia(\"(max-width: 760px)\")");
+      assertIncludes(files.generatePage, "generatedPaperRestore");
       assertIncludes(files.generatedIssueTable, "generateRiskRow");
       assertIncludes(files.generatePage, "生成诊断 JSON");
       assertIncludes(files.styles, ".table");
@@ -96,8 +99,11 @@ const checks = [
       assertIncludes(files.styles, ".json");
       assertIncludes(files.styles, "overflow: auto");
       assertIncludes(mobileCss, ".generatedIssueLocatorLayout");
+      assertIncludes(mobileCss, ".generatedIssueLocatorLayout.generatedPaperCollapsed");
       assertIncludes(mobileCss, ".generatedIssueList");
       assertIncludes(mobileCss, "max-height: 48vh");
+      assertIncludes(mobileCss, ".generatedPaperRestore");
+      assertIncludes(mobileCss, "writing-mode: horizontal-tb");
       assertIncludes(mobileCss, ".previewHeader");
     }
   },

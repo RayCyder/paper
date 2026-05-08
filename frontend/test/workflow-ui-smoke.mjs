@@ -322,9 +322,14 @@ const checks = [
       assertCount(files.generatePage, 'loadingActions["generate.preview.reload"]', 1);
       assertIncludes(files.generatePage, "未解决与新增问题");
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
+      assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed");
+      assertIncludes(files.generatePage, "generatedPaperCollapsed");
+      assertIncludes(files.generatePage, "generatedPaperRestore");
+      assertIncludes(files.generatePage, "generatedPaperCollapse");
       assertIncludes(files.styles, ".generatedIssueList");
       assertIncludes(files.styles, ".generatedIssueList .table");
       assertIncludes(files.styles, ".generatedPaperLocator .paperMarkdown");
+      assertIncludes(files.styles, ".generatedIssueLocatorLayout.generatedPaperCollapsed");
       assertNotIncludes(files.generatePage, "GenerationStatusCards");
       assertNotIncludes(files.generatePage, "当前问题");
       assertNotIncludes(files.styles, ".selectedIssueDetail");

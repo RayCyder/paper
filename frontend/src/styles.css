@@ -1841,9 +1841,13 @@ button.selectedAction {
 
 .generatedIssueLocatorLayout {
   display: grid;
-  grid-template-columns: minmax(380px, 0.86fr) minmax(560px, 1.14fr);
+  grid-template-columns: minmax(560px, 1.14fr) minmax(380px, 0.86fr);
   gap: 14px;
   align-items: start;
+}
+
+.generatedIssueLocatorLayout.generatedPaperCollapsed {
+  grid-template-columns: 44px minmax(320px, 1fr);
 }
 
 .generatedWorkflowPanel {
@@ -1935,6 +1939,29 @@ button.selectedAction {
 
 .generatedIssueList .table {
   min-width: 720px;
+}
+
+.generatedPaperRestore {
+  align-self: start;
+  background: #ffffff;
+  border: 1px solid #c5d5ea;
+  border-radius: 6px;
+  color: #18324a;
+  min-height: 112px;
+  padding: 8px 4px;
+  position: sticky;
+  top: 12px;
+  width: 44px;
+  writing-mode: vertical-rl;
+}
+
+.generatedPaperRestore:hover {
+  background: #edf5fb;
+  border-color: #9db9d8;
+}
+
+.generatedPaperCollapse {
+  justify-self: end;
 }
 
 .generatedPaperLocator {
@@ -4194,6 +4221,10 @@ button.selectedAction {
     grid-template-columns: 1fr;
   }
 
+  .generatedIssueLocatorLayout.generatedPaperCollapsed {
+    grid-template-columns: 1fr;
+  }
+
   .deliveryCounters,
   .deliveryActions {
     justify-content: stretch;
@@ -4315,6 +4346,13 @@ button.selectedAction {
 
   .generatedIssueList .table {
     min-width: 680px;
+  }
+
+  .generatedPaperRestore {
+    min-height: 44px;
+    position: static;
+    width: 100%;
+    writing-mode: horizontal-tb;
   }
 
   .taskError {

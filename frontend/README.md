@@ -130,6 +130,26 @@ npm run smoke:mobile-layout
 npm run build
 ```
 
+### 2026-05-08 修复页论文定位支持收起
+
+用户要求进一步支持论文内容收起到左边，问题列表暂时不用支持收起。
+
+已完成：
+
+1. `GeneratedWorkflowPanel` 增加 `paperCollapsed` 状态，桌面默认展开，移动端默认收起。
+2. 论文展开时显示“收起论文”按钮；收起后左侧保留竖向“论文”恢复条。
+3. 问题列表不增加收起能力，始终可见并保持独立滚动。
+4. 移动端恢复条改为横向按钮，避免窄屏竖排按钮占用有效阅读宽度。
+5. `workflow-ui-smoke` 和 `mobile-layout-smoke` 增加论文收起布局契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:mobile-layout
+npm run build
+```
+
 二次分析：这次调整恢复了“结构解析”作为规则检查前的主流程节点，也把“查看对比报告”和“下载论文”拆开。内容修复、AI 审计、规则库和主动标记仍保留在可选或辅助路径，不挤占默认交付链路。
 
 ### 2026-05-08 结构解析 tab 暂时隐藏结果

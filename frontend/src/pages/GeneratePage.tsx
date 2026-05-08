@@ -48,6 +48,7 @@ export function GeneratedWorkflowPanel({
   const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
   const blockingRows = [...unresolvedRows, ...newRows];
   const [selectedRowId, setSelectedRowId] = useState("");
+  const [paperCollapsed, setPaperCollapsed] = useState(() => defaultGeneratedPaperCollapsed());
   const selectedIssue = blockingRows.find((item) => item.id === selectedRowId) ?? blockingRows[0] ?? null;
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const activeBlockIndexes = useMemo(() => new Set(selectedIssue?.blockIndexes ?? []), [selectedIssue]);
@@ -187,13 +188,46 @@ export function GeneratedWorkflowPanel({
           <div className="panelHeader compactHeader">
             <div>
               <h3>未解决与新增问题</h3>
-              <p className="panelLead">左侧选择问题，右侧查看论文内容和高亮块，用于辅助定位发生位置。</p>
+              <p className="panelLead">选择问题后查看论文内容和高亮块，用于辅助定位发生位置。</p>
             </div>
             <span className={sourceReportMissing || blockingRiskCount > 0 ? "statusPill blocked" : "statusPill ok"}>
               {sourceReportMissing ? "源报告缺失" : blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
             </span>
           </div>
-          <div className="generatedIssueLocatorLayout">
+          <div className={`generatedIssueLocatorLayout ${paperCollapsed ? "generatedPaperCollapsed" : ""}`}>
+            {paperCollapsed ? (
+              <button
+                type="button"
+                className="generatedPaperRestore"
+                onClick={() => setPaperCollapsed(false)}
+                aria-label="展开论文内容辅助定位"
+                title="展开论文内容"
+              >
+                论文
+              </button>
+            ) : (
+              <GeneratedPaperLocator>
+                <PaperMarkdownPreview
+                  nodes={structureTree}
+                  activeNodeId=""
+                  activeBlockIndexes={activeBlockIndexes}
+                  nodeRefs={paperNodeRefs}
+                  blockRefs={paperBlockRefs}
+                  title="论文内容辅助定位"
+                  headerActions={(
+                    <button
+                      type="button"
+                      className="generatedPaperCollapse"
+                      onClick={() => setPaperCollapsed(true)}
+                      aria-label="收起论文内容辅助定位"
+                    >
+                      收起论文
+                    </button>
+                  )}
+                  onSelectNode={() => undefined}
+                />
+              </GeneratedPaperLocator>
+            )}
             <div className="generatedIssueList">
               <GeneratedIssueTable
                 rows={blockingRows}
@@ -206,17 +240,6 @@ export function GeneratedWorkflowPanel({
                 onSelectRow={(row) => setSelectedRowId(row.id)}
               />
             </div>
-            <GeneratedPaperLocator>
-              <PaperMarkdownPreview
-                nodes={structureTree}
-                activeNodeId=""
-                activeBlockIndexes={activeBlockIndexes}
-                nodeRefs={paperNodeRefs}
-                blockRefs={paperBlockRefs}
-                title="论文内容辅助定位"
-                onSelectNode={() => undefined}
-              />
-            </GeneratedPaperLocator>
           </div>
         </section>
       )}
@@ -284,6 +307,10 @@ function DownloadReadinessPanel({
       </div>
     </section>
   );
+}
+
+function defaultGeneratedPaperCollapsed() {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
 }
 
 function GeneratedPaperLocator({
