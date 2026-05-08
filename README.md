@@ -7086,3 +7086,28 @@ backend/scripts/setup_backend.sh --check
 1. 在 `paper-formater` 中修复导师签名视觉顺序分配，并增加回归测试。
 2. Web 层保持透传引擎解析与生成结果，不在前端/后端重排签名槽位。
 3. 修复后运行引擎测试、Web 后端测试和 `backend/scripts/setup_backend.sh --check`，并在两个 README 记录结果。
+
+### 2026-05-08 导师签名顺序反转修复同步
+
+本轮修复在 sibling `paper-formater` 完成，Web 仓库只记录边界和验证结果。
+
+已完成：
+
+1. 引擎签名槽位分配改为优先按导师浮动签名图片的纵向视觉坐标排序。
+2. 对 `document_id=b7586963a5a96dc0` 的原始 DOCX 重跑结构解析后，两个签名页的导师槽位均变为上方签名进入 `advisor_signature_image_1`，下方签名进入 `advisor_signature_image_2`。
+3. FastAPI 与 React 不做额外签名重排，继续消费引擎输出，保持功能与 Web 框架分离。
+
+验证：
+
+```bash
+cd ../paper-formater
+PYTHONPATH=src python3 -m unittest -v tests/test_signature_image_slots.py
+PYTHONPATH=src python3 -m unittest discover -s tests
+cd ../paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest discover -s backend/test
+backend/scripts/setup_backend.sh --check
+```
+
+结果：引擎聚焦测试、引擎全量测试、Web 后端测试和后端部署脚本 check-only 均通过。
+
+二次分析：旧 session artifact 不会因为代码修改自动刷新。用户当前链接对应报告若仍显示旧顺序，需要在 Web 端重新解析该论文或重新生成修复版论文，让新的 `signature_image_slots` 写入后续生成链路。
