@@ -7172,3 +7172,16 @@ backend/scripts/setup_backend.sh --check
 4. 新增后端契约测试，固定 canonical batch path 去重行为。
 
 后续注意：独立 AI 规则任务与普通规则任务仍需要更清晰的合并策略。当前先修复“生成后对比找不到源规则报告”的基础问题；如果 AI 规则单独运行并写入同一目录，canonical 报告会代表最近一次规则执行。
+
+### 2026-05-08 生成后对比显式源报告与缺失态展示记录
+
+在规则报告统一命名之后，继续补齐三项生成后对比增强。
+
+已完成：
+
+1. sibling `paper-formater` 的生成后对比器支持源报告候选：显式 batch path 优先，其次 `format-check-report.json`，再 fallback 到 `format-check-report-non_ai.json`，存在 `format-check-report-ai.json` 时合并参与对比。
+2. Web 后端生成复核任务在普通生成和“应用内容修复并复跑”两条链路中，都把当前 session 的 `rules.format_check_batch_path` 传给 `formatter_service.compare_generated_rules()`。
+3. 前端生成页识别 `source_format_report_missing`，不再把它展示成“暂无待处理”；页面会显示“源规则报告缺失，无法对比旧问题和新增问题”，并提示先重新运行论文检查。
+4. 增加 Web 后端测试，确认生成复核和修复复跑会传递 `source_format_batch_path`；增加前端 smoke 保护缺失态文案。
+
+二次分析：这轮解决的是“对比是否可信”的显式状态。生成后规则检查运行失败或源报告缺失时，页面必须表达为对比受阻，而不是无问题。旧 session 若已有缺失状态，需要重新运行论文检查并重新生成，才能写入新的 comparison。

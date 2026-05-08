@@ -455,6 +455,7 @@ export type FixPostCheckPlanPayload = {
 export type GeneratedRuleComparisonPayload = {
   status?: string;
   summary?: {
+    skipped_count?: number;
     resolved_rule_count?: number;
     unresolved_rule_count?: number;
     new_failed_rule_count?: number;
@@ -467,6 +468,10 @@ export type GeneratedRuleComparisonPayload = {
     remaining_action_queue?: Array<Record<string, unknown>>;
     results?: Array<{
       student?: string;
+      skipped?: boolean;
+      reason?: string;
+      source_report_path?: string;
+      source_report_candidate_paths?: string[];
       comparison?: {
         resolved_rules?: Array<Record<string, unknown>>;
         unresolved_rules?: Array<Record<string, unknown>>;

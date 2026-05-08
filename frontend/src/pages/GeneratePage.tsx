@@ -4,7 +4,7 @@ import { JsonPreview, LoadingButton } from "../components/common";
 import { GeneratedIssueTable } from "../components/generation/GeneratedIssueTable";
 import { GenerationStatusCards } from "../components/generation/GenerationStatusCards";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
-import { buildGeneratedVerificationRows, labelComparisonStatus } from "../lib/generation";
+import { buildGeneratedVerificationRows, hasSourceReportMissing, labelComparisonStatus } from "../lib/generation";
 import { buildPaperStructureTree } from "../lib/structure";
 import type { GeneratedVerificationRow } from "../lib/generation";
 import type { GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
@@ -42,6 +42,7 @@ export function GeneratePage({
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
   const blockingRiskCount = unresolvedRows.length + newRows.length;
+  const sourceReportMissing = hasSourceReportMissing(comparison);
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
@@ -50,6 +51,8 @@ export function GeneratePage({
   const readinessText =
     !comparison
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
+    : sourceReportMissing
+      ? "源规则报告缺失，无法对比旧问题和新增问题。请先重新运行论文检查，再重新生成修复版论文。"
     : blockingRiskCount === 0
         ? "生成后规则对比没有发现未解决或新增问题，可以结合验收结果下载。"
       : blockingRiskCount > 0
@@ -112,15 +115,19 @@ export function GeneratePage({
             <h3>未解决与新增问题</h3>
             <p className="panelLead">左侧选择问题，右侧查看论文内容和高亮块，用于辅助定位发生位置。</p>
           </div>
-          <span className={blockingRiskCount > 0 ? "statusPill blocked" : "statusPill ok"}>
-            {blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
+          <span className={sourceReportMissing || blockingRiskCount > 0 ? "statusPill blocked" : "statusPill ok"}>
+            {sourceReportMissing ? "源报告缺失" : blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
           </span>
         </div>
         <div className="generatedIssueLocatorLayout">
           <div className="generatedIssueList">
             <GeneratedIssueTable
               rows={blockingRows}
-              emptyText="生成后规则对比没有发现仍未解决或新增问题。"
+              emptyText={
+                sourceReportMissing
+                  ? "源规则报告缺失，无法对比旧问题和新增问题。"
+                  : "生成后规则对比没有发现仍未解决或新增问题。"
+              }
               selectedRowId={selectedIssue?.id}
               onSelectRow={(row) => setSelectedRowId(row.id)}
             />

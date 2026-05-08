@@ -34,11 +34,18 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
 
 export function labelComparisonStatus(status: string, blockingRiskCount: number) {
   if (!status || status === "未验证") return "未验证";
+  if (status.includes("blocked")) return "对比受阻";
   if (blockingRiskCount > 0) return "有待处理";
   if (status.includes("new")) return "有新增问题";
   if (status.includes("unresolved")) return "仍有未解决";
   if (status.includes("compared") || status.includes("passed")) return "已完成";
   return status.length > 18 ? `${status.slice(0, 18)}...` : status;
+}
+
+export function hasSourceReportMissing(comparison: GeneratedRuleComparisonPayload | null) {
+  return Boolean(
+    comparison?.summary?.results?.some((result) => result.skipped && result.reason === "source_format_report_missing")
+  );
 }
 
 function firstRecord(...values: unknown[]): Record<string, unknown> {

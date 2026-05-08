@@ -159,6 +159,7 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
             comparison = formatter_service.compare_generated_rules(
                 results_dir=Path(current_session["artifacts_dir"]),
                 ai_options=default_ai_options(),
+                source_format_batch_path=(current_session.get("rules") or {}).get("format_check_batch_path"),
             )
             update_task_progress(
                 task_id,

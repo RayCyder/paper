@@ -10,6 +10,7 @@ const files = {
   workflow: read("src/app/workflowSupport.ts"),
   structureLib: read("src/lib/structure.ts"),
   rulesLib: read("src/lib/rules.ts"),
+  generationLib: read("src/lib/generation.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
   uploadPage: read("src/pages/UploadPage.tsx"),
   structurePage: read("src/pages/StructurePage.tsx"),
@@ -226,6 +227,20 @@ const checks = [
       assertIncludes(files.styles, ".keywordCoverageEvidence");
       assertIncludes(files.styles, ".paperTitleActions");
       assertIncludes(files.rulesPage, "structureTree.length > 0 || reportReady");
+    }
+  },
+  {
+    name: "generated comparison shows source report missing as blocked state",
+    run: () => {
+      assertIncludes(files.generationLib, "hasSourceReportMissing");
+      assertIncludes(files.generationLib, "source_format_report_missing");
+      assertIncludes(files.generationLib, 'return "对比受阻"');
+      assertIncludes(files.generatePage, "sourceReportMissing");
+      assertIncludes(files.generatePage, "源规则报告缺失，无法对比旧问题和新增问题。");
+      assertIncludes(files.generatePage, "请先重新运行论文检查，再重新生成修复版论文");
+      assertIncludes(files.generatePage, "源报告缺失");
+      assertIncludes(files.generatePage, "sourceReportMissing || blockingRiskCount > 0");
+      assertNotIncludes(files.generatePage, "sourceReportMissing ? \"暂无待处理\"");
     }
   },
   {

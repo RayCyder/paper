@@ -445,6 +445,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {},
+                    "rules": {"format_check_batch_path": str(artifacts_dir / "format-check-batch.json")},
                     "fix_preview": {"preview_path": str(preview_path)},
                     "fix_rerun_request": {
                         "approved_preview_ids": ["fix-1"],
@@ -500,6 +501,10 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertTrue(generate.call_args.kwargs["generation_options"].strict)
             validate.assert_called_once()
             compare.assert_called_once()
+            self.assertEqual(
+                compare.call_args.kwargs["source_format_batch_path"],
+                str(artifacts_dir / "format-check-batch.json"),
+            )
 
             task_payload = read_json(TASKS_DIR / f"{task_id}.json")
             self.assertEqual(task_payload["status"], "completed")
@@ -1558,6 +1563,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {},
                     "structure_application": {"status": "structure_applied"},
+                    "rules": {"format_check_batch_path": str(artifacts_dir / "format-check-batch.json")},
                 },
             )
 
@@ -1574,11 +1580,15 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     formatter_service,
                     "compare_generated_rules",
                     return_value={"status": "generated_rules_ready"},
-                ),
+                ) as compare,
             ):
                 response = client.post(f"/api/sessions/{session_id}/generate", params={"token": token}, json={})
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(response.json()["result"]["status"], "completed")
+                self.assertEqual(
+                    compare.call_args.kwargs["source_format_batch_path"],
+                    str(artifacts_dir / "format-check-batch.json"),
+                )
 
             timeline = client.get(
                 f"/api/sessions/{session_id}/tasks",
