@@ -331,6 +331,26 @@ button.clickSpinning:not(:disabled)::before {
   min-width: 0;
 }
 
+.taskRetryButton {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid #cbd6df;
+  background: #ffffff;
+  color: #314a63;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.taskRetryButton:hover:not(:disabled) {
+  border-color: #6690bd;
+  color: #1d4f7a;
+  background: #eef5fb;
+}
+
 .taskError {
   max-width: 360px;
   overflow: hidden;

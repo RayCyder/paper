@@ -6,9 +6,18 @@ type Props = {
   taskId: string;
   history: TaskRecord[];
   autoRefresh: boolean;
+  onRetryStructureAiReview?: () => void | Promise<void>;
+  retryStructureAiReviewDisabled?: boolean;
 };
 
-export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
+export function TaskStatusPanel({
+  task,
+  taskId,
+  history,
+  autoRefresh,
+  onRetryStructureAiReview,
+  retryStructureAiReviewDisabled = false
+}: Props) {
   const [selectedGanttTaskId, setSelectedGanttTaskId] = useState("");
   const taskFeed = mergeTasks(task, history);
   const ganttRows = useMemo(() => buildTaskGanttRows(taskFeed, Date.now()), [taskFeed]);
@@ -20,6 +29,7 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
+  const canRetryStructureAiReview = Boolean(onRetryStructureAiReview && isBlockedStructureAiReviewTask(currentTask) && !activeTask);
   if (!taskId && history.length === 0) return null;
 
   return (
@@ -33,6 +43,22 @@ export function TaskStatusPanel({ task, taskId, history, autoRefresh }: Props) {
           </div>
         </div>
         <div className="taskStatusMeta">
+          {canRetryStructureAiReview && (
+            <button
+              type="button"
+              className="taskRetryButton"
+              title="重新执行结构 AI 批量复核"
+              aria-label="重新执行结构 AI 批量复核"
+              disabled={retryStructureAiReviewDisabled}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                void onRetryStructureAiReview?.();
+              }}
+            >
+              ↻
+            </button>
+          )}
           {autoRefresh && <span className="taskPolling">自动刷新中</span>}
           <span>{current.updatedAt}</span>
           {task?.error?.message && <span className="taskError">{task.error.message}</span>}
@@ -469,6 +495,14 @@ function readProgressString(progress: Record<string, unknown>, key: string) {
 
 function isTaskActive(task: TaskRecord | null) {
   return task?.status === "queued" || task?.status === "running";
+}
+
+function isBlockedStructureAiReviewTask(task: TaskRecord | null) {
+  if (!task || (task.kind !== "run_structure_ai_review_batch" && task.kind !== "run_structure_ai_review")) return false;
+  const result = asRecord(task.result);
+  const businessStatus = String(result?.status ?? task.progress?.status ?? "");
+  const gateStatus = String(result?.gate_status ?? "");
+  return task.status === "completed" && (businessStatus.includes("blocked") || gateStatus === "blocked");
 }
 
 function taskTime(task: TaskRecord) {

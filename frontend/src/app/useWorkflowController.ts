@@ -1244,6 +1244,27 @@ export function useWorkflowController() {
     }
   }
 
+  async function retryStructureAiReview(sessionId = session?.session_id) {
+    if (!sessionId) return;
+    const actionKey = `retry_structure_ai_review:${sessionId}`;
+    if (runningActions.current.has(actionKey)) return;
+    runningActions.current.add(actionKey);
+    const result = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${sessionId}/structure/ai-review/retry`),
+      {
+        actionId: "structure.aiReview.retry",
+        label: "正在重跑结构复核"
+      }
+    );
+    try {
+      if (result) {
+        await rememberTask(result.task_id, sessionId);
+      }
+    } finally {
+      runningActions.current.delete(actionKey);
+    }
+  }
+
   async function runAiRules(sessionId = session?.session_id) {
     if (!sessionId) return;
     const actionKey = `run_ai_rules:${sessionId}`;
@@ -1809,6 +1830,7 @@ export function useWorkflowController() {
     repairRerun,
     replayUserMarkDrafts,
     resumeParse,
+    retryStructureAiReview,
     reviewUserMarkCandidate,
     ruleReport,
     saveFormatRuleDetail,

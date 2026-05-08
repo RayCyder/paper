@@ -1186,6 +1186,82 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_structure_ai_review_retry_submits_batch_task(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"structure-retry-doc-{uuid4().hex[:8]}"
+        session_id = f"structure-retry-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "structure-retry")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "structure-retry.docx",
+                    "sha256": "d" * 64,
+                    "path": str(document_dir / "structure-retry.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_blocked",
+                    "student": "structure-retry",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "summary": {"needs_review_count": 0},
+                        "content_map_path": str(artifacts_dir / "structure-retry" / "content-map.json"),
+                        "chapter_map_path": str(artifacts_dir / "structure-retry" / "chapter-map.json"),
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 1},
+                        "issues": [{"issue_id": "structure-ai-review:demo"}],
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.post(f"/api/sessions/{session_id}/structure/ai-review/retry", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["result"]["retry_of"], "run_structure_ai_review_batch")
+            self.assertEqual(payload["result"]["reason"], "manual_retry")
+
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["kind"], "run_structure_ai_review_batch")
+            self.assertEqual(task["context"]["trigger"], "manual_structure_ai_review_retry")
+            self.assertEqual(task["dispatch"]["payload"]["trigger"], "manual_structure_ai_review_retry")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_workspace_tasks_block_fix_and_generate_while_rules_active(self) -> None:
         try:
             from fastapi.testclient import TestClient

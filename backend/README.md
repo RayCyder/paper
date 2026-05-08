@@ -4463,3 +4463,25 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：批量复核和单条复核的 review 生成入口可以不同，但采用结果时必须复用同一个后端合并接口，确保 overrides、application artifact、gate 解除和自动规则任务行为一致。
+
+### 2026-05-09 结构 AI 批量复核支持手动重试
+
+用户在规则页右侧看到最近任务为 `run_structure_ai_review_batch` 且 session 状态为 `structure_ai_review_blocked`，希望可用一个小图标重新跑上次结构复核任务。
+
+已完成：
+
+1. 新增 `POST /api/sessions/{session_id}/structure/ai-review/retry`。
+2. 接口复用 `_submit_structure_ai_review_task()`，提交的任务仍是 `run_structure_ai_review_batch`，不新建第二套结构复核逻辑。
+3. task context/dispatch 的 trigger 记录为 `manual_structure_ai_review_retry`。
+4. 若已有结构复核任务在运行，接口返回已有 task 的 accepted payload，避免重复提交。
+5. 若存在其他 workspace 任务，沿用统一 active-task 阻断 payload。
+6. 新增 `test_structure_ai_review_retry_submits_batch_task` 固定 endpoint、trigger 和 task kind。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-structure-retry-pycache PYTHONPATH=backend conda run -n base python -m unittest -v backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_structure_ai_review_retry_submits_batch_task
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这个入口语义上是“重跑结构 gate”，不是“继续规则检查”。规则页可以直接刷新结构 AI gate，重跑通过后仍沿用既有自动规则任务链路；重跑仍受 workspace 任务锁保护，避免和修复、生成、规则检查同时写同一 session 产物。

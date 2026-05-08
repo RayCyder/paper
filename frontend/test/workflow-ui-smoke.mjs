@@ -47,9 +47,15 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "progress_events");
       assertIncludes(files.taskStatusPanel, "buildPhaseGanttRows");
       assertIncludes(files.taskStatusPanel, "selectedGanttTaskId");
+      assertIncludes(files.taskStatusPanel, "isBlockedStructureAiReviewTask");
+      assertIncludes(files.taskStatusPanel, "taskRetryButton");
+      assertIncludes(files.taskStatusPanel, "重新执行结构 AI 批量复核");
+      assertIncludes(files.app, "onRetryStructureAiReview={workflow.retryStructureAiReview}");
+      assertIncludes(files.controller, "/structure/ai-review/retry");
       assertOrder(files.taskStatusPanel, "const phaseRows = useMemo", "return null");
       assertIncludes(files.styles, ".taskGantt");
       assertIncludes(files.styles, ".taskPhaseGantt");
+      assertIncludes(files.styles, ".taskRetryButton");
       assertIncludes(files.styles, ".taskStatus[open] .taskStatusCurrent::after");
       assertIncludes(files.readme, "顶部任务甘特图/任务看板保持全局不变");
     }

@@ -6415,3 +6415,24 @@ npm run build
 ```
 
 二次分析：前端不应自己解释批量或单条 AI suggestion 的合并语义；采用动作应交给后端 engine flow，前端只负责刷新结构、报告和任务链状态。
+
+### 2026-05-09 结构阻断任务提供重试小图标
+
+用户要求规则页右侧任务窗体在最近任务 `run_structure_ai_review_batch` 阻断时，可以用一个小图标再次跑一遍上次结构 AI 批量复核。
+
+已完成：
+
+1. `TaskStatusPanel` 新增 `onRetryStructureAiReview` 与 `retryStructureAiReviewDisabled`。
+2. 最近任务为 `run_structure_ai_review_batch` / `run_structure_ai_review`、task completed 且业务状态包含 blocked 时，在任务 meta 区显示 `↻` 小图标。
+3. 点击小图标调用 `/api/sessions/{session_id}/structure/ai-review/retry`，并把返回 task 交给既有 `rememberTask()` 轮询。
+4. 有活跃任务或正在结构复核时禁用重试，避免重复提交。
+5. `workflow-ui-smoke` 固定按钮、接口和样式契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：重试入口放在全局任务状态条，而不是规则报告列表里，能更贴近“最近任务失败/阻断后重跑”的用户心智；前端不解释结构复核内容，只提交后端 retry task 并继续展示任务状态。

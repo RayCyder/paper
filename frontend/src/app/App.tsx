@@ -51,6 +51,8 @@ export default function App() {
         taskId={workflow.lastTaskId}
         history={workflow.taskHistory}
         autoRefresh={workflow.isTaskPolling}
+        onRetryStructureAiReview={workflow.retryStructureAiReview}
+        retryStructureAiReviewDisabled={workflow.busy || workflow.isStructureAiReviewTaskRunning}
       />
 
       <nav className="workflowNav" aria-label="工作台流程">

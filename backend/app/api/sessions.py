@@ -25,7 +25,14 @@ from app.schemas.requests import (
 )
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
-from app.services.parse_tasks import PARSE_DOCUMENT_ACTION, _submit_auto_rules_task, run_parse_for_session
+from app.services.parse_tasks import (
+    LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION,
+    PARSE_DOCUMENT_ACTION,
+    RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION,
+    _submit_auto_rules_task,
+    _submit_structure_ai_review_task,
+    run_parse_for_session,
+)
 from app.services.preview import build_session_preview
 from app.services.tasks import (
     accepted_task_payload,
@@ -439,6 +446,37 @@ def review_structure_item(
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
+
+
+@router.post("/{session_id}/structure/ai-review/retry")
+def retry_structure_ai_review_batch(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    with session_task_lock(session_id, "structure-ai-review-retry"):
+        active_task = find_active_session_task(session_id, RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION) or find_active_session_task(
+            session_id, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION
+        )
+        if active_task:
+            return {
+                "session_id": session_id,
+                "task_id": active_task["task_id"],
+                "result": accepted_task_payload(active_task, deduplicated=True),
+            }
+        blocking_task = find_active_workspace_task(
+            session_id,
+            exclude_kinds={RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION},
+        )
+        if blocking_task:
+            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
+        submitted = _submit_structure_ai_review_task(session_id, trigger="manual_structure_ai_review_retry")
+        if not submitted:
+            raise HTTPException(status_code=409, detail="structure ai review retry requires completed parse artifacts")
+        submitted["retry_of"] = RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION
+        submitted["reason"] = "manual_retry"
+        return {
+            "session_id": session_id,
+            "task_id": submitted["task_id"],
+            "result": submitted,
+        }
 
 
 def _merge_structure_application(existing: Any, result: dict[str, Any]) -> dict[str, Any]:
