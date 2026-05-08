@@ -5789,3 +5789,23 @@ npm run smoke:mobile-layout
 ```
 
 浏览器复核确认：`stage=fixes` 页面顶部只显示三步主流程，修复状态默认折叠，复查与下载在修复页内展示。
+
+### 2026-05-08 论文内容按 content item 引用挂载
+
+用户指出采用参考文献 AI 复核后，`acknowledgements_title` 仍显示在参考文献下面。前端定位到论文内容树原来只按 chapter-map 的 `start_block/end_block` 挂载 content-map items；当一个 Word block 被 AI offset 切成 references 与 acknowledgements 两个 owner 时，block range 无法表达真实归属。
+
+已完成：
+
+1. `PaperStructureNode` 支持 `content_item_refs`。
+2. `buildStructureNode()` 从 chapter-map 节点读取 `content_item_refs`。
+3. `attachContentItems()` 优先按 `content_item_refs` 匹配 `items[index]`，只有旧产物缺少 refs 时才回退 block range。
+4. `workflow-ui-smoke` 增加 refs 挂载契约，避免再次退回纯 block range。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npx tsc -b --pretty false
+```
+
+二次分析：前端不应推断参考文献和致谢的语义边界；它应消费 engine 给出的显式 content item 归属。这样同一 block 内 offset 拆分出的不同 owner，可以正确显示在不同章节节点下。

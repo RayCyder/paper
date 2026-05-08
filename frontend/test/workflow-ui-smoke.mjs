@@ -440,6 +440,8 @@ const checks = [
       assertNotIncludes(files.structureReviewPage, "reviewStatusFromSuggestion");
       assertIncludes(files.app, "{ applyAiSuggestion }");
       assertIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");
+      assertIncludes(files.structureLib, "content_item_refs");
+      assertIncludes(files.structureLib, "refs.has(item.path)");
       assertIncludes(files.structureLib, "proposed_segments");
       assertIncludes(files.structureLib, "split_points");
       assertIncludes(files.structureLib, "reviewProposedSegments");

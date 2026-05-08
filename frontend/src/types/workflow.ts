@@ -724,6 +724,7 @@ export type PaperStructureNode = {
   end_block?: number;
   title_block?: number;
   kind: "front_matter" | "chapter" | "section" | "subsection" | "back_matter" | "references" | "acknowledgements";
+  content_item_refs?: string[];
   children: PaperStructureNode[];
   items: PaperContentItem[];
 };

@@ -294,12 +294,21 @@ function buildStructureNode(
     end_block: numericValue(value.end_block),
     title_block: numericValue(value.title_block),
     kind,
+    content_item_refs: arrayValue(value.content_item_refs).map((item) => String(item)).filter(Boolean),
     children: [],
     items: []
   };
 }
 
 function attachContentItems(node: PaperStructureNode, contentItems: PaperContentItem[]) {
+  if (node.content_item_refs?.length) {
+    const refs = new Set(node.content_item_refs);
+    node.items = contentItems.filter((item) => refs.has(item.path));
+    for (const child of node.children) {
+      attachContentItems(child, contentItems);
+    }
+    return;
+  }
   const childRanges = node.children.map((child) => ({
     start: child.start_block,
     end: child.end_block
