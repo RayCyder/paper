@@ -8389,3 +8389,26 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：后端已能阻断并发任务，但 UI 也必须提前表达不可用状态，避免用户在结构输入尚未稳定时误触规则检查。
+
+### 2026-05-09 批量结构复核采用 AI 结果走后端合并
+
+用户指出批量 AI 复核发现问题后，采用 AI 结果应走 AI 合并流程，并补测试，避免与单条复核采用流程不一致。
+
+已完成：
+
+1. 前端结构复核弹窗的“采用AI结果”统一直接调用 `/structure/ai-review/apply`。
+2. 不再先走前端本地结构预览和结构确认提交分支，避免批量 issue 与单条复核采用路径不一致。
+3. 弹窗文案改为“后端合并并刷新结构”，明确采用后会刷新结构并继续后续检查。
+4. 新增后端契约测试，固定批量 `chapter_structure_ai_review_batch` 产物也会调用同一 `formatter_service.apply_structure_ai_review`，合并 overrides 并解除 gate。
+5. `workflow-ui-smoke` 固定前端采用 AI 结果走后端持久化 apply 的契约。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_batch_structure_ai_review_uses_same_backend_merge_flow backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_persists_backend_overrides
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：批量和单条可以有不同的发现来源，但“采用 AI 结果”必须进入同一个后端合并/override/gate 更新流程；否则用户处理了批量阻断项，后续规则检查仍可能读取旧结构。

@@ -155,7 +155,7 @@ export function StructureReviewPage({
                 <Metric label="角色调整" value={blockRoleUpdates.length} />
                 <Metric label="题注绑定" value={captionBindings.length} />
                 <Metric label="可处理发现" value={actionableFindings.length} />
-                <Metric label="保存后" value="返回结构页后统一提交" />
+                <Metric label="保存后" value="后端合并并刷新结构" />
               </div>
               <ReviewAdvancedInfo item={item} review={review} decision={decision} />
             </details>
@@ -163,7 +163,7 @@ export function StructureReviewPage({
         </div>
 
         <footer className="structureReviewModalFooter">
-          <span>AI 只给建议，保存后仍需提交结构确认并复跑规则。</span>
+          <span>采用 AI 结果会提交后端合并，成功后刷新结构并继续后续检查。</span>
           <div className="actions">
             <button
               type="button"

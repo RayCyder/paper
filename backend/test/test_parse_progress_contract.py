@@ -946,6 +946,135 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_apply_batch_structure_ai_review_uses_same_backend_merge_flow(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"batch-review-apply-doc-{uuid4().hex[:8]}"
+        session_id = f"batch-review-apply-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        student = "batch-review"
+        review_id = "chapter_map:chapters[0].sections[0]"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        confirmed_content = artifacts_dir / student / "content-map.confirmed.json"
+        confirmed_chapter = artifacts_dir / student / "chapter-map.confirmed.json"
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            artifacts_dir.mkdir(parents=True, exist_ok=True)
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "batch-review.docx",
+                    "sha256": "d" * 64,
+                    "path": str(document_dir / "batch-review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_blocked",
+                    "student": student,
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "structure_ai_reviews": {
+                        review_id: {
+                            "status": "suggested",
+                            "source": "chapter_structure_ai_review_batch",
+                            "target": {
+                                "source": "chapter_map",
+                                "path": "chapters[0].sections[0]",
+                                "review_id": review_id,
+                                "target_type": "section",
+                            },
+                            "suggestion": {
+                                "review_id": review_id,
+                                "verdict": "suggest_change",
+                                "split_points": [
+                                    {"segment_id": "split-1", "block_index": 12, "offset": 5}
+                                ],
+                            },
+                        }
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 1},
+                        "issues": [
+                            {
+                                "issue_id": f"structure-ai-review:{review_id}",
+                                "raw": {"target": {"review_id": review_id}},
+                            }
+                        ],
+                    },
+                },
+            )
+
+            result = {
+                "status": "structure_ai_review_applied",
+                "gate_status": "ready",
+                "application_path": str(artifacts_dir / student / "structure-ai-review-application.json"),
+                "application_markdown_path": str(artifacts_dir / student / "structure-ai-review-application.md"),
+                "content_map_overrides": {student: str(confirmed_content)},
+                "chapter_map_overrides": {student: str(confirmed_chapter)},
+                "summary": {"application_count": 1},
+                "blockers": [],
+                "review_id": review_id,
+            }
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(sessions.formatter_service, "apply_structure_ai_review", return_value=result) as apply_review,
+            ):
+                response = client.post(
+                    f"/api/sessions/{session_id}/structure/ai-review/apply",
+                    params={"token": token},
+                    json={"review_id": review_id},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+
+            apply_review.assert_called_once()
+            self.assertEqual(apply_review.call_args.kwargs["review_id"], review_id)
+            self.assertEqual(apply_review.call_args.kwargs["target"]["source"], "chapter_map")
+            self.assertEqual(apply_review.call_args.kwargs["target"]["path"], "chapters[0].sections[0]")
+            self.assertEqual(apply_review.call_args.kwargs["suggestion"]["split_points"][0]["segment_id"], "split-1")
+            self.assertEqual(payload["result"]["status"], "structure_ai_review_applied")
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["structure_application"]["content_map_overrides"][student], str(confirmed_content))
+            self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["issue_count"], 0)
+            self.assertEqual(
+                session["structure_ai_reviews"][review_id]["application_status"],
+                "structure_ai_review_applied",
+            )
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_apply_structure_ai_review_auto_submits_rules_when_gate_ready(self) -> None:
         try:
             from fastapi.testclient import TestClient

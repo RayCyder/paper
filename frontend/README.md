@@ -6395,3 +6395,23 @@ npm run build
 ```
 
 二次分析：规则检查依赖稳定的 content-map/chapter-map 和结构 gate。解析或结构 AI 复核尚未完成时，前端应让主流程停在结构阶段，而不是把冲突留给后端任务阻断。
+
+### 2026-05-09 采用 AI 结果统一走后端合并
+
+用户指出批量结构 AI 复核发现问题后，采用 AI 结果应走 AI 合并流程，并与单条采用行为保持一致。
+
+已完成：
+
+1. `saveStructureReviewDecision(... applyAiSuggestion=true)` 直接调用 `applyStructureAiReview(item)`。
+2. 移除采用 AI 时的前端本地结构预览写入和结构确认提交分支。
+3. 结构复核弹窗文案改为“后端合并并刷新结构”。
+4. `workflow-ui-smoke` 固定采用 AI 结果必须走 `/structure/ai-review/apply` 的契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端不应自己解释批量或单条 AI suggestion 的合并语义；采用动作应交给后端 engine flow，前端只负责刷新结构、报告和任务链状态。

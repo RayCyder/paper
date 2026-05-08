@@ -4443,3 +4443,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：规则复跑入口需要处理上游 gate 的 stale/blocked 状态，否则用户点击“再次检查”只能得到一个结构阻断报告，看起来像 AI 规则未执行。现在该入口会先刷新结构 gate，再进入真实规则执行。
+
+### 2026-05-09 批量结构复核采用结果复用单条合并接口
+
+用户要求批量 AI 结构复核发现问题后，采用 AI 结果也要走 AI 合并流程，并增加测试。
+
+已完成：
+
+1. 新增 `test_apply_batch_structure_ai_review_uses_same_backend_merge_flow`。
+2. 测试构造 `source=chapter_structure_ai_review_batch` 的 `structure_ai_reviews[review_id]`。
+3. 调用 `/structure/ai-review/apply` 后，断言后端调用 `formatter_service.apply_structure_ai_review`，并传入批量 review 的 `chapter_map` target 与 suggestion。
+4. 断言应用结果合并进 `session.structure_application`，并解除 `structure_ai_review_gate`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_batch_structure_ai_review_uses_same_backend_merge_flow backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_persists_backend_overrides
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：批量复核和单条复核的 review 生成入口可以不同，但采用结果时必须复用同一个后端合并接口，确保 overrides、application artifact、gate 解除和自动规则任务行为一致。

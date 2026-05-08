@@ -449,7 +449,6 @@ const checks = [
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");
       assertIncludes(files.controller, "const review = session?.structure_ai_reviews?.[item.review_id];");
       assertIncludes(files.controller, "decision.ai_review_suggestion = review.suggestion");
-      assertIncludes(files.controller, "applyStructureReviewSuggestionToStructure(current, item, review)");
       assertIncludes(files.controller, "applyStructureAiReview");
       assertIncludes(files.controller, "/structure/ai-review/apply");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
@@ -465,7 +464,8 @@ const checks = [
       assertIncludes(files.generationLib, "failure_details: [singleDetail]");
       assertIncludes(files.controller, "structureDecisionsByReviewId");
       assertIncludes(files.controller, "submitStructureConfirmationDecisions");
-      assertIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
+      assertIncludes(files.controller, "await applyStructureAiReview(item);");
+      assertNotIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
       assertIncludes(files.controller, "await applyStructureConfirmation()");
       assertIncludes(files.controller, "暂不支持 AI 单条复核");
       assertIncludes(files.paperPreview, "paperHeadingRow");
@@ -578,6 +578,8 @@ const checks = [
       assertIncludes(files.styles, ".reviewAdvancedStack");
       assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");
+      assertIncludes(files.structureReviewPage, "后端合并并刷新结构");
+      assertIncludes(files.structureReviewPage, "采用 AI 结果会提交后端合并");
       assertIncludes(files.structureReviewPage, "标记为需修改");
       assertIncludes(files.structureReviewPage, "高级信息");
       assertIncludes(files.styles, ".structureReviewModal");

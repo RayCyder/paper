@@ -23,7 +23,7 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "../api/client";
-import { applyStructureReviewSuggestionToStructure, buildStructureDecision, canAiReviewStructureItem } from "../lib/structure";
+import { buildStructureDecision, canAiReviewStructureItem } from "../lib/structure";
 import {
   clearWorkflowCache,
   findExistingDocument,
@@ -1198,7 +1198,6 @@ export function useWorkflowController() {
       if (review?.suggestion) {
         decision.ai_review_suggestion = review.suggestion;
       }
-      setStructure((current) => applyStructureReviewSuggestionToStructure(current, item, review));
     }
     const nextDecisions = {
       ...structureDecisionsByReviewId(structureConfirmation),
@@ -1208,15 +1207,7 @@ export function useWorkflowController() {
     setStructureDecisions(nextDecisions);
     setSelectedStructureReviewItem(null);
     if (options.applyAiSuggestion) {
-      const confirmed = await submitStructureConfirmationDecisions(nextDecisions, {
-        actionId: "structure.aiReview.apply",
-        label: "正在保存AI复核结构"
-      });
-      if (confirmed?.gate_status === "ready") {
-        await applyStructureConfirmation();
-      } else {
-        await applyStructureAiReview(item);
-      }
+      await applyStructureAiReview(item);
     } else if (reviewStatus === "accepted") {
       const confirmed = await submitStructureConfirmationDecisions(nextDecisions, {
         actionId: "structure.aiReview.keepOriginal",
