@@ -63,6 +63,7 @@ def _generation_request_from_session(session: dict[str, Any]) -> GenerationReque
 @router.get("/{session_id}")
 def get_session_summary(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    _hydrate_structure_ai_review_tasks(session)
     return {
         "session": session,
         "summary": summarize_session(session),
@@ -120,6 +121,7 @@ def get_session_ai_audits(session_id: str, token: str | None = None) -> dict[str
 @router.get("/{session_id}/structure")
 def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    _hydrate_structure_ai_review_tasks(session)
     parse = session.get("parse") or {}
     if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
         raise HTTPException(status_code=409, detail="parse task has not completed")
@@ -218,6 +220,24 @@ def _validate_structure_ai_review_target(target: dict[str, Any]) -> None:
         raise HTTPException(status_code=400, detail="target.path is required")
 
 
+def _hydrate_structure_ai_review_tasks(session: dict[str, Any]) -> None:
+    reviews = session.get("structure_ai_reviews")
+    if not isinstance(reviews, dict):
+        return
+    for review in reviews.values():
+        if not isinstance(review, dict) or review.get("task"):
+            continue
+        task_path = review.get("task_path")
+        if not task_path:
+            continue
+        try:
+            task = read_json(Path(str(task_path)))
+        except Exception:
+            continue
+        if isinstance(task, dict):
+            review["task"] = task
+
+
 @router.get("/{session_id}/structure/ai-review")
 def get_structure_ai_review_usage(session_id: str, token: str | None = None) -> dict[str, Any]:
     get_authorized_session(session_id, token=token)
@@ -285,6 +305,7 @@ def review_structure_item(
                 "status": result.get("status"),
                 "suggestion_path": result.get("suggestion_path"),
                 "task_path": result.get("task_path"),
+                "task": result.get("task") or {},
                 "target": result.get("suggestion", {}).get("target") or payload.target,
                 "suggestion": result.get("suggestion") or {},
                 "updated_at": now_iso(),

@@ -7467,3 +7467,29 @@ outline_back=[references, acknowledgements]
 ```
 
 二次分析：这次修复的是“AI 输入/输出边界”。FastAPI 仍只转发 engine task/result；React 只把输入、输出和决策拆清楚展示，不解释论文结构语义。
+
+### 2026-05-08 结构 AI 复核 task 恢复
+
+用户反馈分享链接恢复后，高级信息中的“AI 输入 task”丢失。
+
+定位结论：
+
+1. `paper-formater` service 返回的单条结构复核结果包含 `task`。
+2. FastAPI 在即时响应中返回了 `task`，但写入 `session.structure_ai_reviews` 时只保存了 `task_path`、`suggestion_path` 和 `suggestion`。
+3. 刷新页面或通过分享链接恢复时，前端只拿到 session 中的 `structure_ai_reviews`，因此高级信息里的 `review.task` 变成空对象。
+
+处理结果：
+
+1. 后端 `POST /api/sessions/{session_id}/structure/ai-review` 持久化 `task`。
+2. `GET /api/sessions/{session_id}` 和 `GET /api/sessions/{session_id}/structure` 对旧 session 做兼容：若 review 只有 `task_path` 且文件存在，自动读取 task 回填到返回 payload。
+3. 后端测试覆盖新运行持久化 task，以及旧 session 通过 `task_path` 恢复 task。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-session-hydrate-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：高级信息是审计面板，不能只依赖即时响应。session 恢复、分享链接和规则报告页复用时，都应能从持久化 task 或 task_path 还原 AI 输入证据。

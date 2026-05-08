@@ -562,6 +562,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "status": "suggested",
                     "task_path": str(session_dir / "artifacts" / "single.task.json"),
                     "suggestion_path": str(session_dir / "artifacts" / "single.json"),
+                    "task": {
+                        "artifact": "single_structure_review_task",
+                        "review_id": target["review_id"],
+                        "target": target,
+                        "evidence_packet": {"content_segments": [{"segment_id": "block-12-seg-4"}]},
+                    },
                     "suggestion": {
                         "review_id": target["review_id"],
                         "target": target,
@@ -611,6 +617,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(session["status"], "structure_ai_reviewed")
             stored = session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]
             self.assertEqual(stored["status"], "suggested")
+            self.assertEqual(stored["task"]["artifact"], "single_structure_review_task")
+            self.assertEqual(stored["task"]["evidence_packet"]["content_segments"][0]["segment_id"], "block-12-seg-4")
             self.assertEqual(stored["suggestion"]["verdict"], "keep_current")
             self.assertEqual(stored["suggestion"]["content_segment_findings"][0]["issue_type"], "list_level_error")
         finally:
@@ -621,6 +629,76 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     continue
                 if (payload.get("context") or {}).get("session_id") == session_id:
                     task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_session_restore_hydrates_structure_ai_review_task_from_path(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"single-review-doc-{uuid4().hex[:8]}"
+        session_id = f"single-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            artifacts_dir.mkdir(parents=True, exist_ok=True)
+            task_path = artifacts_dir / "single.task.json"
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "review.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                task_path,
+                {
+                    "artifact": "single_structure_review_task",
+                    "review_id": "chapter_map:back_matter[0]",
+                    "evidence_packet": {"content_segments": [{"segment_id": "block-466-reference-entries"}]},
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_reviewed",
+                    "student": "review",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "structure_ai_reviews": {
+                        "chapter_map:back_matter[0]": {
+                            "status": "suggested",
+                            "task_path": str(task_path),
+                            "suggestion": {"verdict": "suggest_change"},
+                        }
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            review = response.json()["session"]["structure_ai_reviews"]["chapter_map:back_matter[0]"]
+            self.assertEqual(review["task"]["artifact"], "single_structure_review_task")
+            self.assertEqual(review["task"]["evidence_packet"]["content_segments"][0]["segment_id"], "block-466-reference-entries")
+        finally:
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 

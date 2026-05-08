@@ -4011,3 +4011,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：后端只负责让可复核范围的 HTTP 契约可发现、可提交、可观测。AI 复核的 target type 白名单和证据包内容仍由 `paper-formater` 维护。
+
+### 2026-05-08 结构 AI 复核 task 恢复
+
+用户反馈规则报告弹窗的高级信息中“AI 输入 task”丢失。定位后确认：即时 AI 复核响应包含 `task`，但后端保存 session 时只保存 `task_path`，刷新或分享链接恢复后前端只能拿到空 task。
+
+已完成：
+
+1. `POST /api/sessions/{session_id}/structure/ai-review` 保存 `task` 到 `session.structure_ai_reviews[review_id]`。
+2. `GET /api/sessions/{session_id}` 和 `GET /api/sessions/{session_id}/structure` 增加旧 session 兼容恢复：当 review 缺少 `task` 但有 `task_path` 时，读取 artifact 并回填到返回 payload。
+3. `backend/test/test_parse_progress_contract.py` 增加持久化和恢复两条契约。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-session-hydrate-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：FastAPI 仍不解释 task 内容，只保证引擎产物在恢复链路中不丢。前端高级信息展示 `review.task`，因此 session 恢复 payload 必须补齐它。
