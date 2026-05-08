@@ -60,6 +60,7 @@ const checks = [
     run: () => {
       assertIncludes(files.taskStatusPanel, "taskProgressFacts");
       assertIncludes(files.taskStatusPanel, "content_block_count");
+      assertIncludes(files.taskStatusPanel, "chapter_heading_reconciliation_restored_heading_count");
       assertIncludes(files.taskStatusPanel, "non_body_item_count");
       assertIncludes(mobileCss, ".taskStatusCurrent");
       assertIncludes(mobileCss, ".taskStatusMeta");

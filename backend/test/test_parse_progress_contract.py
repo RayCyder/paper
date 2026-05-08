@@ -41,6 +41,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
                             "content_block_count": 9,
                             "content_item_count": 3,
                             "content_needs_review_count": 2,
+                            "chapter_heading_reconciliation_split_item_count": 1,
+                            "chapter_heading_reconciliation_restored_heading_count": 2,
                             "chapter_count": 1,
                             "chapter_needs_review_count": 1,
                             "non_body_item_count": 2,
@@ -91,6 +93,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(task["progress"]["content_block_count"], 9)
             self.assertEqual(task["progress"]["content_item_count"], 3)
             self.assertEqual(task["progress"]["content_needs_review_count"], 2)
+            self.assertEqual(task["progress"]["chapter_heading_reconciliation_split_item_count"], 1)
+            self.assertEqual(task["progress"]["chapter_heading_reconciliation_restored_heading_count"], 2)
             self.assertEqual(task["progress"]["chapter_count"], 1)
             self.assertEqual(task["progress"]["chapter_needs_review_count"], 1)
             self.assertEqual(task["progress"]["non_body_item_count"], 2)
@@ -412,6 +416,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "prompt_type": "content_block_review",
                     "timeout": 300,
                     "content_block_count": 9,
+                    "chapter_heading_reconciliation_restored_heading_count": 2,
                     "chapter_count": 2,
                     "non_body_item_count": 1,
                 }
@@ -497,6 +502,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(content_event["provider"], "deepseek-api")
             self.assertEqual(content_event["prompt_type"], "content_block_review")
             self.assertEqual(content_event["content_block_count"], 9)
+            self.assertEqual(content_event["chapter_heading_reconciliation_restored_heading_count"], 2)
 
             saved_session = read_json(session_dir / "session.json")
             self.assertEqual(saved_session["status"], "parsed")

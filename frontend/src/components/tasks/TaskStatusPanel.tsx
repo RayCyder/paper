@@ -437,6 +437,8 @@ function buildProgressEventFacts(progress: Record<string, unknown>) {
   const contentBlockCount = readProgressString(progress, "content_block_count");
   const contentItemCount = readProgressString(progress, "content_item_count");
   const contentNeedsReviewCount = readProgressString(progress, "content_needs_review_count");
+  const headingSplitCount = readProgressString(progress, "chapter_heading_reconciliation_split_item_count");
+  const restoredHeadingCount = readProgressString(progress, "chapter_heading_reconciliation_restored_heading_count");
   const chapterCount = readProgressString(progress, "chapter_count");
   const chapterNeedsReviewCount = readProgressString(progress, "chapter_needs_review_count");
   const nonBodyItemCount = readProgressString(progress, "non_body_item_count");
@@ -447,6 +449,8 @@ function buildProgressEventFacts(progress: Record<string, unknown>) {
   if (timedOutAfter) facts.push({ label: "超时阈值", value: `${timedOutAfter} 秒` });
   if (contentBlockCount) facts.push({ label: "内容块", value: contentBlockCount });
   if (contentItemCount) facts.push({ label: "结构项", value: contentItemCount });
+  if (headingSplitCount) facts.push({ label: "骨架拆分", value: headingSplitCount });
+  if (restoredHeadingCount) facts.push({ label: "恢复标题", value: restoredHeadingCount });
   if (chapterCount) facts.push({ label: "章节", value: chapterCount });
   if (nonBodyItemCount) facts.push({ label: "图表对象", value: nonBodyItemCount });
   if (contentNeedsReviewCount || chapterNeedsReviewCount) {

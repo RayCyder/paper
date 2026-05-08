@@ -8201,3 +8201,28 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：Web 页面暂时不需要新增交互，但后续任务状态栏可以直接展示“章节骨架恢复标题边界数”，便于解释为什么 content-map 在 chapter-map 后发生了变化。
+
+### 2026-05-08 前端展示 skeleton reconciliation 计数
+
+继续完善 chapter skeleton first 过渡实现。上一轮 engine 已经在解析进度中暴露：
+
+1. `chapter_heading_reconciliation_split_item_count`
+2. `chapter_heading_reconciliation_restored_heading_count`
+
+本轮把这两个字段接到 Web 可见层：
+
+1. `TaskStatusPanel` 的任务进度事实新增“骨架拆分”“恢复标题”。
+2. `StructurePage` 顶部解析状态事实同步显示这两个计数。
+3. 后端 parse progress 测试固定这两个字段会被 task progress 持久化。
+4. 移动端 smoke 固定任务事实区包含 reconciliation 字段，避免后续 UI 清理时误删。
+
+验证：
+
+```bash
+npm run smoke:mobile-layout
+npm run build
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest -v backend.test.test_parse_progress_contract
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：Web 现在不只是“解析完成/失败”，还能解释章节骨架对 content-map 做了多少确定性修正。后续如果用户看到结构变动，可以从任务面板直接看到恢复标题数量。

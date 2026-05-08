@@ -423,11 +423,15 @@ function buildParseProgressCountFacts(task: TaskRecord) {
   const contentBlockCount = readProgressString(task, "content_block_count");
   const contentItemCount = readProgressString(task, "content_item_count");
   const contentNeedsReviewCount = readProgressString(task, "content_needs_review_count");
+  const headingSplitCount = readProgressString(task, "chapter_heading_reconciliation_split_item_count");
+  const restoredHeadingCount = readProgressString(task, "chapter_heading_reconciliation_restored_heading_count");
   const chapterCount = readProgressString(task, "chapter_count");
   const chapterNeedsReviewCount = readProgressString(task, "chapter_needs_review_count");
   const nonBodyItemCount = readProgressString(task, "non_body_item_count");
   if (contentBlockCount) facts.push({ label: "内容块", value: contentBlockCount });
   if (contentItemCount) facts.push({ label: "结构项", value: contentItemCount });
+  if (headingSplitCount) facts.push({ label: "骨架拆分", value: headingSplitCount });
+  if (restoredHeadingCount) facts.push({ label: "恢复标题", value: restoredHeadingCount });
   if (chapterCount) facts.push({ label: "章节", value: chapterCount });
   if (nonBodyItemCount) facts.push({ label: "图表对象", value: nonBodyItemCount });
   if (contentNeedsReviewCount || chapterNeedsReviewCount) {
