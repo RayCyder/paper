@@ -6335,3 +6335,23 @@ npm run build
 ```
 
 二次分析：前端仍不解释结构复核或规则判定，只负责追踪后端 task 并切换主流程。自动链路现在不再依赖任务历史轮询碰巧捕获中间 task。
+
+### 2026-05-09 共享链接按 stage/session 恢复
+
+用户要求链接携带 `stage` 后，取消自动进入最近一次历史规则报告页的恢复能力，改为按 URL 的 `stage` 与 `session_id` 展示。
+
+已完成：
+
+1. 共享链接有 `document_id` 但无 `session_id` 时，只恢复文档和历史列表，不再自动选中最近 session。
+2. 共享链接有 `stage` 时，不再让本地缓存 stage 覆盖 URL stage。
+3. `restoreSession()` 加载出来的最近历史 task 标记为 restored，已完成历史任务不会再触发自动跳转、自动生成或生成稿复核副作用。
+4. `workflow-ui-smoke` 增加上述恢复契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：前端自动流转只应消费当前页面新提交的任务，历史恢复是只读展示。这样 `?session_id=...&stage=upload` 会停在上传页，`stage=rules` 会停在规则报告页，`stage=fixes` 会停在修复页。

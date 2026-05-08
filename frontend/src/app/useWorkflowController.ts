@@ -233,6 +233,7 @@ export function useWorkflowController() {
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
   const autoRuleStructureReviewTasks = useRef<Set<string>>(new Set());
   const autoGenerateRuleTasks = useRef<Set<string>>(new Set());
+  const restoredTaskIds = useRef<Set<string>>(new Set());
   const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
   const restoringWorkflow = useRef(true);
 
@@ -356,6 +357,7 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "run_rules" || lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
     const targetSessionId = contextSessionId || session?.session_id || "";
     if (!targetSessionId || autoGenerateRuleTasks.current.has(lastTask.task_id)) return;
@@ -369,6 +371,7 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "parse_document" || lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
     const targetSessionId = contextSessionId || session?.session_id || "";
     if (!targetSessionId || autoRuleParseTasks.current.has(lastTask.task_id)) return;
@@ -395,6 +398,7 @@ export function useWorkflowController() {
       return;
     }
     if (lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
     const targetSessionId = contextSessionId || session?.session_id || "";
     if (!targetSessionId || autoRuleStructureReviewTasks.current.has(lastTask.task_id)) return;
@@ -411,6 +415,7 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "generate_document" || lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     let reviewTaskId = "";
     if (lastTask.result && typeof lastTask.result === "object") {
       const generatedResult = lastTask.result as GeneratedWorkflowPayload;
@@ -432,6 +437,7 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "review_generated_document" || lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     if (lastTask.result && typeof lastTask.result === "object") {
       const generatedResult = lastTask.result as GeneratedWorkflowPayload;
       if (restoredGeneratedTaskIds.current.has(lastTask.task_id)) {
@@ -447,12 +453,14 @@ export function useWorkflowController() {
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     void loadPreview(undefined, { silent: true });
     setStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
     if (lastTask?.kind !== "apply_preview_fixes_and_rerun" || lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
     if (lastTask.result && typeof lastTask.result === "object") {
       const result = lastTask.result as RepairRerunPayload;
       setRepairRerun(result);
@@ -520,7 +528,7 @@ export function useWorkflowController() {
       if (cached.session) setSession(cached.session);
       if (cached.stage) setStage(cached.stage);
       if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
-    } else if (cachedMatchesUrl) {
+    } else if (cachedMatchesUrl && !shared.stage) {
       if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
       if (cached.session) setSession(cached.session);
       if (cached.stage) setStage(cached.stage);
@@ -533,11 +541,13 @@ export function useWorkflowController() {
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
       if (documentId) {
+        const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);
         const restoredSessionId = await restoreDocument(documentId, {
-          autoSelectLatestSession: true,
+          autoSelectLatestSession,
           stage: shared.stage || "rules"
         });
         if (restoredSessionId) return;
+        if (shared.documentId) setStage(shared.stage || "upload");
       }
       if (!shared.documentId && !shared.sessionId && cached.lastTaskId) {
         await restoreOptional(() => loadTask(cached.lastTaskId, { silent: true }));
@@ -611,6 +621,7 @@ export function useWorkflowController() {
     const history = await loadTaskHistory(sessionId, { silent: true });
     const latestTaskId = history?.[0]?.task_id || "";
     if (latestTaskId) {
+      restoredTaskIds.current.add(latestTaskId);
       if (restoredGenerated) restoredGeneratedTaskIds.current.add(latestTaskId);
       setLastTaskId(latestTaskId);
       await loadTask(latestTaskId, { silent: true });

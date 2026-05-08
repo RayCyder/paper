@@ -8307,3 +8307,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：自动流程现在更接近“用户上传后等待最终报告”的产品形态。后续如果要把 AI 检查拆成可见子任务，应先定义报告合并与旧问题清理策略；当前实现优先保证同一工作目录串行、最终报告可对比、前端不会漏追踪任务。
+
+### 2026-05-09 URL stage 优先恢复
+
+用户反馈链接已经携带 `stage`，不应再自动进入最近一次历史规则报告页，而应按 URL 中的 `stage` 和 `session_id` 展示。
+
+已完成：
+
+1. 前端恢复共享链接时，若 URL 只有 `document_id` 而没有 `session_id`，只恢复文档与历史列表，不再自动选择最近 session。
+2. URL 明确带 `stage` 时，不再用本地缓存的 stage 覆盖当前链接意图。
+3. 从 session 恢复出来的最近历史任务只用于展示和轮询，不再触发“历史任务 completed -> 自动跳转/生成”的副作用。
+4. 仍保留用户上传重复文件后进入最近历史报告的产品入口，该行为属于上传动作，不属于共享链接恢复。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：共享链接恢复应是幂等读操作，不能消费历史任务的 completed 状态。后续自动推进只应来自本次页面内新提交或仍在运行的任务。

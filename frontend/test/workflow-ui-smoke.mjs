@@ -98,6 +98,8 @@ const checks = [
       assertIncludes(files.controller, "cached.documentRecord?.share_token");
       assertIncludes(files.controller, "function latestSessionId");
       assertIncludes(files.controller, "autoSelectLatestSession");
+      assertIncludes(files.controller, "const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);");
+      assertIncludes(files.controller, "if (shared.documentId) setStage(shared.stage || \"upload\");");
       assertIncludes(files.controller, "skipDocumentRestore");
       assertIncludes(files.workflow, "stage: Stage | \"\"");
       assertIncludes(files.workflow, "params.get(\"stage\")");
@@ -112,6 +114,10 @@ const checks = [
       assertIncludes(files.controller, "session?.session_id ? stage : undefined");
       assertIncludes(files.controller, "stage: shared.stage || \"rules\"");
       assertIncludes(files.controller, "stage: options.stage ?? \"rules\"");
+      assertIncludes(files.controller, "cachedMatchesUrl && !shared.stage");
+      assertIncludes(files.controller, "restoredTaskIds");
+      assertIncludes(files.controller, "restoredTaskIds.current.add(latestTaskId)");
+      assertIncludes(files.controller, "if (restoredTaskIds.current.has(lastTask.task_id)) return;");
       assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId");
       assertOrder(files.controller, "await loadDocumentSessions(documentId", "await restoreSession(targetSessionId");
       assertIncludes(files.controller, 'setUploadNotice(uploadResult.duplicate ? "检测到重复文件，已进入最近一次历史报告。"');
