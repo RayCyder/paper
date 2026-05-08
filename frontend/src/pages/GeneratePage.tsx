@@ -64,6 +64,13 @@ export function GeneratedWorkflowPanel({
   const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);
   const isDownloadView = view === "download";
   const showDownloadOnly = !embedded && isDownloadView;
+  const readinessHeadline = !generatedReady
+    ? "等待生成修复版论文"
+    : sourceReportMissing
+      ? "已生成，源报告缺失"
+      : blockingRiskCount > 0
+        ? `已生成，仍有 ${blockingRiskCount} 个风险`
+        : "已生成，未发现新增风险";
   const readinessText =
     !comparison
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
@@ -168,6 +175,34 @@ export function GeneratedWorkflowPanel({
         generatedReady={generatedReady}
         generationStatus={generationStatus}
       />
+      {embedded && (
+        <section className={`deliveryActionBar ${blockingRiskCount > 0 || sourceReportMissing ? "hasRisk" : "ready"}`} aria-label="修复版论文交付状态">
+          <div className="deliverySummary">
+            <span>当前结论</span>
+            <strong>{readinessHeadline}</strong>
+            <p>{readinessText}</p>
+          </div>
+          <div className="deliveryCounters" aria-label="生成后风险统计">
+            <span>未解决 <strong>{unresolvedRows.length}</strong></span>
+            <span>新增 <strong>{newRows.length}</strong></span>
+            <span>可下载 <strong>{downloadReady ? "是" : "否"}</strong></span>
+          </div>
+          <div className="actions deliveryActions">
+            <LoadingButton
+              type="button"
+              onClick={onPreview}
+              disabled={!canPreview}
+              loading={loadingActions["generate.preview.reload"]}
+              loadingLabel="刷新中"
+            >
+              刷新预览
+            </LoadingButton>
+            <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
+              下载 DOCX
+            </a>
+          </div>
+        </section>
+      )}
       {showDownloadOnly ? (
         <DownloadReadinessPanel
           downloadReady={downloadReady}
@@ -299,8 +334,12 @@ function GeneratedPaperLocator({
         <div className="issueDetailGrid">
           <span>当前问题</span>
           <strong>{selectedIssue ? `${selectedIssue.status} · ${selectedIssue.ruleId}` : "暂无待处理问题"}</strong>
+          <span>位置</span>
+          <p>{selectedIssue?.location || "未定位"}</p>
           <span>定位块</span>
           <p>{blockLabel}</p>
+          <span>摘要</span>
+          <p>{selectedIssue?.description || "暂无摘要"}</p>
           <span>提示</span>
           <p>{structureTreeLength > 0 ? "论文内容来自结构解析结果；高亮仅辅助定位，正式结论以规则报告为准。" : "等待结构解析结果后显示论文内容。"}</p>
         </div>

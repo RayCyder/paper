@@ -19,8 +19,9 @@ export function GeneratedIssueTable({
     <div className="table">
       <div className="row generateRiskRow tableHeader">
         <span>状态</span>
-        <span>问题对象（含章节）</span>
-        <span>说明</span>
+        <span>位置</span>
+        <span>对象</span>
+        <span>规则与说明</span>
       </div>
       {rows.slice(0, 40).map((item) => (
         <div
@@ -37,9 +38,13 @@ export function GeneratedIssueTable({
             }
           }}
         >
-          <span>{item.status}</span>
+          <span className="issueStatusText">{item.status}</span>
+          <span>{item.location}</span>
           <span>{item.target}</span>
-          <span>{item.description}</span>
+          <span>
+            <strong>{item.ruleId || "规则问题"}</strong>
+            <small>{item.description}</small>
+          </span>
         </div>
       ))}
     </div>

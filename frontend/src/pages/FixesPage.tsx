@@ -78,6 +78,7 @@ export function FixesPage({
   const blockedRows = fixRows.filter((item) => !item.repairable);
   const queueCount = fixRows.length || Number(queue?.queue.queue_count ?? 0);
   const visiblePostCheckPlan = postCheckPlan ?? repairRerun?.application?.post_check_plan ?? null;
+  const generatedReady = Boolean(generated);
 
   return (
     <div className="panel">
@@ -94,7 +95,7 @@ export function FixesPage({
             loading={loadingActions["generate.document"]}
             loadingLabel="生成中"
           >
-            生成修复版论文
+            {generatedReady ? "重新生成修复版" : "生成修复版论文"}
           </LoadingButton>
         </div>
       </div>
@@ -143,8 +144,11 @@ export function FixesPage({
         </section>
       </details>
 
-      {!queue && (
+      {!queue && !generatedReady && (
         <div className="notice warningNotice">请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。</div>
+      )}
+      {!queue && generatedReady && (
+        <div className="notice">修复版论文已生成；当前没有可选内容修复队列，请优先查看下方复查风险和下载状态。</div>
       )}
       {queue && previews.length === 0 && (
         <div className="notice">修复上下文已生成。可以直接生成修复版论文；需要改语义内容时，再展开“内容修复建议”。</div>

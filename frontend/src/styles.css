@@ -1852,6 +1852,81 @@ button.selectedAction {
   min-width: 0;
 }
 
+.deliveryActionBar {
+  position: sticky;
+  top: 8px;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #cbd6df;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 22px rgba(28, 46, 64, 0.1);
+  padding: 12px;
+}
+
+.deliveryActionBar.hasRisk {
+  border-color: #d39a44;
+  background: rgba(255, 250, 242, 0.97);
+}
+
+.deliveryActionBar.ready {
+  border-color: #8fc39f;
+  background: rgba(248, 253, 249, 0.97);
+}
+
+.deliverySummary {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.deliverySummary span,
+.deliveryCounters {
+  color: #607286;
+  font-size: 12px;
+}
+
+.deliverySummary strong {
+  min-width: 0;
+  color: #172b3d;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.deliverySummary p {
+  margin: 0;
+  color: #526578;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.deliveryCounters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.deliveryCounters span {
+  border: 1px solid #d8e0e8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #314a63;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+
+.deliveryCounters strong {
+  color: #172b3d;
+}
+
+.deliveryActions {
+  justify-content: flex-end;
+}
+
 .generatedIssueList {
   min-width: 0;
 }
@@ -2762,7 +2837,30 @@ button.selectedAction {
 }
 
 .generateRiskRow {
-  grid-template-columns: minmax(86px, 112px) minmax(220px, 1fr) minmax(130px, 180px) minmax(220px, 1fr) minmax(260px, 1.2fr);
+  grid-template-columns: minmax(82px, 104px) minmax(180px, 0.9fr) minmax(200px, 1fr) minmax(260px, 1.15fr);
+  align-items: start;
+}
+
+.generateRiskRow span {
+  min-width: 0;
+}
+
+.generateRiskRow strong,
+.generateRiskRow small {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.generateRiskRow small {
+  margin-top: 4px;
+  color: #526578;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.issueStatusText {
+  font-weight: 800;
 }
 
 .unresolvedIssueRow {
@@ -4107,6 +4205,16 @@ button.selectedAction {
   .workflowProgress,
   .stageGuide dl {
     grid-template-columns: 1fr;
+  }
+
+  .deliveryActionBar,
+  .generatedIssueLocatorLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .deliveryCounters,
+  .deliveryActions {
+    justify-content: stretch;
   }
 
   .supportStageGroup {

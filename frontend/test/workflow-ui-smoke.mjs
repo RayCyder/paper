@@ -314,6 +314,10 @@ const checks = [
       assertIncludes(files.generatePage, "进入下载论文");
       assertIncludes(files.generatePage, "查看对比报告");
       assertIncludes(files.generatePage, "下载 DOCX");
+      assertIncludes(files.generatePage, "deliveryActionBar");
+      assertIncludes(files.generatePage, "当前结论");
+      assertIncludes(files.generatePage, "readinessHeadline");
+      assertIncludes(files.generatePage, "deliveryCounters");
       assertIncludes(files.generatePage, "未解决与新增问题");
       assertIncludes(files.generatePage, "下载入口只展示修复版论文产物状态");
       assertNotIncludes(files.generatePage, "模板生成契约");
@@ -321,6 +325,10 @@ const checks = [
       assertIncludes(files.controller, 'setStage("fixes")');
       assertNotIncludes(files.controller, 'setStage("generate")');
       assertIncludes(files.fixesPage, 'className="repairProgress"');
+      assertIncludes(files.fixesPage, 'generatedReady ? "重新生成修复版" : "生成修复版论文"');
+      assertIncludes(files.styles, ".deliveryActionBar");
+      assertIncludes(files.styles, ".deliveryCounters");
+      assertIncludes(files.styles, ".generateRiskRow small");
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");
       assertNotIncludes(files.fixesPage, "生成一键修复预览");
     }
