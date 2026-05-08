@@ -5888,3 +5888,19 @@ npm run build
 npm run smoke:workflow
 npm run build
 ```
+
+### 2026-05-08 修复上下文提示清理
+
+用户要求取消文案：“修复上下文已生成。可以直接生成修复版论文；需要改语义内容时，再展开‘内容修复建议’。”
+
+已完成：
+
+1. 删除 `FixesPage` 中该条常驻 notice。
+2. `workflow-ui-smoke` 增加断言，避免该提示再次出现在修复页。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```

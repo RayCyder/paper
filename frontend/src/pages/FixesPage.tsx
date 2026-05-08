@@ -150,10 +150,6 @@ export function FixesPage({
       {!queue && generatedReady && (
         <div className="notice">修复版论文已生成；当前没有可选内容修复队列，请优先查看下方复查风险和下载状态。</div>
       )}
-      {queue && previews.length === 0 && (
-        <div className="notice">修复上下文已生成。可以直接生成修复版论文；需要改语义内容时，再展开“内容修复建议”。</div>
-      )}
-
       <GeneratedWorkflowPanel
         embedded
         view="compare"

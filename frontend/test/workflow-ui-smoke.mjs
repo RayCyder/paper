@@ -305,6 +305,7 @@ const checks = [
       assertIncludes(files.fixesPage, 'className="subpanel repairStatusPanel"');
       assertIncludes(files.fixesPage, "<GeneratedWorkflowPanel");
       assertIncludes(files.fixesPage, "修复状态");
+      assertNotIncludes(files.fixesPage, "修复上下文已生成");
       assertIncludes(files.app, '["fixes", "generate", "download"].includes(workflow.stage)');
       assertNotIncludes(files.app, "<GeneratePage");
       assertNotIncludes(files.app, 'workflow.stage === "download"');
