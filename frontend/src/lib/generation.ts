@@ -23,7 +23,7 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
       rows.push(...toVerificationRows("已自动解决", student, item));
     }
     for (const item of itemComparison.unresolved_rules ?? []) {
-      rows.push(...toVerificationRows("仍未解决", student, firstRecord(item.generated, item.source, item)));
+      rows.push(...toVerificationRows("仍未解决", student, item));
     }
     for (const item of itemComparison.new_failed_rules ?? []) {
       rows.push(...toVerificationRows("新增问题", student, item));
@@ -119,20 +119,38 @@ function labelMissingParseField(value: string) {
 }
 
 function toVerificationRows(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {
-  if (item.rule_id === "figure_asset.preservation.source_image_present" && Array.isArray(item.failure_details)) {
-    const failures = readFailures(item);
-    return item.failure_details.map((detail, index) => {
+  const displayItem = displayRecordForComparisonItem(item);
+  if (displayItem.rule_id === "figure_asset.preservation.source_image_present" && Array.isArray(displayItem.failure_details)) {
+    const failures = readFailures(displayItem);
+    return displayItem.failure_details.map((detail, index) => {
       const singleDetail = detail && typeof detail === "object" && !Array.isArray(detail) ? detail as Record<string, unknown> : {};
       return toVerificationRow(status, student, {
-        ...item,
+        ...displayItem,
         failure_count: 1,
         failures: failures[index] ? [failures[index]] : [],
         failure_details: [singleDetail],
-        caption_text: singleDetail.caption_text ?? item.caption_text
+        caption_text: singleDetail.caption_text ?? displayItem.caption_text
       });
     });
   }
-  return [toVerificationRow(status, student, item)];
+  return [toVerificationRow(status, student, displayItem)];
+}
+
+function displayRecordForComparisonItem(item: Record<string, unknown>) {
+  const generated = firstRecord(item.generated);
+  const source = firstRecord(item.source);
+  if (!generated.rule_id && !source.rule_id) return item;
+  return {
+    ...source,
+    ...generated,
+    rule_id: generated.rule_id ?? source.rule_id ?? item.rule_id,
+    source_failure_count: source.failure_count,
+    generated_failure_count: generated.failure_count,
+    source_failures: readFailures(source),
+    generated_failures: readFailures(generated),
+    source_failure_details: readFailureDetails(source),
+    generated_failure_details: readFailureDetails(generated)
+  };
 }
 
 function toVerificationRow(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {
@@ -164,8 +182,10 @@ function buildIssueLocation(student: string, item: Record<string, unknown>, fail
   const details = readFailureDetails(item);
   const firstDetail = details[0] ?? {};
   const chapterPath = buildIssueChapterPath(item, details, failures);
+  const ruleId = firstString(item, ["rule_id"]);
   const parts = [
     student !== "论文" ? `论文：${student}` : "",
+    ruleId === "reference_entries.content.cited_in_body" ? "参考文献" : "",
     firstString(firstDetail, ["region_label"]),
     chapterPath,
     firstStringFromRecords(details, ["caption_text"]) ? `题注：${firstStringFromRecords(details, ["caption_text"])}` : "",
@@ -177,6 +197,7 @@ function buildIssueLocation(student: string, item: Record<string, unknown>, fail
 function buildIssueTarget(item: Record<string, unknown>, failures: string[], failureCount: string) {
   const details = readFailureDetails(item);
   const chapterPath = buildIssueChapterPath(item, details, failures);
+  const ruleId = firstString(item, ["rule_id"]);
   const caption = firstString(item, [
     "caption_text",
     "caption",
@@ -189,8 +210,10 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   ]) || firstStringFromRecords(details, ["caption_text"]);
   const role = humanRole(firstString(item, ["role", "content_role", "caption_role"]) || firstStringFromRecords(details, ["role"]));
   const text = firstStringFromRecords(details, ["text"]) || textFromFailures(failures);
+  const fallbackChapter = ruleId === "reference_entries.content.cited_in_body" ? "" : "章节：未定位（需回到结构解析确认）";
   const objectParts = [
-    chapterPath || "章节：未定位（需回到结构解析确认）",
+    ruleId === "reference_entries.content.cited_in_body" ? "参考文献引用关系" : "",
+    chapterPath || fallbackChapter,
     caption ? `题注：${caption}` : "",
     text && text !== caption ? `片段：${text}` : "",
     role ? `角色：${role}` : "",
@@ -216,8 +239,10 @@ function buildIssueChapterPath(item: Record<string, unknown>, details: Array<Rec
 function buildIssueDescription(item: Record<string, unknown>, failures: string[]) {
   const ruleDescription = firstString(item, ["rule_description", "description"]) || firstString(item, ["node_id"]) || "规则检查问题";
   const evidence = failureEvidence(failures);
+  const diagnosis = failureDiagnosis(item, failures);
+  const comparison = comparisonEvidence(item);
   const normalizedRuleDescription = ruleDescription.replace(/[。；;,\s]+$/g, "");
-  return evidence ? `${normalizedRuleDescription}。${evidence}` : normalizedRuleDescription;
+  return [normalizedRuleDescription, diagnosis, evidence, comparison].filter(Boolean).join("。");
 }
 
 function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
@@ -264,6 +289,8 @@ function humanRole(role: string) {
     figure_caption: "图标题",
     table_body: "表格",
     figure_body: "图片",
+    database_table: "表格",
+    blank: "空段落",
     code_table: "代码框",
     abstract_zh_keywords: "中文关键词",
     abstract_en_keywords: "英文关键词",
@@ -293,8 +320,44 @@ function failureEvidence(failures: string[]) {
   if (missingCitations.length > 0) return `未引用序号：${missingCitations.join("、")}`;
   const outOfRangeCitations = failures.map(citationWithoutReferenceLabel).filter(Boolean);
   if (outOfRangeCitations.length > 0) return `越界引用：${outOfRangeCitations.join("、")}`;
+  const missingKeywords = failures.map(keywordMissingFromAbstractLabel).filter(Boolean);
+  if (missingKeywords.length > 0) return `未被摘要正文支撑的关键词：${missingKeywords.join("、")}`;
+  const figureBindings = failures.map(figureBindingLabel).filter(Boolean);
+  if (figureBindings.length > 0) return `图文绑定失败：${figureBindings.join("；")}`;
+  const captionFormats = failures.map(captionFormatLabel).filter(Boolean);
+  if (captionFormats.length > 0) return `题注格式差异：${captionFormats.join("；")}`;
+  const continuedCaptions = failures.map(continuedCaptionLabel).filter(Boolean);
+  if (continuedCaptions.length > 0) return `续表题注格式差异：${continuedCaptions.join("；")}`;
   const samples = failures.slice(0, 2).map((failure) => humanizeFailure(failure)).filter(Boolean);
   return samples.length > 0 ? `示例：${samples.join("；")}` : "";
+}
+
+function failureDiagnosis(item: Record<string, unknown>, failures: string[]) {
+  const ruleId = firstString(item, ["rule_id"]);
+  if (ruleId.includes("keywords_in_abstract")) {
+    return "原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑";
+  }
+  if (ruleId === "figure_body.binding.nearby_figure_caption") {
+    return "原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题";
+  }
+  if (ruleId === "figure_caption.numbering.figure_prefix") {
+    return "原因：图编号和标题正文之间缺少规则要求的空格";
+  }
+  if (ruleId === "reference_entries.content.cited_in_body") {
+    return "原因：参考文献表中存在条目编号，但正文未出现对应引用编号";
+  }
+  if (failures.some((failure) => failure.includes("continued_caption_prefix_expected"))) {
+    return "原因：续表题注没有使用规则要求的前缀格式";
+  }
+  return "";
+}
+
+function comparisonEvidence(item: Record<string, unknown>) {
+  const source = firstString(item, ["source_failure_count"]);
+  const generated = firstString(item, ["generated_failure_count"]);
+  if (!source && !generated) return "";
+  if (source && generated && source !== generated) return `对比：源稿失败 ${source} 项，生成稿仍失败 ${generated} 项`;
+  return `对比：生成稿仍保留源稿中的 ${generated || source} 项失败`;
 }
 
 function citationLabel(value: string) {
@@ -309,6 +372,39 @@ function missingBodyCitationLabel(failure: string) {
 function citationWithoutReferenceLabel(failure: string) {
   const match = failure.match(/^citation_without_reference:(\[[^\]]+\]|\d+)$/);
   return match ? `正文引用 ${citationLabel(match[1])}` : "";
+}
+
+function keywordMissingFromAbstractLabel(failure: string) {
+  const keyword = firstMatch([failure], /(?:^|:)keyword_not_in_abstract:([^:]+)/);
+  return keyword ? `「${keyword}」` : "";
+}
+
+function figureBindingLabel(failure: string) {
+  if (!failure.includes("missing_caption_role=figure_caption")) return "";
+  const block = firstMatch([failure], /(?:^|:)block:(\d+)(?::|$)/);
+  const captionRole = firstMatch([failure], /nearby_caption_role=([^:]+)/);
+  const captionBlock = firstMatch([failure], /caption_block=(\d+)/);
+  const captionText = firstMatch([failure], /caption_text=([^:]+)/);
+  if (captionText) {
+    return `块 ${block || "?"} 附近只匹配到${humanRole(captionRole)}块 ${captionBlock || "?"}「${captionText}」`;
+  }
+  if (failure.includes("nearby_caption_not_found")) return `块 ${block || "?"} 附近未找到图标题`;
+  return "";
+}
+
+function captionFormatLabel(failure: string) {
+  if (!failure.includes("figure_caption_number_format_invalid")) return "";
+  const actual = firstMatch([failure], /(?:^|:)actual=([^:]+)/);
+  const expected = firstMatch([failure], /(?:^|:)expected=([^:]+)/);
+  if (!actual && !expected) return "";
+  return `当前「${actual || "未识别"}」，应为「${expected || "规则格式"}」`;
+}
+
+function continuedCaptionLabel(failure: string) {
+  const expected = firstMatch([failure], /continued_caption_prefix_expected=([^:]+)/);
+  const text = firstMatch([failure], /(?:^|:)text=([^:]+)/);
+  if (!expected && !text) return "";
+  return `当前「${text || "未识别"}」，应以前缀「${expected || "续表表"}」开头`;
 }
 
 function humanizeFailure(failure: string) {

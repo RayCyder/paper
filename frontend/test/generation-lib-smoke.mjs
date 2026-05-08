@@ -31,8 +31,14 @@ const rows = buildGeneratedVerificationRows({
           unresolved_rules: [
             {
               rule_id: "table.caption.font",
+              source: {
+                rule_id: "table.caption.font",
+                failure_count: 1,
+                failures: ["rule:table.caption.font:block:18:actual=小四:expected=五号"]
+              },
               generated: {
                 rule_id: "table.caption.font",
+                rule_description: "表标题字体应符合模板要求。",
                 failure_count: 2,
                 failure_details: [
                   {
@@ -120,11 +126,15 @@ assertIncludes(unresolved.target, "题注：表3-1 用户信息表");
 assertIncludes(unresolved.target, "角色：表标题");
 assertIncludes(unresolved.description, "实际「小四」");
 assertIncludes(unresolved.description, "期望「五号」");
+assertIncludes(unresolved.description, "对比：源稿失败 1 项，生成稿仍失败 2 项");
 assert(unresolved.blockIndexes.includes(18), "unresolved row should keep block index 18");
 
 const citationIssue = rows.find((item) => item.ruleId === "reference_entries.content.cited_in_body");
 assert(citationIssue, "missing reference citation row");
 assertIncludes(citationIssue.description, "未引用序号：参考文献 [4]");
+assertIncludes(citationIssue.description, "原因：参考文献表中存在条目编号，但正文未出现对应引用编号");
+assertIncludes(citationIssue.target, "参考文献引用关系");
+assert(!citationIssue.target.includes("章节：未定位"), "reference citation target should not show fake missing chapter location");
 assert(!citationIssue.description.includes("。。"), "reference citation row should not duplicate punctuation");
 assert(!citationIssue.description.includes("missing body citation"), "reference citation row should not expose raw failure text");
 
