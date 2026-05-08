@@ -319,6 +319,20 @@ def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
                 "task_id": active_task["task_id"],
                 "result": accepted_task_payload(active_task, deduplicated=True),
             }
+        gate_status = structure_ai_review_gate_status(session)
+        if not gate_status["ready"]:
+            from app.services.parse_tasks import RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, _submit_structure_ai_review_task
+
+            structure_task = _submit_structure_ai_review_task(session_id, trigger="manual_rules_rerun_structure_ai_review")
+            if structure_task:
+                structure_task["rerouted_from"] = RUN_RULES_ACTION
+                structure_task["rerouted_to"] = RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION
+                structure_task["reason"] = "structure_ai_review_blocked"
+                return {
+                    "session_id": session_id,
+                    "task_id": structure_task["task_id"],
+                    "result": structure_task,
+                }
         session["status"] = "rules_running"
         save_session(session)
         submitted = submit_tracked_task(

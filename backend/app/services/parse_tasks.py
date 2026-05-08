@@ -98,7 +98,7 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
         session["structure_ai_reviews"] = reviews
 
 
-def _submit_structure_ai_review_task(session_id: str) -> dict[str, Any] | None:
+def _submit_structure_ai_review_task(session_id: str, *, trigger: str = "auto_after_parse") -> dict[str, Any] | None:
     if find_active_session_task(session_id, RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION) or find_active_session_task(
         session_id, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION
     ):
@@ -117,13 +117,13 @@ def _submit_structure_ai_review_task(session_id: str) -> dict[str, Any] | None:
             "document_id": current_session.get("document_id"),
             "paper_id": current_session.get("document_id"),
             "session_id": session_id,
-            "trigger": "auto_after_parse",
+            "trigger": trigger,
         },
         dispatch={
             "action": RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION,
             "payload": {
                 "session_id": session_id,
-                "trigger": "auto_after_parse",
+                "trigger": trigger,
             },
         },
         phase=RUN_STRUCTURE_AI_REVIEW_ACTION,

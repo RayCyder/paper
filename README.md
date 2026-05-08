@@ -8348,3 +8348,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：上传动作应只完成“文件选择/历史发现”，不应替用户决定使用哪一次历史执行。历史 session 的进入必须由 URL `session_id` 或用户点击历史报告触发。
+
+### 2026-05-09 规则页再次检查先刷新结构阻断
+
+用户反馈规则检查报告页点击“再次检查”后未执行 AI 规则。定位结果：当前 session 仍处于 `structure_ai_review_gate` 阻断状态，`/rules/run` 会在规则引擎前直接返回 `rules_blocked_by_structure_ai_review`，因此既不会执行普通格式规则，也不会执行 AI 规则。
+
+已完成：
+
+1. `/api/sessions/{session_id}/rules/run` 在发现结构 AI gate 未 ready 时，不再提交空转的 `run_rules`。
+2. 该接口会先提交 `run_structure_ai_review_batch`，返回 `rerouted_from=run_rules`、`rerouted_to=run_structure_ai_review_batch`。
+3. 结构复核通过后沿用既有自动链路提交 `run_rules(rule_scope=all,use_ai=true)`，确保 AI 规则进入主流程。
+4. 新增后端契约测试固定“规则页再次检查遇到结构阻断时先重跑结构复核”的行为。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_reruns_structure_ai_review_when_structure_gate_is_blocked backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：AI 规则没有执行不是 `run_rules` 默认参数问题，而是旧结构阻断 gate 提前拦截。规则页的“再次检查”应能刷新上游结构 gate；只有结构 gate 通过后，格式规则与 AI 规则才有可靠输入。

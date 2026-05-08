@@ -1107,6 +1107,85 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_run_rules_reruns_structure_ai_review_when_structure_gate_is_blocked(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"rules-structure-doc-{uuid4().hex[:8]}"
+        session_id = f"rules-structure-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "structure-blocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "blocked-structure.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "blocked-structure.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_blocked",
+                    "student": "structure-blocked",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "summary": {"needs_review_count": 0},
+                        "content_map_path": str(artifacts_dir / "structure-blocked" / "content-map.json"),
+                        "chapter_map_path": str(artifacts_dir / "structure-blocked" / "chapter-map.json"),
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 2},
+                        "issues": [{"issue_id": "structure-ai-review:demo"}],
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.post(f"/api/sessions/{session_id}/rules/run", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["result"]["rerouted_from"], "run_rules")
+            self.assertEqual(payload["result"]["rerouted_to"], "run_structure_ai_review_batch")
+            self.assertEqual(payload["result"]["reason"], "structure_ai_review_blocked")
+
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["kind"], "run_structure_ai_review_batch")
+            self.assertEqual(task["context"]["trigger"], "manual_rules_rerun_structure_ai_review")
+            self.assertEqual(task["dispatch"]["payload"]["trigger"], "manual_rules_rerun_structure_ai_review")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            from shutil import rmtree
+
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_workspace_tasks_block_fix_and_generate_while_rules_active(self) -> None:
         try:
             from fastapi.testclient import TestClient

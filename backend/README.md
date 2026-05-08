@@ -4422,3 +4422,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：后端当前没有把 AI 规则拆成独立自动子任务，而是用 `use_ai=true` 放在规则任务和生成稿复核任务内执行。这样报告合并最简单，且不会出现同一工作目录并发写报告；代价是 AI 慢时整个规则任务会变慢。
+
+### 2026-05-09 规则复跑遇结构阻断先重跑结构 AI
+
+用户在规则检查报告页点击“再次检查”后未看到 AI 规则执行。排查确认：session 存在未 ready 的 `structure_ai_review_gate`，规则任务会在调用 `formatter_service.run_rules()` 前返回结构阻断结果，所以不会进入 `rule_scope=all/use_ai=true` 的规则引擎。
+
+已完成：
+
+1. `POST /api/sessions/{session_id}/rules/run` 若发现结构 AI gate 未 ready，会提交 `run_structure_ai_review_batch`。
+2. 返回 payload 标记 `rerouted_from=run_rules`、`rerouted_to=run_structure_ai_review_batch`、`reason=structure_ai_review_blocked`。
+3. `_submit_structure_ai_review_task()` 支持 trigger 参数，手动复跑使用 `manual_rules_rerun_structure_ai_review`。
+4. 结构复核通过后继续沿用 `auto_rules_task_id` 链路提交包含 AI 规则的 `run_rules`。
+5. 新增 `test_run_rules_reruns_structure_ai_review_when_structure_gate_is_blocked`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-pycache conda run -n base python -m unittest backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_reruns_structure_ai_review_when_structure_gate_is_blocked backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：规则复跑入口需要处理上游 gate 的 stale/blocked 状态，否则用户点击“再次检查”只能得到一个结构阻断报告，看起来像 AI 规则未执行。现在该入口会先刷新结构 gate，再进入真实规则执行。
