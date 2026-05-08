@@ -7445,3 +7445,25 @@ block-466-original contains [13] and 致 谢
 ```
 
 二次分析：旧 session 的历史 task/result 不会自动变更；需要后端加载新的 `paper-formater` 后重新运行参考文献 AI 复核，才会生成新的输入包。旧解析污染仍然存在，但新输入包会把污染块作为完整原文交给 AI，让 AI 返回原文 offset 分割点。
+
+### 2026-05-08 参考文献 AI 输入压缩与高级信息拆分
+
+用户继续指出：高级信息不是纯 AI 结果，且丢给 AI 的内容应包含当前正文证据和当前论文目录结构，同时避免冗余碎片。
+
+处理结果：
+
+1. sibling `paper-formater` 已为 `target_type=references` 压缩 AI 输入：参考文献标题、参考文献条目、致谢标题、致谢正文四类证据。
+2. AI task 新增 `evidence_packet.current_paper_outline`，给 AI 当前论文目录/结构轮廓，用于判断参考文献和致谢的相邻后置结构归属。
+3. 引擎 normalize 会把 AI 的混合/碎片输出归一成合法结构：`references_title`、`reference_entries`、`acknowledgements_title`、`acknowledgements_body`。
+4. 前端高级信息从混合 `{ item, review, decision }` 改为四个折叠块：AI 输入 task、AI 输出 suggestion、用户决策 decision、复核对象 item。
+
+真实 session 重建验证：
+
+```text
+session_id=6cfb7b43-1cfb-444d-846b-2e63d204964e
+target=references
+content_segment_count=4
+outline_back=[references, acknowledgements]
+```
+
+二次分析：这次修复的是“AI 输入/输出边界”。FastAPI 仍只转发 engine task/result；React 只把输入、输出和决策拆清楚展示，不解释论文结构语义。

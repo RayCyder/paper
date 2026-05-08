@@ -2978,6 +2978,22 @@ button.selectedAction {
   font-weight: 700;
 }
 
+.reviewAdvancedStack {
+  display: grid;
+  gap: 10px;
+}
+
+.reviewAdvancedStack details {
+  border: 1px solid #dbe4ed;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.reviewAdvancedStack .json {
+  margin-top: 10px;
+  max-height: 36vh;
+}
+
 .structureReviewModalFooter {
   border-top: 1px solid #e4ebf2;
 }

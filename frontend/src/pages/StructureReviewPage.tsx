@@ -154,7 +154,7 @@ export function StructureReviewPage({
                 <Metric label="可处理发现" value={actionableFindings.length} />
                 <Metric label="保存后" value="返回结构页后统一提交" />
               </div>
-              <JsonPreview value={{ item, review, decision }} />
+              <ReviewAdvancedInfo item={item} review={review} decision={decision} />
             </details>
           </main>
         </div>
@@ -171,6 +171,37 @@ export function StructureReviewPage({
           </div>
         </footer>
       </section>
+    </div>
+  );
+}
+
+function ReviewAdvancedInfo({
+  item,
+  review,
+  decision
+}: {
+  item: StructureReviewItem;
+  review?: StructureAiReviewPayload;
+  decision?: StructureDecision;
+}) {
+  return (
+    <div className="reviewAdvancedStack">
+      <details open>
+        <summary>AI 输入 task</summary>
+        <JsonPreview value={review?.task ?? {}} />
+      </details>
+      <details open>
+        <summary>AI 输出 suggestion</summary>
+        <JsonPreview value={review?.suggestion ?? {}} />
+      </details>
+      <details>
+        <summary>用户决策 decision</summary>
+        <JsonPreview value={decision ?? {}} />
+      </details>
+      <details>
+        <summary>复核对象 item</summary>
+        <JsonPreview value={item} />
+      </details>
     </div>
   );
 }

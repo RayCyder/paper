@@ -397,6 +397,11 @@ const checks = [
       assertNotIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertNotIncludes(files.structureReviewPage, "AI 建议划分");
       assertNotIncludes(files.structureReviewPage, "结构分段发现");
+      assertIncludes(files.structureReviewPage, "ReviewAdvancedInfo");
+      assertIncludes(files.structureReviewPage, "AI 输入 task");
+      assertIncludes(files.structureReviewPage, "AI 输出 suggestion");
+      assertIncludes(files.structureReviewPage, "用户决策 decision");
+      assertIncludes(files.structureReviewPage, "复核对象 item");
       assertIncludes(files.structureReviewPage, "ReviewContentPreview");
       assertIncludes(files.structureReviewPage, "复核内容对比");
       assertIncludes(files.structureReviewPage, "论文原文");
@@ -453,6 +458,7 @@ const checks = [
       assertIncludes(files.styles, ".aiAppliedPaperPreview");
       assertIncludes(files.styles, ".aiAppliedSegmentLines");
       assertIncludes(files.styles, ".aiAppliedSegmentText");
+      assertIncludes(files.styles, ".reviewAdvancedStack");
       assertIncludes(files.styles, ".structureRecordCard");
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "标记为需修改");

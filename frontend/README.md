@@ -5727,3 +5727,16 @@ npm run build
 ```
 
 二次分析：前端职责是把“用户采用了哪次 AI 建议”随 decision 交给后端，并提供即时预览；实际结构写入仍由 engine 在应用确认时完成。
+
+### 2026-05-08 单条复核高级信息拆分
+
+用户指出高级信息里的 JSON 不清楚哪些是 AI 输入、哪些是 AI 输出。当前页面原来展示 `{ item, review, decision }`，会把前端对象、AI task、AI suggestion 和用户决策混在一起。
+
+已完成：
+
+1. `StructureReviewPage` 新增 `ReviewAdvancedInfo`。
+2. 高级信息拆为四个折叠块：AI 输入 task、AI 输出 suggestion、用户决策 decision、复核对象 item。
+3. 保留 task JSON，便于确认发给 AI 的正文证据和当前论文目录结构。
+4. `workflow-ui-smoke` 固定高级信息拆分契约。
+
+二次分析：前端只改善可观察性，不修改 AI 输入语义。AI 输入压缩和参考文献输出归一化仍由 sibling `paper-formater` 负责。
