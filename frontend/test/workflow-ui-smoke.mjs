@@ -62,6 +62,10 @@ const checks = [
       assertIncludes(files.app, '!["structure", "generate", "download"].includes(item.id)');
       assertIncludes(files.app, "canOpenMainStage");
       assertIncludes(files.app, "disabledMainStageTitle");
+      assertIncludes(files.app, 'workflow.isParseTaskRunning');
+      assertIncludes(files.app, 'workflow.isStructureAiReviewTaskRunning');
+      assertIncludes(files.app, "结构解析执行中，完成后才能检查规则。");
+      assertIncludes(files.app, "结构 AI 复核执行中，完成后才能检查规则。");
       assertNotIncludes(files.app, 'workflow.setStage("download")');
       assertIncludes(files.app, "请先上传论文并新建或选择解析流程。");
       assertNotIncludes(files.app, "返回上传");
@@ -159,6 +163,11 @@ const checks = [
       assertIncludes(files.controller, "runAiRules");
       assertIncludes(files.controller, "/rules/run-ai");
       assertIncludes(files.taskStatusPanel, "run_ai_rules");
+      assertIncludes(files.controller, 'const isParseTaskRunning = hasActiveTaskKind("parse_document");');
+      assertIncludes(files.controller, 'const isStructureAiReviewTaskRunning = hasActiveTaskKind("run_structure_ai_review_batch") || hasActiveTaskKind("run_structure_ai_review");');
+      assertIncludes(files.rulesPage, "runDisabledReason");
+      assertIncludes(files.rulesPage, 'title={!canRun ? runDisabledReason : undefined}');
+      assertIncludes(files.rulesPage, "{runDisabledReason}");
       assertNotIncludes(files.rulesPage, "运行规则");
       assertNotIncludes(files.rulesPage, "规则检查中");
       assertNotIncludes(files.rulesPage, "进入论文修复");

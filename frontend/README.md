@@ -6375,3 +6375,23 @@ npm run build
 ```
 
 二次分析：这次和共享链接恢复一致，前端不再基于“最近一次”做隐式跳转；最近记录只作为列表排序结果展示，不作为自动导航目标。
+
+### 2026-05-09 结构任务运行中禁用规则检查
+
+用户要求结构解析、AI 结构复核过程中，规则检查不可用。
+
+已完成：
+
+1. `useWorkflowController` 导出 `isParseTaskRunning` 与 `isStructureAiReviewTaskRunning`。
+2. 顶部主流程规则入口在上述任务运行中禁用，并使用 title 提示原因。
+3. `RulesPage` 接收 `runDisabledReason`，规则检查按钮禁用时展示明确提示。
+4. `workflow-ui-smoke` 固定结构解析/AI 复核期间规则检查不可用的契约。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+二次分析：规则检查依赖稳定的 content-map/chapter-map 和结构 gate。解析或结构 AI 复核尚未完成时，前端应让主流程停在结构阶段，而不是把冲突留给后端任务阻断。

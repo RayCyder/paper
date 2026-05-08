@@ -66,7 +66,7 @@ export default function App() {
                   className={workflow.stage === item.id ? "active" : ""}
                   disabled={disabled}
                   onClick={() => workflow.setStage(item.id)}
-                  title={disabled ? disabledMainStageTitle(item.id) : item.description}
+                  title={disabled ? disabledMainStageTitle(item.id, workflow) : item.description}
                   type="button"
                 >
                   <strong>{visibleOrder}</strong>
@@ -149,7 +149,8 @@ export default function App() {
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
-            canRun={workflow.canUseSession}
+            canRun={workflow.canUseSession && !workflow.isParseTaskRunning && !workflow.isStructureAiReviewTaskRunning}
+            runDisabledReason={rulesRunDisabledReason(workflow)}
             busy={workflow.busy}
             rulesRunning={workflow.isRulesTaskRunning}
             aiRuleReadinessRunning={workflow.isAiRuleReadinessTaskRunning}
@@ -283,16 +284,25 @@ export default function App() {
 function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
   if (stage === "upload") return true;
   if (stage === "structure") return Boolean(workflow.session || workflow.structure);
-  if (stage === "rules") return Boolean(workflow.session);
+  if (stage === "rules") return Boolean(workflow.session) && !workflow.isParseTaskRunning && !workflow.isStructureAiReviewTaskRunning;
   if (stage === "fixes") return Boolean(workflow.session);
   return true;
 }
 
-function disabledMainStageTitle(stage: string) {
+function disabledMainStageTitle(stage: string, workflow?: ReturnType<typeof useWorkflowController>) {
+  if (stage === "rules" && workflow?.isParseTaskRunning) return "结构解析执行中，完成后才能检查规则。";
+  if (stage === "rules" && workflow?.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成后才能检查规则。";
   if (stage === "structure") return "请先上传论文并新建或选择解析流程。";
   if (stage === "rules") return "请先上传论文并等待解析完成。";
   if (stage === "fixes") return "请先生成规则检查报告。";
   return "请先完成前置流程。";
+}
+
+function rulesRunDisabledReason(workflow: ReturnType<typeof useWorkflowController>) {
+  if (workflow.isParseTaskRunning) return "结构解析执行中，完成后才能检查规则。";
+  if (workflow.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成后才能检查规则。";
+  if (!workflow.canUseSession) return "请先上传论文并新建或选择解析流程。";
+  return "";
 }
 
 function markClickedButton(event: MouseEvent<HTMLElement>) {

@@ -29,6 +29,7 @@ type RulesPageProps = {
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   canRun: boolean;
+  runDisabledReason?: string;
   busy: boolean;
   rulesRunning: boolean;
   aiRuleReadinessRunning: boolean;
@@ -46,6 +47,7 @@ export const RulesPage = memo(function RulesPage({
   onAiReview,
   aiReviews,
   canRun,
+  runDisabledReason = "",
   busy,
   rulesRunning,
   aiRuleReadinessRunning,
@@ -77,11 +79,17 @@ export const RulesPage = memo(function RulesPage({
             disabled={!canRun || busy || rulesRunning}
             loading={loadingActions["rules.run"] || rulesRunning}
             loadingLabel="检查中"
+            title={!canRun ? runDisabledReason : undefined}
           >
             {ruleRunLabel}
           </LoadingButton>
         </div>
       </div>
+      {!canRun && runDisabledReason && (
+        <div className="notice warningNotice">
+          {runDisabledReason}
+        </div>
+      )}
       {catalog && (
         <div className="notice">
           已加载 {catalog.summary?.rule_count ?? catalog.rule_count ?? "-"} 条格式规则。规则库详情已移到只读页面，当前页聚焦论文检查结果。
@@ -138,6 +146,7 @@ function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) 
     previous.structure === next.structure &&
     previous.aiRuleReadiness === next.aiRuleReadiness &&
     previous.aiReviews === next.aiReviews &&
+    previous.runDisabledReason === next.runDisabledReason &&
     previous.loadingActions === next.loadingActions &&
     previous.canRun === next.canRun &&
     previous.busy === next.busy &&

@@ -478,6 +478,8 @@ export function useWorkflowController() {
   const isTaskPolling = Boolean(pollingTaskId);
   const hasActiveTaskKind = (kind: string) =>
     isActiveTaskKind(lastTask, kind) || taskHistory.some((task) => task.task_id !== lastTask?.task_id && isActiveTaskKind(task, kind));
+  const isParseTaskRunning = hasActiveTaskKind("parse_document");
+  const isStructureAiReviewTaskRunning = hasActiveTaskKind("run_structure_ai_review_batch") || hasActiveTaskKind("run_structure_ai_review");
   const isRulesTaskRunning = hasActiveTaskKind("run_rules");
   const isAiRulesTaskRunning = hasActiveTaskKind("run_ai_rules");
   const isAiRuleReadinessTaskRunning = hasActiveTaskKind("audit_ai_rule_readiness");
@@ -1784,6 +1786,8 @@ export function useWorkflowController() {
     lastTaskId,
     taskHistory,
     isTaskPolling,
+    isParseTaskRunning,
+    isStructureAiReviewTaskRunning,
     isRulesTaskRunning,
     isAiRulesTaskRunning,
     isAiRuleReadinessTaskRunning,

@@ -8368,3 +8368,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：AI 规则没有执行不是 `run_rules` 默认参数问题，而是旧结构阻断 gate 提前拦截。规则页的“再次检查”应能刷新上游结构 gate；只有结构 gate 通过后，格式规则与 AI 规则才有可靠输入。
+
+### 2026-05-09 结构解析/AI 复核中禁用规则检查
+
+用户要求结构解析、AI 结构复核过程中，规则检查应处于不可用状态。
+
+已完成：
+
+1. 前端工作流状态新增 `isParseTaskRunning` 和 `isStructureAiReviewTaskRunning`。
+2. 顶部主流程“规则检查报告”入口在结构解析或结构 AI 复核运行中禁用。
+3. 规则报告页“开始检查/再次检查”按钮在结构解析或结构 AI 复核运行中禁用，并显示具体原因。
+4. `workflow-ui-smoke` 增加状态与文案契约断言。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：后端已能阻断并发任务，但 UI 也必须提前表达不可用状态，避免用户在结构输入尚未稳定时误触规则检查。
