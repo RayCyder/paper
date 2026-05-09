@@ -4485,3 +4485,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这个入口语义上是“重跑结构 gate”，不是“继续规则检查”。规则页可以直接刷新结构 AI gate，重跑通过后仍沿用既有自动规则任务链路；重跑仍受 workspace 任务锁保护，避免和修复、生成、规则检查同时写同一 session 产物。
+
+### 2026-05-10 合并规则报告保留结构上下文计数
+
+用户继续要求按新解析结构完善 AI 复核和后续规则分析流程。当前 engine 报告已经写入 `structure_context_summary` 和批次级 `structure_context_counts`，但后端 `/rule-report` 合并 session 的 `rules` 与 `ai_rules` 批次时只合并状态计数和 AI 复核计数，丢失结构上下文来源。
+
+已完成：
+
+1. `_combined_rule_batches()` 新增 `structure_context_counts` 聚合。
+2. 当普通规则与 AI 规则分别来自不同 batch path 时，合并报告会保留两边的结构来源计数。
+3. `test_rule_report_paths` 增加契约，确认 combined report 中 `confirmed_structure_tree` 不会丢失。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-structure-context-web-pycache PYTHONPATH=backend conda run -n base python -m unittest -v backend.test.test_rule_report_paths
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：后端只做 artifact 聚合，不重新判断结构质量；结构来源由 engine 批次产物提供。这个字段用于前端展示和排障，能确认 AI 规则是否跟随 confirmed tree，而不是意外退回 legacy map。

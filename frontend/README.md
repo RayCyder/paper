@@ -6590,3 +6590,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：单项 AI 复核当前主流程只需要“采用 AI 切分结果”或“保留原解析”。`标记为需修改` 会把用户带到一个没有后续自动闭环的分支，取消后流程边界更清晰。
+
+### 2026-05-10 规则页展示规则结构来源
+
+为配合新解析结构进入规则分析流程，规则页新增一行轻量诊断提示，用于展示当前规则报告使用的结构上下文来源。
+
+已完成：
+
+1. 从 `report.batch.structure_context_counts` 读取结构来源计数。
+2. 将 engine 语义值映射为简洁中文：`已确认结构树`、`解析结构树`、`兼容 content-map / chapter-map`。
+3. 提示放在规则库加载信息之后，不进入问题列表，不增加右侧窗体冗余。
+
+验证：
+
+```bash
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：前端不解释树结构、不比较结构差异，只把 engine/后端已经确认的来源摘要展示出来。这样主流程仍然简洁，但调试 AI 规则是否消费 confirmed structure tree 时有明确证据。

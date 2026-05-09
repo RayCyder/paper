@@ -451,12 +451,15 @@ def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], lis
         return batch, reports
     status_counts: dict[str, int] = {}
     ai_review_counts: dict[str, int] = {}
+    structure_context_counts: dict[str, int] = {}
     results: list[dict[str, Any]] = []
     for batch in batches:
         for status, count in (batch.get("status_counts") or {}).items():
             status_counts[status] = status_counts.get(status, 0) + int(count or 0)
         for status, count in (batch.get("ai_review_counts") or {}).items():
             ai_review_counts[status] = ai_review_counts.get(status, 0) + int(count or 0)
+        for basis, count in (batch.get("structure_context_counts") or {}).items():
+            structure_context_counts[basis] = structure_context_counts.get(basis, 0) + int(count or 0)
         results.extend(batch.get("results") or [])
     combined = {
         "results_dir": session["artifacts_dir"],
@@ -465,6 +468,7 @@ def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], lis
         "parse_ready_count": max((int(batch.get("parse_ready_count") or 0) for batch in batches), default=0),
         "status_counts": dict(sorted(status_counts.items())),
         "ai_review_counts": dict(sorted(ai_review_counts.items())),
+        "structure_context_counts": dict(sorted(structure_context_counts.items())),
         "results": results,
     }
     return combined, reports

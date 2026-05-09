@@ -57,6 +57,7 @@ export const RulesPage = memo(function RulesPage({
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
   const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(ruleIssues), [ruleIssues]);
   const aiRuntimeWarning = useMemo(() => summarizeAiRuntimeWarnings(report), [report]);
+  const structureContextLabel = useMemo(() => formatStructureContextLabel(report), [report]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const selectedIssue = selectedIssueId
     ? ruleIssues.find((item) => item.issue_id === selectedIssueId) ?? null
@@ -93,6 +94,11 @@ export const RulesPage = memo(function RulesPage({
       {catalog && (
         <div className="notice">
           已加载 {catalog.summary?.rule_count ?? catalog.rule_count ?? "-"} 条格式规则。规则库详情已移到只读页面，当前页聚焦论文检查结果。
+        </div>
+      )}
+      {structureContextLabel && (
+        <div className="notice">
+          规则结构来源：{structureContextLabel}
         </div>
       )}
       <details className="rawStructure">
@@ -138,6 +144,21 @@ export const RulesPage = memo(function RulesPage({
     </div>
   );
 }, areRulesPagePropsEqual);
+
+function formatStructureContextLabel(report: RuleReportPayload | null) {
+  const counts = report?.batch?.structure_context_counts;
+  if (!counts || typeof counts !== "object" || Array.isArray(counts)) return "";
+  const labels: Record<string, string> = {
+    confirmed_structure_tree: "已确认结构树",
+    parsed_structure_tree: "解析结构树",
+    legacy_content_chapter_maps: "兼容 content-map / chapter-map",
+    unknown: "未知来源"
+  };
+  return Object.entries(counts)
+    .filter(([, count]) => Number(count || 0) > 0)
+    .map(([basis, count]) => `${labels[basis] ?? basis} ${Number(count)}`)
+    .join("；");
+}
 
 function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) {
   return (

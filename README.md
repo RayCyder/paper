@@ -8412,3 +8412,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：批量和单条可以有不同的发现来源，但“采用 AI 结果”必须进入同一个后端合并/override/gate 更新流程；否则用户处理了批量阻断项，后续规则检查仍可能读取旧结构。
+
+### 2026-05-10 规则报告透出结构上下文来源
+
+继续按新解析结构主线完善后续规则分析流程。engine 已经在规则报告中写入 `structure_context_summary`，但 Web 后端合并普通规则与 AI 规则批次时没有保留 `structure_context_counts`，导致前端无法判断本次规则检查和 AI 规则到底消费的是 confirmed structure tree、parsed structure tree，还是旧的 content/chapter map 投影。
+
+已完成：
+
+1. 后端 `_combined_rule_batches()` 合并普通规则批次与 AI 规则批次时保留并累加 `structure_context_counts`。
+2. 新增后端契约测试，固定非 AI 与 AI 两个批次合并后仍能看到 confirmed structure tree 的计数。
+3. 规则报告页增加一行轻量提示：`规则结构来源：已确认结构树 / 解析结构树 / 兼容 content-map / chapter-map`。
+
+验证：
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-structure-context-web-pycache PYTHONPATH=backend conda run -n base python -m unittest -v backend.test.test_rule_report_paths
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：这一轮不把 Web 层变成结构解释器，只展示 engine 已经产出的结构上下文摘要。这样能快速发现“AI 规则是否真的基于确认后的结构树执行”，同时保持规则语义仍在 `paper-formater` 内。

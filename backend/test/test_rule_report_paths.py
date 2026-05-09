@@ -36,10 +36,12 @@ class RuleReportPathContractTests(unittest.TestCase):
                         "student_count": 1,
                         "parse_ready_count": 1,
                         "status_counts": {"passed": 1},
+                        "structure_context_counts": {"confirmed_structure_tree": 1},
                         "results": [
                             {
                                 "student": "student-a",
                                 "parse_ready": True,
+                                "structure_context_summary": {"basis": "confirmed_structure_tree"},
                                 "summary": {"status_counts": {"passed": 1}},
                                 "format_report_path": str(report_path),
                             }
@@ -60,7 +62,74 @@ class RuleReportPathContractTests(unittest.TestCase):
 
             self.assertEqual(batch["student_count"], 1)
             self.assertEqual(batch["results"][0]["format_report_path"], str(report_path))
+            self.assertEqual(batch["structure_context_counts"], {"confirmed_structure_tree": 1})
             self.assertEqual(len(reports), 1)
+
+    def test_combined_rule_batches_preserves_structure_context_counts_from_non_ai_and_ai(self) -> None:
+        try:
+            from app.api.rules import _combined_rule_batches
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            artifacts_dir = Path(tmp)
+            student_dir = artifacts_dir / "student-a"
+            student_dir.mkdir()
+            report_path = student_dir / "format-check-report.json"
+            report_path.write_text(
+                json.dumps(
+                    {
+                        "student": "student-a",
+                        "summary": {"status_counts": {"passed": 1}},
+                        "structure_context_summary": {"basis": "confirmed_structure_tree"},
+                        "rule_results": [],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            non_ai_batch_path = artifacts_dir / "format-check-batch-non-ai.json"
+            ai_batch_path = artifacts_dir / "format-check-batch-ai.json"
+            for batch_path, scope, counts in (
+                (non_ai_batch_path, "non_ai", {"confirmed_structure_tree": 1}),
+                (ai_batch_path, "ai", {"confirmed_structure_tree": 1}),
+            ):
+                batch_path.write_text(
+                    json.dumps(
+                        {
+                            "results_dir": str(artifacts_dir),
+                            "rule_scope": scope,
+                            "student_count": 1,
+                            "parse_ready_count": 1,
+                            "status_counts": {"passed": 1},
+                            "ai_review_counts": {},
+                            "structure_context_counts": counts,
+                            "results": [
+                                {
+                                    "student": "student-a",
+                                    "parse_ready": True,
+                                    "summary": {"status_counts": {"passed": 1}},
+                                    "structure_context_summary": {"basis": "confirmed_structure_tree"},
+                                    "format_report_path": str(report_path),
+                                }
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+
+            batch, reports = _combined_rule_batches(
+                {
+                    "artifacts_dir": str(artifacts_dir),
+                    "rules": {"format_check_batch_path": str(non_ai_batch_path)},
+                    "ai_rules": {"format_check_batch_path": str(ai_batch_path)},
+                }
+            )
+
+            self.assertEqual(batch["rule_scope"], "combined_non_ai_ai")
+            self.assertEqual(batch["structure_context_counts"], {"confirmed_structure_tree": 2})
+            self.assertEqual(len(reports), 2)
 
     def test_structure_ai_review_issues_are_prepended_to_issue_view(self) -> None:
         try:
