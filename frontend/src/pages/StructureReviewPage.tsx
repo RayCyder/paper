@@ -44,9 +44,6 @@ export function StructureReviewPage({
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
     : "人工接受该结构项。";
-  const revisionNotes = suggestion
-    ? `根据 AI 复核标记为需修改：${suggestion.reason ?? ""}`.trim()
-    : "该结构项需要退修或补充规则。";
   const keepOriginalNotes = suggestion
     ? `忽略 AI 建议并保留原解析：${suggestion.reason ?? ""}`.trim()
     : "保留当前结构解析。";
@@ -179,9 +176,6 @@ export function StructureReviewPage({
               onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}
             >
               忽略并保留原解析
-            </button>
-            <button type="button" onClick={() => onSaveDecision("needs_revision", revisionNotes)}>
-              标记为需修改
             </button>
           </div>
         </footer>

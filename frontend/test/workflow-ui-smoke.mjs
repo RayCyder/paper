@@ -618,7 +618,8 @@ const checks = [
       assertIncludes(files.structureReviewPage, "采用AI结果");
       assertIncludes(files.structureReviewPage, "后端合并并刷新结构");
       assertIncludes(files.structureReviewPage, "采用 AI 结果会提交后端合并");
-      assertIncludes(files.structureReviewPage, "标记为需修改");
+      assertNotIncludes(files.structureReviewPage, "标记为需修改");
+      assertNotIncludes(files.structureReviewPage, "根据 AI 复核标记为需修改");
       assertIncludes(files.structureReviewPage, "高级信息");
       assertIncludes(files.styles, ".structureReviewModal");
       assertNotIncludes(files.styles, ".reviewVerdictPanel");

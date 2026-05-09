@@ -6569,3 +6569,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：AI 覆盖证据属于判定依据，不是问题列表的首屏摘要。默认折叠后，`AI/人工确认` 列表保留标题、位置、期望、当前值和摘要片段，详细证据仍可按需展开查看。
+
+### 2026-05-09 单项复核取消需修改入口
+
+用户要求单项复核弹窗取消 `标记为需修改` 按钮。
+
+已完成：
+
+1. `StructureReviewPage` 移除 footer 中的 `标记为需修改` 操作。
+2. 同步删除该按钮专用的 `revisionNotes` 文案。
+3. 保留 `采用AI结果` 与 `忽略并保留原解析` 两个主动作，后端 `needs_revision` 决策模型不变，用于兼容历史数据和其它确认流程。
+4. `workflow-ui-smoke` 改为断言单项复核页面不再包含 `标记为需修改`。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：单项 AI 复核当前主流程只需要“采用 AI 切分结果”或“保留原解析”。`标记为需修改` 会把用户带到一个没有后续自动闭环的分支，取消后流程边界更清晰。
