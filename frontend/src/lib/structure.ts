@@ -401,7 +401,18 @@ export function canAiReviewStructureNode(node: PaperStructureNode): boolean {
 }
 
 export function canAiReviewStructureTargetType(targetType: string | undefined): boolean {
-  return ["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image"].includes(String(targetType ?? ""));
+  return [
+    "chapter",
+    "section",
+    "subsection",
+    "back_matter",
+    "references",
+    "acknowledgements",
+    "table",
+    "figure",
+    "image",
+    "abstract_zh"
+  ].includes(String(targetType ?? ""));
 }
 
 export function canAiReviewStructureItem(item: StructureReviewItem): boolean {

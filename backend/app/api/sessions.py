@@ -436,7 +436,7 @@ def get_structure_ai_review_usage(session_id: str, token: str | None = None) -> 
                 "target_type": "section",
             }
         },
-        "supported_target_types": ["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image"],
+        "supported_target_types": ["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image", "abstract_zh"],
     }
 
 
