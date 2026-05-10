@@ -1,4 +1,5 @@
 import type { AiRuleReadinessItem, RuleReportPayload, UserMarkDraft } from "../types/workflow";
+import type { StructureReviewAdjustmentPayload } from "../types/workflow";
 
 export type RuleIssue = {
   issue_id: string;
@@ -30,6 +31,8 @@ export type RuleIssue = {
   raw_failure: string;
   failure_details: Array<Record<string, unknown>>;
   raw: Record<string, unknown>;
+  structure_review_adjustment?: StructureReviewAdjustmentPayload;
+  structure_review_hint?: string;
 };
 
 export type KeywordCoverageEvidence = {
@@ -279,11 +282,15 @@ function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
     ai_review_evidence: normalizeAiReviewEvidence(issue.ai_review_evidence) ?? extractAiReviewEvidence(isRecord(issue.raw) ? issue.raw : issue, String(issue.raw_failure ?? "")),
     fixability: normalizeFixability(issue.fixability),
     locator_quality: normalizeLocatorQuality(issue.locator_quality),
-    reason: String(issue.reason ?? ""),
-    suggested_action: String(issue.suggested_action ?? ""),
-    raw_failure: String(issue.raw_failure ?? ""),
-    failure_details: asRecordList(issue.failure_details),
-    raw: isRecord(issue.raw) ? issue.raw : issue
+      reason: String(issue.reason ?? ""),
+      suggested_action: String(issue.suggested_action ?? ""),
+      raw_failure: String(issue.raw_failure ?? ""),
+      failure_details: asRecordList(issue.failure_details),
+      raw: isRecord(issue.raw) ? issue.raw : issue,
+      structure_review_adjustment: isRecord(issue.structure_review_adjustment)
+        ? (issue.structure_review_adjustment as StructureReviewAdjustmentPayload)
+        : undefined,
+      structure_review_hint: stringValue(issue.structure_review_hint)
   };
 }
 

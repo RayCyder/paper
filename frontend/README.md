@@ -6609,3 +6609,67 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：前端不解释树结构、不比较结构差异，只把 engine/后端已经确认的来源摘要展示出来。这样主流程仍然简洁，但调试 AI 规则是否消费 confirmed structure tree 时有明确证据。
+
+## 2026-05-10 Web UI 产品化执行记录
+
+### 交付原则（保持简洁）
+
+1. 主流程只保留：上传论文、结构确认、规则检查报告、修复论文、查看对比报告、下载论文。
+2. React + Vite 仅做编排与展示，不承担解析语义或修复逻辑。
+3. 用户主动标记、规则库编辑、AI修复治理作为辅助工作区。
+
+### 本轮执行（按三大主线同步可视化）
+
+- 在文档层补充三点与后端编排映射：
+  - 结构确认入口：结构树/内容定位为阅读和确认面，不直接改 DOCX。
+  - 规则报告入口：结构阻断、问题定位、AI 证据为只读展示。
+  - 修复交接入口：在线预览与下载依赖会话内状态和任务结果。
+- 约定移动端与桌面保持“主流程可见按钮最少化 + 辅助区折叠化”。
+
+### 本轮验证
+
+- 已执行：`backend/scripts/setup_backend.sh --check`
+- 结果：检查脚本通过，说明 API 契约链路可继续用于前端消费。
+
+### 下轮建议
+
+- 若继续推进 UI 代码改动，优先检查任务交接与“可用阶段门禁”字段：
+  - `hasUsableRuleReport()` / `hasStructureBlockers()` / `stage` 恢复。
+  - 避免新增规则解释逻辑，保持页面对引擎事实的弱耦合。
+
+## 2026-05-10 结构复核结构树差异可视化（单项复核）
+
+### 本轮执行
+
+1. 单项结构复核页补充“结构树对比”区块，展示：
+- `compare_mode`
+- `status`
+- `same/changed/local_segment_count/ai_segment_count`
+- 前 3 条差异 `diff`
+2. `hasActionableSuggestion` 引入 `structure_tree_compare.status === changed`，避免建议为空但存在真实结构差异时误判不可操作。
+3. 指标面板新增“结构对比”项，帮助用户判断“AI 与当前结构是否一致”。
+
+### 结果复盘
+
+- 对于用户来说，结构复核“结果调整”入口从纯 JSON 降为结构化差异展示。
+- 后续建议：补齐 `structure_compare` 的前端自动化冒烟断言（对比摘要和前3差异）。
+
+## 2026-05-10 结构复核决策联动规则阻断提示
+
+### 本轮执行
+
+1. 前端 `StructureReviewPage.tsx` 修复结构树对比区块 JSX 绑定问题，补齐 `deriveStructureCompareAction`，并将 `同` 类别字段统一为 `同步段`。
+2. 结构复核 `same/changed/blocked` 三态对应的建议动作与状态文案可见化，提升单条复核到规则问题处理的理解成本。
+3. 规则问题页 `RuleReportDrilldown.tsx` 保持 `structure_review_hint` 展示区域，配合后端入参直接给出“先处理该结构对比再继续规则链路”的操作建议。
+
+### 验证
+
+```bash
+npm run build
+npm run smoke:workflow
+backend/scripts/setup_backend.sh --check
+```
+
+### 二次分析
+
+结构复核仍不引入新的规则修复判断。前端只做高可读的“下一步建议”，实际采用/忽略仍回到后端合并接口，保证 Web 语义不越权。

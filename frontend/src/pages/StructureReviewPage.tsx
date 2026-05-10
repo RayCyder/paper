@@ -40,7 +40,10 @@ export function StructureReviewPage({
   const blockRoleUpdates = suggestion?.block_role_updates ?? [];
   const captionBindings = suggestion?.caption_bindings ?? [];
   const structureFindings = suggestion?.structure_findings ?? [];
+  const structureCompare = suggestion?.structure_tree_compare;
+  const structureDiffs = Array.isArray(structureCompare?.diffs) ? structureCompare.diffs : [];
   const actionableFindings = findings.filter(hasActionableFinding);
+  const compareAction = deriveStructureCompareAction(structureCompare, suggestion);
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
     : "人工接受该结构项。";
@@ -75,6 +78,44 @@ export function StructureReviewPage({
         <div className="structureReviewModalBody">
           <main className="structureReviewMain">
             <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
+
+            <section className="reviewFindingPanel structureProposalPanel" aria-label="结构树对比决策">
+              <div className="sectionHeader">
+                <h3>结构树对比建议</h3>
+                <span className="issueMeta">{compareAction.label}</span>
+              </div>
+              <StructureRecordCard
+                title="结构对比动作建议"
+                record={{
+                  对比状态: structureCompare?.status || "unknown",
+                  对比模式: structureCompare?.compare_mode || "unknown",
+                  风险级别: structureCompare?.risk || "unknown",
+                  同步段: structureCompare?.summary?.same || 0,
+                  变更段: structureCompare?.summary?.changed || 0,
+                  ai段: structureCompare?.summary?.ai_segment_count || 0,
+                  原文段: structureCompare?.summary?.local_segment_count || 0,
+                  差异项数: structureDiffs.length,
+                  建议动作: compareAction.action
+                }}
+                preferredKeys={["对比状态", "对比模式", "风险级别", "同步段", "变更段", "ai段", "原文段", "差异项数", "建议动作"]}
+              />
+              <div className="structureProposalList">
+                <StructureRecordCard
+                  title="结构对比摘要"
+                  record={{
+                    status: structureCompare?.status || "unknown",
+                    compare_mode: structureCompare?.compare_mode || "unknown",
+                    risk: structureCompare?.risk || "unknown",
+                    same: structureCompare?.summary?.same,
+                    changed: structureCompare?.summary?.changed,
+                    local_segment_count: structureCompare?.summary?.local_segment_count,
+                    ai_segment_count: structureCompare?.summary?.ai_segment_count,
+                    diff_count: structureDiffs.length
+                  }}
+                  preferredKeys={["status", "compare_mode", "risk", "same", "changed", "local_segment_count", "ai_segment_count", "diff_count"]}
+                />
+              </div>
+            </section>
 
             {splitPoints.length > 0 && (
               <section className="reviewFindingPanel structureProposalPanel" aria-label="AI 复核分割点">
@@ -143,6 +184,58 @@ export function StructureReviewPage({
               </section>
             )}
 
+            {structureCompare && (
+              <section className="reviewFindingPanel structureProposalPanel" aria-label="结构树对比结果">
+                <div className="sectionHeader">
+                  <h3>结构树对比</h3>
+                  <span className="issueMeta">
+                    {structureCompare.status === "same" ? "无结构差异" : "存在结构差异"}
+                  </span>
+                </div>
+                <div className="structureProposalList">
+                  <StructureRecordCard
+                    title="对比摘要"
+                    record={{
+                      status: structureCompare.status,
+                      same: structureCompare.summary?.same,
+                      changed: structureCompare.summary?.changed,
+                      local_segment_count: structureCompare.summary?.local_segment_count,
+                      ai_segment_count: structureCompare.summary?.ai_segment_count,
+                      compare_mode: structureCompare.compare_mode,
+                      risk: structureCompare.risk,
+                    }}
+                    preferredKeys={[
+                      "status",
+                      "same",
+                      "changed",
+                      "local_segment_count",
+                      "ai_segment_count",
+                      "compare_mode",
+                      "risk"
+                    ]}
+                  />
+                  {structureDiffs.slice(0, 3).map((diff, index) => (
+                    <StructureRecordCard
+                      key={`compare-diff-${index}`}
+                      title={`差异 ${index + 1}`}
+                      record={diff}
+                      preferredKeys={[
+                        "type",
+                        "blocks",
+                        "changed_fields",
+                        "local",
+                        "ai",
+                        "action"
+                      ]}
+                    />
+                  ))}
+                  {structureDiffs.length > 3 ? (
+                    <div className="structureProposalPanelFooter">仅展示前 3 条差异，完整内容见高级信息。</div>
+                  ) : null}
+                </div>
+              </section>
+            )}
+
             <details className="reviewAdvancedPanel">
               <summary>高级信息</summary>
               <div className="metrics compactMetrics">
@@ -152,6 +245,7 @@ export function StructureReviewPage({
                 <Metric label="角色调整" value={blockRoleUpdates.length} />
                 <Metric label="题注绑定" value={captionBindings.length} />
                 <Metric label="可处理发现" value={actionableFindings.length} />
+                <Metric label="结构对比" value={structureCompare?.status || "unknown"} />
                 <Metric label="保存后" value="后端合并并刷新结构" />
               </div>
               <ReviewAdvancedInfo item={item} review={review} decision={decision} />
@@ -222,12 +316,52 @@ function hasActionableFinding(finding: Record<string, unknown>) {
 function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestion"] | undefined) {
   if (!suggestion || suggestion.status === "ai_unavailable") return false;
   return (
+    String(suggestion.structure_tree_compare?.status || "") === "changed" ||
     (suggestion.split_points ?? []).length > 0 ||
     (suggestion.proposed_segments ?? []).length > 0 ||
     (suggestion.block_role_updates ?? []).length > 0 ||
     (suggestion.caption_bindings ?? []).length > 0 ||
     String(suggestion.verdict ?? "") === "suggest_change"
   );
+}
+
+function deriveStructureCompareAction(
+  comparePayload: StructureAiReviewPayload["suggestion"]["structure_tree_compare"],
+  suggestion?: StructureAiReviewPayload["suggestion"]
+) {
+  const compareStatus = String(comparePayload?.status || "unknown").trim();
+  const verdict = String(suggestion?.verdict || comparePayload?.status || "").trim();
+  const compareMode = String(comparePayload?.compare_mode || "unknown").trim();
+  const risk = String(comparePayload?.risk || "unknown").trim();
+
+  if (compareStatus === "same") {
+    return {
+      action: "建议保留当前结构",
+      label: "结构一致：建议忽略复核差异"
+    };
+  }
+  if (compareStatus === "changed") {
+    if (verdict === "suggest_change") {
+      return {
+        action: "建议采用 AI 建议并提交结构决策，再继续规则检查",
+        label: `结构变化：${compareMode} / 风险 ${risk}`
+      };
+    }
+    return {
+      action: "有结构变化：建议核对差异后决定是否采用",
+      label: `结构变化（${compareMode}）`
+    };
+  }
+  if (compareStatus === "blocked") {
+    return {
+      action: "当前对比被阻断，请先检查输入范围与证据后重试",
+      label: "对比被阻断：需人工确认"
+    };
+  }
+  return {
+    action: "先运行 AI 复核以生成结构对比建议",
+    label: "待生成结构对比"
+  };
 }
 
 function ReviewContentPreview({

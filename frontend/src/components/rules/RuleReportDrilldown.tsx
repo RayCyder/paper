@@ -186,6 +186,7 @@ export function RuleReportDrilldown({
                     <KeywordCoverageEvidence issue={issue} />
                     <AiReviewEvidence issue={issue} />
                     <span className="issueReportHint">{reportHint(issue)}</span>
+                    <StructureReviewHint issue={issue} />
                     <StructureBlockerActions issue={issue} onAiReview={onAiReview} />
                   </article>
                 );
@@ -269,6 +270,27 @@ function AiReviewEvidence({ issue }: { issue: RuleIssue }) {
         </ul>
       )}
       {reason && <p className="coverageReason">{reason}</p>}
+    </div>
+  );
+}
+
+function StructureReviewHint({ issue }: { issue: RuleIssue }) {
+  const hint = issue.structure_review_hint;
+  if (!hint) return null;
+  const adjustment = issue.structure_review_adjustment;
+  const meta = [
+    adjustment?.compare_status ? `对比状态：${String(adjustment.compare_status)}` : null,
+    adjustment?.adjustment_scope ? `影响范围：${String(adjustment.adjustment_scope)}` : null,
+    adjustment?.changed_segment_count ? `差异段：${String(adjustment.changed_segment_count)}` : null,
+  ].filter(Boolean);
+  return (
+    <div className="structureReviewHint" onClick={(event) => event.stopPropagation()}>
+      <strong>结构复核联动</strong>
+      <span>{hint}</span>
+      {meta.length > 0 ? <span className="structureReviewHintMeta">{meta.join(" · ")}</span> : null}
+      {adjustment?.changed_blocks?.length ? (
+        <span className="structureReviewHintMeta">变更块位：{adjustment.changed_blocks.slice(0, 8).join(",")}</span>
+      ) : null}
     </div>
   );
 }
@@ -389,6 +411,7 @@ function findFirstContentBlockForTarget(nodes: PaperStructureNode[], target: str
 }
 
 function reportHint(issue: RuleIssue) {
+  if (issue.structure_review_hint) return issue.structure_review_hint;
   if (issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构") return "建议从论文内容旁打开单条 AI 复核";
   if (issue.workflow_group === "内容风险" || issue.fixability === "AI辅助" || issue.fixability === "人工确认") {
     return "内容风险需在修复页统一处理";

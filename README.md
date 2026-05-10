@@ -8432,3 +8432,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：这一轮不把 Web 层变成结构解释器，只展示 engine 已经产出的结构上下文摘要。这样能快速发现“AI 规则是否真的基于确认后的结构树执行”，同时保持规则语义仍在 `paper-formater` 内。
+
+### 2026-05-10 结构复核差异与规则阻断联动复用
+
+当前状态判断：单项复核与规则报告仍走同一后端语义链路，本轮补齐“结构复核对比结果”与“规则阻断提示”的链路可见性，避免再次出现只显示 JSON 不便操作的问题。
+
+已完成：
+
+1. 后端 `sessions.py` 与 `parse_tasks.py` 持久化 `structure_review_adjustment`，并按 `review_id` 收敛到会话字段 `structure_review_adjustments`，用于规则页定位与统计。
+2. 后端 `rules.py` 在规则报告注入 `structure_ai_review_adjustment` 与 `structure_review_totals`，并为阻断 issue 补齐 `structure_review_hint`，支持用户从规则列表直接理解结构复核优先级。
+3. 前端 `StructureReviewPage.tsx` 修正 “结构树对比建议” JSX 绑定错误并补全 `deriveStructureCompareAction`，支持 `same/changed/blocked/unknown` 不同动作建议显示。
+4. 前端 `RuleReportDrilldown.tsx` 增加 `StructureReviewHint` 展示区域；issue 点击仍保持问题列表联动，不改变底层修复语义。
+
+验证：
+
+```bash
+npm run build
+npm run smoke:workflow
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：本轮仍保持语义边界：Web 只做提示和流程闭环；AI 判定与规则再跑仍通过 `paper-formater` + FastAPI 编排执行。下一步建议聚焦 `structure_tree_compare` 字段契约（`same/changed` 语义与规则建议动作映射）与对应 smoke 断言常量化。

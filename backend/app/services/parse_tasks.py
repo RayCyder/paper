@@ -86,6 +86,9 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
         review_id = str(target.get("review_id") or suggestion.get("review_id") or task.get("review_id") or "").strip()
         if not review_id:
             continue
+        compare = suggestion.get("structure_tree_compare") if isinstance(suggestion.get("structure_tree_compare"), dict) else {}
+        compare_summary = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
+        changed_segment_count = int(compare_summary.get("changed") or 0)
         reviews[review_id] = {
             "status": suggestion.get("status") or result.get("status"),
             "target": target.get("target") or suggestion.get("target") or task.get("target") or {},
@@ -93,9 +96,30 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
             "suggestion": suggestion,
             "updated_at": now_iso(),
             "source": "chapter_structure_ai_review_batch",
+            "structure_review_adjustment": {
+                "review_id": review_id,
+                "compare_status": str(compare.get("status") or "unknown"),
+                "compare_mode": compare.get("compare_mode") or "unknown",
+                "risk": compare.get("risk") or "unknown",
+                "same_segment_count": int(compare_summary.get("same") or 0),
+                "changed_segment_count": changed_segment_count,
+                "local_segment_count": int(compare_summary.get("local_segment_count") or 0),
+                "ai_segment_count": int(compare_summary.get("ai_segment_count") or 0),
+                "diff_count": len(compare.get("diffs") if isinstance(compare.get("diffs"), list) else []),
+                "adjustment_scope": "no_structural_change" if str(compare.get("status") or "") == "same" and changed_segment_count == 0 else "structural_change",
+                "target": {
+                    "source": target.get("source") if isinstance(target, dict) else None,
+                    "path": target.get("path") if isinstance(target, dict) else None,
+                    "target_type": target.get("target_type") if isinstance(target, dict) else None,
+                },
+                "updated_at": now_iso(),
+            },
         }
     if reviews:
         session["structure_ai_reviews"] = reviews
+        session["structure_review_adjustments"] = {
+            key: value.get("structure_review_adjustment") for key, value in reviews.items() if isinstance(value, dict) and value.get("structure_review_adjustment")
+        }
 
 
 def _submit_structure_ai_review_task(session_id: str, *, trigger: str = "auto_after_parse") -> dict[str, Any] | None:

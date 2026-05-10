@@ -398,10 +398,30 @@ def get_rule_report(session_id: str, token: str | None = None) -> dict[str, Any]
 
 def _prepend_structure_ai_review_issues(issue_view: dict[str, Any], session: dict[str, Any]) -> dict[str, Any]:
     gate = session.get("structure_ai_review_gate") if isinstance(session.get("structure_ai_review_gate"), dict) else {}
+    adjustments = session.get("structure_review_adjustments") if isinstance(session.get("structure_review_adjustments"), dict) else {}
     gate_issues = [item for item in (gate.get("issues") or []) if isinstance(item, dict)]
     if not gate_issues:
-        return issue_view
+        return {
+            **issue_view,
+            "structure_ai_review": {
+                "status": gate.get("status"),
+                "gate_status": gate.get("gate_status"),
+                "summary": gate.get("summary") or {},
+                "review_path": gate.get("review_path"),
+                "structure_review_adjustments": adjustments,
+            },
+            "structure_ai_review_adjustments": adjustments,
+        }
     existing = [item for item in (issue_view.get("issues") or []) if isinstance(item, dict)]
+    adjustment_totals: dict[str, int] = {"same": 0, "changed": 0}
+
+    for issue in gate_issues:
+        review_id = _extract_structure_review_issue_id(issue)
+        adjustment = adjustments.get(review_id) if isinstance(review_id, str) and isinstance(adjustments.get(review_id), dict) else None
+        if adjustment:
+            issue["structure_review_adjustment"] = adjustment
+            issue["structure_review_hint"] = _structure_review_hint_from_adjustment(adjustment)
+            adjustment_totals["changed" if str(adjustment.get("adjustment_scope") or "") == "structural_change" else "same"] += 1
     issues = [*gate_issues, *existing]
     workflow_counts = dict(issue_view.get("workflow_counts") or {})
     severity_counts = dict(issue_view.get("severity_counts") or {})
@@ -421,8 +441,39 @@ def _prepend_structure_ai_review_issues(issue_view: dict[str, Any], session: dic
             "gate_status": gate.get("gate_status"),
             "summary": gate.get("summary") or {},
             "review_path": gate.get("review_path"),
+            "structure_review_adjustments": adjustments,
+            "adjustment_totals": adjustment_totals,
         },
+        "structure_ai_review_adjustments": adjustments,
     }
+
+
+def _extract_structure_review_issue_id(issue: dict[str, Any]) -> str | None:
+    candidates = (
+        issue.get("issue_id"),
+        str(issue.get("raw", {}).get("target", {}).get("review_id") if isinstance(issue.get("raw"), dict) else ""),
+        issue.get("review_id"),
+        issue.get("raw", {}).get("issue_id") if isinstance(issue.get("raw"), dict) else "",
+    )
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate:
+            if candidate.startswith("structure-ai-review:"):
+                return candidate.replace("structure-ai-review:", "")
+            if candidate.endswith(":"):
+                continue
+            return candidate
+    return None
+
+
+def _structure_review_hint_from_adjustment(adjustment: dict[str, Any]) -> str:
+    status = str(adjustment.get("compare_status") or "unknown")
+    scope = str(adjustment.get("adjustment_scope") or "")
+    changed = int(adjustment.get("changed_segment_count") or 0)
+    if status == "same" and scope == "no_structural_change":
+        return "结构树未发生边界变化，可将规则回查结果复用于该节点。"
+    if scope == "structural_change" or changed > 0:
+        return "结构对比存在变化，建议先完成该节点复核并重跑规则后再复查。"
+    return "结构树已更新，建议确认该节点后再继续规则链路。"
 
 
 def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:

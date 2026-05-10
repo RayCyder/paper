@@ -4504,3 +4504,76 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：后端只做 artifact 聚合，不重新判断结构质量；结构来源由 engine 批次产物提供。这个字段用于前端展示和排障，能确认 AI 规则是否跟随 confirmed tree，而不是意外退回 legacy map。
+
+## 2026-05-10 Web 编排工作台化执行记录
+
+### 当前交付目标
+
+1. 让 FastAPI 继续做纯编排：
+- 文件上传与会话创建
+- 异步任务提交与状态持久化
+- 任务间自动流转（解析 -> 结构AI复核 -> 规则检查 -> 生成 -> 生成稿复核）
+- 会话/历史恢复与 `include_result=true` 结果追索
+2. 任何格式解析、规则推断、修复应用、DOCX 操作不在后端路由内实现，统一委托 `paper-formater`。
+
+### 三大主线对齐（与用户需求）
+
+- 结构解析阶段：`parse_document` 和 `run_structure_ai_review_batch` 成果落到 `session`，前端仅消费。
+- 规则检查阶段：`run_rules` 与 `review_generated_document` 输出统一报告；AI 规则由引擎执行。
+- 修复处理阶段：`/rules/test`、`/rules/run`、`/fixes` 及预览采纳决策走任务链，`post_check_plan` 由引擎 DSL 产出。
+
+### 本轮执行
+
+- 在现状上补充一轮文档化交接说明：明确三大主线边界、自动流转对象、会话恢复策略与安全约束。
+- 无新增路由实现，只做文档同步。
+
+### 本轮验证
+
+- 已执行：`backend/scripts/setup_backend.sh --check`
+- 结果：`engine contract ok`（按本次执行环境）。
+
+### 下一步建议
+
+- 如需代码迭代，优先从 `session/task` 合同化字段开始：`auto_after_parse`、`auto_rules_task_id`、`structure_ai_review_gate`、`fix_post_check_plan`。
+- 所有新增改动继续进入 `paper/backend/test` 与 smoke 路径。
+
+## 2026-05-10 结构复核差异透传与规则再执行关注点
+
+### 本轮说明
+
+- 结构复核建议已提供 `structure_tree_compare`，用于判断 `suggest_change` 是否仅为证据噪声（`same`）或真实分歧（`changed`）。
+- 后端当前不新增新规则判定路径，仍保持：
+  - 规则报告来自 `run_rules / review_generated_document`。
+  - 结构复核决策触发 `structure_ai_review_gate`，门禁与自动规则/生成链路衔接不变。
+
+### 验证与后续
+
+- 如需本体性验证，建议增加会话 smoke 样例断言：
+  - 结构建议建议对比结果在前端可见；
+  - `structure_tree_compare.status == same` 时不会产生结构阻断；
+  - `changed` 与 `status != keep_current` 下 `apply_structure_ai_review` 会把 `structure_application` 写入并继续 auto rules。
+
+### 2026-05-10 结构复核差异落会话与规则提示联动
+
+本轮补齐目标：把结构复核对比结果从单页展示升级为可回溯的会话字段，并服务于规则阻断提示，不改变 AI 判定语义。
+
+已完成：
+
+1. `backend/app/api/sessions.py`
+   - 应用结构复核结果时统一写入 `review["structure_review_adjustment"]` 与 `session["structure_review_adjustments"]`。
+   - 增加 `structure_review_last_adjustment`，用于最新结果回看。
+2. `backend/app/services/parse_tasks.py`
+   - 批量复核落库时同样写入 `structure_review_adjustment`，并同步回填会话级 `structure_review_adjustments`。
+3. `backend/app/api/rules.py`
+   - `_prepend_structure_ai_review_issues()` 注入 `issue_view.structure_ai_review_adjustments` 与 `issue_view.structure_ai_review`，结构阻断 issue 增加 `structure_review_adjustment` 和 `structure_review_hint`。
+
+### 本轮验证
+
+```bash
+PYTHONPYCACHEPREFIX=/tmp/paper-structure-ai-review-report-pycache conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_batch_structure_ai_review_uses_same_backend_merge_flow
+backend/scripts/setup_backend.sh --check
+```
+
+### 二次分析
+
+本轮不引入前端/后端新的规则判定逻辑，仍坚持编排边界：结构复核比较与规则执行依赖 `paper-formater`；Web 仅消费这些数据作为“下一步建议”与问题联动提示。

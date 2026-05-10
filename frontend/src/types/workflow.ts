@@ -110,7 +110,36 @@ export type RuleReportPayload = {
     workflow_counts?: Record<string, unknown>;
     severity_counts?: Record<string, unknown>;
     issues?: Array<Record<string, unknown>>;
+    structure_ai_review_adjustments?: Record<string, Record<string, unknown>>;
+    structure_ai_review?: {
+      status?: string;
+      gate_status?: string;
+      review_path?: string;
+      summary?: Record<string, unknown>;
+      structure_review_adjustments?: Record<string, Record<string, unknown>>;
+      adjustment_totals?: Record<string, unknown>;
+    };
   };
+};
+
+export type StructureReviewAdjustmentPayload = {
+  review_id?: string;
+  compare_status?: string;
+  compare_mode?: string;
+  risk?: string;
+  local_segment_count?: number;
+  ai_segment_count?: number;
+  same_segment_count?: number;
+  changed_segment_count?: number;
+  diff_count?: number;
+  changed_blocks?: number[];
+  adjustment_scope?: "same" | "structural_change" | "no_structural_change";
+  target?: {
+    source?: string;
+    path?: string;
+    target_type?: string;
+  };
+  updated_at?: string;
 };
 
 export type FormatRuleCatalogItem = {
@@ -801,6 +830,20 @@ export type StructureAiReviewPayload = {
     proposed_segments?: Array<Record<string, unknown>>;
     block_role_updates?: Array<Record<string, unknown>>;
     caption_bindings?: Array<Record<string, unknown>>;
+    structure_tree_compare?: {
+      status?: string;
+      compare_mode?: string;
+      risk?: string;
+      summary?: {
+        same?: number;
+        changed?: number;
+        local_segment_count?: number;
+        ai_segment_count?: number;
+      };
+      diffs?: Array<Record<string, unknown>>;
+    };
+    structure_tree?: Record<string, unknown>;
+    structure_tree_warnings?: Array<Record<string, unknown>>;
     structure_findings?: Array<Record<string, unknown>>;
     content_segment_findings?: Array<Record<string, unknown>>;
     reason?: string;
@@ -808,5 +851,6 @@ export type StructureAiReviewPayload = {
     selected_provider?: string;
     provider_results?: Array<Record<string, unknown>>;
   };
+  structure_review_adjustment?: StructureReviewAdjustmentPayload;
   requires_user_confirmation?: boolean;
 };

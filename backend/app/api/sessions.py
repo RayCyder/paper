@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -88,6 +89,68 @@ def _single_student_override(overrides: dict[str, str], base_path: str) -> str |
     if len(overrides) == 1:
         return next(iter(overrides.values()))
     return None
+
+
+def _extract_block_indexes(value: Any) -> list[int]:
+    if isinstance(value, bool) or value is None:
+        return []
+    if isinstance(value, int):
+        return [value] if value >= 0 else []
+    if isinstance(value, str):
+        values = [int(item) for item in re.findall(r"-?\d+", value)]
+        return [item for item in values if item >= 0]
+    if isinstance(value, list):
+        indexes: list[int] = []
+        for item in value:
+            indexes.extend(_extract_block_indexes(item))
+        return indexes
+    if isinstance(value, dict):
+        indexes: list[int] = []
+        for key in ("block", "block_start", "block_end", "start", "end"):
+            if key in value:
+                indexes.extend(_extract_block_indexes(value[key]))
+        if "blocks" in value:
+            indexes.extend(_extract_block_indexes(value["blocks"]))
+        return indexes
+    return []
+
+
+def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, Any], target: dict[str, Any] | None) -> dict[str, Any]:
+    compare = suggestion.get("structure_tree_compare") if isinstance(suggestion.get("structure_tree_compare"), dict) else {}
+    summary = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
+    diffs = compare.get("diffs") if isinstance(compare.get("diffs"), list) else []
+
+    changed_blocks = sorted({
+        block
+        for diff in diffs
+        if isinstance(diff, dict)
+        for block in _extract_block_indexes({
+            **{key: diff.get(key) for key in ("blocks", "block", "block_start", "block_end", "left_blocks", "right_blocks") if key in diff},
+            **{"local": diff.get("local"), "ai": diff.get("ai")},
+        })
+    })
+
+    return {
+        "review_id": review_id,
+        "compare_status": str(compare.get("status") or "unknown"),
+        "compare_mode": compare.get("compare_mode") or "unknown",
+        "risk": compare.get("risk") or "unknown",
+        "local_segment_count": int(summary.get("local_segment_count") or 0),
+        "ai_segment_count": int(summary.get("ai_segment_count") or 0),
+        "same_segment_count": int(summary.get("same") or 0),
+        "changed_segment_count": int(summary.get("changed") or 0),
+        "diff_count": len(diffs),
+        "changed_blocks": changed_blocks,
+        "adjustment_scope": (
+            "no_structural_change" if str(compare.get("status") or "") == "same" and not changed_blocks else "structural_change"
+        ),
+        "target": {
+            "source": target.get("source") if isinstance(target, dict) else None,
+            "path": target.get("path") if isinstance(target, dict) else None,
+            "target_type": target.get("target_type") if isinstance(target, dict) else None,
+        },
+        "updated_at": now_iso(),
+    }
 
 
 def _read_structure_map(base_path: str, overrides: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -540,6 +603,7 @@ def apply_structure_ai_review(
             if not isinstance(suggestion, dict) or not suggestion:
                 raise HTTPException(status_code=400, detail="structure ai review has no suggestion to apply")
             target = payload.target or review.get("target") or suggestion.get("target") or {}
+            review_adjustment = _derive_structure_review_adjustment(review_id, suggestion, target if isinstance(target, dict) else None)
             result = formatter_service.apply_structure_ai_review(
                 results_dir=Path(current_session["artifacts_dir"]),
                 review_id=review_id,
@@ -550,7 +614,14 @@ def apply_structure_ai_review(
             review["application_path"] = result.get("application_path")
             review["application_markdown_path"] = result.get("application_markdown_path")
             review["application_status"] = result.get("status")
+            review["structure_review_adjustment"] = review_adjustment
             reviews[review_id] = review
+            existing_adjustments = current_session.get("structure_review_adjustments")
+            if not isinstance(existing_adjustments, dict):
+                existing_adjustments = {}
+            existing_adjustments[review_id] = review_adjustment
+            current_session["structure_review_adjustments"] = existing_adjustments
+            current_session["structure_review_last_adjustment"] = review_adjustment
             current_session["structure_ai_reviews"] = reviews
             current_session["structure_application"] = _merge_structure_application(current_session.get("structure_application"), result)
             _mark_structure_ai_review_gate_resolved(current_session, review_id)
