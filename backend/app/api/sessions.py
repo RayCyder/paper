@@ -141,6 +141,11 @@ def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, An
         "changed_segment_count": int(summary.get("changed") or 0),
         "diff_count": len(diffs),
         "changed_blocks": changed_blocks,
+        "compare_change_profile": {
+            "diff_type_counts": _count_compare_change_types(diffs),
+            "changed_field_counts": _count_changed_fields(diffs),
+            "dominant_field": _derive_dominant_changed_field(diffs),
+        },
         "adjustment_scope": (
             "no_structural_change" if str(compare.get("status") or "") == "same" and not changed_blocks else "structural_change"
         ),
@@ -151,6 +156,40 @@ def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, An
         },
         "updated_at": now_iso(),
     }
+
+
+def _count_compare_change_types(diffs: list[Any]) -> dict[str, int]:
+    if not isinstance(diffs, list):
+        return {}
+    counts: dict[str, int] = {}
+    for diff in diffs:
+        if not isinstance(diff, dict):
+            continue
+        diff_type = str(diff.get("type") or "unknown")
+        counts[diff_type] = int(counts.get(diff_type, 0)) + 1
+    return counts
+
+
+def _count_changed_fields(diffs: list[Any]) -> dict[str, int]:
+    if not isinstance(diffs, list):
+        return {}
+    counts: dict[str, int] = {}
+    for diff in diffs:
+        if not isinstance(diff, dict):
+            continue
+        changed_fields = diff.get("changed_fields") if isinstance(diff.get("changed_fields"), list) else []
+        for field in changed_fields:
+            if not isinstance(field, str):
+                continue
+            counts[field] = int(counts.get(field, 0)) + 1
+    return counts
+
+
+def _derive_dominant_changed_field(diffs: list[Any]) -> str | None:
+    counts = _count_changed_fields(diffs)
+    if not counts:
+        return None
+    return sorted(counts.items(), key=lambda item: item[1], reverse=True)[0][0]
 
 
 def _read_structure_map(base_path: str, overrides: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:

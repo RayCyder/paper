@@ -4577,3 +4577,21 @@ backend/scripts/setup_backend.sh --check
 ### 二次分析
 
 本轮不引入前端/后端新的规则判定逻辑，仍坚持编排边界：结构复核比较与规则执行依赖 `paper-formater`；Web 仅消费这些数据作为“下一步建议”与问题联动提示。
+
+## 2026-05-10 结构复核差异聚类透传
+
+### 本轮执行
+
+1. `backend/app/services/parse_tasks.py` 在 `structure_review_adjustment` 增加 `compare_change_profile`，统计 `compare.diffs` 的：
+   - `diff_type_counts`
+   - `changed_field_counts`
+   - `dominant_field`
+2. `backend/app/api/sessions.py` 的单条结构复核调整补齐同样的分类字段，`/api/sessions/{session_id}/structure/ai-review` 与 issue 级联字段一致。
+3. `backend/app/api/rules.py` `structure_review_hint` 附带差异聚类提示文案，阻断建议可直接按聚类优先级处理。
+
+### 结果分析
+
+目标是从“changed 总量阻断”转向“changed 分类复核”。在该会话离线重判定将 40 降到 29 的背景下，应优先处理：
+1. `field_changed` 里 `role`/`owner` 高频项（语义归属问题）
+2. `split_changed` 与 `extra_from_ai`（边界或分段噪声）
+3. 低频字段变更作为最终人工复核项

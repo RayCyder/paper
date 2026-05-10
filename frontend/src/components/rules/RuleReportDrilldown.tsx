@@ -278,10 +278,28 @@ function StructureReviewHint({ issue }: { issue: RuleIssue }) {
   const hint = issue.structure_review_hint;
   if (!hint) return null;
   const adjustment = issue.structure_review_adjustment;
+  const compareProfile = readRecord(adjustment?.compare_change_profile);
+  const diffTypeCounts = readRecord(compareProfile.diff_type_counts);
+  const changedFieldCounts = readRecord(compareProfile.changed_field_counts);
+  const topDiffEntries = Object.entries(diffTypeCounts)
+    .map(([name, count]) => ({ name, count: Number(count) }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3)
+    .map((item) => `${item.name}(${item.count})`);
+  const topFieldEntries = Object.entries(changedFieldCounts)
+    .map(([name, count]) => ({ name, count: Number(count) }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3)
+    .map((item) => `${item.name}(${item.count})`);
   const meta = [
     adjustment?.compare_status ? `对比状态：${String(adjustment.compare_status)}` : null,
     adjustment?.adjustment_scope ? `影响范围：${String(adjustment.adjustment_scope)}` : null,
     adjustment?.changed_segment_count ? `差异段：${String(adjustment.changed_segment_count)}` : null,
+    topDiffEntries.length ? `主要差异：${topDiffEntries.join("、")}` : null,
+    topFieldEntries.length ? `主要字段：${topFieldEntries.join("、")}` : null,
+    compareProfile.dominant_field ? `关键字段：${String(compareProfile.dominant_field)}` : null,
   ].filter(Boolean);
   return (
     <div className="structureReviewHint" onClick={(event) => event.stopPropagation()}>

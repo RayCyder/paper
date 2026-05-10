@@ -189,6 +189,26 @@ cd paper && backend/scripts/setup_backend.sh --check
 
 二次分析：内部 stage 继续复用现有 `generate`，只在 URL 层对用户暴露 `compare`。这能保持旧链接兼容，同时让新主流程的分享链接表达更清晰。
 
+### 2026-05-10 结构对比 changed 二次归类
+
+本轮目标是把离线重判定后的 `compare=changed` 从“全量人工确认”转为“分类复核”，减少无效阻断。
+
+已完成：
+
+1. 后端在 `structure_review_adjustment` 中新增 `compare_change_profile`（`diff_type_counts`、`changed_field_counts`、`dominant_field`），覆盖单条复核与批量复核持久化路径。
+2. 规则页展示新增“主要差异/主要字段/关键字段”元信息，用户可直接按 `field_changed`、`split_changed`、`extra_from_ai`、`missing_from_ai` 排序处理。
+3. `structure_review_hint` 文案同步携带差异聚类摘要，结构阻断建议更可执行。
+
+下一步策略：
+
+1. 先按 `changed_field_counts.role` 和 `changed_field_counts.owner` 处理结构语义一致性问题（通常是高价值）。
+2. 其次处理 `split_changed`/`extra_from_ai`，多为边界归并或 OCR 分段误差。
+3. 最后回头确认只剩下低风险的 `field_changed.numbering_raw` 与空洞块位，用于规则复跑前的最终门控。
+
+验收提醒：
+
+该 session 已验证粗阻断可从 40 降到 29，当前阶段只推进这 29 条 changed 的二次归类与批量复核，不再重复跑全量 AI。
+
 ## 2026-05-06 本轮执行记录
 
 本轮没有新增新的业务页面或后端接口，先完成了产品化收束：

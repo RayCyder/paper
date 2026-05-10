@@ -469,11 +469,30 @@ def _structure_review_hint_from_adjustment(adjustment: dict[str, Any]) -> str:
     status = str(adjustment.get("compare_status") or "unknown")
     scope = str(adjustment.get("adjustment_scope") or "")
     changed = int(adjustment.get("changed_segment_count") or 0)
+    change_profile = adjustment.get("compare_change_profile") if isinstance(adjustment.get("compare_change_profile"), dict) else {}
+    diff_counts = change_profile.get("diff_type_counts") if isinstance(change_profile.get("diff_type_counts"), dict) else {}
+    changed_field_counts = change_profile.get("changed_field_counts") if isinstance(change_profile.get("changed_field_counts"), dict) else {}
+    top_diff = [
+        f"{name}({count})"
+        for name, count in sorted(diff_counts.items(), key=lambda item: int(item[1]), reverse=True)[:2]
+    ]
+    top_field = [
+        f"{name}({count})"
+        for name, count in sorted(changed_field_counts.items(), key=lambda item: int(item[1]), reverse=True)[:2]
+    ]
+    profile_hint = ""
+    if top_diff or top_field:
+        pieces = []
+        if top_diff:
+            pieces.append(f"主要差异：{', '.join(top_diff)}")
+        if top_field:
+            pieces.append(f"主要字段：{', '.join(top_field)}")
+        profile_hint = f"{'；'.join(pieces)}，"
     if status == "same" and scope == "no_structural_change":
-        return "结构树未发生边界变化，可将规则回查结果复用于该节点。"
+        return f"{profile_hint}结构树未发生边界变化，可将规则回查结果复用于该节点。"
     if scope == "structural_change" or changed > 0:
-        return "结构对比存在变化，建议先完成该节点复核并重跑规则后再复查。"
-    return "结构树已更新，建议确认该节点后再继续规则链路。"
+        return f"{profile_hint}结构对比存在变化，建议先完成该节点复核并重跑规则后再复查。"
+    return f"{profile_hint}结构树已更新，建议确认该节点后再继续规则链路。"
 
 
 def _combined_rule_batches(session: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:

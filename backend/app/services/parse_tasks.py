@@ -35,6 +35,36 @@ def _parse_result_ready_for_rules(result: dict[str, Any]) -> bool:
     return all(path and Path(path).exists() for path in paths)
 
 
+def _summarize_structure_compare(compare: dict[str, Any]) -> dict[str, Any]:
+    diffs = compare.get("diffs") if isinstance(compare.get("diffs"), list) else []
+    summary: dict[str, Any] = {
+        "diff_type_counts": {},
+        "changed_field_counts": {},
+        "dominant_field": None,
+    }
+    if not isinstance(diffs, list):
+        return summary
+
+    diff_type_counts: dict[str, int] = {}
+    changed_field_counts: dict[str, int] = {}
+    for diff in diffs:
+        if not isinstance(diff, dict):
+            continue
+        diff_type = str(diff.get("type") or "unknown")
+        diff_type_counts[diff_type] = int(diff_type_counts.get(diff_type, 0)) + 1
+        changed_fields = diff.get("changed_fields") if isinstance(diff.get("changed_fields"), list) else []
+        for field in changed_fields:
+            if not isinstance(field, str):
+                continue
+            changed_field_counts[field] = int(changed_field_counts.get(field, 0)) + 1
+
+    summary["diff_type_counts"] = diff_type_counts
+    summary["changed_field_counts"] = changed_field_counts
+    if changed_field_counts:
+        summary["dominant_field"] = sorted(changed_field_counts.items(), key=lambda item: item[1], reverse=True)[0][0]
+    return summary
+
+
 def _submit_auto_rules_task(session_id: str, *, trigger: str = "auto_after_parse") -> dict[str, Any] | None:
     if find_active_session_task(session_id, RUN_RULES_ACTION):
         return None
@@ -106,6 +136,7 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
                 "local_segment_count": int(compare_summary.get("local_segment_count") or 0),
                 "ai_segment_count": int(compare_summary.get("ai_segment_count") or 0),
                 "diff_count": len(compare.get("diffs") if isinstance(compare.get("diffs"), list) else []),
+                "compare_change_profile": _summarize_structure_compare(compare),
                 "adjustment_scope": "no_structural_change" if str(compare.get("status") or "") == "same" and changed_segment_count == 0 else "structural_change",
                 "target": {
                     "source": target.get("source") if isinstance(target, dict) else None,

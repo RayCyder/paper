@@ -132,6 +132,11 @@ export type StructureReviewAdjustmentPayload = {
   same_segment_count?: number;
   changed_segment_count?: number;
   diff_count?: number;
+  compare_change_profile?: {
+    diff_type_counts?: Record<string, number>;
+    changed_field_counts?: Record<string, number>;
+    dominant_field?: string | null;
+  };
   changed_blocks?: number[];
   adjustment_scope?: "same" | "structural_change" | "no_structural_change";
   target?: {

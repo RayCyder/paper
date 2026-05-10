@@ -6673,3 +6673,25 @@ backend/scripts/setup_backend.sh --check
 ### 二次分析
 
 结构复核仍不引入新的规则修复判断。前端只做高可读的“下一步建议”，实际采用/忽略仍回到后端合并接口，保证 Web 语义不越权。
+
+## 2026-05-10 结构对比 changed 二次归类
+
+### 本轮执行
+
+1. 从 `structure_review_adjustment` 提取 `compare_change_profile`，在规则问题页结构阻断元信息中展示：
+   - `diff_type_counts`（如 `field_changed`、`split_changed`、`extra_from_ai`、`missing_from_ai`）
+   - `changed_field_counts`（如 `role`、`owner`、`numbering_raw`）
+   - `dominant_field`
+2. `structure_review_hint` 文案加入差异聚类摘要，降低“changed 结果过于笼统”的人工解释成本。
+3. 变更字段聚合后续只用于展示，不改变后端业务判定。
+
+### 本轮验证
+
+```bash
+npm run smoke:workflow
+backend/scripts/setup_backend.sh --check
+```
+
+### 下一步策略
+
+对你这个 session 的离线重判定结果，建议先对 29 条 `changed` 按上述聚类做批处理：先处理 `changed_field_counts.role/owner`，再处理 `split_changed`/`extra_from_ai`，最后复核低频字段与空洞块位。
