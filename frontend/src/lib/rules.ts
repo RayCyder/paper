@@ -290,7 +290,7 @@ function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
       structure_review_adjustment: isRecord(issue.structure_review_adjustment)
         ? (issue.structure_review_adjustment as StructureReviewAdjustmentPayload)
         : undefined,
-      structure_review_hint: stringValue(issue.structure_review_hint)
+      structure_review_hint: String(issue.structure_review_hint ?? "")
   };
 }
 
