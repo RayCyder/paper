@@ -210,6 +210,14 @@ def _read_structure_map(base_path: str, overrides: dict[str, str]) -> tuple[dict
     }
 
 
+def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    return read_json(Path(base_path)), {
+        "path": base_path,
+        "source": "parse_artifact",
+        "base_path": base_path,
+    }
+
+
 def _generated_comparison_status(batch: dict[str, Any]) -> str:
     if int(batch.get("skipped_count") or 0):
         return "generated_rules_blocked"
@@ -325,25 +333,51 @@ def get_session_ai_audits(session_id: str, token: str | None = None) -> dict[str
 def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     _hydrate_structure_ai_review_tasks(session)
+    parse_artifacts = parse_artifacts_status(session)
     parse = session.get("parse") or {}
-    if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
+    tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
+    if not tree_path and parse_artifacts.get("ready") is True:
+        candidate_tree = str((parse_artifacts.get("paths") or {}).get("structure_tree_path") or "").strip()
+        if candidate_tree:
+            tree_path = candidate_tree
+    if not tree_path and parse_artifacts.get("ready") is not True:
         raise HTTPException(status_code=409, detail="parse task has not completed")
     confirmation = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
-    content_map, content_source = _read_structure_map(
-        str(parse["content_map_path"]),
-        structure_content_map_overrides(session),
-    )
-    chapter_map, chapter_source = _read_structure_map(
-        str(parse["chapter_map_path"]),
-        structure_chapter_map_overrides(session),
-    )
+    if tree_path:
+        structure_tree, structure_source = _read_structure_tree(tree_path)
+        content_map = {}
+        chapter_map = {}
+        structure_confirmation = {
+            "structure_tree": structure_tree,
+            "structure_tree_source": structure_source,
+        }
+    else:
+        # Backward compatibility for legacy sessions that still store content/chapter maps.
+        content_map, content_source = _read_structure_map(
+            str(parse.get("content_map_path")),
+            structure_content_map_overrides(session),
+        )
+        chapter_map, chapter_source = _read_structure_map(
+            str(parse.get("chapter_map_path")),
+            structure_chapter_map_overrides(session),
+        )
+        structure_confirmation = {
+            "content_map": content_map,
+            "content_source": content_source,
+            "chapter_map": chapter_map,
+            "chapter_source": chapter_source,
+            "parse_source": "legacy_maps",
+        }
     return {
         "session": session,
-        "content_map": content_map,
-        "chapter_map": chapter_map,
+        "structure_tree": structure_confirmation.get("structure_tree") if tree_path else None,
+        "content_map": structure_confirmation.get("content_map", {}),
+        "chapter_map": structure_confirmation.get("chapter_map", {}),
         "structure_sources": {
-            "content_map": content_source,
-            "chapter_map": chapter_source,
+            "structure_tree": structure_confirmation.get("structure_tree_source", {}),
+            "content_map": structure_confirmation.get("content_source", {}),
+            "chapter_map": structure_confirmation.get("chapter_source", {}),
+            "parse_source": "paper_structure_tree" if tree_path else "legacy_maps",
         },
         "structure_confirmation": confirmation,
     }
@@ -353,7 +387,8 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
 def resume_parse_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     parse = session.get("parse") or {}
-    if parse.get("content_map_path") and parse.get("chapter_map_path"):
+    tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
+    if tree_path:
         raise HTTPException(status_code=409, detail="parse task has already completed")
     get_document(str(session["document_id"]), token=token)
 

@@ -108,6 +108,7 @@ def get_authorized_session(session_id: str, *, token: str | None = None) -> dict
 
 def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
     parse = session.get("parse") or {}
+    structure_tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
     summary = {
         "session_id": session.get("session_id"),
         "parse_run_id": session.get("session_id"),
@@ -117,7 +118,7 @@ def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
         "created_at": session.get("created_at"),
         "updated_at": session.get("updated_at"),
         "ai_runtime": session.get("ai_runtime"),
-        "has_structure": bool(parse.get("content_map_path") and parse.get("chapter_map_path")),
+        "has_structure": bool(structure_tree_path and Path(structure_tree_path).exists()),
         "has_rule_report": bool(session.get("rules")),
         "has_fix_queue": bool(session.get("fix_queue")),
         "has_generation": bool(session.get("generation")),

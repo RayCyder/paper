@@ -4595,3 +4595,42 @@ backend/scripts/setup_backend.sh --check
 1. `field_changed` 里 `role`/`owner` 高频项（语义归属问题）
 2. `split_changed` 与 `extra_from_ai`（边界或分段噪声）
 3. 低频字段变更作为最终人工复核项
+
+## 2026-05-10 Web 化执行记录：FastAPI 后端边界（v2）
+
+本轮执行目标：将 `paper/backend` 固定为“FastAPI 编排层”，不重写 `paper-formater` 的引擎语义。
+
+### Web 边界确认（三线对齐）
+
+1. 结构解析线
+- FastAPI 只负责：上传、会话创建、任务提交、结构确认状态写入、恢复。
+- 引擎负责：`parse_document`、章节/内容结构生成、AI 单条与批量复核、confirmed 产物落盘。
+- 后端职责：把 `structure_review_adjustment` 与 `structure_context_summary` 透传到 session。
+
+2. 规则线（格式检查线）
+- FastAPI 只负责：规则任务编排、任务参数（是否启用 AI）、任务 timeline、可读报告聚合。
+- 引擎负责：`format rule` 执行、`rule-report` 产物、AI 规则可行性审计。
+- 后端职责：合并报表、保留 `structure_context_counts`，不解释规则是否合规。
+
+3. 修复线（模板填充）
+- FastAPI 只负责：修复审批任务、预览生成、下载接口授权与 session 回放。
+- 引擎负责：修复 DSL 编译/验证、修复应用/后置复查审计。
+- 后端职责：统一返回 `approved_content_fix`、`post_check_plan`、`generated_docx` 路径。
+
+### 本轮执行动作
+- 将三类边界写入 backend README，给前端协作固定 API 契约：
+  - `parse_document -> structure confirm -> run_rules -> generate -> review_generated_document`
+  - `structure_ai_review_gate` 与 `auto_after_*` 的 session 字段。
+  - `rule-report` 与 `fixes` 页的数据口径分离。
+- 本轮不新增任何解析/规则/修复核心判断逻辑。
+
+### 2026-05-10 变更核验
+- 执行命令：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check`
+- 预期：
+  - `backend setup ok`
+  - `engine contract ok`
+- 结果：待执行后回填
+
+### 风险与后续
+- 风险：若会话中出现结构阻断与规则阻断混在一起，前端仅展示 session 级别 gate 状态即可，避免 Web 层重判。
+- 下一步：继续推进“用户标记 -> 规则候选 -> 草案合并”的可追溯字段文档化（`rule_candidate`/`fix_candidate`）。

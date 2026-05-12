@@ -6695,3 +6695,43 @@ backend/scripts/setup_backend.sh --check
 ### 下一步策略
 
 对你这个 session 的离线重判定结果，建议先对 29 条 `changed` 按上述聚类做批处理：先处理 `changed_field_counts.role/owner`，再处理 `split_changed`/`extra_from_ai`，最后复核低频字段与空洞块位。
+
+## 2026-05-10 Web 化执行记录：React + Vite 前端编排边界（v2）
+
+本轮目标：`paper/frontend` 只做上传/展示/确认/审批编排，业务语义全部来自 `paper/backend` 与 `paper-formater`。
+
+### 三大主线页面化落点（简洁主流程）
+
+1. 结构确认
+- 入口：规则检查前的结构可信度视图。
+- 前端行为：只读展示结构树和内容定位，提交“用户决策”后触发后端结构确认。
+- 不做：不在前端解析 Word、拼接证据、执行修复。
+
+2. 规则检查
+- 入口：`RulesPage`。
+- 前端行为：显示结构上下文来源、问题列表、定位锚点、AI 证据；点击问题只做滚动/展开。
+- 不做：不解释规则含义，不计算 rule pass/fail。
+
+3. 修复、预览、下载
+- 入口：`FixesPage`。
+- 前端行为：按任务状态自动推进、展示预览差异与对比结果、提供下载。
+- 不做：不直接编辑 DOCX，不决定修复 DSL 执行。
+
+### AI 与人工边界（实现约束）
+- AI 用途：解析理解、结构对比、内容修复建议与证据补充。
+- 规则修复策略：AI 助力建议必须经过用户确认轨道后进入修复队列。
+- 纯文档修复方案执行器仍在 engine，前端仅展示 `approval_policy/post_checks` 结果。
+
+### 本轮文档动作
+- 已将“三大主线 + 自动流转边界”补充到 README，作为 UI 交接语义来源。
+- 本轮不新增前端业务推断；仅将页面状态与后端 contract 对齐。
+
+### 2026-05-10 验证
+- 执行命令：
+  - `cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check`
+- 预期：`backend setup ok` 与 `engine contract ok`
+- 结果：待执行后回填
+
+### 下轮建议
+- 在 `work flow` 文档中补齐：用户标记→草案候选→草案合并的显示态序列。
+- 在辅助功能区保留“AI 审计/规则库/主动标记”按钮，不加入主流程。

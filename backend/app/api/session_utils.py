@@ -25,14 +25,10 @@ def current_content_map_overrides(session: dict[str, Any]) -> dict[str, str] | N
 
 def parse_artifacts_status(session: dict[str, Any]) -> dict[str, Any]:
     parse_meta = session.get("parse") if isinstance(session.get("parse"), dict) else {}
-    content_map_path = str(parse_meta.get("content_map_path") or "").strip()
-    chapter_map_path = str(parse_meta.get("chapter_map_path") or "").strip()
-    paths = {
-        "content_map_path": content_map_path,
-        "chapter_map_path": chapter_map_path,
-    }
-    exists = {key: bool(value and Path(value).exists()) for key, value in paths.items()}
-    if all(exists.values()):
+    structure_tree_path = str(parse_meta.get("paper_structure_tree_path") or "").strip()
+    paths = {"structure_tree_path": structure_tree_path}
+    exists = {"structure_tree_path": bool(structure_tree_path and Path(structure_tree_path).exists())}
+    if exists["structure_tree_path"]:
         return {
             "ready": True,
             "source": "session_parse",
@@ -44,16 +40,18 @@ def parse_artifacts_status(session: dict[str, Any]) -> dict[str, Any]:
     artifacts_dir_value = str(session.get("artifacts_dir") or "").strip()
     artifacts_dir = Path(artifacts_dir_value) if artifacts_dir_value else None
     if artifacts_dir and artifacts_dir.exists():
-        for content_path in artifacts_dir.glob("*/content-map.json"):
-            chapter_path = content_path.parent / "chapter-map.json"
-            if chapter_path.exists():
-                artifact_pairs.append(
-                    {
-                        "student": content_path.parent.name,
-                        "content_map_path": str(content_path),
-                        "chapter_map_path": str(chapter_path),
-                    }
-                )
+        discovered: set[str] = set()
+        for tree_path in artifacts_dir.glob("*/paper-structure-tree.json"):
+            confirmed = tree_path.parent / "paper-structure-tree.confirmed.json"
+            selected = str(confirmed if confirmed.exists() else tree_path)
+            if selected not in discovered:
+                artifact_pairs.append({"student": tree_path.parent.name, "structure_tree_path": selected})
+                discovered.add(selected)
+        for tree_path in artifacts_dir.glob("*/paper-structure-tree.confirmed.json"):
+            selected = str(tree_path)
+            if selected not in discovered:
+                artifact_pairs.append({"student": tree_path.parent.name, "structure_tree_path": selected})
+                discovered.add(selected)
     if artifact_pairs:
         return {
             "ready": True,
@@ -63,7 +61,30 @@ def parse_artifacts_status(session: dict[str, Any]) -> dict[str, Any]:
             "missing": [],
         }
 
+    # Fallback for historical sessions where only legacy map artifacts still exist.
+    legacy_content_map_path = str(parse_meta.get("content_map_path") or "").strip()
+    legacy_chapter_map_path = str(parse_meta.get("chapter_map_path") or "").strip()
+    legacy_exists = {
+        "content_map_path": bool(legacy_content_map_path and Path(legacy_content_map_path).exists()),
+        "chapter_map_path": bool(legacy_chapter_map_path and Path(legacy_chapter_map_path).exists()),
+    }
+    if legacy_exists["content_map_path"] and legacy_exists["chapter_map_path"]:
+        return {
+            "ready": True,
+            "source": "legacy_maps",
+            "paths": {
+                "content_map_path": legacy_content_map_path,
+                "chapter_map_path": legacy_chapter_map_path,
+            },
+            "missing": [],
+        }
+
     missing = [key for key, found in exists.items() if not found]
+    if legacy_content_map_path or legacy_chapter_map_path:
+        if not legacy_exists["content_map_path"]:
+            missing.append("content_map_path")
+        if not legacy_exists["chapter_map_path"]:
+            missing.append("chapter_map_path")
     return {
         "ready": False,
         "source": "missing",

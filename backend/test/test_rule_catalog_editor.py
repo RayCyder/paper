@@ -180,6 +180,125 @@ class RuleCatalogEditorTests(unittest.TestCase):
             finally:
                 rules.formatter_service = original_service
 
+    def test_session_rule_test_can_use_structure_tree_without_content_chapter_maps(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+            from paper_formater import PaperFormatterService
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            docs_dir = self._copy_rule_docs(Path(tmp))
+            original_service = rules.formatter_service
+            rules.formatter_service = PaperFormatterService(docs_dir=docs_dir)
+            document_id = f"tree-rule-editor-doc-{uuid4().hex[:8]}"
+            session_id = f"tree-rule-editor-session-{uuid4().hex[:8]}"
+            token = uuid4().hex
+            document_dir = DOCUMENTS_DIR / document_id
+            session_dir = SESSIONS_DIR / session_id
+            artifacts_dir = session_dir / "artifacts"
+            tree_path = artifacts_dir / "paper-structure-tree.json"
+            try:
+                write_json(
+                    document_dir / "document.json",
+                    {
+                        "document_id": document_id,
+                        "filename": "rule-editor.docx",
+                        "sha256": "4" * 64,
+                        "path": str(document_dir / "rule-editor.docx"),
+                        "created_at": now_iso(),
+                        "share_token": token,
+                    },
+                )
+                write_json(
+                    tree_path,
+                    {
+                        "schema_version": "paper-structure-tree.v1",
+                        "student": "rule-editor-tree",
+                        "thesis_file": "rule-editor.docx",
+                        "root": {
+                            "type": "document",
+                            "id": "doc-root",
+                            "children": [
+                                {
+                                    "type": "body",
+                                    "id": "body",
+                                    "children": [
+                                        {
+                                            "type": "chapter",
+                                            "id": "ch-1",
+                                            "number": "1",
+                                            "text": "正文",
+                                            "children": [
+                                                {
+                                                    "type": "section",
+                                                    "id": "sec-1",
+                                                    "number": "1",
+                                                    "text": "绪论",
+                                                    "children": [
+                                                        {
+                                                            "type": "paragraph",
+                                                            "id": "p-1",
+                                                            "range": {"start_block": 1, "end_block": 1},
+                                                            "source_refs": [
+                                                                {
+                                                                    "type": "paragraph_unit",
+                                                                    "text": "规则验证段落。",
+                                                                    "block_index": 1,
+                                                                    "role": "section_body",
+                                                                    "owner": "section:sec-1",
+                                                                }
+                                                            ],
+                                                        }
+                                                    ],
+                                                }
+                                            ],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                    },
+                )
+                write_json(
+                    session_dir / "session.json",
+                    {
+                        "session_id": session_id,
+                        "document_id": document_id,
+                        "status": "parse_done",
+                        "student": "rule-editor-tree",
+                        "created_at": now_iso(),
+                        "updated_at": now_iso(),
+                        "artifacts_dir": str(artifacts_dir),
+                        "parse": {
+                            "paper_structure_tree_path": str(tree_path),
+                        },
+                    },
+                )
+
+                client = TestClient(app)
+                draft_response = client.post("/api/rules/draft", json={"description": "正文段落不能为空"})
+                self.assertEqual(draft_response.status_code, 200, draft_response.text)
+                draft = draft_response.json()
+                self.assertTrue(draft["validation"]["valid"])
+
+                test_response = client.post(
+                    f"/api/sessions/{session_id}/rules/test",
+                    params={"token": token},
+                    json={"rule": draft["rule"]},
+                )
+                self.assertEqual(test_response.status_code, 200, test_response.text)
+                tested = test_response.json()
+                self.assertEqual(tested["status"], "tested")
+                self.assertGreaterEqual(tested["summary"]["rule_count"], 1)
+            finally:
+                rules.formatter_service = original_service
+
     def _copy_rule_docs(self, tmp_path: Path) -> Path:
         docs_dir = tmp_path / "docs"
         docs_dir.mkdir()

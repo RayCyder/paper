@@ -40,10 +40,55 @@ def _read_current_content_map(session: dict[str, Any]) -> dict[str, Any]:
         first_override = next(iter(overrides.values()))
         return read_json(Path(first_override))
     parse = session.get("parse") or {}
+    structure_tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
+    if structure_tree_path:
+        tree = read_json(Path(structure_tree_path))
+        return _content_map_like_from_structure_tree(tree, session.get("student"))
     path = parse.get("content_map_path")
     if not path:
         raise HTTPException(status_code=404, detail="content map not found for preview")
     return read_json(Path(path))
+
+
+def _content_map_like_from_structure_tree(tree: dict[str, Any], student: str | None) -> dict[str, Any]:
+    items: list[dict[str, Any]] = []
+    for node in _walk_structure_nodes(tree.get("root") or {}):
+        refs = node.get("source_refs") or []
+        if not isinstance(refs, list) or not refs:
+            continue
+        source_ref = refs[0]
+        if not isinstance(source_ref, dict):
+            continue
+        block_index = source_ref.get("block_index")
+        if block_index is None:
+            continue
+        node_type = str(node.get("type") or "")
+        if node_type in {"document", "front_matter", "body", "back_matter", "chapter", "section", "subsection", "title"}:
+            continue
+        items.append(
+            {
+                "block_index": block_index,
+                "type": node_type,
+                "kind": node_type,
+                "role": node.get("role"),
+                "owner": node.get("owner"),
+                "text": node.get("text") or "",
+                "source": source_ref.get("type"),
+                "block_range": source_ref.get("block_range"),
+                "range": node.get("range") or {},
+            }
+        )
+    return {
+        "student": student or tree.get("student"),
+        "items": items,
+    }
+
+
+def _walk_structure_nodes(node: dict[str, Any]) -> list[dict[str, Any]]:
+    nodes = [node]
+    for child in node.get("children") or []:
+        nodes.extend(_walk_structure_nodes(child))
+    return nodes
 
 
 def _generated_docx_path(session: dict[str, Any]) -> Path | None:

@@ -14,6 +14,7 @@ from app.api.session_utils import (
     structure_content_map_overrides,
 )
 from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS
+from paper_formater.format_rules import build_chapter_map_from_structure_tree, build_content_map_from_structure_tree
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import (
@@ -272,13 +273,31 @@ def test_format_rule(session_id: str, payload: dict[str, Any] = Body(...), token
     session = get_authorized_session(session_id, token=token)
     rule = payload.get("rule") if isinstance(payload.get("rule"), dict) else payload
     parse = session.get("parse") or {}
-    if not parse.get("content_map_path") or not parse.get("chapter_map_path"):
+    if not parse.get("paper_structure_tree_path") and (not parse.get("content_map_path") or not parse.get("chapter_map_path")):
         raise HTTPException(status_code=409, detail="parse task has not completed")
+
+    if parse.get("content_map_path") and parse.get("chapter_map_path"):
+        content_map = read_json(Path(parse["content_map_path"]))
+        chapter_map = read_json(Path(parse["chapter_map_path"]))
+    elif parse.get("paper_structure_tree_path"):
+        paper_structure_tree = read_json(Path(parse["paper_structure_tree_path"]))
+        content_map = build_content_map_from_structure_tree(paper_structure_tree)
+        chapter_map = build_chapter_map_from_structure_tree(paper_structure_tree)
+        if not isinstance(content_map, dict) or not isinstance(chapter_map, dict):
+            raise HTTPException(
+                status_code=422,
+                detail="rule test requires parse context that can be projected to content/chapter maps",
+            )
+    else:
+        raise HTTPException(
+            status_code=422,
+            detail="rule test requires content/chapter maps or paper_structure_tree_path from parse artifacts",
+        )
     try:
         return formatter_service.test_format_rule(
             rule,
-            content_map=read_json(Path(parse["content_map_path"])),
-            chapter_map=read_json(Path(parse["chapter_map_path"])),
+            content_map=content_map,
+            chapter_map=chapter_map,
             ai_options=build_ai_options(use_ai=False).rule_kwargs(),
         )
     except (TypeError, ValueError) as exc:

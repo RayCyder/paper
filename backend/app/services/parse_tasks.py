@@ -31,8 +31,8 @@ LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION = "run_structure_ai_review"
 
 
 def _parse_result_ready_for_rules(result: dict[str, Any]) -> bool:
-    paths = [str(result.get(key) or "").strip() for key in ("content_map_path", "chapter_map_path")]
-    return all(path and Path(path).exists() for path in paths)
+    structure_tree_path = str(result.get("paper_structure_tree_path") or "").strip()
+    return bool(structure_tree_path and Path(structure_tree_path).exists())
 
 
 def _summarize_structure_compare(compare: dict[str, Any]) -> dict[str, Any]:
