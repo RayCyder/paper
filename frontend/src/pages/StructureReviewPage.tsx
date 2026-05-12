@@ -326,7 +326,11 @@ function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestio
 }
 
 function deriveStructureCompareAction(
-  comparePayload: StructureAiReviewPayload["suggestion"]["structure_tree_compare"],
+  comparePayload: StructureAiReviewPayload["suggestion"] extends infer T
+    ? T extends { structure_tree_compare?: infer U }
+      ? U
+      : undefined
+    : undefined,
   suggestion?: StructureAiReviewPayload["suggestion"]
 ) {
   const compareStatus = String(comparePayload?.status || "unknown").trim();

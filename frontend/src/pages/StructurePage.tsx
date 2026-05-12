@@ -2,7 +2,13 @@ import { useMemo, useRef, useState } from "react";
 import { LoadingButton, Metric, SummaryCard } from "../components/common";
 import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
 import { StructureTree } from "../components/structure/StructureTree";
-import { allStructureConfirmableItems, buildPaperStructureTree, extractStructureReviewItems } from "../lib/structure";
+import {
+  allStructureConfirmableItems,
+  buildChapterMapReviewTree,
+  buildPaperStructureTree,
+  extractChapterStructureGateItems,
+  extractStructureReviewItems
+} from "../lib/structure";
 import type {
   StructureApplicationPayload,
   StructureAiReviewPayload,
@@ -58,9 +64,22 @@ export function StructurePage({
 }) {
   const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
   const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
-  const reviewItems = useMemo(() => extractStructureReviewItems(structure), [structure]);
-  const allConfirmableItems = useMemo(() => allStructureConfirmableItems(structure), [structure]);
-  const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
+  const chapterStructurePhase = structure?.chapter_structure_phase ?? null;
+  const chapterGateReady = chapterStructurePhase?.ready !== false;
+  const chapterGateIssueCount = Number(chapterStructurePhase?.issue_count ?? 0);
+  const chapterGateItems = useMemo(() => extractChapterStructureGateItems(structure), [structure]);
+  const reviewItems = useMemo(
+    () => (chapterGateReady ? extractStructureReviewItems(structure) : chapterGateItems),
+    [chapterGateItems, chapterGateReady, structure]
+  );
+  const allConfirmableItems = useMemo(
+    () => (chapterGateReady ? allStructureConfirmableItems(structure) : chapterGateItems),
+    [chapterGateItems, chapterGateReady, structure]
+  );
+  const structureTree = useMemo(
+    () => (chapterGateReady ? buildPaperStructureTree(structure) : buildChapterMapReviewTree(structure)),
+    [chapterGateReady, structure]
+  );
   const [activeNodeId, setActiveNodeId] = useState("");
   const treeNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -75,7 +94,7 @@ export function StructurePage({
   ).length;
   const contentReviewCount = toMetricNumber(contentSummary.needs_review_count);
   const chapterReviewCount = toMetricNumber(chapterSummary.needs_review_count);
-  const totalReviewCount = contentReviewCount + chapterReviewCount;
+  const totalReviewCount = chapterGateReady ? contentReviewCount + chapterReviewCount : chapterGateIssueCount;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
     : 0;
@@ -84,15 +103,18 @@ export function StructurePage({
   const canResumeParse = Boolean(parseTask && parseTask.kind === "parse_document" && parseTask.status === "failed" && !structure);
   const showParseMaintenance = !structure || canResumeParse || parseTask?.status === "failed";
   const canSubmitConfirmation = canConfirm
+    && chapterGateReady
     && allConfirmableItems.length > 0
     && confirmation?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
-  const canApplyConfirmation = canConfirm && confirmation?.gate_status === "ready";
+  const canApplyConfirmation = canConfirm && chapterGateReady && confirmation?.gate_status === "ready";
   const canExportRevisionMarks = canConfirm && Boolean(confirmation) && needsRevisionCount > 0;
   const statusText = structureStatusText({
     structure,
     parseTaskStatus,
+    chapterGateReady,
+    chapterGateIssueCount,
     reviewItemsCount: reviewItems.length,
     needsRevisionCount,
     gateStatus: String(confirmation?.gate_status ?? ""),
@@ -114,7 +136,11 @@ export function StructurePage({
       <div className="panelHeader">
         <div>
           <h2>结构解析</h2>
-          <p className="panelLead">先审阅论文阅读区和结构树，再确认结构是否可用于规则检查和生成下载。</p>
+          <p className="panelLead">
+            {chapterGateReady
+              ? "章节骨架已确认，现在可以继续复核细粒度结构，再确认结构是否可用于规则检查和生成下载。"
+              : "先展示并确认 chaptermap 骨架，完成整体结构 AI 复核与人工确定后，再进入细粒度 structure 解析与复核。"}
+          </p>
         </div>
         <div className="actions structureActions">
           <LoadingButton
@@ -143,7 +169,9 @@ export function StructurePage({
           <span className="eyebrow">当前状态</span>
           <strong>{statusText}</strong>
           <p>
-            {allConfirmableItems.length > 0
+            {!chapterGateReady
+              ? `当前有 ${chapterGateIssueCount} 个 chaptermap 结构阻断项，需要先完成整体结构复核。`
+              : allConfirmableItems.length > 0
               ? `已接受 ${acceptedCount} / ${allConfirmableItems.length} 个可确认项`
               : "等待解析结果生成可确认项"}
           </p>
@@ -176,10 +204,14 @@ export function StructurePage({
         <div className="metrics structureMetrics">
           <Metric label="内容块" value={contentSummary.block_count} />
           <Metric label="章节数" value={chapterSummary.chapter_count} />
-          <Metric label="待复核" value={totalReviewCount} />
+          <Metric label={chapterGateReady ? "待复核" : "骨架阻断"} value={totalReviewCount} />
           <Metric label="AI复核" value={aiReviewCount} />
         </div>
         <div className="structureDetailPanel">
+          <div>
+            <span>当前阶段</span>
+            <strong>{chapterGateReady ? "细粒度结构复核" : "chaptermap 复核"}</strong>
+          </div>
           <div>
             <span>标题确认</span>
             <strong>{confirmedSeparatorCount}</strong>
@@ -210,6 +242,30 @@ export function StructurePage({
           </div>
         </div>
       </section>
+      {!chapterGateReady && (
+        <section className="subpanel structureGatePanel" aria-label="章节骨架结构复核">
+          <div className="sectionHeader">
+            <h3>chaptermap 结构复核</h3>
+            <span className="issueMeta">先处理整体章节结构、边界和前后置角色，再进入细粒度结构复核。</span>
+          </div>
+          <div className="segmentFindingList">
+            {chapterGateItems.length > 0 ? chapterGateItems.map((item) => (
+              <div key={item.review_id}>
+                <strong>{item.text || item.review_id}</strong>
+                <p>{item.reason || "需要人工确认整体结构。"} </p>
+                <div className="actions inlineActions">
+                  <button type="button" onClick={() => onAiReview(item)}>打开复核</button>
+                </div>
+              </div>
+            )) : (
+              <div>
+                <strong>等待整体结构复核结果</strong>
+                <p>如果最近任务仍在运行，请等待 batch chapter AI review 完成；如果已失败，可从顶部任务面板重试。</p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
       <div className="structureReaderLayout">
         <PaperMarkdownPreview
           nodes={structureTree}
@@ -474,6 +530,8 @@ function toMetricNumber(value: unknown): number {
 function structureStatusText({
   structure,
   parseTaskStatus,
+  chapterGateReady,
+  chapterGateIssueCount,
   reviewItemsCount,
   needsRevisionCount,
   gateStatus,
@@ -481,6 +539,8 @@ function structureStatusText({
 }: {
   structure: StructurePayload | null;
   parseTaskStatus: ReturnType<typeof buildParseTaskStatus>;
+  chapterGateReady: boolean;
+  chapterGateIssueCount: number;
   reviewItemsCount: number;
   needsRevisionCount: number;
   gateStatus: string;
@@ -488,6 +548,7 @@ function structureStatusText({
 }) {
   if (!structure && parseTaskStatus?.title) return parseTaskStatus.title;
   if (!structure) return "等待上传并解析论文";
+  if (!chapterGateReady) return `chaptermap 结构复核待处理（${chapterGateIssueCount}）`;
   if (applicationStatus === "ready" || applicationStatus === "applied") return "确认结果已应用";
   if (needsRevisionCount > 0) return `有 ${needsRevisionCount} 个退修项待处理`;
   if (gateStatus === "ready") return "结构确认可应用";

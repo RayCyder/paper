@@ -119,7 +119,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 if payload.get("document_id") == document_id:
                     rmtree(session_path.parent, ignore_errors=True)
 
-    def test_parse_success_auto_submits_independent_rules_task(self) -> None:
+    def test_parse_success_stops_at_structure_stage_when_structure_ai_review_disabled(self) -> None:
         try:
             from fastapi.testclient import TestClient
 
@@ -188,22 +188,14 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 parse_task_id = payload["task_id"]
                 session_id = payload["session_id"]
 
-            run_rules.assert_called_once()
-            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
-            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
+            run_rules.assert_not_called()
             session = read_json(SESSIONS_DIR / session_id / "session.json")
-            self.assertEqual(session["status"], "rules_ready")
-            self.assertEqual(session["rules"]["status"], "rules_ready")
+            self.assertEqual(session["status"], "parsed")
+            self.assertNotIn("rules", session)
 
             parse_task = read_json(TASKS_DIR / f"{parse_task_id}.json")
             self.assertEqual(parse_task["execution"]["timeout_seconds"], 111)
-            auto_rules_task_id = parse_task["result"]["auto_rules_task_id"]
-            rules_task = read_json(TASKS_DIR / f"{auto_rules_task_id}.json")
-            self.assertEqual(rules_task["kind"], "run_rules")
-            self.assertEqual(rules_task["status"], "completed")
-            self.assertEqual(rules_task["execution"]["timeout_seconds"], 222)
-            self.assertEqual(rules_task["context"]["trigger"], "auto_after_parse")
-            self.assertNotEqual(parse_task_id, auto_rules_task_id)
+            self.assertNotIn("auto_rules_task_id", parse_task["result"])
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -306,11 +298,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 parse_task_id = payload["task_id"]
 
             review_batch.assert_called_once()
-            run_rules.assert_called_once()
-            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
-            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
+            run_rules.assert_not_called()
             session = read_json(SESSIONS_DIR / session_id / "session.json")
-            self.assertEqual(session["status"], "rules_ready")
+            self.assertEqual(session["status"], "structure_ai_review_passed")
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
             self.assertEqual(
                 session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]["source"],
@@ -320,9 +310,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             review_task_id = parse_task["result"]["auto_structure_ai_review_task_id"]
             review_task = read_json(TASKS_DIR / f"{review_task_id}.json")
             self.assertEqual(review_task["kind"], "run_structure_ai_review_batch")
-            rules_task_id = review_task["result"]["auto_rules_task_id"]
-            rules_task = read_json(TASKS_DIR / f"{rules_task_id}.json")
-            self.assertEqual(rules_task["kind"], "run_rules")
+            self.assertNotIn("auto_rules_task_id", review_task["result"])
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -1075,7 +1063,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
-    def test_apply_structure_ai_review_auto_submits_rules_when_gate_ready(self) -> None:
+    def test_apply_structure_ai_review_keeps_session_in_structure_stage_when_gate_ready(self) -> None:
         try:
             from fastapi.testclient import TestClient
 
@@ -1183,17 +1171,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 payload = response.json()
 
-            run_rules.assert_called_once()
-            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
-            self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
-            self.assertTrue(payload["result"]["auto_rules_task_id"])
+            run_rules.assert_not_called()
             session = read_json(session_dir / "session.json")
-            self.assertEqual(session["status"], "rules_ready")
+            self.assertEqual(session["status"], "structure_ai_review_applied")
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
-            self.assertEqual(session["rules"]["status"], "rules_ready")
-            rules_task = read_json(TASKS_DIR / f"{payload['result']['auto_rules_task_id']}.json")
-            self.assertEqual(rules_task["kind"], "run_rules")
-            self.assertEqual(rules_task["context"]["trigger"], "auto_after_structure_ai_review_apply")
+            self.assertNotIn("rules", session)
+            self.assertNotIn("auto_rules_task_id", payload["result"])
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

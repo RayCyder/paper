@@ -34,13 +34,13 @@ export const stages: Array<StageDefinition> = [
     label: "结构解析",
     group: "main",
     order: 2,
-    description: "结构解析事实阶段，暂不在顶部主流程显示独立 tab。",
-    goal: "确认章节、图表、摘要、签名页等结构可作为规则检查定位基础。",
-    nextAction: "提交结构确认后进入规则检查报告。",
-    scope: "复核解析结果、阅读结构树、生成确认记录并应用到后续流程。",
+    description: "先确认 chaptermap 骨架，再继续细粒度 structure 复核。",
+    goal: "先用 AI + 人工确认论文整体章节结构，再确认章节内细粒度结构能作为规则检查定位基础。",
+    nextAction: "整体骨架和细粒度结构都确认后，再进入规则检查报告。",
+    scope: "chaptermap 展示、整体结构 AI 复核、人工确定，以及后续细粒度 structure 复核与确认应用。",
     outOfScope: "不在这里执行规则检查或修复 DOCX。",
-    handoff: "结构复核入口融合到规则检查报告，默认交接到规则检查报告。",
-    actionOrder: ["阅读论文内容和结构树", "确认章节与图表归属", "提交结构确认并应用"]
+    handoff: "只有整体章节结构和细粒度结构都确认后，才交接到规则检查报告。",
+    actionOrder: ["先查看 chaptermap 骨架", "完成整体结构 AI 复核与人工确定", "继续细粒度 structure 复核并应用确认"]
   },
   {
     id: "rules",
@@ -280,7 +280,6 @@ function stageFromSharedParam(value: string): Stage | "" {
 function stageToSharedParam(stage?: Stage): SharedStageParam {
   if (!stage) return "";
   if (stage === "generate" || stage === "download") return "fixes";
-  if (stage === "structure") return "rules";
   return stage;
 }
 

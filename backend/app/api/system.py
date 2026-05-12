@@ -22,6 +22,7 @@ def _validation_summary(validation: dict[str, Any] | None) -> dict[str, Any]:
 
 def build_engine_contract() -> dict[str, Any]:
     structure_contract = formatter_service.get_structure_parse_contract()
+    chapter_structure_ai_contract = formatter_service.get_chapter_structure_ai_contract()
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
     template_readiness = formatter_service.get_template_generation_readiness_contract()
@@ -37,6 +38,7 @@ def build_engine_contract() -> dict[str, Any]:
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
+    chapter_structure_ai_summary = chapter_structure_ai_contract.get("summary") or {}
     ai_rule_summary = ai_rule_readiness.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
     fix_validation_summary = _validation_summary(fix_validation)
@@ -67,6 +69,18 @@ def build_engine_contract() -> dict[str, Any]:
             "review_gate_count": structure_summary.get("review_gate_count"),
             "progress_count_field_count": structure_summary.get("progress_count_field_count"),
             "artifact_phase_counts": structure_summary.get("artifact_phase_counts") or {},
+        },
+        "chapter_structure_ai": {
+            "definition_id": chapter_structure_ai_contract.get("definition_id"),
+            "version": chapter_structure_ai_contract.get("version"),
+            "status": chapter_structure_ai_contract.get("status"),
+            "recommended_strategy": chapter_structure_ai_summary.get("recommended_strategy"),
+            "base_signal_count": chapter_structure_ai_summary.get("base_signal_count"),
+            "uncertainty_source_count": chapter_structure_ai_summary.get("uncertainty_source_count"),
+            "task_type_count": chapter_structure_ai_summary.get("task_type_count"),
+            "artifact_count": chapter_structure_ai_summary.get("artifact_count"),
+            "blocking_issue_type_count": chapter_structure_ai_summary.get("blocking_issue_type_count"),
+            "non_blocking_issue_type_count": chapter_structure_ai_summary.get("non_blocking_issue_type_count"),
         },
         "template": {
             "exists": checks["template_exists"],

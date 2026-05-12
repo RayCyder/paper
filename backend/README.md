@@ -4634,3 +4634,50 @@ backend/scripts/setup_backend.sh --check
 ### 风险与后续
 - 风险：若会话中出现结构阻断与规则阻断混在一起，前端仅展示 session 级别 gate 状态即可，避免 Web 层重判。
 - 下一步：继续推进“用户标记 -> 规则候选 -> 草案合并”的可追溯字段文档化（`rule_candidate`/`fix_candidate`）。
+
+## 2026-05-12 Web 化执行记录：chaptermap 先行复核接入
+
+本轮目标：将结构主流程调整为“先 chaptermap，后细粒度 structure”，并把这一门控显式接入 FastAPI 与前端流程。
+
+### 本轮执行
+
+1. `backend/app/services/parse_tasks.py`
+- 解析完成后默认停留在结构阶段，不再在 `parse_document` 或 `apply_structure_ai_review` 后直接自动进入规则检查。
+- `run_structure_ai_review_for_session()` 仅负责整体结构 AI 复核任务收敛，不再越级提交规则任务。
+- `_parse_result_ready_for_rules()` 放宽为兼容 `paper_structure_tree_path`、`chapter_map_v2_path`、`chapter_map_path`，避免旧测试桩因产物路径差异误判不可用。
+
+2. `backend/app/api/sessions.py`
+- `/api/sessions/{session_id}/structure` 新增 `chapter_structure_phase`：
+  - `stage=chaptermap_review`：整体章节结构尚未完成 AI/人工确认
+  - `stage=detailed_structure_review`：chaptermap 已确认，可进入细粒度 structure 复核
+- 保留 `structure_ai_review_gate` 与既有 confirmation gate，形成“两段式结构门控”。
+
+3. `backend/app/api/system.py`
+- `/api/engine-contract` 新增 `chapter_structure_ai` 透传，前端可直接读取 engine 的 chapter 结构 AI 合约，不在 Web 层重述语义。
+
+### 结果分析
+
+这轮的核心不是新增解析算法，而是把主流程门控摆正：
+1. 上传/解析后，用户先看到 chaptermap 级别的整体结构骨架。
+2. AI 复核与人工确认先作用于 chaptermap。
+3. 只有 chaptermap gate ready 后，才进入具体 structure 的内容级复核。
+4. 只有最终 structure confirmation ready/applied 后，规则检查入口才可用。
+
+这样可以避免旧流程里“整体章节骨架仍不稳定，但规则检查已提前开始”的串线问题。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-structure-phase-pycache conda run -n base python -m unittest \
+  backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_stops_at_structure_stage_when_structure_ai_review_disabled \
+  backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled \
+  backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_keeps_session_in_structure_stage_when_gate_ready \
+  backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_confirmation_auto_submits_rules_when_gate_ready
+python3 -m py_compile backend/app/api/sessions.py backend/app/api/system.py backend/app/services/parse_tasks.py
+backend/scripts/setup_backend.sh --check
+```
+
+### 后续关注
+
+- 任务时间线相关的更大范围后端测试仍有旧假设，需要继续把“自动进入 rules”的历史预期改成“两段结构 gate 后再进入 rules”。

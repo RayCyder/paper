@@ -32,7 +32,10 @@ LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION = "run_structure_ai_review"
 
 def _parse_result_ready_for_rules(result: dict[str, Any]) -> bool:
     structure_tree_path = str(result.get("paper_structure_tree_path") or "").strip()
-    return bool(structure_tree_path and Path(structure_tree_path).exists())
+    chapter_map_v2_path = str(result.get("chapter_map_v2_path") or "").strip()
+    chapter_map_path = str(result.get("chapter_map_path") or "").strip()
+    candidate_paths = [path for path in (structure_tree_path, chapter_map_v2_path, chapter_map_path) if path]
+    return any(Path(path).exists() for path in candidate_paths)
 
 
 def _summarize_structure_compare(compare: dict[str, Any]) -> dict[str, Any]:
@@ -227,11 +230,6 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
         current_session["status"] = "structure_ai_review_blocked" if _structure_ai_review_has_open_issues(current_session) else "structure_ai_review_passed"
         current_session["updated_at"] = now_iso()
         save_session(current_session)
-    if not _structure_ai_review_has_open_issues(get_session(session_id)):
-        auto_rules_task = _submit_auto_rules_task(session_id)
-        if auto_rules_task:
-            result["auto_rules_task"] = auto_rules_task
-            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return result
 
 
@@ -286,11 +284,6 @@ def run_parse_for_session(session_id: str, task_id: str, *, resume: bool = False
         if structure_task:
             parse_result["auto_structure_ai_review_task"] = structure_task
             parse_result["auto_structure_ai_review_task_id"] = structure_task.get("task_id")
-    else:
-        auto_rules_task = _submit_auto_rules_task(session_id)
-        if auto_rules_task:
-            parse_result["auto_rules_task"] = auto_rules_task
-            parse_result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return parse_result
 
 

@@ -218,6 +218,21 @@ def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]
     }
 
 
+def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
+    gate_status = structure_ai_review_gate_status(session)
+    gate = gate_status.get("gate") if isinstance(gate_status.get("gate"), dict) else {}
+    ready = bool(gate_status.get("ready"))
+    summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+    issue_count = int(summary.get("issue_count") or 0)
+    return {
+        "stage": "detailed_structure_review" if ready else "chaptermap_review",
+        "gate_status": gate_status.get("gate_status") or ("ready" if ready else "blocked"),
+        "ready": ready,
+        "issue_count": issue_count,
+        "gate": gate,
+    }
+
+
 def _generated_comparison_status(batch: dict[str, Any]) -> str:
     if int(batch.get("skipped_count") or 0):
         return "generated_rules_blocked"
@@ -373,6 +388,7 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
         "structure_tree": structure_confirmation.get("structure_tree") if tree_path else None,
         "content_map": structure_confirmation.get("content_map", {}),
         "chapter_map": structure_confirmation.get("chapter_map", {}),
+        "chapter_structure_phase": _chapter_structure_phase(session),
         "structure_sources": {
             "structure_tree": structure_confirmation.get("structure_tree_source", {}),
             "content_map": structure_confirmation.get("content_source", {}),
@@ -713,11 +729,6 @@ def apply_structure_ai_review(
             context=task_context_for_session(session),
             phase="apply_structure_ai_review",
         )
-    if structure_ai_review_gate_status(get_session(session_id))["ready"]:
-        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_ai_review_apply")
-        if auto_rules_task:
-            result["auto_rules_task"] = auto_rules_task
-            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

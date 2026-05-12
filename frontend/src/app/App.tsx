@@ -13,7 +13,7 @@ import { UploadPage } from "../pages/UploadPage";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
 const mainStages = stages
-  .filter((item) => item.group === "main" && !["structure", "generate", "download"].includes(item.id))
+  .filter((item) => item.group === "main" && !["generate", "download"].includes(item.id))
   .sort((a, b) => a.order - b.order);
 const supportStages = stages.filter((item) => item.group === "support").sort((a, b) => a.order - b.order);
 
@@ -31,7 +31,7 @@ export default function App() {
   useEffect(() => {
     if (currentStage.group !== "main") return;
     if (canOpenMainStage(workflow.stage, workflow)) return;
-    const fallback = workflow.session?.session_id && canOpenMainStage("rules", workflow) ? "rules" : "upload";
+    const fallback = workflow.session?.session_id && canOpenMainStage("structure", workflow) ? "structure" : "upload";
     if (workflow.stage !== fallback) workflow.setStage(fallback);
   }, [
     currentStage.group,
@@ -300,7 +300,14 @@ export default function App() {
 function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
   if (stage === "upload") return true;
   if (stage === "structure") return Boolean(workflow.session || workflow.structure);
-  if (stage === "rules") return Boolean(workflow.session);
+  if (stage === "rules") {
+    return (
+      Boolean(workflow.session) &&
+      !workflow.isParseTaskRunning &&
+      !workflow.isStructureAiReviewTaskRunning &&
+      isStructureReadyForRules(workflow)
+    );
+  }
   if (stage === "fixes") {
     return (
       Boolean(workflow.session) &&
@@ -315,7 +322,10 @@ function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflow
 
 function disabledMainStageTitle(stage: string, workflow?: ReturnType<typeof useWorkflowController>) {
   if (stage === "structure") return "请先上传论文并新建或选择解析流程。";
-  if (stage === "rules") return "请先上传论文，并点击新建检查报告或选择历史检查报告。";
+  if (stage === "rules" && !workflow?.session) return "请先上传论文，并点击新建检查报告或选择历史检查报告。";
+  if (stage === "rules" && workflow?.isParseTaskRunning) return "结构解析执行中，请等待 chaptermap 生成。";
+  if (stage === "rules" && workflow?.isStructureAiReviewTaskRunning) return "整体章节结构 AI 复核执行中，请先完成 chaptermap 复核。";
+  if (stage === "rules") return "请先完成整体章节结构复核、细粒度结构确认并应用。";
   if (stage === "fixes" && !workflow?.session) return "请先进入一个检查报告。";
   if (stage === "fixes" && workflow?.isParseTaskRunning) return "结构解析执行中，完成规则检查后才能修复论文。";
   if (stage === "fixes" && workflow?.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成规则检查后才能修复论文。";
@@ -328,7 +338,14 @@ function rulesRunDisabledReason(workflow: ReturnType<typeof useWorkflowControlle
   if (workflow.isParseTaskRunning) return "结构解析执行中，完成后才能检查规则。";
   if (workflow.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成后才能检查规则。";
   if (!workflow.canUseSession) return "请先上传论文并新建或选择解析流程。";
+  if (!isStructureReadyForRules(workflow)) return "请先完成整体章节结构复核，并应用细粒度结构确认。";
   return "";
+}
+
+function isStructureReadyForRules(workflow: ReturnType<typeof useWorkflowController>) {
+  const applicationStatus = String(workflow.structureApplication?.gate_status ?? "");
+  if (applicationStatus === "ready" || applicationStatus === "applied") return true;
+  return hasUsableRuleReport(workflow);
 }
 
 function hasUsableRuleReport(workflow: ReturnType<typeof useWorkflowController>) {

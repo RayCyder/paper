@@ -22,6 +22,16 @@ export type SessionState = {
   session_id: string;
   status?: string;
   document_id?: string;
+  structure_ai_review_gate?: {
+    status?: string;
+    gate_status?: string;
+    summary?: {
+      issue_count?: number;
+      resolved_issue_count?: number;
+      [key: string]: unknown;
+    };
+    issues?: Array<Record<string, unknown>>;
+  };
   structure_application?: StructureApplicationPayload;
   structure_ai_reviews?: Record<string, StructureAiReviewPayload>;
   structure_display_override?: Record<string, unknown>;
@@ -93,8 +103,16 @@ export type TaskHistoryPayload = {
 
 export type StructurePayload = {
   session: SessionState;
+  structure_tree?: Record<string, unknown> | null;
   content_map: Record<string, unknown>;
   chapter_map: Record<string, unknown>;
+  chapter_structure_phase?: {
+    stage?: "chaptermap_review" | "detailed_structure_review";
+    gate_status?: string;
+    ready?: boolean;
+    issue_count?: number;
+    gate?: Record<string, unknown>;
+  };
   structure_sources?: Record<string, Record<string, unknown>>;
   structure_confirmation?: StructureConfirmationPayload | {
     result?: StructureConfirmationPayload;
@@ -271,6 +289,18 @@ export type EngineContractPayload = {
     review_gate_count?: number;
     progress_count_field_count?: number;
     artifact_phase_counts?: Record<string, unknown>;
+  };
+  chapter_structure_ai?: {
+    definition_id?: string;
+    version?: string;
+    status?: string;
+    recommended_strategy?: string;
+    base_signal_count?: number;
+    uncertainty_source_count?: number;
+    task_type_count?: number;
+    artifact_count?: number;
+    blocking_issue_type_count?: number;
+    non_blocking_issue_type_count?: number;
   };
   template?: {
     exists?: boolean;

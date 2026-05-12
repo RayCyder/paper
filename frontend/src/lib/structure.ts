@@ -114,6 +114,14 @@ export function buildPaperStructureTree(structure: StructurePayload | null): Pap
   return roots;
 }
 
+export function buildChapterMapReviewTree(structure: StructurePayload | null): PaperStructureNode[] {
+  if (!structure) return [];
+  return buildPaperStructureTree({
+    ...structure,
+    content_map: { ...(structure.content_map ?? {}), items: [] }
+  });
+}
+
 export function applyStructureReviewSuggestionToStructure(
   structure: StructurePayload | null,
   item: StructureReviewItem,
@@ -419,6 +427,48 @@ export function canAiReviewStructureItem(item: StructureReviewItem): boolean {
   return canAiReviewStructureTargetType(item.object_type);
 }
 
+export function extractChapterStructureGateItems(structure: StructurePayload | null): StructureReviewItem[] {
+  if (!structure) return [];
+  const gate = structure.chapter_structure_phase?.gate;
+  const issues = Array.isArray(gate?.issues) ? gate.issues : [];
+  const treeByPath = new Map<string, PaperStructureNode>();
+  for (const node of buildPaperStructureTree(structure)) {
+    collectTreeNodes(node, treeByPath);
+  }
+  const items = issues.flatMap((issue, index) => {
+    if (!isRecord(issue)) return [];
+    const raw = isRecord(issue.raw) ? issue.raw : {};
+    const target = isRecord(raw.target) ? raw.target : {};
+    const path = firstText(target.path);
+    const source = firstText(target.source) === "content_map" ? "content_map" : "chapter_map";
+    if (!path) return [];
+    const node = treeByPath.get(path);
+    return [
+      {
+        review_id: firstText(target.review_id, issue.issue_id) || `${source}:${path}`,
+        source,
+        path,
+        index: numericValue(node?.title_block ?? node?.start_block),
+        object_type: firstText(target.target_type, node?.kind),
+        confidence: undefined,
+        needs_review: true,
+        reason: firstText(issue.message, raw.message, raw.reason) || "章节结构 AI 复核要求人工确认。",
+        text: [node?.label, node?.title].filter(Boolean).join(" ").trim() || path,
+        evidence: {
+          issue_id: firstText(issue.issue_id) || `structure-issue-${index + 1}`,
+          issue_type: firstText(raw.issue_type, issue.issue_type),
+          risk: firstText(raw.risk, issue.risk),
+          title_block: node?.title_block,
+          start_block: node?.start_block,
+          end_block: node?.end_block,
+          raw: issue
+        }
+      } satisfies StructureReviewItem
+    ];
+  });
+  return dedupeReviewItems(items);
+}
+
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
   const direct = directStructureConfirmation(structure.structure_confirmation);
@@ -456,6 +506,13 @@ function collectStructureTreeReviewItems(node: PaperStructureNode, items: Struct
   items.push(structureNodeToReviewItem(node));
   for (const child of node.children) {
     collectStructureTreeReviewItems(child, items);
+  }
+}
+
+function collectTreeNodes(node: PaperStructureNode, items: Map<string, PaperStructureNode>) {
+  items.set(node.path, node);
+  for (const child of node.children) {
+    collectTreeNodes(child, items);
   }
 }
 

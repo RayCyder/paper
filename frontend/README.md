@@ -6735,3 +6735,63 @@ backend/scripts/setup_backend.sh --check
 ### 下轮建议
 - 在 `work flow` 文档中补齐：用户标记→草案候选→草案合并的显示态序列。
 - 在辅助功能区保留“AI 审计/规则库/主动标记”按钮，不加入主流程。
+
+## 2026-05-12 Web 化执行记录：chaptermap 先行复核前端接入
+
+本轮目标：把结构页改成两段式流程，先复核整体章节骨架（chaptermap），再进入细粒度 structure 复核，并保证 rules 页只能在最终结构确认后启用。
+
+### 本轮执行
+
+1. 主流程阶段
+- `frontend/src/app/App.tsx` 将 `structure` 恢复为显式主阶段。
+- `rules` 页启用条件改为：session 存在、解析任务不在运行、结构 AI 任务不在运行，且最终 structure gate 已 `ready/applied` 或已有历史规则报告。
+- URL 与恢复逻辑不再把 `stage=structure` 强制折返成 `rules`。
+
+2. 结构页两段式展示
+- `frontend/src/pages/StructurePage.tsx` 在 `chapter_structure_phase.stage=chaptermap_review` 时：
+  - 只展示 chaptermap 级树
+  - 问题列表来自 `chapter_structure_phase.gate.issues`
+  - 文案明确提示先完成整体章节结构复核
+- 在 `chapter_structure_phase.stage=detailed_structure_review` 时：
+  - 恢复完整 structure tree 与细粒度复核流
+
+3. 前端数据接线
+- `frontend/src/types/workflow.ts` 新增：
+  - `structure_ai_review_gate`
+  - `chapter_structure_phase`
+  - `engine_contract.chapter_structure_ai`
+- `frontend/src/lib/structure.ts` 增加：
+  - `buildChapterMapReviewTree()`
+  - `extractChapterStructureGateItems()`
+  用于把 chaptermap gate 转成与既有结构复核 UI 兼容的树和问题项。
+
+4. 自动流转调整
+- `frontend/src/app/useWorkflowController.ts`
+  - 解析完成后默认进入 `structure`
+  - 批量结构 AI 复核后仍停留在 `structure`
+  - “采用 AI 结构”后只刷新结构页，不再自动进入 rules
+  - 只有最终 `applyStructureConfirmation()` 成功后，才自动提交规则检查并切到 `rules`
+
+### 结果分析
+
+前端现在和新的后端 gate 一致：
+1. 上传后先做整体章节结构复核；
+2. chaptermap 通过后再看正文结构；
+3. 细粒度 structure 最终确认后才开放规则检查。
+
+这比旧版“结构页与规则页混用同一门槛”清楚很多，也更符合用户对主流程原子性的要求。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+node test/workflow-ui-smoke.mjs
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+### 后续关注
+
+- `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。

@@ -396,7 +396,7 @@ export function useWorkflowController() {
         const autoRulesTaskId = autoRulesTaskIdFromParseTask(lastTask);
         if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
       }
-      setStage("rules");
+      setStage("structure");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
@@ -419,7 +419,7 @@ export function useWorkflowController() {
       const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result);
       if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
       await loadRuleReport(targetSessionId, { silent: true });
-      setStage("rules");
+      setStage("structure");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
@@ -559,7 +559,7 @@ export function useWorkflowController() {
     }
     try {
       if (shared.sessionId) {
-        await restoreSession(shared.sessionId, { stage: shared.stage || "rules" });
+        await restoreSession(shared.sessionId, { stage: shared.stage || "structure" });
         return;
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
@@ -567,7 +567,7 @@ export function useWorkflowController() {
         const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);
         const restoredSessionId = await restoreDocument(documentId, {
           autoSelectLatestSession,
-          stage: shared.stage || "rules"
+          stage: shared.stage || "structure"
         });
         if (restoredSessionId) return;
         if (shared.documentId) setStage(shared.stage || "upload");
@@ -602,7 +602,7 @@ export function useWorkflowController() {
     if (options.autoSelectLatestSession) {
       const targetSessionId = latestSessionId(sessions);
       if (targetSessionId) {
-        await restoreSession(targetSessionId, { stage: options.stage ?? "rules", skipDocumentRestore: true });
+        await restoreSession(targetSessionId, { stage: options.stage ?? "structure", skipDocumentRestore: true });
         return targetSessionId;
       }
     }
@@ -943,7 +943,7 @@ export function useWorkflowController() {
     );
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
-      setStage("rules");
+      setStage("structure");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
       await loadDocumentSessions(documentRecord.document_id, { silent: true });
       if (!isTaskActive(task) && task?.status === "completed") {
@@ -954,7 +954,7 @@ export function useWorkflowController() {
 
   async function selectSession(sessionId: string) {
     if (!sessionId) return;
-    await run(() => restoreSession(sessionId, { stage: "rules" }), {
+    await run(() => restoreSession(sessionId, { stage: "structure" }), {
       actionId: `upload.session.${sessionId}`,
       label: "正在恢复检查报告"
     });
@@ -1109,14 +1109,7 @@ export function useWorkflowController() {
         current ? { ...current, status: String(applied.result.status ?? current.status) } : current
       );
       await loadStructure(session.session_id, { silent: true });
-      const autoRulesTaskId = autoRulesTaskIdFromAppliedResult(applied.result);
-      if (autoRulesTaskId) {
-        setStage("rules");
-        await rememberTask(autoRulesTaskId, session.session_id);
-      } else if (applied.result.gate_status === "ready") {
-        setStage("rules");
-        await runRules(session.session_id);
-      }
+      setStage("structure");
       return applied.result;
     }
     return null;
@@ -1230,14 +1223,13 @@ export function useWorkflowController() {
     if (options.applyAiSuggestion) {
       await applyStructureAiReview(item);
     } else if (reviewStatus === "accepted") {
+      const sessionId = session?.session_id;
       const confirmed = await submitStructureConfirmationDecisions(nextDecisions, {
         actionId: "structure.aiReview.keepOriginal",
         label: "正在保存保留原解析"
       });
-      if (confirmed?.gate_status === "ready") {
-        await applyStructureConfirmation();
-      } else if (session?.session_id) {
-        await loadRuleReport(session.session_id, { silent: true });
+      if (sessionId) {
+        await loadStructure(sessionId, { silent: true });
       }
     }
   }
