@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type React from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LoadingButton, Metric } from "../components/common";
 import {
   allStructureConfirmableItems,
@@ -110,8 +109,6 @@ export function StructurePage({
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
   const [activeWorkspaceReviewId, setActiveWorkspaceReviewId] = useState("");
-  const [activePaperNodeId, setActivePaperNodeId] = useState("");
-  const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   useEffect(() => {
     if (!structureWorkspaceItems.length) {
       if (activeWorkspaceReviewId) setActiveWorkspaceReviewId("");
@@ -124,33 +121,6 @@ export function StructurePage({
   const activeWorkspaceItem = structureWorkspaceItems.find((item) => item.reviewId === activeWorkspaceReviewId)
     ?? structureWorkspaceItems[0]
     ?? null;
-  const activePaperBlockIndexes = useMemo(() => {
-    const highlightedBlocks = activeWorkspaceItem?.changedBlocks.length
-      ? activeWorkspaceItem.changedBlocks
-      : blockIndexesFromRange(activeWorkspaceItem?.sharedSourceRange ?? activeWorkspaceItem?.currentScopeRange);
-    return new Set(highlightedBlocks);
-  }, [activeWorkspaceItem]);
-  const relatedStructureTree = useMemo(
-    () => filterStructureNodesByBlocks(paperStructureTree, activePaperBlockIndexes),
-    [activePaperBlockIndexes, paperStructureTree]
-  );
-  useEffect(() => {
-    if (!relatedStructureTree.length) {
-      if (activePaperNodeId) setActivePaperNodeId("");
-      return;
-    }
-    const firstHighlightedBlock = Array.from(activePaperBlockIndexes)[0];
-    if (firstHighlightedBlock === undefined) {
-      if (!activePaperNodeId) {
-        setActivePaperNodeId(relatedStructureTree[0]?.node_id ?? "");
-      }
-      return;
-    }
-    const matchedNodeId = findStructureNodeIdForBlock(relatedStructureTree, firstHighlightedBlock);
-    if (matchedNodeId && matchedNodeId !== activePaperNodeId) {
-      setActivePaperNodeId(matchedNodeId);
-    }
-  }, [activePaperBlockIndexes, activePaperNodeId, relatedStructureTree]);
   const totalReviewCount = chapterGateReady ? reviewItems.length : chapterGateIssueCount;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
@@ -291,7 +261,7 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {hasStructurePayload && (
+      {hasStructurePayload && structureWorkspaceItems.length > 0 && (
         <section className="structureDiffWorkspace" aria-label="结构差异复核工作区">
           <div className="structureDiffSidebar">
             <div className="sectionHeader">
@@ -324,16 +294,7 @@ export function StructurePage({
                   </button>
                 ))}
               </div>
-            ) : (
-              <EmptyStructureDiffTable
-                columns={["状态", "对象", "说明"]}
-                row={[
-                  autoPassingStructure ? "已完成" : "等待中",
-                  autoPassingStructure ? "当前会话" : "结构复核",
-                  autoPassingStructure ? "当前结构无需人工处理。" : "暂无可展示的结构差异。"
-                ]}
-              />
-            )}
+            ) : null}
           </div>
           <div className="structureDiffDetail">
             {activeWorkspaceItem ? (
@@ -379,78 +340,39 @@ export function StructurePage({
                   <section className="structureGitPane structureGitPaneCurrent">
                     <header className="structureGitPaneHeader">
                       <div>
-                        <strong>当前结构</strong>
+                        <strong>当前正文</strong>
                         <span>
-                          {activeWorkspaceItem.compareStatus === "source_scope_mismatch"
-                            ? "当前树覆盖范围"
-                            : "同一段基线正文下的当前解析结果。"}
+                          {activeWorkspaceItem.currentContent.meta}
                         </span>
                       </div>
                     </header>
                     <div className="structureGitPaneBody">
-                      {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
-                        <StructureScopeSummary
-                          title="当前树覆盖范围"
-                          blockRange={activeWorkspaceItem.currentScopeRange}
-                          withinSharedSource={activeWorkspaceItem.currentScopeWithinSharedSource}
-                        />
-                      ) : (
-                        <StructureOutline lines={activeWorkspaceItem.currentOutline} emptyText="当前 task 没有返回局部基线树。" />
-                      )}
+                      <StructureTextPane
+                        text={activeWorkspaceItem.currentContent.text}
+                        emptyText="当前复核项没有可展示的正文内容。"
+                      />
                     </div>
                   </section>
                   <section className="structureGitPane structureGitPaneAi">
                     <header className="structureGitPaneHeader">
                       <div>
-                        <strong>AI 结构</strong>
+                        <strong>AI 正文基线</strong>
                         <span>
-                          {activeWorkspaceItem.compareStatus === "source_scope_mismatch"
-                            ? "AI 树覆盖范围"
-                            : "同一段基线正文下的 AI 候选结构。"}
+                          {activeWorkspaceItem.aiContent.meta}
                         </span>
                       </div>
                     </header>
                     <div className="structureGitPaneBody">
-                      {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
-                        <StructureScopeSummary
-                          title="AI 树覆盖范围"
-                          blockRange={activeWorkspaceItem.aiScopeRange}
-                          withinSharedSource={activeWorkspaceItem.aiScopeWithinSharedSource}
-                        />
-                      ) : (
-                        <StructureOutline lines={activeWorkspaceItem.aiOutline} emptyText="AI 没有返回新的结构子树。" />
-                      )}
+                      <StructureTextPane
+                        text={activeWorkspaceItem.aiContent.text}
+                        emptyText="当前复核结果没有附带发给 AI 的正文基线。"
+                      />
                     </div>
                   </section>
                 </div>
               </>
-            ) : (
-              <>
-                <div className="sectionHeader">
-                  <h3>对比视图</h3>
-                  <span className="issueMeta">等待左侧选择或新的结构复核结果。</span>
-                </div>
-                <EmptyStructureDiffTable
-                  columns={["区域", "状态", "说明"]}
-                  row={["详情面板", "空白", "请选择左侧复核项，或等待新的结构复核结果。"]}
-                />
-              </>
-            )}
+            ) : null}
           </div>
-        </section>
-      )}
-      {hasStructurePayload && chapterGateReady && (
-        <section className="subpanel structurePaperPanel" aria-label="相关目录结构">
-          <div className="sectionHeader">
-            <h3>相关目录结构</h3>
-            <span className="issueMeta">只保留当前差异涉及的章节、节和小节。</span>
-          </div>
-          <RelatedStructureTree
-            nodes={relatedStructureTree}
-            activeNodeId={activePaperNodeId}
-            nodeRefs={paperNodeRefs}
-            onSelectNode={setActivePaperNodeId}
-          />
         </section>
       )}
       {revisionMarks && (
@@ -491,8 +413,8 @@ type StructureWorkspaceItem = {
   decisionLabel: string;
   diffLines: Array<{ title: string; detail: string }>;
   sourceContent: Array<{ meta: string; text: string }>;
-  currentOutline: Array<{ depth: number; text: string }>;
-  aiOutline: Array<{ depth: number; text: string }>;
+  currentContent: { meta: string; text: string };
+  aiContent: { meta: string; text: string };
   sharedSourceRange: unknown;
   currentScopeRange: unknown;
   aiScopeRange: unknown;
@@ -556,8 +478,8 @@ function buildStructureWorkspaceItems(
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
         sourceContent,
-        currentOutline: structureTreeOutline(readCompareTree(compare.before?.structure_tree)),
-        aiOutline: structureTreeOutline(readCompareTree(compare.after?.structure_tree) ?? suggestion.structure_tree),
+        currentContent: workspaceCurrentContent(item),
+        aiContent: workspaceAiContent(sourceContent),
         sharedSourceRange: compare.shared_source_content?.block_range,
         currentScopeRange: compare.before?.block_range,
         aiScopeRange: compare.after?.block_range,
@@ -633,73 +555,6 @@ function buildDiffLines(diffs: Array<Record<string, unknown>>) {
   });
 }
 
-function blockIndexesFromRange(value: unknown) {
-  if (!Array.isArray(value) || value.length < 2) return [];
-  const start = numericValue(value[0]);
-  const end = numericValue(value[1]);
-  if (start === undefined || end === undefined || end < start) return [];
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
-}
-
-function findStructureNodeIdForBlock(nodes: PaperStructureNode[], blockIndex: number): string | undefined {
-  for (const node of nodes) {
-    if (node.start_block !== undefined && node.end_block !== undefined && blockIndex >= node.start_block && blockIndex <= node.end_block) {
-      const childMatch = findStructureNodeIdForBlock(node.children, blockIndex);
-      return childMatch ?? node.node_id;
-    }
-    const childMatch = findStructureNodeIdForBlock(node.children, blockIndex);
-    if (childMatch) return childMatch;
-  }
-  return undefined;
-}
-
-function filterStructureNodesByBlocks(
-  nodes: PaperStructureNode[],
-  blockIndexes: Set<number>
-): PaperStructureNode[] {
-  if (!nodes.length) return [];
-  if (!blockIndexes.size) {
-    return nodes.slice(0, 3).map(cloneStructureNodeWithoutItems);
-  }
-  return nodes
-    .map((node) => filterStructureNodeByBlocks(node, blockIndexes))
-    .filter((node): node is PaperStructureNode => Boolean(node));
-}
-
-function filterStructureNodeByBlocks(
-  node: PaperStructureNode,
-  blockIndexes: Set<number>
-): PaperStructureNode | null {
-  const childMatches = node.children
-    .map((child) => filterStructureNodeByBlocks(child, blockIndexes))
-    .filter((child): child is PaperStructureNode => Boolean(child));
-  const localMatch = nodeMatchesAnyBlock(node, blockIndexes);
-  if (!localMatch && childMatches.length === 0) return null;
-  return {
-    ...node,
-    children: childMatches,
-    items: [],
-    content_item_refs: [],
-  };
-}
-
-function cloneStructureNodeWithoutItems(node: PaperStructureNode): PaperStructureNode {
-  return {
-    ...node,
-    children: node.children.map(cloneStructureNodeWithoutItems),
-    items: [],
-    content_item_refs: [],
-  };
-}
-
-function nodeMatchesAnyBlock(node: PaperStructureNode, blockIndexes: Set<number>) {
-  if (node.start_block === undefined || node.end_block === undefined) return false;
-  for (const blockIndex of blockIndexes) {
-    if (blockIndex >= node.start_block && blockIndex <= node.end_block) return true;
-  }
-  return false;
-}
-
 function diffValueSummary(value: unknown) {
   if (value == null) return "";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
@@ -746,36 +601,6 @@ function supportsTreeFirstAiReview(review: StructureAiReviewPayload | undefined)
   return Boolean(reviewKind) && Boolean(compare?.status) && hasBeforeTree && hasAfterTree && hasSharedSource;
 }
 
-function EmptyStructureDiffTable({
-  title,
-  columns,
-  row,
-}: {
-  title?: string;
-  columns: string[];
-  row: string[];
-}) {
-  const gridTemplateColumns = `repeat(${columns.length}, minmax(0, 1fr))`;
-  return (
-    <div className="subpanel structureDiffEmpty">
-      <div className="aiAppliedPreview emptyAiReviewTable" aria-label={title}>
-        <div className="table">
-          <div className="row tableHeader" style={{ gridTemplateColumns }}>
-            {columns.map((column) => (
-              <span key={column}>{column}</span>
-            ))}
-          </div>
-          <div className="row emptyAiReviewRow" style={{ gridTemplateColumns }}>
-            {row.map((value, index) => (
-              <span key={`${title ?? "empty"}:${index}`}>{value}</span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function buildWorkspacePreview(
   item: StructureReviewItem,
   sourceContent: Array<{ meta: string; text: string }>,
@@ -807,6 +632,26 @@ function buildWorkspacePreview(
   };
 }
 
+function workspaceCurrentContent(item: StructureReviewItem) {
+  return {
+    meta: currentWorkspaceMeta(item),
+    text: currentReviewPreviewText(item),
+  };
+}
+
+function workspaceAiContent(sourceContent: Array<{ meta: string; text: string }>) {
+  if (sourceContent[0]?.text) {
+    return {
+      meta: sourceContent[0].meta || "AI 输入正文",
+      text: sourceContent.map((segment) => segment.text).join("\n\n").trim(),
+    };
+  }
+  return {
+    meta: "AI 输入正文",
+    text: "",
+  };
+}
+
 function blockNumberFromMeta(meta: string) {
   const matched = /块\s+(\d+)/.exec(meta);
   if (!matched) return undefined;
@@ -829,175 +674,31 @@ function currentReviewPreviewText(item: StructureReviewItem) {
   return firstText(evidence.selected_text, item.text) || "当前卡片没有可展示的论文局部内容。";
 }
 
-function readCompareTree(tree: unknown) {
-  return unwrapTreeNode(asRecord(tree));
-}
-
-function structureTreeOutline(tree: Record<string, unknown> | undefined) {
-  const node = unwrapTreeNode(tree);
-  const lines: Array<{ depth: number; text: string }> = [];
-  collectStructureOutline(node, 0, lines);
-  return lines.slice(0, 16);
-}
-
-function unwrapTreeNode(tree: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
-  if (!tree) return undefined;
-  const unit = asRecord(tree.unit);
-  if (unit) return unit;
-  return tree;
-}
-
-function collectStructureOutline(
-  node: Record<string, unknown> | undefined,
-  depth: number,
-  lines: Array<{ depth: number; text: string }>
-) {
-  if (!node) return;
-  const label = structureNodeText(node);
-  if (label) lines.push({ depth, text: label });
-  const children = Array.isArray(node.children) ? node.children : [];
-  for (const child of children) {
-    collectStructureOutline(asRecord(child) ?? undefined, depth + 1, lines);
+function currentWorkspaceMeta(item: StructureReviewItem) {
+  const evidence = asRecord(item.evidence) ?? {};
+  const titleBlock = numericValue(evidence.title_block);
+  const startBlock = numericValue(evidence.start_block);
+  const endBlock = numericValue(evidence.end_block);
+  if (startBlock !== undefined || endBlock !== undefined) {
+    return `当前解析 · blocks ${formatBlockRange([startBlock ?? null, endBlock ?? null])}`;
   }
+  if (titleBlock !== undefined) {
+    return `当前解析 · block ${titleBlock}`;
+  }
+  return "当前解析正文";
 }
 
-function structureNodeText(node: Record<string, unknown>) {
-  const type = String(node.type || node.role || "").trim();
-  const titleRecord = asRecord(node.title);
-  const title = firstText(node.label, titleRecord?.text, node.text, node.name, node.id);
-  const number = String(node.number || "").trim();
-  const range = asRecord(node.range);
-  const start = numericValue(range?.start_block ?? node.start_block);
-  const end = numericValue(range?.end_block ?? node.end_block);
-  const rangeText = start === undefined ? "" : end === undefined || end === start ? ` [${start}]` : ` [${start}-${end}]`;
-  return [number, title || type].filter(Boolean).join(" ").trim() + rangeText;
+function readCompareTree(tree: unknown) {
+  const record = asRecord(tree);
+  const unit = asRecord(record?.unit);
+  return unit ?? record;
 }
 
-function StructureOutline({
-  lines,
-  emptyText
-}: {
-  lines: Array<{ depth: number; text: string }>;
-  emptyText: string;
-}) {
-  if (!lines.length) {
+function StructureTextPane({ text, emptyText }: { text: string; emptyText: string }) {
+  if (!text.trim()) {
     return <p className="structureOutlineEmpty">{emptyText}</p>;
   }
-  return (
-    <div className="structureOutline">
-      {lines.map((line, index) => (
-        <div
-          key={`${line.depth}:${index}:${line.text}`}
-          className="structureOutlineLine"
-          style={{ paddingLeft: `${line.depth * 18}px` }}
-        >
-          {line.text}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function StructureScopeSummary({
-  title,
-  blockRange,
-  withinSharedSource
-}: {
-  title: string;
-  blockRange: unknown;
-  withinSharedSource: unknown;
-}) {
-  const isWithin = withinSharedSource === true;
-  const isOutside = withinSharedSource === false;
-  const verdict = isWithin ? "位于共享正文范围内" : isOutside ? "超出共享正文范围" : "未返回范围校验结果";
-  return (
-    <div className="structureEvidenceList" aria-label={title}>
-      <div className="structureEvidenceCard">
-        <strong>{title}</strong>
-        <p>范围 {formatBlockRange(blockRange)}</p>
-        <p>{verdict}</p>
-      </div>
-    </div>
-  );
-}
-
-function RelatedStructureTree({
-  nodes,
-  activeNodeId,
-  nodeRefs,
-  onSelectNode,
-}: {
-  nodes: PaperStructureNode[];
-  activeNodeId: string;
-  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
-  onSelectNode: (nodeId: string) => void;
-}) {
-  if (!nodes.length) {
-    return (
-      <div className="emptyState">
-        当前差异没有返回可定位的章节结构。
-      </div>
-    );
-  }
-  return (
-    <div className="treeList">
-      {nodes.map((node) => (
-        <RelatedStructureNode
-          key={node.node_id}
-          node={node}
-          activeNodeId={activeNodeId}
-          nodeRefs={nodeRefs}
-          onSelectNode={onSelectNode}
-        />
-      ))}
-    </div>
-  );
-}
-
-function RelatedStructureNode({
-  node,
-  activeNodeId,
-  nodeRefs,
-  onSelectNode,
-}: {
-  node: PaperStructureNode;
-  activeNodeId: string;
-  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
-  onSelectNode: (nodeId: string) => void;
-}) {
-  return (
-    <article
-      className={`treeNode level${Math.min(node.level, 3)} ${activeNodeId === node.node_id ? "activeTreeNode" : ""}`}
-      ref={(element) => {
-        nodeRefs.current[node.node_id] = element;
-      }}
-    >
-      <header className="treeNodeHeader">
-        <button type="button" className="treeNodeTitle treeNodeJump" onClick={() => onSelectNode(node.node_id)}>
-          <strong>{node.label || node.kind}</strong>
-          <span>{node.title || "未命名分隔点"}</span>
-          <small>
-            块 {node.start_block ?? "-"}-{node.end_block ?? "-"}
-          </small>
-        </button>
-      </header>
-      {node.children.length > 0 ? (
-        <div className="treeNodeBody">
-          <div className="treeChildren">
-            {node.children.map((child) => (
-              <RelatedStructureNode
-                key={child.node_id}
-                node={child}
-                activeNodeId={activeNodeId}
-                nodeRefs={nodeRefs}
-                onSelectNode={onSelectNode}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </article>
-  );
+  return <pre className="structureTextPane">{text}</pre>;
 }
 
 function asRecord(value: unknown) {

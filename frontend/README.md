@@ -6963,6 +6963,32 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页改成正文对比模式
+
+继续收结构解析页，取消空的复核项/结构目录工作区，只保留和当前差异直接相关的正文内容：
+
+1. `src/pages/StructurePage.tsx`
+   - 没有差异时不再渲染空的复核工作区。
+   - 右侧对比改成 `当前正文 / AI 正文基线` 两栏，不再显示结构树和目录导航。
+   - 去掉此前为了相关目录结构保留的 node/block 聚焦逻辑和辅助 helper。
+
+2. `test/workflow-ui-smoke.mjs`
+   - smoke 断言同步切到新的正文对比语义：
+     - 期待 `当前正文`
+     - 期待 `AI 正文基线`
+     - 不再期待 `相关目录结构`
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ### 后续关注
 
 - `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。
