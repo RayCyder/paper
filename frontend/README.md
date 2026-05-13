@@ -7245,3 +7245,33 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+
+## 2026-05-14 结构复核详情改成上下双表格 diff
+
+继续简化结构复核详情页的默认视图，只保留两张上下平铺的正文对比表格：
+
+1. `StructureReviewPage.tsx`
+   - 详情主区统一改成 `AI diff 详情`。
+   - 默认不再展示多张结构摘要卡、导航树卡和三栏内容卡。
+   - 内容复核与 chapter navigation 复核都改成同一套正文 diff 视图。
+
+2. `StructureContentPreview.tsx`
+   - 新增 `StackedStructureDiffPreview`。
+   - 以“当前正文 / AI 结果(或 AI 基线)”两张表格上下展示正文内容。
+   - 对同一位置发生变化的文本做轻量高亮。
+
+3. `styles.css`
+   - 新增上下双表格和变更高亮样式。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+

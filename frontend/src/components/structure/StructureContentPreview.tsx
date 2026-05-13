@@ -90,6 +90,42 @@ export function SourceParagraphPreview({
   );
 }
 
+export function StackedStructureDiffPreview({
+  currentTitle,
+  currentLines,
+  aiTitle,
+  aiLines,
+  emptyCurrentText,
+  emptyAiText,
+  ariaLabel = "结构正文差异预览"
+}: {
+  currentTitle: string;
+  currentLines: StructurePreviewLine[];
+  aiTitle: string;
+  aiLines: StructurePreviewLine[];
+  emptyCurrentText: string;
+  emptyAiText: string;
+  ariaLabel?: string;
+}) {
+  const rows = alignDiffRows(currentLines, aiLines);
+  return (
+    <section className="stackedStructureDiff" aria-label={ariaLabel}>
+      <DiffTextTable
+        title={currentTitle}
+        rows={rows}
+        side="current"
+        emptyText={emptyCurrentText}
+      />
+      <DiffTextTable
+        title={aiTitle}
+        rows={rows}
+        side="ai"
+        emptyText={emptyAiText}
+      />
+    </section>
+  );
+}
+
 export function AiAppliedStructurePreview({
   segments,
   task,
@@ -174,6 +210,118 @@ function currentReviewMeta(item: StructureReviewItem) {
   const blockIndex = item.evidence?.selected_block_index ?? item.index ?? "-";
   const role = item.evidence?.selected_block_role ?? item.object_type ?? "structure";
   return `#${String(blockIndex)} · ${String(role)} · 当前解析`;
+}
+
+function DiffTextTable({
+  title,
+  rows,
+  side,
+  emptyText
+}: {
+  title: string;
+  rows: DiffAlignedRow[];
+  side: "current" | "ai";
+  emptyText: string;
+}) {
+  const hasContent = rows.some((row) => {
+    const line = side === "current" ? row.current : row.ai;
+    return Boolean(line?.text?.trim());
+  });
+  return (
+    <div className="aiAppliedPreview structureDiffTablePreview" aria-label={title}>
+      <div className="table structureDiffTable">
+        <div className="row tableHeader">
+          <span>{title}</span>
+          <span>正文内容</span>
+        </div>
+        {hasContent ? rows.map((row, index) => {
+          const line = side === "current" ? row.current : row.ai;
+          const otherText = side === "current" ? row.ai?.text ?? "" : row.current?.text ?? "";
+          const text = line?.text ?? "";
+          const meta = line?.meta ?? "—";
+          const changed = text.trim() !== otherText.trim();
+          return (
+            <div key={`${title}:${index}`} className={`row structureDiffRow ${changed ? "changed" : ""}`}>
+              <span>{meta}</span>
+              <span className="structureDiffTextCell">
+                <HighlightedDiffText text={text} otherText={otherText} emptyText="—" />
+              </span>
+            </div>
+          );
+        }) : (
+          <div className="row emptyAiReviewRow structureDiffRow">
+            <span>—</span>
+            <span className="structureDiffTextCell">{emptyText}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function HighlightedDiffText({
+  text,
+  otherText,
+  emptyText
+}: {
+  text: string;
+  otherText: string;
+  emptyText: string;
+}) {
+  if (!text.trim()) {
+    return <span>{emptyText}</span>;
+  }
+  const diff = diffSpan(text, otherText);
+  if (!diff.changed) {
+    return <span className="structureDiffText">{text}</span>;
+  }
+  return (
+    <span className="structureDiffText">
+      {diff.prefix}
+      <mark className="structureDiffHighlight">{diff.changedText || text}</mark>
+      {diff.suffix}
+    </span>
+  );
+}
+
+type DiffAlignedRow = {
+  current?: StructurePreviewLine;
+  ai?: StructurePreviewLine;
+};
+
+function alignDiffRows(currentLines: StructurePreviewLine[], aiLines: StructurePreviewLine[]): DiffAlignedRow[] {
+  const size = Math.max(currentLines.length, aiLines.length, 1);
+  return Array.from({ length: size }, (_, index) => ({
+    current: currentLines[index],
+    ai: aiLines[index],
+  }));
+}
+
+function diffSpan(text: string, otherText: string) {
+  if (text === otherText) {
+    return { changed: false, prefix: text, changedText: "", suffix: "" };
+  }
+  const a = text ?? "";
+  const b = otherText ?? "";
+  let prefix = 0;
+  const maxPrefix = Math.min(a.length, b.length);
+  while (prefix < maxPrefix && a[prefix] === b[prefix]) prefix += 1;
+
+  let suffix = 0;
+  const maxSuffix = Math.min(a.length - prefix, b.length - prefix);
+  while (
+    suffix < maxSuffix
+    && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+
+  return {
+    changed: true,
+    prefix: a.slice(0, prefix),
+    changedText: a.slice(prefix, a.length - suffix),
+    suffix: a.slice(a.length - suffix),
+  };
 }
 
 function AiAppliedSegmentBlock({ segment, index, task }: { segment: Record<string, unknown>; index: number; task?: Record<string, unknown> }) {

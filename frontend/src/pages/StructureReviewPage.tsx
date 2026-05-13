@@ -1,10 +1,7 @@
 import { JsonPreview, LoadingButton, Metric } from "../components/common";
 import {
-  AiAppliedStructurePreview as SharedAiAppliedStructurePreview,
-  CurrentStructureContentPreview as SharedCurrentStructureContentPreview,
-  EmptyAiReviewResultTable as SharedEmptyAiReviewResultTable,
-  OriginalStructureContentPreview as SharedOriginalStructureContentPreview,
-  SourceParagraphPreview as SharedSourceParagraphPreview,
+  StackedStructureDiffPreview,
+  type StructurePreviewLine,
 } from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem } from "../lib/structure";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
@@ -93,158 +90,10 @@ export function StructureReviewPage({
               <NavigationReviewWorkspace
                 review={review}
                 item={item}
-                compareAction={compareAction}
-                structureCompare={structureCompare}
-                structureDiffs={structureDiffs}
               />
             ) : (
               <>
-                <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
-
-                <section className="reviewFindingPanel structureProposalPanel" aria-label="结构树对比决策">
-                  <div className="sectionHeader">
-                    <h3>结构树对比建议</h3>
-                    <span className="issueMeta">{compareAction.label}</span>
-                  </div>
-                  <StructureRecordCard
-                    title="结构对比动作建议"
-                    record={{
-                      对比状态: structureCompare?.status || "unknown",
-                      对比模式: structureCompare?.compare_mode || "unknown",
-                      风险级别: structureCompare?.risk || "unknown",
-                      同步段: structureCompare?.summary?.same || 0,
-                      变更段: structureCompare?.summary?.changed || 0,
-                      ai段: structureCompare?.summary?.ai_segment_count || 0,
-                      原文段: structureCompare?.summary?.local_segment_count || 0,
-                      差异项数: structureDiffs.length,
-                      建议动作: compareAction.action
-                    }}
-                    preferredKeys={["对比状态", "对比模式", "风险级别", "同步段", "变更段", "ai段", "原文段", "差异项数", "建议动作"]}
-                  />
-                  <div className="structureProposalList">
-                    <StructureRecordCard
-                      title="结构对比摘要"
-                      record={{
-                        status: structureCompare?.status || "unknown",
-                        compare_mode: structureCompare?.compare_mode || "unknown",
-                        risk: structureCompare?.risk || "unknown",
-                        same: structureCompare?.summary?.same,
-                        changed: structureCompare?.summary?.changed,
-                        local_segment_count: structureCompare?.summary?.local_segment_count,
-                        ai_segment_count: structureCompare?.summary?.ai_segment_count,
-                        diff_count: structureDiffs.length
-                      }}
-                      preferredKeys={["status", "compare_mode", "risk", "same", "changed", "local_segment_count", "ai_segment_count", "diff_count"]}
-                    />
-                  </div>
-                </section>
-
-                {splitPoints.length > 0 && (
-                  <section className="reviewFindingPanel structureProposalPanel" aria-label="AI 复核分割点">
-                    <div className="sectionHeader">
-                      <h3>建议分割点</h3>
-                      <span className="issueMeta">{splitPoints.length} 个候选边界，待确认</span>
-                    </div>
-                    <div className="structureProposalList">
-                      {splitPoints.map((point, index) => (
-                        <StructureRecordCard
-                          key={`split-${point.segment_id ?? point.block_index ?? index}`}
-                          title={`分割点 ${index + 1}`}
-                          record={point}
-                          preferredKeys={[
-                            "segment_id",
-                            "block_index",
-                            "offset",
-                            "before_text",
-                            "after_text",
-                            "left_role",
-                            "right_role",
-                            "right_heading_level",
-                            "action",
-                            "reason"
-                          ]}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {(blockRoleUpdates.length > 0 || captionBindings.length > 0 || structureFindings.length > 0) && (
-                  <section className="reviewFindingPanel structureProposalPanel" aria-label="结构调整与题注绑定建议">
-                    <div className="sectionHeader">
-                      <h3>结构调整建议</h3>
-                      <span className="issueMeta">
-                        {blockRoleUpdates.length} 个块角色，{captionBindings.length} 个题注绑定，{structureFindings.length} 条结构发现
-                      </span>
-                    </div>
-                    <div className="structureProposalList">
-                      {blockRoleUpdates.map((update, index) => (
-                        <StructureRecordCard
-                          key={`role-${update.block_index ?? index}`}
-                          title={`块 ${String(update.block_index ?? index + 1)} 角色建议`}
-                          record={update}
-                          preferredKeys={["current_role", "suggested_role", "reason"]}
-                        />
-                      ))}
-                      {captionBindings.map((binding, index) => (
-                        <StructureRecordCard
-                          key={`caption-${binding.caption_block ?? index}`}
-                          title={`题注 ${String(binding.caption_block ?? index + 1)} 绑定建议`}
-                          record={binding}
-                          preferredKeys={["caption_type", "object_block", "binding_status", "reason"]}
-                        />
-                      ))}
-                      {structureFindings.map((finding, index) => (
-                        <StructureRecordCard
-                          key={`finding-${finding.segment_id ?? index}`}
-                          title={String(finding.segment_id ?? `结构发现 ${index + 1}`)}
-                          record={finding}
-                          preferredKeys={["issue_type", "severity", "suggested_action", "reason", "evidence_text"]}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {structureCompare && (
-                  <section className="reviewFindingPanel structureProposalPanel" aria-label="结构树对比结果">
-                    <div className="sectionHeader">
-                      <h3>结构树对比</h3>
-                      <span className="issueMeta">
-                        {structureCompare.status === "same" ? "无结构差异" : "存在结构差异"}
-                      </span>
-                    </div>
-                    <div className="structureProposalList">
-                      <StructureRecordCard
-                        title="对比摘要"
-                        record={{
-                          status: structureCompare.status,
-                          same: structureCompare.summary?.same,
-                          changed: structureCompare.summary?.changed,
-                          local_segment_count: structureCompare.summary?.local_segment_count,
-                          ai_segment_count: structureCompare.summary?.ai_segment_count,
-                          compare_mode: structureCompare.compare_mode,
-                          risk: structureCompare.risk,
-                        }}
-                        preferredKeys={[
-                          "status",
-                          "same",
-                          "changed",
-                          "local_segment_count",
-                          "ai_segment_count",
-                          "compare_mode",
-                          "risk"
-                        ]}
-                      />
-                      {structureDiffs.slice(0, 6).map((diff, index) => (
-                        <StructureDiffCard key={`compare-diff-${index}`} diff={diff} index={index} />
-                      ))}
-                      {structureDiffs.length > 3 ? (
-                        <div className="structureProposalPanelFooter">仅展示前 6 条差异，完整内容见高级信息。</div>
-                      ) : null}
-                    </div>
-                  </section>
-                )}
+                <ReviewContentPreview item={item} review={review} />
               </>
             )}
 
@@ -293,54 +142,12 @@ export function StructureReviewPage({
 function NavigationReviewWorkspace({
   review,
   item,
-  compareAction,
-  structureCompare,
-  structureDiffs,
 }: {
   review?: StructureAiReviewPayload;
   item: StructureReviewItem;
-  compareAction: { action: string; label: string };
-  structureCompare: StructureAiReviewPayload["suggestion"] extends infer T
-    ? T extends { structure_tree_compare?: infer U }
-      ? U
-      : undefined
-    : undefined;
-  structureDiffs: Array<Record<string, unknown>>;
 }) {
   return (
-    <>
-      <NavigationReviewPreview review={review} item={item} />
-
-      <section className="reviewFindingPanel structureProposalPanel" aria-label="导航结构差异结论">
-        <div className="sectionHeader">
-          <h3>差异结论</h3>
-          <span className="issueMeta">{compareAction.label}</span>
-        </div>
-        <StructureRecordCard
-          title="采用建议"
-          record={{
-            对比状态: structureCompare?.status || "unknown",
-            对比模式: structureCompare?.compare_mode || "unknown",
-            风险级别: structureCompare?.risk || "unknown",
-            共享正文: formatBlockRange(structureCompare?.shared_source_content?.block_range),
-            共享段落数: structureCompare?.shared_source_content?.paragraph_count,
-            差异项数: structureDiffs.length,
-            建议动作: compareAction.action,
-          }}
-          preferredKeys={["对比状态", "对比模式", "风险级别", "共享正文", "共享段落数", "差异项数", "建议动作"]}
-        />
-        {structureDiffs.length > 0 ? (
-          <div className="structureProposalList">
-            {structureDiffs.slice(0, 4).map((diff, index) => (
-              <StructureDiffCard key={`navigation-diff-${index}`} diff={diff} index={index} />
-            ))}
-            {structureDiffs.length > 4 ? (
-              <div className="structureProposalPanelFooter">仅展示前 4 条差异，完整原始产物见高级信息。</div>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-    </>
+    <NavigationReviewPreview review={review} item={item} />
   );
 }
 
@@ -441,46 +248,32 @@ function deriveStructureCompareAction(
 
 function ReviewContentPreview({
   item,
-  segments,
-  task
+  review
 }: {
   item: StructureReviewItem;
-  segments: Array<Record<string, unknown>>;
-  task?: Record<string, unknown>;
+  review?: StructureAiReviewPayload;
 }) {
+  const task = review?.task;
+  const suggestion = review?.suggestion;
+  const segments = suggestion?.proposed_segments ?? [];
   const displaySegments = aiAppliedDisplaySegments(segments, task);
-  const hasAiSegments = displaySegments.length > 0;
-  const hasProposedSegments = segments.length > 0;
+  const compare = suggestion?.structure_tree_compare;
+  const compareAction = deriveStructureCompareAction(compare, suggestion);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
-        <h3>复核内容对比</h3>
-        <span className="issueMeta">
-          {hasAiSegments
-            ? hasProposedSegments
-              ? "原文、正则划分和 AI 复核后结构并列对照"
-              : "AI 未返回建议结构，右侧展示本次复核使用的分段证据"
-            : "运行 AI 复核前先展示论文原文和正则划分"}
-        </span>
+        <h3>AI diff 详情</h3>
+        <span className="issueMeta">{compareAction.label}</span>
       </div>
-      <div className="reviewCompareStack">
-        <div>
-          <div className="reviewCompareLabel">论文原文</div>
-          <SharedOriginalStructureContentPreview item={item} />
-        </div>
-        <div>
-          <div className="reviewCompareLabel">复核前（正则划分）</div>
-          <SharedCurrentStructureContentPreview item={item} />
-        </div>
-        <div>
-          <div className="reviewCompareLabel">AI 复核后</div>
-          {hasAiSegments ? (
-            <SharedAiAppliedStructurePreview segments={displaySegments} task={task} />
-          ) : (
-            <SharedEmptyAiReviewResultTable />
-          )}
-        </div>
-      </div>
+      <StackedStructureDiffPreview
+        currentTitle="当前正文"
+        currentLines={detailCurrentParagraphs(item)}
+        aiTitle="AI 结果"
+        aiLines={detailAiParagraphs(displaySegments, task)}
+        emptyCurrentText="当前复核对象没有可展示的正文片段。"
+        emptyAiText="AI 尚未返回可展示的正文结果。"
+        ariaLabel="结构复核正文差异详情"
+      />
     </section>
   );
 }
@@ -529,198 +322,30 @@ function NavigationReviewPreview({
   const compare = suggestion?.structure_tree_compare;
   const compareStatus = String(compare?.status || "");
   const scopeMismatch = compareStatus === "source_scope_mismatch";
-  const sourceParagraphs = navigationCompareSourceParagraphs(compare);
-  const currentOutline = structureTreeOutline(readCompareTree(compare?.before?.structure_tree));
-  const aiOutline = structureTreeOutline(readCompareTree(compare?.after?.structure_tree) ?? suggestion?.structure_tree);
+  const currentLines = detailCurrentParagraphs(item);
+  const aiLines = navigationCompareParagraphs(compare);
+  const compareAction = deriveStructureCompareAction(compare, suggestion);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
       <div className="sectionHeader">
-        <h3>导航结构对比</h3>
-        <span className="issueMeta">以本次发送给 AI 的正文范围作为唯一对比基线。</span>
-      </div>
-      <div className="structureCompareBaseline">
-        <strong>{item.text || item.review_id}</strong>
-        <span className={`structureDiffStatus tone-${scopeMismatch ? "attention" : "confirmed"}`}>
-          {scopeMismatch ? "范围不一致" : "同一基线"}
-        </span>
-        <span>{sourceParagraphs[0]?.meta || "未返回对比基线"}</span>
+        <h3>AI diff 详情</h3>
+        <span className="issueMeta">{compareAction.label}</span>
       </div>
       {scopeMismatch ? (
         <div className="structureCompareWarning">
           当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内，先修正复核范围，再决定是否采用。
         </div>
       ) : null}
-      <div>
-        <div className="reviewCompareLabel">对比基线</div>
-        <SharedSourceParagraphPreview
-          lines={sourceParagraphs}
-          emptyText={originalReviewText(item) || "当前复核对象没有可展示的局部原文。"}
-          ariaLabel="章节导航复核的局部原文"
-        />
-      </div>
-      <div className="reviewCompareStack reviewCompareStackTwoPane">
-        <div>
-          <div className="reviewCompareLabel">当前结构</div>
-          {scopeMismatch ? (
-            <NavigationScopePreview
-              title="当前树覆盖范围"
-              blockRange={compare?.before?.block_range}
-              withinSharedSource={compare?.before?.is_within_shared_source}
-            />
-          ) : (
-            <NavigationTreePreview lines={currentOutline} emptyText="当前任务没有返回导航基线子树。" />
-          )}
-        </div>
-        <div>
-          <div className="reviewCompareLabel">AI 结构</div>
-          {scopeMismatch ? (
-            <NavigationScopePreview
-              title="AI 树覆盖范围"
-              blockRange={compare?.after?.block_range}
-              withinSharedSource={compare?.after?.is_within_shared_source}
-            />
-          ) : (
-            <NavigationTreePreview lines={aiOutline} emptyText="AI 没有返回新的导航子树。" />
-          )}
-        </div>
-      </div>
+      <StackedStructureDiffPreview
+        currentTitle="当前正文"
+        currentLines={currentLines}
+        aiTitle="AI 基线"
+        aiLines={aiLines}
+        emptyCurrentText="当前复核对象没有可展示的正文片段。"
+        emptyAiText="AI 没有返回可展示的对比基线。"
+        ariaLabel="章节导航复核正文差异详情"
+      />
     </section>
-  );
-}
-
-function NavigationSourcePreview({
-  item,
-  sourceParagraphs
-}: {
-  item: StructureReviewItem;
-  sourceParagraphs: Array<{ meta: string; text: string }>;
-}) {
-  return (
-    <div className="aiAppliedPreview currentReviewPreview" aria-label="章节导航复核的局部原文">
-      <article className="paperMarkdown aiAppliedPaperPreview">
-        {sourceParagraphs.length > 0 ? sourceParagraphs.map((line, index) => (
-          <div key={`${item.review_id}:nav-source:${index}`} className="paperBlock paperParagraph aiAppliedSegment">
-            <span className="paperBlockMeta">{line.meta}</span>
-            <p>{line.text}</p>
-          </div>
-        )) : (
-          <div className="paperBlock paperParagraph aiAppliedSegment">
-            <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
-            <p>{originalReviewText(item) || "当前复核对象没有可展示的局部原文。"}</p>
-          </div>
-        )}
-      </article>
-    </div>
-  );
-}
-
-function NavigationTreePreview({
-  lines,
-  emptyText
-}: {
-  lines: Array<{ depth: number; text: string }>;
-  emptyText: string;
-}) {
-  if (!lines.length) {
-    return (
-      <div className="aiAppliedPreview emptyAiReviewTable" aria-label="导航结构为空">
-        <div className="table">
-          <div className="row tableHeader">
-            <span>节点</span>
-          </div>
-          <div className="row emptyAiReviewRow">
-            <span>{emptyText}</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="aiAppliedPreview currentReviewPreview" aria-label="导航结构子树">
-      <article className="paperMarkdown aiAppliedPaperPreview">
-        {lines.map((line, index) => (
-          <div
-            key={`${line.depth}:${index}:${line.text}`}
-            className="paperBlock paperParagraph aiAppliedSegment navigationTreeLine"
-            style={{ paddingLeft: `${line.depth * 18}px` }}
-          >
-            <span>{line.text}</span>
-          </div>
-        ))}
-      </article>
-    </div>
-  );
-}
-
-function NavigationScopePreview({
-  title,
-  blockRange,
-  withinSharedSource
-}: {
-  title: string;
-  blockRange: unknown;
-  withinSharedSource: unknown;
-}) {
-  const isWithin = withinSharedSource === true;
-  const isOutside = withinSharedSource === false;
-  const verdict = isWithin ? "位于共享正文范围内" : isOutside ? "超出共享正文范围" : "未返回范围校验结果";
-  return (
-    <div className="aiAppliedPreview emptyAiReviewTable" aria-label={title}>
-      <div className="table">
-        <div className="row tableHeader">
-          <span>范围</span>
-          <span>状态</span>
-        </div>
-        <div className="row">
-          <span>{formatBlockRange(blockRange)}</span>
-          <span>{verdict}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StructureDiffCard({
-  diff,
-  index
-}: {
-  diff: Record<string, unknown>;
-  index: number;
-}) {
-  const changedFields = Array.isArray(diff.changed_fields)
-    ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
-    : [];
-  const before = diffValueSummary(diff.before);
-  const after = diffValueSummary(diff.after);
-  const summary = structureDiffSummary(diff, before, after, changedFields);
-  return (
-    <div className="structureRecordCard structureDiffSummaryCard">
-      <div className="structureRecordHeader">
-        <strong>{structureDiffTitle(diff, index)}</strong>
-      </div>
-      <div className="structureRecordBody">
-        <div className="structureRecordRow">
-          <span>差异类型</span>
-          <strong>{String(diff.type || "structure_changed")}</strong>
-        </div>
-        <div className="structureRecordRow">
-          <span>变化说明</span>
-          <strong>{summary}</strong>
-        </div>
-        {typeof diff.message === "string" && diff.message.trim() ? (
-          <div className="structureRecordRow">
-            <span>补充说明</span>
-            <strong>{diff.message}</strong>
-          </div>
-        ) : null}
-        {changedFields.length > 0 ? (
-          <div className="structureRecordRow">
-            <span>变化字段</span>
-            <strong>{changedFields.join("、")}</strong>
-          </div>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -862,6 +487,15 @@ function recordValue(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
+function numericValue(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
+
 function segmentBlockMeta(segment: Record<string, unknown>, index: number) {
   const start = segment.block_start ?? segment.block_index ?? "-";
   const end = segment.block_end;
@@ -872,57 +506,10 @@ function segmentBlockMeta(segment: Record<string, unknown>, index: number) {
   return `${range}${role}${owner}${listLevel || "" || ` · segment-${index + 1}`}`;
 }
 
-function StructureRecordCard({
-  title,
-  record,
-  preferredKeys
-}: {
-  title: string;
-  record: Record<string, unknown>;
-  preferredKeys: string[];
-}) {
-  const keys = [...preferredKeys, ...Object.keys(record).filter((key) => !preferredKeys.includes(key))];
-  return (
-    <div className="structureRecordCard">
-      <strong>{title}</strong>
-      <dl>
-        {keys
-          .filter((key) => record[key] !== undefined && record[key] !== null && record[key] !== "")
-          .map((key) => (
-            <div key={key}>
-              <dt>{formatStructureKey(key)}</dt>
-              <dd>{formatUnknownValue(record[key])}</dd>
-            </div>
-          ))}
-      </dl>
-    </div>
-  );
-}
-
 function formatSegmentTitle(segment: Record<string, unknown>, index: number) {
   const segmentId = segment.segment_id ? String(segment.segment_id) : `segment-${index + 1}`;
   const role = segment.role ? ` · ${String(segment.role)}` : "";
   return `${segmentId}${role}`;
-}
-
-function navigationCompareSourceParagraphs(
-  compare:
-    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
-    | undefined
-) {
-  const shared = compare?.shared_source_content;
-  const sharedText = typeof shared?.shared_text === "string" ? shared.shared_text.trim() : "";
-  const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
-  const paragraphCount = typeof shared?.paragraph_count === "number" ? shared.paragraph_count : 0;
-  if (sharedText) {
-    return [
-      {
-        meta: `共享正文 · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
-        text: sharedText,
-      },
-    ];
-  }
-  return [];
 }
 
 function supportsTreeFirstReview(review: StructureAiReviewPayload | undefined) {
@@ -943,97 +530,80 @@ function readCompareTree(tree: unknown) {
   return unwrapTreeNode(recordValue(tree));
 }
 
-function structureTreeOutline(tree: Record<string, unknown> | undefined) {
-  const node = unwrapTreeNode(tree);
-  const lines: Array<{ depth: number; text: string }> = [];
-  collectStructureOutline(node, 0, lines);
-  return lines.slice(0, 16);
-}
-
 function unwrapTreeNode(tree: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
   if (!tree) return undefined;
   const unit = recordValue(tree.unit);
   if (unit) return unit;
   return tree;
 }
-
-function collectStructureOutline(
-  node: Record<string, unknown> | undefined,
-  depth: number,
-  lines: Array<{ depth: number; text: string }>
-) {
-  if (!node) return;
-  const label = structureNodeText(node);
-  if (label) lines.push({ depth, text: label });
-  const children = Array.isArray(node.children) ? node.children : [];
-  for (const child of children) {
-    collectStructureOutline(recordValue(child), depth + 1, lines);
-  }
-}
-
-function structureNodeText(node: Record<string, unknown>) {
-  const type = String(node.type || node.role || "").trim();
-  const titleRecord = recordValue(node.title);
-  const title = firstNonEmptyText(node.label, titleRecord?.text, node.text, node.name, node.id);
-  const number = String(node.number || "").trim();
-  const start = node.start_block ?? recordValue(node.range)?.start_block;
-  const end = node.end_block ?? recordValue(node.range)?.end_block;
-  const rangeText = start === undefined
-    ? ""
-    : end === undefined || end === start
-    ? ` [${String(start)}]`
-    : ` [${String(start)}-${String(end)}]`;
-  return [number, title || type].filter(Boolean).join(" ").trim() + rangeText;
-}
-
-function structureDiffTitle(diff: Record<string, unknown>, index: number) {
-  if (String(diff.type || "") === "source_scope_mismatch") return "正文范围不一致";
-  const blockIndex = diff.block_index;
-  if (blockIndex !== undefined && blockIndex !== null && blockIndex !== "") {
-    return `块 ${String(blockIndex)}`;
-  }
-  return `差异 ${index + 1}`;
-}
-
-function structureDiffSummary(
-  diff: Record<string, unknown>,
-  before: string,
-  after: string,
-  changedFields: string[]
-) {
-  const diffType = String(diff.type || "structure_changed");
-  if (diffType === "source_scope_mismatch") {
-    return `共享正文范围 ${formatBlockRange(diff.source_block_range)}，当前树范围 ${formatBlockRange(diff.current_tree_block_range)}，AI 树范围 ${formatBlockRange(diff.ai_tree_block_range)}。`;
-  }
-  if (diffType === "child_count_changed") {
-    return `子节点数量从 ${before || "0"} 变为 ${after || "0"}。`;
-  }
-  if (diffType === "field_changed") {
-    const field = String(diff.field || changedFields[0] || "字段");
-    return `${field} 从 ${before || "空"} 变为 ${after || "空"}。`;
-  }
-  return `${before || "空"} -> ${after || "空"}。`;
-}
-
-function diffValueSummary(value: unknown) {
-  if (value == null) return "";
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  if (!Array.isArray(value)) {
-    if (typeof value === "object") return JSON.stringify(value);
-    return "";
-  }
-  return value
-    .map((entry) => {
-      const record = recordValue(entry) ?? {};
-      const type = String(record.type || "").trim();
-      const role = String(record.role || "").trim();
-      const label = String(record.label || "").trim();
-      return [label, role, type].filter(Boolean).join(" / ");
+function detailCurrentParagraphs(item: StructureReviewItem): StructurePreviewLine[] {
+  const raw = recordValue(item.evidence?.raw);
+  const target = recordValue(raw?.target);
+  const sourceParagraphs = Array.isArray(target?.source_paragraphs)
+    ? target.source_paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  const lines = sourceParagraphs
+    .map((paragraph) => {
+      const text = firstNonEmptyText(paragraph.text);
+      if (!text) return null;
+      const blockIndex = numericValue(paragraph.block_index);
+      const role = firstNonEmptyText(paragraph.role, paragraph.kind) || "paragraph";
+      return {
+        meta: `#${String(blockIndex ?? "-")} · ${role} · 当前解析`,
+        text,
+      };
     })
-    .filter(Boolean)
-    .join(" | ");
+    .filter((line): line is StructurePreviewLine => Boolean(line));
+  if (lines.length > 0) return lines;
+  const fallback = currentReviewText(item);
+  return fallback ? [{ meta: currentReviewMeta(item), text: fallback }] : [];
+}
+
+function detailAiParagraphs(segments: Array<Record<string, unknown>>, task?: Record<string, unknown>): StructurePreviewLine[] {
+  return segments
+    .map((segment, index) => {
+      const text = segmentPreviewText(segment, task);
+      if (!text) return null;
+      return {
+        meta: segmentBlockMeta(segment, index),
+        text,
+      };
+    })
+    .filter((line): line is StructurePreviewLine => Boolean(line));
+}
+
+function navigationCompareParagraphs(
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined
+): StructurePreviewLine[] {
+  const shared = compare?.shared_source_content;
+  const sharedRecord = recordValue(shared);
+  const paragraphs = Array.isArray(sharedRecord?.paragraphs)
+    ? sharedRecord.paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  const lines = paragraphs
+    .map((paragraph) => {
+      const text = firstNonEmptyText(paragraph.text);
+      if (!text) return null;
+      const blockIndex = numericValue(paragraph.block_index);
+      const role = firstNonEmptyText(paragraph.role, paragraph.kind) || "paragraph";
+      return {
+        meta: `#${String(blockIndex ?? "-")} · ${role} · AI 基线`,
+        text,
+      };
+    })
+    .filter((line): line is StructurePreviewLine => Boolean(line));
+  if (lines.length > 0) return lines;
+
+  const sharedText = typeof shared?.shared_text === "string" ? shared.shared_text.trim() : "";
+  if (!sharedText) return [];
+  const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
+  const paragraphCount = typeof shared?.paragraph_count === "number" ? shared.paragraph_count : 0;
+  return [{
+    meta: `共享正文 · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
+    text: sharedText,
+  }];
 }
 
 function formatBlockRange(value: unknown) {
@@ -1041,38 +611,6 @@ function formatBlockRange(value: unknown) {
   const [start, end] = value;
   if (start == null && end == null) return "-";
   return `${String(start ?? "-")}..${String(end ?? "-")}`;
-}
-
-function formatStructureKey(key: string) {
-  const labels: Record<string, string> = {
-    block_start: "起始块",
-    block_end: "结束块",
-    block_index: "块号",
-    role: "建议角色",
-    owner: "归属",
-    list_level: "列表层级",
-    caption_target: "题注对象",
-    current_role: "当前角色",
-    suggested_role: "建议角色",
-    caption_type: "题注类型",
-    object_block: "对象块",
-    binding_status: "绑定状态",
-    issue_type: "疑点类型",
-    severity: "等级",
-    suggested_action: "建议动作",
-    segment_id: "片段",
-    offset: "偏移",
-    before_text: "切分前",
-    after_text: "切分后",
-    left_role: "左侧角色",
-    right_role: "右侧角色",
-    right_heading_level: "右侧标题级别",
-    action: "动作",
-    reason: "原因",
-    text: "文本",
-    evidence_text: "证据"
-  };
-  return labels[key] ?? key;
 }
 
 function formatUnknownValue(value: unknown): string {

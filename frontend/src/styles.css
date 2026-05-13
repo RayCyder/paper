@@ -3722,6 +3722,66 @@ button.selectedAction {
   gap: 12px;
 }
 
+.stackedStructureDiff {
+  display: grid;
+  gap: 14px;
+}
+
+.structureDiffTablePreview {
+  padding: 0;
+  overflow: hidden;
+}
+
+.structureDiffTable {
+  border: 0;
+  border-radius: 6px;
+}
+
+.structureDiffTable .row {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.9fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.structureDiffTable .row > span {
+  border-top: 1px solid #edf2f7;
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.6;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+}
+
+.structureDiffTable .tableHeader > span {
+  background: #f3f7fb;
+  border-top: 0;
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.structureDiffRow.changed > span {
+  background: #fffaf0;
+}
+
+.structureDiffTextCell {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.structureDiffText {
+  color: #203246;
+}
+
+.structureDiffHighlight {
+  background: #ffe7a3;
+  color: #172b3d;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
 .reviewCompareStackTwoPane {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
