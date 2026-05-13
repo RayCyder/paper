@@ -754,7 +754,7 @@ export type UserMarkDraft = {
 
 export type StructureReviewItem = {
   review_id: string;
-  source: "content_map" | "chapter_map";
+  source: "content_map" | "chapter_map" | "chaptermap_v2";
   path: string;
   index?: number;
   object_type?: string;
@@ -781,7 +781,7 @@ export type PaperContentItem = {
 
 export type PaperStructureNode = {
   node_id: string;
-  source: "chapter_map" | "paper_structure_tree";
+  source: "paper_structure_tree";
   path: string;
   level: number;
   label: string;

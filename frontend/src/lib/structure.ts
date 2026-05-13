@@ -65,307 +65,211 @@ export function buildStructureDecision(
 
 export function buildPaperStructureTree(structure: StructurePayload | null): PaperStructureNode[] {
   if (!structure) return [];
-  const contentItems = extractContentItems(structure.content_map);
-  const chapterMap = structure.chapter_map;
-  const roots: PaperStructureNode[] = [];
-
-  for (const [index, value] of arrayValue(chapterMap.front_matter).entries()) {
-    if (!isRecord(value)) continue;
-    roots.push(buildStructureNode(value, `front_matter[${index}]`, "front_matter", 0, "前置"));
-  }
-
-  for (const [chapterIndex, chapterValue] of arrayValue(chapterMap.chapters).entries()) {
-    if (!isRecord(chapterValue)) continue;
-    const chapter = buildStructureNode(chapterValue, `chapters[${chapterIndex}]`, "chapter", 0, "章");
-    chapter.children = arrayValue(chapterValue.sections).flatMap((sectionValue, sectionIndex) => {
-      if (!isRecord(sectionValue)) return [];
-      const section = buildStructureNode(
-        sectionValue,
-        `chapters[${chapterIndex}].sections[${sectionIndex}]`,
-        "section",
-        1,
-        "节"
-      );
-      section.children = arrayValue(sectionValue.subsections).flatMap((subsectionValue, subsectionIndex) => {
-        if (!isRecord(subsectionValue)) return [];
-        return [
-          buildStructureNode(
-            subsectionValue,
-            `chapters[${chapterIndex}].sections[${sectionIndex}].subsections[${subsectionIndex}]`,
-            "subsection",
-            2,
-            "小节"
-          )
-        ];
-      });
-      return [section];
-    });
-    roots.push(chapter);
-  }
-
-  for (const [index, value] of arrayValue(chapterMap.back_matter).entries()) {
-    if (!isRecord(value)) continue;
-    roots.push(buildBackMatterStructureNode(value, index));
-  }
-
-  for (const node of roots) {
-    attachContentItems(node, contentItems);
-  }
-  return roots;
+  const treeArtifact = isRecord(structure.structure_tree) ? structure.structure_tree : undefined;
+  return treeArtifact ? buildPaperStructureTreeFromArtifact(treeArtifact) : [];
 }
 
-export function buildChapterMapReviewTree(structure: StructurePayload | null): PaperStructureNode[] {
-  if (!structure) return [];
-  return buildPaperStructureTree({
-    ...structure,
-    content_map: { ...(structure.content_map ?? {}), items: [] }
-  });
+const TREE_STRUCTURAL_TYPES = new Set([
+  "front_matter",
+  "cover",
+  "originality_commitment",
+  "copyright_authorization",
+  "abstract_zh",
+  "abstract_en",
+  "toc",
+  "appendix",
+  "body",
+  "chapter",
+  "section",
+  "subsection",
+  "back_matter",
+  "references",
+  "acknowledgements",
+]);
+
+function buildPaperStructureTreeFromArtifact(tree: Record<string, unknown>): PaperStructureNode[] {
+  const root = isRecord(tree.root) ? tree.root : tree;
+  return treeArtifactChildrenToStructureNodes(arrayValue(root.children).filter(isRecord), 0);
 }
 
-export function applyStructureReviewSuggestionToStructure(
-  structure: StructurePayload | null,
-  item: StructureReviewItem,
-  review: StructureAiReviewPayload | undefined
-): StructurePayload | null {
-  const suggestion = review?.suggestion;
-  if (!structure || !suggestion) return structure;
-  const proposedSegments = reviewProposedSegments(review);
-  const blockRoleUpdates = Array.isArray(suggestion.block_role_updates) ? suggestion.block_role_updates : [];
-  if (!proposedSegments.length && !blockRoleUpdates.length) return structure;
-
-  const cloned = cloneStructurePayload(structure);
-  const contentMap = cloned.content_map;
-  const items = Array.isArray(contentMap.items) ? contentMap.items : [];
-  const proposedByStart = groupProposedSegmentsByStartBlock(proposedSegments);
-  const replacedBlocks = proposedSegmentBlockSet(proposedSegments);
-  const roleUpdates = new Map(
-    blockRoleUpdates
-      .map((update) => [numericValue(update.block_index), update])
-      .filter((entry): entry is [number, Record<string, unknown>] => entry[0] !== undefined)
-  );
-
-  const nextItems: Record<string, unknown>[] = [];
-  for (const original of items) {
-    if (!isRecord(original)) {
-      nextItems.push(original as Record<string, unknown>);
-      continue;
-    }
-    const blockIndex = numericValue(original.block_index);
-    const proposedForBlock = blockIndex === undefined ? [] : proposedByStart.get(blockIndex) ?? [];
-    if (proposedForBlock.length > 0) {
-      proposedForBlock.forEach((segment, index) => {
-        const synthetic = contentItemFromProposedSegment(original, segment, index, item.review_id);
-        const updateBlock = numericValue(segment.block_start) ?? blockIndex;
-        applyRoleUpdate(synthetic, updateBlock === undefined ? undefined : roleUpdates.get(updateBlock));
-        nextItems.push(synthetic);
-      });
-      continue;
-    }
-    if (blockIndex !== undefined && replacedBlocks.has(blockIndex)) {
-      continue;
-    }
-    const updated = { ...original };
-    applyRoleUpdate(updated, blockIndex === undefined ? undefined : roleUpdates.get(blockIndex));
-    nextItems.push(updated);
+function treeArtifactNodeToStructureNode(
+  value: Record<string, unknown>,
+  index: number,
+  level: number
+): PaperStructureNode | null {
+  const rawType = firstText(value.type, value.role).toLowerCase();
+  if (isTreeArtifactContainer(rawType)) {
+    return null;
   }
-
-  contentMap.items = nextItems;
-  const proposedRange = proposedSegmentRange(proposedSegments);
-  const chapterMapUpdated = applyChapterMapReviewRange(cloned.chapter_map, item, proposedRange);
-  cloned.session = {
-    ...cloned.session,
-    structure_display_override: {
-      source: "structure_ai_review",
-      review_id: item.review_id,
-      applied_at: new Date().toISOString(),
-      proposed_segment_count: proposedSegments.length,
-      proposed_segment_source: proposedSegments.some((segment) => segment.ai_review_evidence_fallback === true)
-        ? "task_content_segments"
-        : "suggestion_proposed_segments",
-      block_role_update_count: blockRoleUpdates.length,
-      chapter_map_updated: chapterMapUpdated,
-      applied_block_start: proposedRange?.start,
-      applied_block_end: proposedRange?.end
-    }
-  };
-  return cloned;
-}
-
-function reviewProposedSegments(review: StructureAiReviewPayload | undefined) {
-  const suggestionSegments = Array.isArray(review?.suggestion?.proposed_segments)
-    ? review.suggestion.proposed_segments
-    : [];
-  if (suggestionSegments.length > 0) {
-    return suggestionSegments.map((segment) => withTaskSegmentText(segment, review?.task));
-  }
-  if (Array.isArray(review?.suggestion?.split_points) && review.suggestion.split_points.length > 0) {
-    return [];
-  }
-  return taskContentSegments(review?.task).map((segment, index) => {
-    const text = firstText(segment.text, segment.evidence_text, segment.normalized_text);
-    const blockIndex = numericValue(segment.block_index);
-    return {
-      ...segment,
-      segment_id: firstText(segment.segment_id) || `task-content-segment-${index + 1}`,
-      block_start: numericValue(segment.block_start) ?? blockIndex,
-      block_end: numericValue(segment.block_end) ?? numericValue(segment.block_start) ?? blockIndex,
-      role: segment.marker ? "body_list_group" : firstText(segment.role, segment.owner) || "subsection_body",
-      owner: firstText(segment.owner) || "ai_review_evidence",
-      text,
-      full_text: text,
-      normalized_text: text,
-      paragraph_texts: paragraphTextsFromTaskSegment(segment, text),
-      ai_review_evidence_fallback: true,
-      reason: "AI 复核未返回 proposed_segments，采用本次复核证据分段写回论文内容展示。"
-    };
-  });
-}
-
-function withTaskSegmentText(segment: Record<string, unknown>, task: Record<string, unknown> | undefined) {
-  const text = firstText(segment.text, segment.evidence_text, segment.normalized_text, taskContentSegmentText(task, segment));
-  if (!text) return segment;
+  if (!TREE_STRUCTURAL_TYPES.has(rawType)) return null;
+  const kind = normalizeTreeArtifactKind(rawType);
+  const range = isRecord(value.range) ? value.range : {};
+  const number = firstText(value.number);
+  const titleText = treeArtifactNodeTitle(value);
+  const roleLabel = displayRoleLabel(rawType);
+  const path = firstText(value.id) || `tree[${index}]`;
+  const label = structureNodeLabel(kind, roleLabel, normalizeStructureNumber(kind, number), roleLabel);
+  const children = arrayValue(value.children).filter(isRecord);
+  const structuralChildren = treeArtifactChildrenToStructureNodes(children, level + 1);
+  const items = children
+    .filter((child) => !TREE_STRUCTURAL_TYPES.has(firstText(child.type, child.role).toLowerCase()))
+    .map((child, childIndex) => treeArtifactContentItem(child, `${path}.items[${childIndex}]`))
+    .filter((item): item is PaperContentItem => Boolean(item));
   return {
-    ...segment,
-    text,
-    full_text: firstText(segment.full_text) || text,
-    normalized_text: firstText(segment.normalized_text) || text,
-    paragraph_texts: paragraphTextsFromSegment(segment, text)
+    node_id: path,
+    source: "paper_structure_tree",
+    path,
+    level: naturalLevelForKind(kind, level),
+    label,
+    title: titleText || roleLabel,
+    start_block: numericValue(range.start_block),
+    end_block: numericValue(range.end_block),
+    title_block: numericValue(value.title_block ?? range.start_block),
+    kind,
+    content_item_refs: [],
+    children: structuralChildren,
+    items,
   };
 }
 
-function taskContentSegmentText(task: Record<string, unknown> | undefined, segment: Record<string, unknown>) {
-  const segmentId = String(segment.segment_id ?? "");
-  const byId = segmentId ? taskContentSegments(task).find((item) => String(item.segment_id ?? "") === segmentId) : undefined;
-  if (byId) return firstText(byId.text, byId.evidence_text, byId.normalized_text);
-  const blockStart = numericValue(segment.block_start ?? segment.block_index);
-  const blockEnd = numericValue(segment.block_end ?? segment.block_start ?? segment.block_index) ?? blockStart;
-  if (blockStart === undefined) return "";
-  return taskContentSegments(task)
-    .filter((entry) => {
-      const blockIndex = numericValue(entry.block_index);
-      return blockIndex !== undefined && blockIndex >= blockStart && blockIndex <= (blockEnd ?? blockStart);
+function treeArtifactChildrenToStructureNodes(children: Record<string, unknown>[], level: number): PaperStructureNode[] {
+  return children.flatMap((child, index) => {
+    const rawType = firstText(child.type, child.role).toLowerCase();
+    if (isTreeArtifactContainer(rawType)) {
+      return treeArtifactChildrenToStructureNodes(arrayValue(child.children).filter(isRecord), level);
+    }
+    const node = treeArtifactNodeToStructureNode(child, index, level);
+    return node ? [node] : [];
+  });
+}
+
+function isTreeArtifactContainer(value: string) {
+  return value === "document" || value === "front_matter" || value === "body" || value === "back_matter";
+}
+
+function naturalLevelForKind(kind: PaperStructureNode["kind"], fallbackLevel: number) {
+  if (kind === "chapter") return 0;
+  if (kind === "section") return 1;
+  if (kind === "subsection") return 2;
+  return Math.min(fallbackLevel, 0);
+}
+
+function normalizeStructureNumber(kind: PaperStructureNode["kind"], number: string) {
+  if (isSyntheticUnnumberedNumber(number)) return "";
+  if (kind !== "chapter") return number;
+  const trimmed = number.trim();
+  if (!trimmed) return "";
+  if (/^第.+章$/.test(trimmed)) return trimmed;
+  if (/^[一二三四五六七八九十百千零两\d]+章$/.test(trimmed)) return `第${trimmed}`;
+  return trimmed;
+}
+
+function normalizeTreeArtifactKind(value: string): PaperStructureNode["kind"] {
+  if (
+    value === "front_matter"
+    || value === "cover"
+    || value === "originality_commitment"
+    || value === "copyright_authorization"
+    || value === "abstract_zh"
+    || value === "abstract_en"
+    || value === "toc"
+    || value === "appendix"
+    || value === "body"
+    || value === "chapter"
+    || value === "section"
+    || value === "subsection"
+    || value === "back_matter"
+    || value === "references"
+    || value === "acknowledgements"
+  ) {
+    return value;
+  }
+  return "section";
+}
+
+function treeArtifactNodeTitle(value: Record<string, unknown>) {
+  const titleValue = value.title;
+  if (isRecord(titleValue)) {
+    return firstText(titleValue.text, titleValue.title, titleValue.heading);
+  }
+  return firstText(titleValue, value.heading, value.name);
+}
+
+function treeArtifactContentItem(value: Record<string, unknown>, path: string): PaperContentItem | null {
+  const range = isRecord(value.range) ? value.range : {};
+  const text = treeArtifactContentText(value);
+  const role = firstText(value.role, value.type);
+  const kind = firstText(value.type, value.role, "content");
+  if (!text && numericValue(range.start_block) === undefined && !role) return null;
+  return {
+    block_index: numericValue(range.start_block),
+    kind,
+    role,
+    owner: firstText(value.owner, value.parent_id),
+    text,
+    paragraphTexts: treeArtifactParagraphTexts(value, text),
+    needs_review: false,
+    confidence: undefined,
+    path,
+    raw: {
+      ...value,
+      text,
+      normalized_text: text,
+      paragraph_texts: treeArtifactParagraphTexts(value, text),
+    },
+  };
+}
+
+function treeArtifactContentText(value: Record<string, unknown>) {
+  const projected = firstText(value.text_projection, value.text, value.normalized_text, value.caption, value.heading, value.name);
+  if (projected) return projected;
+  const sequence = arrayValue(value.content_sequence).filter(isRecord);
+  if (!sequence.length) return "";
+  return sequence
+    .map((item) => {
+      const type = firstText(item.type).toLowerCase();
+      if (type === "text") return firstText(item.text);
+      if (type === "object_ref") return `[object:${firstText(item.object_id) || "ref"}]`;
+      return firstText(item.text, item.object_id);
     })
-    .map((entry) => firstText(entry.text, entry.evidence_text, entry.normalized_text))
     .filter(Boolean)
-    .join("\n")
+    .join("")
     .trim();
 }
 
-function taskContentSegments(task: Record<string, unknown> | undefined) {
-  const packet = isRecord(task?.evidence_packet) ? task.evidence_packet : undefined;
-  return arrayValue(packet?.content_segments).filter(isRecord);
-}
-
-function paragraphTextsFromTaskSegment(segment: Record<string, unknown>, fallbackText: string) {
-  const explicit = arrayValue(segment.paragraph_texts)
-    .map((line) => (typeof line === "string" ? line.trim() : ""))
+function treeArtifactParagraphTexts(value: Record<string, unknown>, text: string) {
+  const explicit = arrayValue(value.paragraph_texts)
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
     .filter(Boolean);
   if (explicit.length) return explicit;
-  const marker = firstText(segment.marker);
-  const text = fallbackText.trim();
-  if (!text) return [];
-  if (marker && !text.startsWith(marker)) return [`${marker}${text}`];
-  return text.includes("\n") ? text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : [text];
+  if (!text.includes("\n")) return [];
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 }
 
-function buildBackMatterStructureNode(value: Record<string, unknown>, index: number): PaperStructureNode {
-  const role = firstText(value.role);
-  if (role === "references") {
-    return buildStructureNode(value, `back_matter[${index}]`, "references", 0, "后置");
-  }
-  if (role === "acknowledgements") {
-    return buildStructureNode(value, `back_matter[${index}]`, "acknowledgements", 0, "后置");
-  }
-  return buildStructureNode(value, `back_matter[${index}]`, "back_matter", 0, "后置");
-}
-
-function buildStructureNode(
-  value: Record<string, unknown>,
-  path: string,
-  kind: PaperStructureNode["kind"],
-  level: number,
-  labelPrefix: string
-): PaperStructureNode {
-  const number = firstText(value.number);
-  const role = firstText(value.role);
-  const title = firstText(value.title, value.text, value.name, role);
-  const roleLabel = displayRoleLabel(role);
-  const label = structureNodeLabel(kind, labelPrefix, number, roleLabel);
-  return {
-    node_id: `chapter_map:${path}`,
-    source: "chapter_map",
-    path,
-    level,
-    label,
-    title,
-    start_block: numericValue(value.start_block),
-    end_block: numericValue(value.end_block),
-    title_block: numericValue(value.title_block),
-    kind,
-    content_item_refs: arrayValue(value.content_item_refs).map((item) => String(item)).filter(Boolean),
-    children: [],
-    items: []
-  };
-}
 
 function structureNodeLabel(kind: PaperStructureNode["kind"], labelPrefix: string, number: string, roleLabel: string) {
-  if (!number) return roleLabel || labelPrefix;
-  if (kind === "chapter") return `第${number}章`;
-  if (kind === "section" || kind === "subsection") return number;
+  const visibleNumber = visibleStructureNumber(kind, number);
+  if (!visibleNumber) {
+    if (kind === "chapter" || kind === "section" || kind === "subsection") return "";
+    return roleLabel || labelPrefix;
+  }
+  if (kind === "chapter") return visibleNumber;
+  if (kind === "section" || kind === "subsection") return visibleNumber;
   return `${labelPrefix} ${number}`;
 }
 
-function attachContentItems(node: PaperStructureNode, contentItems: PaperContentItem[]) {
-  if (node.content_item_refs?.length) {
-    const refs = new Set(node.content_item_refs);
-    node.items = contentItems.filter((item) => refs.has(item.path));
-    for (const child of node.children) {
-      attachContentItems(child, contentItems);
-    }
-    return;
-  }
-  if (node.kind === "references" || node.kind === "acknowledgements") {
-    node.items = contentItems.filter((item) => item.owner === node.kind && item.role !== "blank");
-    return;
-  }
-  const childRanges = node.children.map((child) => ({
-    start: child.start_block,
-    end: child.end_block
-  }));
-  node.items = contentItems.filter((item) => {
-    if (!isBlockInRange(item.block_index, node.start_block, node.end_block)) return false;
-    return !childRanges.some((range) => isBlockInRange(item.block_index, range.start, range.end));
-  });
-  for (const child of node.children) {
-    attachContentItems(child, contentItems);
-  }
+function visibleStructureNumber(kind: PaperStructureNode["kind"], number: string) {
+  const trimmed = number.trim();
+  if (!trimmed || isSyntheticUnnumberedNumber(trimmed)) return "";
+  if (kind !== "chapter") return trimmed;
+  if (/^第.+章$/.test(trimmed)) return trimmed;
+  if (/^[一二三四五六七八九十百千零两\d]+章$/.test(trimmed)) return `第${trimmed}`;
+  if (/^[一二三四五六七八九十百千零两\d]+$/.test(trimmed)) return `第${trimmed}章`;
+  return trimmed;
 }
 
-function extractContentItems(contentMap: Record<string, unknown>): PaperContentItem[] {
-  return arrayValue(contentMap.items)
-    .flatMap((value, index) => {
-      if (!isRecord(value)) return [];
-      return [
-        {
-          block_index: numericValue(value.block_index),
-          kind: firstText(value.kind),
-          role: firstText(value.role),
-          owner: firstText(value.owner),
-          text: fullStructureText(value),
-          paragraphTexts: paragraphTextsFromContentItem(value),
-          needs_review: value.needs_review === true,
-          confidence: numericValue(value.confidence),
-          path: `items[${index}]`,
-          raw: value
-        }
-      ];
-    })
-    .sort((left, right) => (left.block_index ?? 0) - (right.block_index ?? 0));
-}
-
-function isBlockInRange(blockIndex: number | undefined, start: number | undefined, end: number | undefined) {
-  if (blockIndex === undefined || start === undefined || end === undefined) return false;
-  return blockIndex >= start && blockIndex <= end;
+function isSyntheticUnnumberedNumber(value: string) {
+  return /^unnumbered:\d+$/i.test(value.trim());
 }
 
 export function countNodeItems(node: PaperStructureNode): number {
@@ -440,7 +344,12 @@ export function extractChapterStructureGateItems(structure: StructurePayload | n
     const raw = isRecord(issue.raw) ? issue.raw : {};
     const target = isRecord(raw.target) ? raw.target : {};
     const path = firstText(target.path);
-    const source = firstText(target.source) === "content_map" ? "content_map" : "chapter_map";
+    const sourceValue = firstText(target.source);
+    const source = sourceValue === "content_map"
+      ? "content_map"
+      : sourceValue === "chaptermap_v2"
+      ? "chaptermap_v2"
+      : "chapter_map";
     if (!path) return [];
     const node = treeByPath.get(path);
     return [
@@ -476,11 +385,7 @@ export function extractStructureReviewItems(structure: StructurePayload | null):
   const directItems = Array.isArray(direct?.review_items) ? direct.review_items : undefined;
   const nestedItems = Array.isArray(nested?.review_items) ? nested.review_items : undefined;
   const serviceItems = directItems ?? nestedItems;
-  if (serviceItems?.length) return serviceItems.map(normalizeServiceReviewItem);
-  const items: StructureReviewItem[] = [];
-  collectReviewItems(structure.content_map, "content_map", "content_map", items);
-  collectReviewItems(structure.chapter_map, "chapter_map", "chapter_map", items);
-  return dedupeReviewItems(items);
+  return serviceItems?.length ? dedupeReviewItems(serviceItems.map(normalizeServiceReviewItem)) : [];
 }
 
 function directStructureConfirmation(value: StructurePayload["structure_confirmation"]): StructureConfirmationPayload | undefined {
@@ -494,19 +399,7 @@ function nestedStructureConfirmation(value: StructurePayload["structure_confirma
 }
 
 export function allStructureConfirmableItems(structure: StructurePayload | null): StructureReviewItem[] {
-  const reviewItems = extractStructureReviewItems(structure);
-  const treeItems: StructureReviewItem[] = [];
-  for (const node of buildPaperStructureTree(structure)) {
-    collectStructureTreeReviewItems(node, treeItems);
-  }
-  return dedupeReviewItems([...reviewItems, ...treeItems]);
-}
-
-function collectStructureTreeReviewItems(node: PaperStructureNode, items: StructureReviewItem[]) {
-  items.push(structureNodeToReviewItem(node));
-  for (const child of node.children) {
-    collectStructureTreeReviewItems(child, items);
-  }
+  return dedupeReviewItems(extractStructureReviewItems(structure));
 }
 
 function collectTreeNodes(node: PaperStructureNode, items: Map<string, PaperStructureNode>) {
@@ -516,196 +409,14 @@ function collectTreeNodes(node: PaperStructureNode, items: Map<string, PaperStru
   }
 }
 
-function cloneStructurePayload(structure: StructurePayload): StructurePayload {
-  return JSON.parse(JSON.stringify(structure)) as StructurePayload;
-}
-
-function groupProposedSegmentsByStartBlock(segments: Record<string, unknown>[]) {
-  const grouped = new Map<number, Record<string, unknown>[]>();
-  for (const segment of segments) {
-    const start = numericValue(segment.block_start ?? segment.block_index);
-    if (start === undefined) continue;
-    const items = grouped.get(start) ?? [];
-    items.push(segment);
-    grouped.set(start, items);
-  }
-  return grouped;
-}
-
-function proposedSegmentBlockSet(segments: Record<string, unknown>[]) {
-  const blocks = new Set<number>();
-  for (const segment of segments) {
-    const start = numericValue(segment.block_start ?? segment.block_index);
-    const end = numericValue(segment.block_end ?? segment.block_start ?? segment.block_index);
-    if (start === undefined || end === undefined) continue;
-    for (let block = Math.min(start, end); block <= Math.max(start, end); block += 1) {
-      blocks.add(block);
-    }
-  }
-  return blocks;
-}
-
-function proposedSegmentRange(segments: Record<string, unknown>[]) {
-  let start: number | undefined;
-  let end: number | undefined;
-  for (const segment of segments) {
-    const segmentStart = numericValue(segment.block_start ?? segment.block_index);
-    const segmentEnd = numericValue(segment.block_end ?? segment.block_start ?? segment.block_index);
-    if (segmentStart === undefined || segmentEnd === undefined) continue;
-    const low = Math.min(segmentStart, segmentEnd);
-    const high = Math.max(segmentStart, segmentEnd);
-    start = start === undefined ? low : Math.min(start, low);
-    end = end === undefined ? high : Math.max(end, high);
-  }
-  return start === undefined || end === undefined ? null : { start, end };
-}
-
-function applyChapterMapReviewRange(
-  chapterMap: Record<string, unknown>,
-  item: StructureReviewItem,
-  range: { start: number; end: number } | null
-) {
-  if (!range || item.source !== "chapter_map") return false;
-  const target = resolveChapterMapRecord(chapterMap, item.path);
-  if (!target) return false;
-  target.start_block = range.start;
-  target.end_block = range.end;
-  const titleBlock = numericValue(item.evidence?.title_block ?? target.title_block);
-  if (titleBlock !== undefined) {
-    target.title_block = titleBlock;
-  }
-  for (const ancestor of resolveChapterMapAncestorRecords(chapterMap, item.path)) {
-    const currentStart = numericValue(ancestor.start_block);
-    const currentEnd = numericValue(ancestor.end_block);
-    ancestor.start_block = currentStart === undefined ? range.start : Math.min(currentStart, range.start);
-    ancestor.end_block = currentEnd === undefined ? range.end : Math.max(currentEnd, range.end);
-  }
-  return true;
-}
-
-function resolveChapterMapAncestorRecords(root: Record<string, unknown>, path: string) {
-  const parts = path.split(".");
-  const ancestors: Record<string, unknown>[] = [];
-  for (let index = 1; index < parts.length; index += 1) {
-    const ancestor = resolveChapterMapRecord(root, parts.slice(0, index).join("."));
-    if (ancestor) ancestors.push(ancestor);
-  }
-  return ancestors;
-}
-
-function resolveChapterMapRecord(root: Record<string, unknown>, path: string): Record<string, unknown> | null {
-  let current: unknown = root;
-  for (const part of path.split(".")) {
-    const match = /^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)\]$/.exec(part);
-    if (!match || !isRecord(current)) return null;
-    const collection = current[match[1]];
-    if (!Array.isArray(collection)) return null;
-    current = collection[Number(match[2])];
-  }
-  return isRecord(current) ? current : null;
-}
-
-function contentItemFromProposedSegment(
-  original: Record<string, unknown>,
-  segment: Record<string, unknown>,
-  index: number,
-  reviewId: string
-) {
-  const blockIndex = numericValue(segment.block_start ?? segment.block_index) ?? numericValue(original.block_index);
-  const role = firstText(segment.role, original.role);
-  const text = firstText(segment.text, segment.evidence_text, segment.reason, original.text, original.full_text, original.normalized_text);
-  return {
-    ...original,
-    block_index: blockIndex,
-    role,
-    kind: firstText(segment.kind, original.kind, original.type) || "paragraph",
-    owner: firstText(segment.owner, original.owner),
-    text,
-    full_text: text,
-    normalized_text: text,
-    paragraph_texts: paragraphTextsFromSegment(segment, text),
-    confidence: numericValue(segment.confidence) ?? numericValue(original.confidence) ?? 0.99,
-    ai_review_display_override: true,
-    ai_review_id: reviewId,
-    ai_segment_id: firstText(segment.segment_id) || `${reviewId}:segment:${index + 1}`,
-    ai_segment_reason: firstText(segment.reason)
-  };
-}
-
-function paragraphTextsFromSegment(segment: Record<string, unknown>, fallbackText: string) {
-  const explicit = arrayValue(segment.paragraph_texts)
-    .map((line) => (typeof line === "string" ? line.trim() : ""))
-    .filter(Boolean);
-  if (explicit.length) return explicit;
-  if (fallbackText.includes("\n")) return fallbackText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  return [fallbackText].filter(Boolean);
-}
-
-function applyRoleUpdate(item: Record<string, unknown>, update: Record<string, unknown> | undefined) {
-  if (!update) return;
-  const suggestedRole = firstText(update.suggested_role, update.role);
-  if (suggestedRole) item.role = suggestedRole;
-  const suggestedKind = firstText(update.suggested_kind, update.kind);
-  if (suggestedKind) item.kind = suggestedKind;
-  const owner = firstText(update.owner, update.suggested_owner);
-  if (owner) item.owner = owner;
-  item.ai_role_update_reason = firstText(update.reason);
-}
-
 function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewItem {
   return {
     ...item,
     review_id: String(item.review_id),
-    source: item.source === "chapter_map" ? "chapter_map" : "content_map",
+    source: item.source === "chapter_map" || item.source === "chaptermap_v2" ? item.source : "content_map",
     path: String(item.path ?? ""),
     evidence: item.evidence ?? {}
   };
-}
-
-function collectReviewItems(
-  value: unknown,
-  source: StructureReviewItem["source"],
-  path: string,
-  items: StructureReviewItem[]
-) {
-  if (Array.isArray(value)) {
-    value.forEach((entry, index) => collectReviewItems(entry, source, path ? `${path}[${index}]` : `[${index}]`, items));
-    return;
-  }
-  if (!isRecord(value)) return;
-
-  const confidence = numericValue(value.confidence);
-  const needsReview = value.needs_review === true || value.needsReview === true;
-  const ruleGuess = value.rule_guess ?? value.ruleGuess;
-  const reason = firstText(value.review_reason, value.reason, value.note, value.issue, value.status_reason);
-  const shouldShow =
-    needsReview ||
-    confidence !== undefined && confidence < 0.82 ||
-    ruleGuess !== undefined ||
-    Boolean(reason && /review|复核|uncertain|ambiguous|low/i.test(reason));
-
-  if (shouldShow && path !== source) {
-    items.push({
-      review_id: `${source}:${path}`,
-      source,
-      path,
-      index: numericValue(value.index) ?? numericValue(value.block_index) ?? numericValue(value.paragraph_index),
-      object_type: firstText(value.type, value.kind, value.block_type, value.content_type, value.role, value.node_type),
-      confidence,
-      needs_review: needsReview,
-      rule_guess: ruleGuess,
-      reason,
-      text: summarizeStructureText(value),
-      evidence: compactEvidence(value)
-    });
-  }
-
-  for (const [key, child] of Object.entries(value)) {
-    if (key === "raw_xml" || key === "xml") continue;
-    if (Array.isArray(child) || isRecord(child)) {
-      collectReviewItems(child, source, `${path}.${key}`, items);
-    }
-  }
 }
 
 function dedupeReviewItems(items: StructureReviewItem[]) {
@@ -718,34 +429,6 @@ function dedupeReviewItems(items: StructureReviewItem[]) {
   });
 }
 
-function compactEvidence(value: Record<string, unknown>) {
-  const evidence: Record<string, unknown> = {};
-  for (const key of [
-    "id",
-    "index",
-    "block_index",
-    "paragraph_index",
-    "type",
-    "kind",
-    "block_type",
-    "content_type",
-    "role",
-    "node_type",
-    "confidence",
-    "needs_review",
-    "rule_guess",
-    "review_reason",
-    "chapter_id",
-    "parent_id",
-    "heading_level"
-  ]) {
-    if (value[key] !== undefined) evidence[key] = value[key];
-  }
-  const text = summarizeStructureText(value);
-  if (text) evidence.text = text;
-  return evidence;
-}
-
 export function summarizeStructureText(value: Record<string, unknown>) {
   const text = firstText(value.text, value.normalized_text, value.title, value.caption, value.heading, value.name);
   if (!text) return "";
@@ -753,16 +436,52 @@ export function summarizeStructureText(value: Record<string, unknown>) {
 }
 
 export function formatStructureHeading(node: PaperStructureNode) {
-  const label = node.label.trim();
-  const title = node.title.trim();
+  const label = sanitizeVisibleStructureLabel(node.label, node.kind);
+  const title = normalizeVisibleStructureTitle(node.title, node.kind, label);
   if (!label && !title) return "未命名分隔点";
   if (!title || title === label) return label || title;
   if (normalizeHeadingText(title) === normalizeHeadingText(label)) return label;
+  if (normalizeHeadingText(title).startsWith(normalizeHeadingText(label))) return title;
   return `${label} ${title}`;
 }
 
 function normalizeHeadingText(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function sanitizeVisibleStructureLabel(label: string, kind: PaperStructureNode["kind"]) {
+  const trimmed = label.trim();
+  if (!trimmed) return "";
+  if (kind === "chapter" && /^第unnumbered:\d+章$/i.test(trimmed)) return "";
+  if ((kind === "section" || kind === "subsection") && /^unnumbered:\d+$/i.test(trimmed)) return "";
+  return trimmed;
+}
+
+function normalizeVisibleStructureTitle(title: string, kind: PaperStructureNode["kind"], label: string) {
+  const trimmed = title.trim();
+  if (!trimmed || !label) return trimmed;
+  if (kind === "chapter") {
+    const chapterNumber = chapterNumberFromLabel(label);
+    if (chapterNumber) {
+      return trimmed
+        .replace(new RegExp(`^第\\s*${escapeRegExp(chapterNumber)}\\s*章\\s*`), "")
+        .replace(new RegExp(`^${escapeRegExp(chapterNumber)}[\\s、.．:：-]+`), "")
+        .trim();
+    }
+  }
+  if (kind === "section" || kind === "subsection") {
+    return trimmed.replace(new RegExp(`^${escapeRegExp(label)}[\\s、.．:：-]+`), "").trim();
+  }
+  return trimmed;
+}
+
+function chapterNumberFromLabel(label: string) {
+  const matched = /^第(.+?)章$/.exec(label.trim());
+  return matched?.[1]?.trim() ?? "";
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function displayRoleLabel(role: string) {

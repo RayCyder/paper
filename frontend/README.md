@@ -6822,6 +6822,71 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 chapter gate 直接显示结构 diff
+
+结构解析页原先在 `chapter_structure_phase.ready = false` 时，会退回成一层 `chaptermap 结构复核` 说明面板。这样即使后端已经返回了 chapter navigation review 的：
+
+- `structure_tree_compare`
+- `shared_source_content`
+- `before/after.structure_tree`
+
+右侧窗口仍只会重复强调 `chaptermap`，而不是直接展示 `regex/navigation baseline vs AI subtree` 的对比。
+
+本轮调整：
+
+1. `frontend/src/lib/structure.ts`
+   - `extractChapterStructureGateItems()` 保留 `chaptermap_v2` 来源，不再把它压回 legacy `chapter_map`。
+
+2. `frontend/src/pages/StructurePage.tsx`
+   - 新增 `buildChapterGateAiReviews()`，直接从 gate issue 的 `raw.suggestion` 合成可用的 tree-first review payload。
+   - `chapterGateReady = false` 时，也复用同一套 `structureDiffWorkspace`。
+   - 左栏改成 `chaptermap 差异列表`，右栏改成 `chaptermap 差异对比`，直接显示共享正文、旧树和 AI 树，而不是再次退回说明面板。
+
+3. `frontend/test/workflow-ui-smoke.mjs`
+   - smoke 断言同步更新为新的 chapter gate 文案。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-14 结构页前端清理为 tree-first
+
+继续收前端结构页，不再兼容旧的 `content-map / chapter-map` 结构派生逻辑，统一改成只消费后端返回的 `paper_structure_tree` 和 review items：
+
+1. `src/lib/structure.ts`
+   - `buildPaperStructureTree()` 只从 `structure.structure_tree` 构建树，不再从 `content_map + chapter_map` 补树。
+   - `extractStructureReviewItems()` 只读取后端 `structure_confirmation.review_items`。
+   - `allStructureConfirmableItems()` 直接基于 review items 去重，不再把整棵树自动转成“可确认项”。
+   - 删除旧的前端 apply/range mutate/proposed-segment helper，避免继续维护过时的本地结构修补逻辑。
+
+2. `src/pages/StructurePage.tsx`
+   - 顶部指标改成基于 `paper_structure_tree` 派生，不再读取 `content_map.summary / chapter_map.summary`。
+   - chapter gate 和 detailed structure 两条分支继续共用同一套 diff 工作区，页面只围绕 tree-first compare 渲染。
+
+3. `src/types/workflow.ts`
+   - `PaperStructureNode.source` 收紧为 `paper_structure_tree`，避免继续暗示前端会从 legacy chapter map 造树。
+
+4. `test/workflow-ui-smoke.mjs`
+   - 更新 smoke 断言，保护新的 tree-first 前端契约，并移除对旧 `chapter_map` 范围修补 helper 的依赖。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ### 后续关注
 
 - `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。

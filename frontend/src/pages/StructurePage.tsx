@@ -62,8 +62,6 @@ export function StructurePage({
   loadingActions: Record<string, boolean>;
 }) {
   const hasStructurePayload = Boolean(structure);
-  const contentSummary = (structure?.content_map.summary ?? {}) as Record<string, unknown>;
-  const chapterSummary = (structure?.chapter_map.summary ?? {}) as Record<string, unknown>;
   const chapterStructurePhase = structure?.chapter_structure_phase ?? null;
   const chapterGateReady = hasStructurePayload && chapterStructurePhase?.ready !== false;
   const chapterGateIssueCount = Number(chapterStructurePhase?.issue_count ?? 0);
@@ -85,10 +83,20 @@ export function StructurePage({
     [aiReviews]
   );
   const unsupportedAiReviewCount = aiReviewCount - supportedAiReviewEntries.length;
+  const chapterGateAiReviews = useMemo(
+    () => buildChapterGateAiReviews(chapterGateItems),
+    [chapterGateItems]
+  );
+  const workspaceAiReviews = useMemo(
+    () => (chapterGateReady ? Object.fromEntries(supportedAiReviewEntries) : chapterGateAiReviews),
+    [chapterGateAiReviews, chapterGateReady, supportedAiReviewEntries]
+  );
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
+  const contentBlockCount = useMemo(() => countStructureTreeBlocks(paperStructureTree), [paperStructureTree]);
+  const chapterCount = useMemo(() => countStructureTreeNodes(paperStructureTree, "chapter"), [paperStructureTree]);
   const structureWorkspaceItems = useMemo(
-    () => buildStructureWorkspaceItems(reviewItems, Object.fromEntries(supportedAiReviewEntries), decisions),
-    [decisions, reviewItems, supportedAiReviewEntries]
+    () => buildStructureWorkspaceItems(chapterGateReady ? reviewItems : chapterGateItems, workspaceAiReviews, decisions),
+    [chapterGateItems, chapterGateReady, decisions, reviewItems, workspaceAiReviews]
   );
   const allAiReviewsSame = aiReviewCount > 0 && Object.values(aiReviews).every((review) => {
     const compareStatus = review?.structure_review_adjustment?.compare_status
@@ -143,9 +151,7 @@ export function StructurePage({
       paperBlockRefs.current[String(firstHighlightedBlock)]?.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 0);
   }, [activePaperBlockIndexes, activePaperNodeId, paperStructureTree]);
-  const contentReviewCount = toMetricNumber(contentSummary.needs_review_count);
-  const chapterReviewCount = toMetricNumber(chapterSummary.needs_review_count);
-  const totalReviewCount = chapterGateReady ? contentReviewCount + chapterReviewCount : chapterGateIssueCount;
+  const totalReviewCount = chapterGateReady ? reviewItems.length : chapterGateIssueCount;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
     : 0;
@@ -241,8 +247,8 @@ export function StructurePage({
             <span style={{ width: `${confirmProgress}%` }} />
           </div>
           <div className="metrics structureMetrics">
-            <Metric label="内容块" value={contentSummary.block_count} />
-            <Metric label="章节数" value={chapterSummary.chapter_count} />
+            <Metric label="内容块" value={contentBlockCount || "-"} />
+            <Metric label="章节数" value={chapterCount || "-"} />
             <Metric label={chapterGateReady ? "待复核" : "骨架阻断"} value={totalReviewCount} />
             <Metric label="AI复核" value={aiReviewCount} />
             <Metric label="已确认" value={acceptedCount} />
@@ -285,36 +291,12 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {hasStructurePayload && !chapterGateReady && (
-        <section className="subpanel structureGatePanel" aria-label="章节骨架结构复核">
-          <div className="sectionHeader">
-            <h3>chaptermap 结构复核</h3>
-            <span className="issueMeta">先处理整体章节结构、边界和前后置角色，再进入细粒度结构复核。</span>
-          </div>
-          <div className="segmentFindingList">
-            {chapterGateItems.length > 0 ? chapterGateItems.map((item) => (
-              <div key={item.review_id}>
-                <strong>{item.text || item.review_id}</strong>
-                <p>{item.reason || "需要人工确认整体结构。"} </p>
-                <div className="actions inlineActions">
-                  <button type="button" onClick={() => onAiReview(item)}>打开复核</button>
-                </div>
-              </div>
-            )) : (
-              <div>
-                <strong>等待整体结构复核结果</strong>
-                <p>如果最近任务仍在运行，请等待 batch chapter AI review 完成；如果已失败，可从顶部任务面板重试。</p>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-      {hasStructurePayload && chapterGateReady && (
+      {hasStructurePayload && (
         <section className="structureDiffWorkspace" aria-label="结构差异复核工作区">
           <div className="structureDiffSidebar">
             <div className="sectionHeader">
-              <h3>结构差异列表</h3>
-              <span className="issueMeta">只显示有差异的复核项。</span>
+              <h3>{chapterGateReady ? "结构差异列表" : "chaptermap 差异列表"}</h3>
+              <span className="issueMeta">{chapterGateReady ? "只显示有差异的复核项。" : "当前先处理 chaptermap 骨架差异。"}</span>
             </div>
             {structureWorkspaceItems.length > 0 ? (
               <div className="structureDiffList">
@@ -357,9 +339,9 @@ export function StructurePage({
             {activeWorkspaceItem ? (
               <>
                 <div className="sectionHeader">
-                  <h3>结构差异对比</h3>
+                  <h3>{chapterGateReady ? "结构差异对比" : "chaptermap 差异对比"}</h3>
                   <div className="structureDiffHeaderActions">
-                    <span className="issueMeta">以本次发给 AI 的正文范围作为唯一对比基线。</span>
+                    <span className="issueMeta">{chapterGateReady ? "以本次发给 AI 的正文范围作为唯一对比基线。" : "当前展示 regex/navigation baseline 与 AI navigation subtree 的对比。"}</span>
                     <button type="button" onClick={() => onAiReview(activeWorkspaceItem.item)}>打开复核详情</button>
                   </div>
                 </div>
@@ -583,6 +565,24 @@ function buildStructureWorkspaceItems(
     .sort((left, right) => workspaceItemRank(left) - workspaceItemRank(right) || left.title.localeCompare(right.title, "zh-CN"));
 }
 
+function buildChapterGateAiReviews(reviewItems: StructureReviewItem[]) {
+  const result: Record<string, StructureAiReviewPayload> = {};
+  for (const item of reviewItems) {
+    const rawIssue = asRecord(item.evidence?.raw);
+    const rawTarget = asRecord(rawIssue?.target);
+    const rawSuggestion = asRecord(rawIssue?.suggestion);
+    if (!rawSuggestion) continue;
+    const review = {
+      task: rawTarget ?? undefined,
+      suggestion: rawSuggestion as StructureAiReviewPayload["suggestion"],
+    } satisfies StructureAiReviewPayload;
+    if (supportsTreeFirstAiReview(review)) {
+      result[item.review_id] = review;
+    }
+  }
+  return result;
+}
+
 function workspaceItemRank(item: StructureWorkspaceItem) {
   if (item.compareStatus === "changed") return 0;
   if (item.compareStatus === "source_scope_mismatch") return 1;
@@ -600,9 +600,10 @@ function structureWorkspaceStatusLabel(status: string) {
 
 function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload): StructureReviewItem {
   const target = asRecord(review?.suggestion?.target) ?? asRecord(review?.task?.target) ?? {};
+  const sourceValue = String(target.source || "");
   return {
     review_id: reviewId,
-    source: String(target.source || "") === "content_map" ? "content_map" : "chapter_map",
+    source: sourceValue === "content_map" ? "content_map" : sourceValue === "chaptermap_v2" ? "chaptermap_v2" : "chapter_map",
     path: String(target.path || reviewId),
     object_type: String(target.target_type || ""),
     text: String(target.path || reviewId),
@@ -889,6 +890,28 @@ function numericValue(value: unknown) {
   return undefined;
 }
 
+function countStructureTreeNodes(
+  nodes: PaperStructureNode[],
+  kind: PaperStructureNode["kind"]
+): number {
+  return nodes.reduce((sum, node) => {
+    const local = node.kind === kind ? 1 : 0;
+    return sum + local + countStructureTreeNodes(node.children, kind);
+  }, 0);
+}
+
+function countStructureTreeBlocks(nodes: PaperStructureNode[]): number {
+  const blockIndexes = new Set<number>();
+  const collect = (value: PaperStructureNode) => {
+    for (const item of value.items) {
+      if (typeof item.block_index === "number") blockIndexes.add(item.block_index);
+    }
+    for (const child of value.children) collect(child);
+  };
+  for (const node of nodes) collect(node);
+  return blockIndexes.size;
+}
+
 function latestTaskByKind(kind: string, lastTask: TaskRecord | null, history: TaskRecord[]): TaskRecord | null {
   const tasks = [lastTask, ...history].filter((task): task is TaskRecord => Boolean(task?.task_id));
   const matches = tasks.filter((task) => task.kind === kind);
@@ -1078,12 +1101,6 @@ function formatTaskTime(value: string) {
 function shortTaskId(taskId: string) {
   if (!taskId) return "-";
   return taskId.length > 12 ? `${taskId.slice(0, 8)}...${taskId.slice(-4)}` : taskId;
-}
-
-function toMetricNumber(value: unknown): number {
-  if (typeof value === "number") return value;
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function structureStatusText({
