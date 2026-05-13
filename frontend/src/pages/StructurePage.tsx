@@ -78,7 +78,6 @@ export function StructurePage({
     () => (chapterGateReady ? allStructureConfirmableItems(structure) : chapterGateItems),
     [chapterGateItems, chapterGateReady, structure]
   );
-  const confirmationSummary = confirmation?.summary ?? {};
   const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
   const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
   const aiReviewCount = Object.keys(aiReviews).length;
@@ -96,8 +95,6 @@ export function StructurePage({
     [chapterGateAiReviews, chapterGateReady, supportedAiReviewEntries]
   );
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
-  const contentBlockCount = useMemo(() => countStructureTreeBlocks(paperStructureTree), [paperStructureTree]);
-  const chapterCount = useMemo(() => countStructureTreeNodes(paperStructureTree, "chapter"), [paperStructureTree]);
   const structureWorkspaceCandidates = useMemo(
     () => buildStructureWorkspaceItems(chapterGateReady ? reviewItems : chapterGateItems, workspaceAiReviews, decisions),
     [chapterGateItems, chapterGateReady, decisions, reviewItems, workspaceAiReviews]
@@ -222,17 +219,6 @@ export function StructurePage({
           </p>
           <div className="progressTrack" aria-label={`结构确认进度 ${confirmProgress}%`}>
             <span style={{ width: `${confirmProgress}%` }} />
-          </div>
-          <div className="metrics structureMetrics">
-            <Metric label="内容块" value={contentBlockCount || "-"} />
-            <Metric label="章节数" value={chapterCount || "-"} />
-            <Metric label={chapterGateReady ? "结构差异" : "骨架差异"} value={totalReviewCount} />
-            <Metric label="AI复核" value={aiReviewCount} />
-            <Metric label="范围异常" value={scopeMismatchCount} />
-            <Metric label="已确认" value={acceptedCount} />
-            <Metric label="待回退" value={needsRevisionCount} />
-            <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count ?? "-"} />
-            <Metric label="下一步" value={canApplyConfirmation ? "应用确认" : confirmationReady ? "等待应用确认" : "先生成确认记录"} />
           </div>
           <div className="structureHeroActions">
             {showParseMaintenance && (
@@ -725,28 +711,6 @@ function numericValue(value: unknown) {
     if (Number.isFinite(parsed)) return parsed;
   }
   return undefined;
-}
-
-function countStructureTreeNodes(
-  nodes: PaperStructureNode[],
-  kind: PaperStructureNode["kind"]
-): number {
-  return nodes.reduce((sum, node) => {
-    const local = node.kind === kind ? 1 : 0;
-    return sum + local + countStructureTreeNodes(node.children, kind);
-  }, 0);
-}
-
-function countStructureTreeBlocks(nodes: PaperStructureNode[]): number {
-  const blockIndexes = new Set<number>();
-  const collect = (value: PaperStructureNode) => {
-    for (const item of value.items) {
-      if (typeof item.block_index === "number") blockIndexes.add(item.block_index);
-    }
-    for (const child of value.children) collect(child);
-  };
-  for (const node of nodes) collect(node);
-  return blockIndexes.size;
 }
 
 function latestTaskByKind(kind: string, lastTask: TaskRecord | null, history: TaskRecord[]): TaskRecord | null {
