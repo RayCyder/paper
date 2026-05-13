@@ -345,75 +345,82 @@ export function StructurePage({
                     <button type="button" onClick={() => onAiReview(activeWorkspaceItem.item)}>打开复核详情</button>
                   </div>
                 </div>
-                <div className="structureCompareBaseline">
+                <div className="structureDiffCompareHeader">
                   <strong>{activeWorkspaceItem.title}</strong>
-                  <span className={`structureDiffStatus tone-${activeWorkspaceItem.tone}`}>{activeWorkspaceItem.statusLabel}</span>
-                  <span>基线 {activeWorkspaceItem.sourceContent[0]?.meta || "未返回"}</span>
-                  <span>模式 {activeWorkspaceItem.compareMode}</span>
-                  <span>差异 {activeWorkspaceItem.diffCount}</span>
+                  <div className="structureDiffCompareMeta">
+                    <span className={`structureDiffStatus tone-${activeWorkspaceItem.tone}`}>{activeWorkspaceItem.statusLabel}</span>
+                    <span>基线 {activeWorkspaceItem.sourceContent[0]?.meta || "未返回"}</span>
+                    <span>模式 {activeWorkspaceItem.compareMode}</span>
+                    <span>差异 {activeWorkspaceItem.diffCount}</span>
+                  </div>
                 </div>
                 {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
                   <div className="structureCompareWarning">
                     当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内，先修正复核范围，再决定是否采用。
                   </div>
                 ) : null}
-                <div className="structureCompareSourcePanel">
-                  <div className="sectionHeader">
-                    <h3>对比基线</h3>
-                    <span className="issueMeta">这段正文就是本次发送给 AI 的完整对比内容。</span>
-                  </div>
-                  <div className="structureEvidenceList">
+                <div className="structureDiffSourceStrip" aria-label="对比基线">
+                  <span className="structureDiffSourceStripLabel">对比基线</span>
+                  <div className="structureDiffSourceStripBody">
                     {activeWorkspaceItem.sourceContent.length > 0 ? activeWorkspaceItem.sourceContent.map((line, index) => (
-                      <div key={`${activeWorkspaceItem.reviewId}:source:${index}`} className="structureEvidenceCard">
+                      <div key={`${activeWorkspaceItem.reviewId}:source:${index}`} className="structureDiffSourceLine">
                         <strong>{line.meta}</strong>
                         <p>{line.text}</p>
                       </div>
                     )) : (
-                      <div className="structureEvidenceCard">
+                      <div className="structureDiffSourceLine">
                         <strong>未返回对比基线</strong>
                         <p>当前复核结果没有附带本次发送给 AI 的正文内容。</p>
                       </div>
                     )}
                   </div>
                 </div>
-                <div className="structureCompareGrid structureCompareGridTwoPane">
-                  <section className="subpanel">
-                    <div className="sectionHeader">
-                      <h3>当前结构</h3>
-                      <span className="issueMeta">
-                        {activeWorkspaceItem.compareStatus === "source_scope_mismatch"
-                          ? "当前树覆盖范围"
-                          : "同一段基线正文下的当前解析结果。"}
-                      </span>
+                <div className="structureGitDiff">
+                  <section className="structureGitPane structureGitPaneCurrent">
+                    <header className="structureGitPaneHeader">
+                      <div>
+                        <strong>当前结构</strong>
+                        <span>
+                          {activeWorkspaceItem.compareStatus === "source_scope_mismatch"
+                            ? "当前树覆盖范围"
+                            : "同一段基线正文下的当前解析结果。"}
+                        </span>
+                      </div>
+                    </header>
+                    <div className="structureGitPaneBody">
+                      {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
+                        <StructureScopeSummary
+                          title="当前树覆盖范围"
+                          blockRange={activeWorkspaceItem.currentScopeRange}
+                          withinSharedSource={activeWorkspaceItem.currentScopeWithinSharedSource}
+                        />
+                      ) : (
+                        <StructureOutline lines={activeWorkspaceItem.currentOutline} emptyText="当前 task 没有返回局部基线树。" />
+                      )}
                     </div>
-                    {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
-                      <StructureScopeSummary
-                        title="当前树覆盖范围"
-                        blockRange={activeWorkspaceItem.currentScopeRange}
-                        withinSharedSource={activeWorkspaceItem.currentScopeWithinSharedSource}
-                      />
-                    ) : (
-                      <StructureOutline lines={activeWorkspaceItem.currentOutline} emptyText="当前 task 没有返回局部基线树。" />
-                    )}
                   </section>
-                  <section className="subpanel">
-                    <div className="sectionHeader">
-                      <h3>AI 结构</h3>
-                      <span className="issueMeta">
-                        {activeWorkspaceItem.compareStatus === "source_scope_mismatch"
-                          ? "AI 树覆盖范围"
-                          : "同一段基线正文下的 AI 候选结构。"}
-                      </span>
+                  <section className="structureGitPane structureGitPaneAi">
+                    <header className="structureGitPaneHeader">
+                      <div>
+                        <strong>AI 结构</strong>
+                        <span>
+                          {activeWorkspaceItem.compareStatus === "source_scope_mismatch"
+                            ? "AI 树覆盖范围"
+                            : "同一段基线正文下的 AI 候选结构。"}
+                        </span>
+                      </div>
+                    </header>
+                    <div className="structureGitPaneBody">
+                      {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
+                        <StructureScopeSummary
+                          title="AI 树覆盖范围"
+                          blockRange={activeWorkspaceItem.aiScopeRange}
+                          withinSharedSource={activeWorkspaceItem.aiScopeWithinSharedSource}
+                        />
+                      ) : (
+                        <StructureOutline lines={activeWorkspaceItem.aiOutline} emptyText="AI 没有返回新的结构子树。" />
+                      )}
                     </div>
-                    {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
-                      <StructureScopeSummary
-                        title="AI 树覆盖范围"
-                        blockRange={activeWorkspaceItem.aiScopeRange}
-                        withinSharedSource={activeWorkspaceItem.aiScopeWithinSharedSource}
-                      />
-                    ) : (
-                      <StructureOutline lines={activeWorkspaceItem.aiOutline} emptyText="AI 没有返回新的结构子树。" />
-                    )}
                   </section>
                 </div>
               </>

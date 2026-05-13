@@ -2445,7 +2445,6 @@ button.selectedAction {
 .structureCompareHeroMeta,
 .structureCompareGrid,
 .structureDiffHeaderActions,
-.structureCompareBaseline,
 .structureMoreActionsBody {
   display: grid;
   gap: 8px;
@@ -2458,22 +2457,25 @@ button.selectedAction {
   justify-content: end;
 }
 
-.structureCompareBaseline {
-  align-items: center;
-  background: #ffffff;
-  border: 1px solid #d8e0e8;
-  border-radius: 6px;
+.structureDiffCompareHeader {
   display: grid;
-  gap: 8px 12px;
-  grid-template-columns: minmax(0, 1.2fr) repeat(3, max-content);
-  padding: 12px 14px;
+  gap: 8px;
 }
 
-.structureCompareBaseline strong {
+.structureDiffCompareHeader strong {
   color: #172b3d;
-  font-size: 15px;
+  font-size: 16px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.structureDiffCompareMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  color: #607286;
+  font-size: 12px;
 }
 
 .structureCompareWarning {
@@ -2483,11 +2485,6 @@ button.selectedAction {
   color: #845b00;
   padding: 10px 12px;
   font-size: 13px;
-}
-
-.structureCompareSourcePanel {
-  display: grid;
-  gap: 8px;
 }
 
 .structureCompareHeroHeader {
@@ -2513,13 +2510,104 @@ button.selectedAction {
   font-size: 12px;
 }
 
-.structureCompareGrid {
-  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 0.9fr));
-  align-items: start;
+.structureDiffSourceStrip {
+  display: grid;
+  gap: 0;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
 }
 
-.structureCompareGridTwoPane {
+.structureDiffSourceStripLabel {
+  padding: 10px 14px;
+  border-bottom: 1px solid #e7edf2;
+  background: #f7fafc;
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.structureDiffSourceStripBody {
+  display: grid;
+}
+
+.structureDiffSourceLine {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-top: 1px solid #eef3f7;
+}
+
+.structureDiffSourceLine:first-child {
+  border-top: none;
+}
+
+.structureDiffSourceLine strong {
+  color: #172b3d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.structureDiffSourceLine p {
+  margin: 0;
+  color: #42576b;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.structureGitDiff {
+  display: grid;
+  gap: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.structureGitPane {
+  display: grid;
+  min-width: 0;
+}
+
+.structureGitPane + .structureGitPane {
+  border-left: 1px solid #d8e0e8;
+}
+
+.structureGitPaneHeader {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e7edf2;
+}
+
+.structureGitPaneHeader > div {
+  display: grid;
+  gap: 4px;
+}
+
+.structureGitPaneHeader strong {
+  color: #172b3d;
+  font-size: 14px;
+}
+
+.structureGitPaneHeader span {
+  color: #607286;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.structureGitPaneCurrent .structureGitPaneHeader {
+  background: #fff8ef;
+}
+
+.structureGitPaneAi .structureGitPaneHeader {
+  background: #eef8f1;
+}
+
+.structureGitPaneBody {
+  padding: 0;
 }
 
 .structureMoreActions {
@@ -2552,17 +2640,24 @@ button.selectedAction {
 
 .structureOutline {
   display: grid;
-  gap: 6px;
+  gap: 0;
 }
 
 .structureOutlineLine {
   min-width: 0;
-  padding: 6px 8px;
-  border-left: 2px solid #d8e0e8;
-  background: #fbfcfd;
+  padding: 10px 14px;
+  border-top: 1px solid #eef3f7;
+  background: #ffffff;
   color: #18324a;
-  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.structureOutlineLine:first-child {
+  border-top: none;
 }
 
 .structureScopeSummary {
@@ -2573,6 +2668,12 @@ button.selectedAction {
 .structureDiffEmpty {
   display: grid;
   gap: 10px;
+}
+
+.structureOutlineEmpty {
+  padding: 14px;
+  min-height: 96px;
+  background: #fafcfe;
 }
 
 .treeList {
@@ -3554,8 +3655,7 @@ button.selectedAction {
 
 @media (max-width: 1279px) {
   .reviewCompareStackTwoPane,
-  .structureCompareGridTwoPane,
-  .structureCompareBaseline {
+  .structureGitDiff {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -4808,6 +4908,7 @@ button.selectedAction {
   .structureDiffSummary,
   .structureDiffPanels,
   .structureOutlineGrid,
+  .structureGitDiff,
   .structureReaderLayout,
   .paperReaderLayout,
   .structureReviewModalBody,

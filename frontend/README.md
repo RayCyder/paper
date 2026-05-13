@@ -6887,6 +6887,34 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构差异对比改成双栏 diff 工作区
+
+继续收结构解析页的差异对比 UI，把右侧详情区改成更接近 git diff 的双栏工作区：
+
+1. `src/pages/StructurePage.tsx`
+   - 去掉原来“基线摘要卡 + 多层信息卡”的堆叠结构。
+   - 改成：
+     - 一条简短的对比头部
+     - 一条共享正文基线条带
+     - 左右两栏平铺的 `当前结构 / AI 结构`
+   - 保留 `source_scope_mismatch` 提示，但不再让它打断整体对比布局。
+
+2. `src/styles.css`
+   - 新增 `structureGitDiff`、`structureGitPane`、`structureDiffSourceStrip` 等样式。
+   - 双栏 pane 改成统一边框和分栏线，使用更接近 diff 查看器的紧凑排版。
+   - 结构树行改成更像 diff 行的等宽字体、整行分隔，而不是零散的卡片块。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ### 后续关注
 
 - `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。
