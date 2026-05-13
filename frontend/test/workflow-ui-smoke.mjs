@@ -661,12 +661,12 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "JSON.parse(editorText)");
       assertOrder(files.ruleDetailPage, "规则 JSON", "测试数据校验");
       assertIncludes(files.structurePage, "structureHeroPanel");
-      assertIncludes(files.structurePage, "结构差异对比");
+      assertIncludes(files.structurePage, "对比视图");
+      assertIncludes(files.structurePage, "复核项");
       assertIncludes(files.structurePage, "StructureScopeSummary");
       assertIncludes(files.structurePage, "当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内");
       assertIncludes(files.structurePage, "同一段基线正文下的当前解析结果。");
       assertIncludes(files.structurePage, "同一段基线正文下的 AI 候选结构。");
-      assertIncludes(files.structurePage, "chaptermap 差异列表");
       assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架差异。");
       assertIncludes(files.structurePage, "以本次发给 AI 的正文范围作为唯一对比基线。");
       assertIncludes(files.structurePage, "相关目录结构");

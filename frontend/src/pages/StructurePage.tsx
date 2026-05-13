@@ -295,7 +295,7 @@ export function StructurePage({
         <section className="structureDiffWorkspace" aria-label="结构差异复核工作区">
           <div className="structureDiffSidebar">
             <div className="sectionHeader">
-              <h3>{chapterGateReady ? "结构差异列表" : "chaptermap 差异列表"}</h3>
+              <h3>复核项</h3>
               <span className="issueMeta">{chapterGateReady ? "只显示有差异的复核项。" : "当前先处理 chaptermap 骨架差异。"}</span>
             </div>
             {structureWorkspaceItems.length > 0 ? (
@@ -339,7 +339,7 @@ export function StructurePage({
             {activeWorkspaceItem ? (
               <>
                 <div className="sectionHeader">
-                  <h3>{chapterGateReady ? "结构差异对比" : "chaptermap 差异对比"}</h3>
+                  <h3>对比视图</h3>
                   <div className="structureDiffHeaderActions">
                     <span className="issueMeta">{chapterGateReady ? "以本次发给 AI 的正文范围作为唯一对比基线。" : "当前展示 regex/navigation baseline 与 AI navigation subtree 的对比。"}</span>
                     <button type="button" onClick={() => onAiReview(activeWorkspaceItem.item)}>打开复核详情</button>
@@ -427,7 +427,7 @@ export function StructurePage({
             ) : (
               <>
                 <div className="sectionHeader">
-                  <h3>结构差异对比</h3>
+                  <h3>对比视图</h3>
                   <span className="issueMeta">等待左侧选择或新的结构复核结果。</span>
                 </div>
                 <EmptyStructureDiffTable

@@ -6940,6 +6940,29 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页取消 chaptermap/结构差异标题口径
+
+继续把结构页文案收轻，去掉 `chaptermap 差异列表`、`结构差异对比` 这类偏实现细节的标题：
+
+1. `src/pages/StructurePage.tsx`
+   - 左栏统一改成 `复核项`
+   - 右栏统一改成 `对比视图`
+   - 保留阶段说明文案，但不再把页面主标题做成 `chaptermap`/`structure` 两套切换口径
+
+2. `test/workflow-ui-smoke.mjs`
+   - smoke 断言同步更新为新的通用标题
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ### 后续关注
 
 - `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。
