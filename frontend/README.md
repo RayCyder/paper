@@ -334,6 +334,42 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页改成逐题平铺复核
+
+按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：
+
+1. `StructurePage.tsx`
+   - 移除左侧选中态和右侧单一详情区。
+   - 改成按问题逐条平铺，每个问题都是一个独立卡片。
+   - 每张卡片内直接展示：
+     - 对比基线
+     - 左栏 `当前正文`
+     - 右栏 `AI 正文基线`
+     - 差异摘要
+   - 每张卡片都带单独动作：
+     - `确认此项`
+     - `标记待回退`
+     - `查看详情`
+   - 顶部保留 `一键确认结构`，满足批量确认路径。
+
+2. `styles.css`
+   - 新增 `structureIssueStack / structureIssueCard / structureIssueActions` 等样式。
+   - 页面视觉从“选择器 + 详情面板”改成更接近 git diff 的逐题审阅列表。
+
+3. `workflow-ui-smoke.mjs`
+   - smoke 断言同步切到新的问题列表布局。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页只统计真实结构差异
 
 继续收紧结构解析页的 tree-first 语义，避免把 `source_scope_mismatch` 误展示成“待复核结构差异”：

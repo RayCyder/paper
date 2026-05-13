@@ -667,13 +667,12 @@ const checks = [
       assertIncludes(files.ruleDetailPage, "JSON.parse(editorText)");
       assertOrder(files.ruleDetailPage, "规则 JSON", "测试数据校验");
       assertIncludes(files.structurePage, "structureHeroPanel");
-      assertIncludes(files.structurePage, "对比视图");
-      assertIncludes(files.structurePage, "复核项");
-      assertIncludes(files.structurePage, "当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内");
+      assertIncludes(files.structurePage, "问题列表");
+      assertIncludes(files.structurePage, "确认此项");
+      assertIncludes(files.structurePage, "标记待回退");
       assertIncludes(files.structurePage, "当前正文");
       assertIncludes(files.structurePage, "AI 正文基线");
       assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架差异。");
-      assertIncludes(files.structurePage, "以本次发给 AI 的正文范围作为唯一对比基线。");
       assertIncludes(files.structurePage, "workspaceCurrentParagraphs");
       assertIncludes(files.structurePage, "workspaceAiParagraphs");
       assertIncludes(files.structurePage, "CurrentStructureContentPreview");
@@ -685,6 +684,9 @@ const checks = [
       assertIncludes(files.styles, ".structureHeroPanel");
       assertIncludes(files.styles, ".structureHeroHeader");
       assertIncludes(files.styles, ".structureHeroBadge");
+      assertIncludes(files.styles, ".structureIssueStack");
+      assertIncludes(files.styles, ".structureIssueCard");
+      assertIncludes(files.styles, ".structureIssueActions");
       assertIncludes(files.styles, ".paperHeadingRow");
       assertIncludes(files.styles, ".ruleCreateGrid");
       assertIncludes(files.styles, ".ruleManagementFlow");

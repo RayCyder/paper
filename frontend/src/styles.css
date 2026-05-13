@@ -2300,6 +2300,97 @@ button.selectedAction {
   align-items: start;
 }
 
+.structureIssueStack {
+  display: grid;
+  gap: 14px;
+}
+
+.structureIssueCard {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 14px;
+}
+
+.structureIssueHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.structureIssueTitleGroup {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.structureIssueTitleGroup strong {
+  display: block;
+  color: #172b3d;
+  font-size: 18px;
+}
+
+.structureIssueTitleGroup p {
+  margin: 0;
+  color: #607286;
+  line-height: 1.5;
+}
+
+.structureIssueIndex {
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.structureIssueHeaderMeta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #607286;
+  font-size: 12px;
+}
+
+.structureIssueFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.structureIssueDiffFacts {
+  display: grid;
+  gap: 6px;
+  min-width: min(100%, 540px);
+}
+
+.structureIssueFact {
+  display: grid;
+  gap: 2px;
+}
+
+.structureIssueFact strong {
+  color: #314a63;
+  font-size: 12px;
+}
+
+.structureIssueFact span {
+  color: #607286;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.structureIssueActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .structureDiffSidebar,
 .structureDiffDetail {
   display: grid;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { LoadingButton, Metric } from "../components/common";
 import {
   CurrentStructureContentPreview,
@@ -121,19 +121,6 @@ export function StructurePage({
     && confirmation?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
-  const [activeWorkspaceReviewId, setActiveWorkspaceReviewId] = useState("");
-  useEffect(() => {
-    if (!structureWorkspaceItems.length) {
-      if (activeWorkspaceReviewId) setActiveWorkspaceReviewId("");
-      return;
-    }
-    if (!structureWorkspaceItems.some((item) => item.reviewId === activeWorkspaceReviewId)) {
-      setActiveWorkspaceReviewId(structureWorkspaceItems[0]?.reviewId ?? "");
-    }
-  }, [activeWorkspaceReviewId, structureWorkspaceItems]);
-  const activeWorkspaceItem = structureWorkspaceItems.find((item) => item.reviewId === activeWorkspaceReviewId)
-    ?? structureWorkspaceItems[0]
-    ?? null;
   const totalReviewCount = structureWorkspaceItems.length;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
@@ -279,69 +266,40 @@ export function StructurePage({
         </div>
       </section>
       {hasStructurePayload && structureWorkspaceItems.length > 0 && (
-        <section className="structureDiffWorkspace" aria-label="结构差异复核工作区">
-          <div className="structureDiffSidebar">
-            <div className="sectionHeader">
-              <h3>复核项</h3>
-              <span className="issueMeta">{chapterGateReady ? "只显示有差异的复核项。" : "当前先处理 chaptermap 骨架差异。"}</span>
-            </div>
-            {structureWorkspaceItems.length > 0 ? (
-              <div className="structureDiffList">
-                {structureWorkspaceItems.map((item) => (
-                  <button
-                    key={item.reviewId}
-                    type="button"
-                    className={`structureDiffCard${item.reviewId === activeWorkspaceItem?.reviewId ? " selectedDiffCard" : ""}`}
-                    onClick={() => setActiveWorkspaceReviewId(item.reviewId)}
-                  >
-                    <div className="structureDiffCardHeader">
-                      <strong>{item.title}</strong>
-                      <span className={`structureDiffStatus tone-${item.tone}`}>{item.statusLabel}</span>
-                    </div>
-                    <p>{item.summary}</p>
-                    <div className="structureDiffExcerpt">
-                      <span>{item.previewMeta}</span>
-                      <p>{item.previewText}</p>
-                    </div>
-                    <div className="structureDiffMeta">
-                      <span>风险 {item.riskLabel}</span>
-                      <span>差异 {item.diffCount}</span>
-                      <span>块 {item.changedBlocksLabel}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : null}
+        <section className="structureIssueStack" aria-label="结构差异复核工作区">
+          <div className="sectionHeader">
+            <h3>问题列表</h3>
+            <span className="issueMeta">
+              {chapterGateReady ? "按问题逐条展示真实结构差异，可单独确认，也可一键确认全部。" : "当前先处理 chaptermap 骨架差异。"}
+            </span>
           </div>
-          <div className="structureDiffDetail">
-            {activeWorkspaceItem ? (
-              <>
-                <div className="sectionHeader">
-                  <h3>对比视图</h3>
-                  <div className="structureDiffHeaderActions">
-                    <span className="issueMeta">{chapterGateReady ? "以本次发给 AI 的正文范围作为唯一对比基线。" : "当前展示 regex/navigation baseline 与 AI navigation subtree 的对比。"}</span>
-                    <button type="button" onClick={() => onAiReview(activeWorkspaceItem.item)}>打开复核详情</button>
+          {structureWorkspaceItems.map((workspaceItem, index) => {
+            const currentDecision = decisions[workspaceItem.reviewId];
+            const decisionStatus = currentDecision?.review_status ?? "pending";
+            return (
+              <article key={workspaceItem.reviewId} className="structureIssueCard">
+                <header className="structureIssueHeader">
+                  <div className="structureIssueTitleGroup">
+                    <div className="structureIssueIndex">问题 {index + 1}</div>
+                    <div>
+                      <strong>{workspaceItem.title}</strong>
+                      <p>{workspaceItem.summary}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="structureDiffCompareHeader">
-                  <strong>{activeWorkspaceItem.title}</strong>
-                  <div className="structureDiffCompareMeta">
-                    <span className={`structureDiffStatus tone-${activeWorkspaceItem.tone}`}>{activeWorkspaceItem.statusLabel}</span>
-                    <span>基线 {activeWorkspaceItem.sourceContent[0]?.meta || "未返回"}</span>
-                    <span>模式 {activeWorkspaceItem.compareMode}</span>
-                    <span>差异 {activeWorkspaceItem.diffCount}</span>
+                  <div className="structureIssueHeaderMeta">
+                    <span className={`structureDiffStatus tone-${workspaceItem.tone}`}>{workspaceItem.statusLabel}</span>
+                    <span>模式 {workspaceItem.compareMode}</span>
+                    <span>差异 {workspaceItem.diffCount}</span>
+                    <span>块 {workspaceItem.changedBlocksLabel}</span>
+                    <span>状态 {workspaceItem.decisionLabel}</span>
                   </div>
-                </div>
-                {activeWorkspaceItem.compareStatus === "source_scope_mismatch" ? (
-                  <div className="structureCompareWarning">
-                    当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内，先修正复核范围，再决定是否采用。
-                  </div>
-                ) : null}
+                </header>
+
                 <div className="structureDiffSourceStrip" aria-label="对比基线">
                   <span className="structureDiffSourceStripLabel">对比基线</span>
                   <div className="structureDiffSourceStripBody">
-                    {activeWorkspaceItem.sourceContent.length > 0 ? activeWorkspaceItem.sourceContent.map((line, index) => (
-                      <div key={`${activeWorkspaceItem.reviewId}:source:${index}`} className="structureDiffSourceLine">
+                    {workspaceItem.sourceContent.length > 0 ? workspaceItem.sourceContent.map((line, lineIndex) => (
+                      <div key={`${workspaceItem.reviewId}:source:${lineIndex}`} className="structureDiffSourceLine">
                         <strong>{line.meta}</strong>
                         <p>{line.text}</p>
                       </div>
@@ -353,21 +311,20 @@ export function StructurePage({
                     )}
                   </div>
                 </div>
+
                 <div className="structureGitDiff">
                   <section className="structureGitPane structureGitPaneCurrent">
                     <header className="structureGitPaneHeader">
                       <div>
                         <strong>当前正文</strong>
-                        <span>
-                          {activeWorkspaceItem.currentParagraphs[0]?.meta || "当前解析正文"}
-                        </span>
+                        <span>{workspaceItem.currentParagraphs[0]?.meta || "当前解析正文"}</span>
                       </div>
                     </header>
                     <div className="structureGitPaneBody">
                       <CurrentStructureContentPreview
-                        item={activeWorkspaceItem.item}
-                        sourceParagraphs={activeWorkspaceItem.currentParagraphs}
-                        ariaLabel="当前复核项的正文内容"
+                        item={workspaceItem.item}
+                        sourceParagraphs={workspaceItem.currentParagraphs}
+                        ariaLabel={`问题 ${index + 1} 的当前正文`}
                         emptyText="当前复核项没有可展示的正文内容。"
                       />
                     </div>
@@ -376,23 +333,49 @@ export function StructurePage({
                     <header className="structureGitPaneHeader">
                       <div>
                         <strong>AI 正文基线</strong>
-                        <span>
-                          {activeWorkspaceItem.aiParagraphs[0]?.meta || "AI 输入正文"}
-                        </span>
+                        <span>{workspaceItem.aiParagraphs[0]?.meta || "AI 输入正文"}</span>
                       </div>
                     </header>
                     <div className="structureGitPaneBody">
                       <SourceParagraphPreview
-                        lines={activeWorkspaceItem.aiParagraphs}
+                        lines={workspaceItem.aiParagraphs}
                         emptyText="当前复核结果没有附带发给 AI 的正文基线。"
-                        ariaLabel="发给 AI 的正文基线"
+                        ariaLabel={`问题 ${index + 1} 的 AI 正文基线`}
                       />
                     </div>
                   </section>
                 </div>
-              </>
-            ) : null}
-          </div>
+
+                <footer className="structureIssueFooter">
+                  <div className="structureIssueDiffFacts">
+                    {workspaceItem.diffLines.slice(0, 3).map((line) => (
+                      <div key={`${workspaceItem.reviewId}:${line.title}`} className="structureIssueFact">
+                        <strong>{line.title}</strong>
+                        <span>{line.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="structureIssueActions">
+                    <button type="button" onClick={() => onAiReview(workspaceItem.item)}>查看详情</button>
+                    <button
+                      type="button"
+                      className={decisionStatus === "needs_revision" ? "selectedAction" : ""}
+                      onClick={() => onDecisionChange(workspaceItem.item, "needs_revision")}
+                    >
+                      标记待回退
+                    </button>
+                    <button
+                      type="button"
+                      className={decisionStatus === "accepted" ? "selectedAction" : ""}
+                      onClick={() => onDecisionChange(workspaceItem.item, "accepted")}
+                    >
+                      确认此项
+                    </button>
+                  </div>
+                </footer>
+              </article>
+            );
+          })}
         </section>
       )}
       {revisionMarks && (
