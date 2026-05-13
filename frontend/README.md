@@ -6851,3 +6851,33 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+## 2026-05-13 章节导航 diff 改用 compare 自带的 shared source / before / after
+
+这轮前端跟进 `paper-formater` 新的章节导航 compare 产物，避免右侧窗体继续从 task/suggestion 两边各拼一半 old/new：
+
+1. `StructureReviewPage.tsx`
+   - `NavigationReviewPreview` 优先读取：
+     - `structure_tree_compare.shared_source_content`
+     - `structure_tree_compare.before`
+     - `structure_tree_compare.after`
+   - 共享正文存在时，左栏直接展示 compare 自带的 shared source，而不是回退 task 局部段落。
+   - old/new 树存在时，直接渲染 compare 的 `before/after.structure_tree`，避免和 task / suggestion 的独立字段漂移。
+   - 当 compare 返回 `source_scope_mismatch` 时，顶部提示明确改成“正文范围不一致，本次不应视为正常 diff”。
+
+2. diff 摘要
+   - `StructureDiffCard` 新增对 `source_scope_mismatch` 的说明文案。
+   - diff 标题和摘要会显式显示：
+     - shared source block range
+     - current tree block range
+     - ai tree block range
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

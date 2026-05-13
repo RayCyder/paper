@@ -891,6 +891,27 @@ export type StructureAiReviewPayload = {
         changed?: number;
         local_segment_count?: number;
         ai_segment_count?: number;
+        shared_source_match?: boolean;
+      };
+      shared_source_content?: {
+        block_range?: [number | null, number | null];
+        paragraph_ids?: string[];
+        paragraph_count?: number;
+        shared_text?: string;
+        text_preview?: string;
+        current_tree_block_range?: [number | null, number | null];
+        ai_tree_block_range?: [number | null, number | null];
+        comparison_requires_shared_content?: boolean;
+      };
+      before?: {
+        block_range?: [number | null, number | null];
+        is_within_shared_source?: boolean;
+        structure_tree?: Record<string, unknown>;
+      };
+      after?: {
+        block_range?: [number | null, number | null];
+        is_within_shared_source?: boolean;
+        structure_tree?: Record<string, unknown>;
       };
       diffs?: Array<Record<string, unknown>>;
     };

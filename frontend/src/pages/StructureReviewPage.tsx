@@ -350,6 +350,12 @@ function deriveStructureCompareAction(
       label: `结构变化（${compareMode}）`
     };
   }
+  if (compareStatus === "source_scope_mismatch") {
+    return {
+      action: "当前旧树与 AI 树对应的正文范围不一致，请先修正复核范围，再决定是否采用",
+      label: "正文范围不一致：不可直接对比"
+    };
+  }
   if (compareStatus === "blocked") {
     return {
       action: "当前对比被阻断，请先检查输入范围与证据后重试",
@@ -417,14 +423,19 @@ function NavigationReviewPreview({
 }) {
   const task = review?.task;
   const suggestion = review?.suggestion;
-  const sourceParagraphs = navigationSourceParagraphs(task);
-  const currentOutline = structureTreeOutline(readReviewTreeNode(task, "current_navigation_subtree"));
-  const aiOutline = structureTreeOutline(suggestion?.structure_tree);
+  const compare = suggestion?.structure_tree_compare;
+  const sourceParagraphs = navigationCompareSourceParagraphs(compare, task);
+  const currentOutline = structureTreeOutline(readCompareTree(compare?.before?.structure_tree) ?? readReviewTreeNode(task, "current_navigation_subtree"));
+  const aiOutline = structureTreeOutline(readCompareTree(compare?.after?.structure_tree) ?? suggestion?.structure_tree);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
       <div className="sectionHeader">
         <h3>导航结构对比</h3>
-        <span className="issueMeta">对比的是同一段局部证据下的结构子树，不是两份不同正文。</span>
+        <span className="issueMeta">
+          {String(compare?.status || "") === "source_scope_mismatch"
+            ? "当前 old/new 结构对应的正文范围不一致，本次不应视为正常 diff。"
+            : "对比的是同一段局部证据下的结构子树，不是两份不同正文。"}
+        </span>
       </div>
       <div className="reviewCompareStack reviewCompareStackNavigation">
         <div>
@@ -535,6 +546,12 @@ function StructureDiffCard({
           <span>变化说明</span>
           <strong>{summary}</strong>
         </div>
+        {typeof diff.message === "string" && diff.message.trim() ? (
+          <div className="structureRecordRow">
+            <span>补充说明</span>
+            <strong>{diff.message}</strong>
+          </div>
+        ) : null}
         {changedFields.length > 0 ? (
           <div className="structureRecordRow">
             <span>变化字段</span>
@@ -823,9 +840,34 @@ function navigationSourceParagraphs(task: Record<string, unknown> | undefined) {
     });
 }
 
+function navigationCompareSourceParagraphs(
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined,
+  task: Record<string, unknown> | undefined
+) {
+  const shared = compare?.shared_source_content;
+  const sharedText = typeof shared?.shared_text === "string" ? shared.shared_text.trim() : "";
+  const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
+  const paragraphCount = typeof shared?.paragraph_count === "number" ? shared.paragraph_count : 0;
+  if (sharedText) {
+    return [
+      {
+        meta: `共享正文 · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
+        text: sharedText,
+      },
+    ];
+  }
+  return navigationSourceParagraphs(task);
+}
+
 function readReviewTreeNode(task: Record<string, unknown> | undefined, key: string) {
   const packet = recordValue(task?.evidence_packet);
   return recordValue(packet?.[key]) ?? recordValue(task?.[key]);
+}
+
+function readCompareTree(tree: unknown) {
+  return unwrapTreeNode(recordValue(tree));
 }
 
 function structureTreeOutline(tree: Record<string, unknown> | undefined) {
@@ -872,6 +914,7 @@ function structureNodeText(node: Record<string, unknown>) {
 }
 
 function structureDiffTitle(diff: Record<string, unknown>, index: number) {
+  if (String(diff.type || "") === "source_scope_mismatch") return "正文范围不一致";
   const blockIndex = diff.block_index;
   if (blockIndex !== undefined && blockIndex !== null && blockIndex !== "") {
     return `块 ${String(blockIndex)}`;
@@ -886,6 +929,9 @@ function structureDiffSummary(
   changedFields: string[]
 ) {
   const diffType = String(diff.type || "structure_changed");
+  if (diffType === "source_scope_mismatch") {
+    return `共享正文范围 ${formatBlockRange(diff.source_block_range)}，当前树范围 ${formatBlockRange(diff.current_tree_block_range)}，AI 树范围 ${formatBlockRange(diff.ai_tree_block_range)}。`;
+  }
   if (diffType === "child_count_changed") {
     return `子节点数量从 ${before || "0"} 变为 ${after || "0"}。`;
   }
@@ -915,6 +961,13 @@ function diffValueSummary(value: unknown) {
     })
     .filter(Boolean)
     .join(" | ");
+}
+
+function formatBlockRange(value: unknown) {
+  if (!Array.isArray(value) || value.length < 2) return "-";
+  const [start, end] = value;
+  if (start == null && end == null) return "-";
+  return `${String(start ?? "-")}..${String(end ?? "-")}`;
 }
 
 function formatStructureKey(key: string) {
