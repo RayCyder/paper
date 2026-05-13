@@ -359,6 +359,29 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构摘要编号按层连续显示
+
+继续收紧问题列表里的结构摘要编号展示，避免摘要里出现重复的“第一章”这类错乱编号：
+
+1. `StructurePage.tsx`
+   - 根节点优先从结构路径里取稳定序号，例如 `chapters[3].sections[0] -> 1 section`。
+   - 子节点不再直接信任 AI 返回的原始编号，统一按当前层级连续编号。
+   - 这样问题列表里的摘要会更像：
+     - `4 section [150-151]`
+     - `1 subsection [152-156]`
+     - `2 subsection [157-162]`
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：

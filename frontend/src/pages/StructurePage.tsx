@@ -625,24 +625,55 @@ function currentReviewPreviewText(item: StructureReviewItem) {
 function summarizeStructureTree(
   tree: Record<string, unknown> | undefined,
   fallbackLabel: string,
-  depth = 0
+  depth = 0,
+  siblingIndex = 0
 ): Array<{ meta: string; text: string }> {
   if (!tree) {
     return [{ meta: fallbackLabel, text: "未返回结构树摘要" }];
   }
-  const label = firstText(tree.label, tree.number) || fallbackLabel;
   const role = firstText(tree.type, tree.role, tree.kind) || "node";
   const range = asRecord(tree.range);
   const rangeLabel = formatBlockRange([range?.start_block ?? null, range?.end_block ?? null]);
   const title = firstText(tree.title) || "—";
+  const ordinal = displayStructureOrdinal(tree, depth, siblingIndex);
   const lines = [{
-    meta: `${"  ".repeat(depth)}${label} ${role} [${rangeLabel}]`.trim(),
+    meta: `${"  ".repeat(depth)}${ordinal} ${role} [${rangeLabel}]`.trim(),
     text: title,
   }];
   const children = Array.isArray(tree.children)
     ? tree.children.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
     : [];
-  return lines.concat(children.flatMap((child) => summarizeStructureTree(child, "子节点", depth + 1)));
+  return lines.concat(children.flatMap((child, index) => summarizeStructureTree(child, "子节点", depth + 1, index)));
+}
+
+function displayStructureOrdinal(tree: Record<string, unknown>, depth: number, siblingIndex: number) {
+  if (depth > 0) return String(siblingIndex + 1);
+  const fromPath = ordinalFromStructurePath(firstText(tree.id, tree.path));
+  if (fromPath) return fromPath;
+  const fromNumber = ordinalFromStructureNumber(firstText(tree.number, tree.label));
+  if (fromNumber) return fromNumber;
+  return String(siblingIndex + 1);
+}
+
+function ordinalFromStructurePath(path: string) {
+  if (!path) return "";
+  const matched = /(chapters|sections|subsections)\[(\d+)\](?!.*(chapters|sections|subsections)\[\d+\])/.exec(path);
+  if (!matched) return "";
+  const value = Number(matched[2]);
+  return Number.isFinite(value) ? String(value + 1) : "";
+}
+
+function ordinalFromStructureNumber(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  const dotted = /(\d+)(?:\.(\d+))*$/.exec(trimmed);
+  if (dotted) {
+    const parts = trimmed.split(".").map((part) => part.trim()).filter(Boolean);
+    return parts[parts.length - 1] || "";
+  }
+  const chinese = /^第([一二三四五六七八九十百千零两]+)章$/.exec(trimmed);
+  if (chinese) return chinese[1];
+  return "";
 }
 
 function readCompareTree(tree: unknown) {
