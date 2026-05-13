@@ -669,12 +669,14 @@ const checks = [
       assertIncludes(files.structurePage, "chaptermap 差异列表");
       assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架差异。");
       assertIncludes(files.structurePage, "以本次发给 AI 的正文范围作为唯一对比基线。");
-      assertIncludes(files.structurePage, "<PaperMarkdownPreview");
-      assertIncludes(files.structurePage, 'title="论文全文"');
-      assertIncludes(files.structurePage, "整篇论文保持可见，当前差异块位会同步高亮。");
+      assertIncludes(files.structurePage, "相关目录结构");
+      assertIncludes(files.structurePage, "只保留当前差异涉及的章节、节和小节。");
+      assertIncludes(files.structurePage, "filterStructureNodesByBlocks");
+      assertIncludes(files.structurePage, "RelatedStructureTree");
       assertIncludes(files.structurePage, "blockIndexesFromRange");
       assertIncludes(files.structurePage, "findStructureNodeIdForBlock");
-      assertIncludes(files.structurePage, "paperBlockRefs.current[String(firstHighlightedBlock)]?.scrollIntoView");
+      assertNotIncludes(files.structurePage, "<PaperMarkdownPreview");
+      assertNotIncludes(files.structurePage, 'title="论文全文"');
       assertIncludes(files.styles, ".ruleDetailPage");
       assertIncludes(files.styles, ".structureReviewPage");
       assertIncludes(files.styles, ".structureHeroPanel");

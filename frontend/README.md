@@ -6915,6 +6915,31 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页去掉全文，只保留相关目录结构
+
+继续按结构复核工作台的方向收页面，不再在结构页展示整篇论文正文，只保留和当前差异有关的目录结构：
+
+1. `src/pages/StructurePage.tsx`
+   - 移除底部 `PaperMarkdownPreview` 整篇论文预览。
+   - 改成 `相关目录结构` 面板，只保留当前差异涉及的 chapter / section / subsection。
+   - 目录树依据当前差异块范围从 `paper_structure_tree` 过滤得到，不再把无关章节带入页面。
+
+2. `test/workflow-ui-smoke.mjs`
+   - smoke 断言同步改成新的结构页语义：
+     - 期待 `相关目录结构`
+     - 不再期待 `论文全文`
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ### 后续关注
 
 - `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。

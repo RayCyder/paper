@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPreview";
+import type React from "react";
 import { LoadingButton, Metric } from "../components/common";
 import {
   allStructureConfirmableItems,
@@ -112,7 +112,6 @@ export function StructurePage({
   const [activeWorkspaceReviewId, setActiveWorkspaceReviewId] = useState("");
   const [activePaperNodeId, setActivePaperNodeId] = useState("");
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
-  const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
   useEffect(() => {
     if (!structureWorkspaceItems.length) {
       if (activeWorkspaceReviewId) setActiveWorkspaceReviewId("");
@@ -131,26 +130,27 @@ export function StructurePage({
       : blockIndexesFromRange(activeWorkspaceItem?.sharedSourceRange ?? activeWorkspaceItem?.currentScopeRange);
     return new Set(highlightedBlocks);
   }, [activeWorkspaceItem]);
+  const relatedStructureTree = useMemo(
+    () => filterStructureNodesByBlocks(paperStructureTree, activePaperBlockIndexes),
+    [activePaperBlockIndexes, paperStructureTree]
+  );
   useEffect(() => {
-    if (!paperStructureTree.length) {
+    if (!relatedStructureTree.length) {
       if (activePaperNodeId) setActivePaperNodeId("");
       return;
     }
     const firstHighlightedBlock = Array.from(activePaperBlockIndexes)[0];
     if (firstHighlightedBlock === undefined) {
       if (!activePaperNodeId) {
-        setActivePaperNodeId(paperStructureTree[0]?.node_id ?? "");
+        setActivePaperNodeId(relatedStructureTree[0]?.node_id ?? "");
       }
       return;
     }
-    const matchedNodeId = findStructureNodeIdForBlock(paperStructureTree, firstHighlightedBlock);
+    const matchedNodeId = findStructureNodeIdForBlock(relatedStructureTree, firstHighlightedBlock);
     if (matchedNodeId && matchedNodeId !== activePaperNodeId) {
       setActivePaperNodeId(matchedNodeId);
     }
-    window.setTimeout(() => {
-      paperBlockRefs.current[String(firstHighlightedBlock)]?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }, 0);
-  }, [activePaperBlockIndexes, activePaperNodeId, paperStructureTree]);
+  }, [activePaperBlockIndexes, activePaperNodeId, relatedStructureTree]);
   const totalReviewCount = chapterGateReady ? reviewItems.length : chapterGateIssueCount;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
@@ -440,19 +440,16 @@ export function StructurePage({
         </section>
       )}
       {hasStructurePayload && chapterGateReady && (
-        <section className="subpanel structurePaperPanel" aria-label="结构全文预览">
-          <PaperMarkdownPreview
-            nodes={paperStructureTree}
+        <section className="subpanel structurePaperPanel" aria-label="相关目录结构">
+          <div className="sectionHeader">
+            <h3>相关目录结构</h3>
+            <span className="issueMeta">只保留当前差异涉及的章节、节和小节。</span>
+          </div>
+          <RelatedStructureTree
+            nodes={relatedStructureTree}
             activeNodeId={activePaperNodeId}
-            activeBlockIndexes={activePaperBlockIndexes}
             nodeRefs={paperNodeRefs}
-            blockRefs={paperBlockRefs}
-            title="论文全文"
-            headerActions={<span>整篇论文保持可见，当前差异块位会同步高亮。</span>}
             onSelectNode={setActivePaperNodeId}
-            onAiReview={onAiReview}
-            aiReviews={aiReviews}
-            loadingActions={loadingActions}
           />
         </section>
       )}
@@ -654,6 +651,53 @@ function findStructureNodeIdForBlock(nodes: PaperStructureNode[], blockIndex: nu
     if (childMatch) return childMatch;
   }
   return undefined;
+}
+
+function filterStructureNodesByBlocks(
+  nodes: PaperStructureNode[],
+  blockIndexes: Set<number>
+): PaperStructureNode[] {
+  if (!nodes.length) return [];
+  if (!blockIndexes.size) {
+    return nodes.slice(0, 3).map(cloneStructureNodeWithoutItems);
+  }
+  return nodes
+    .map((node) => filterStructureNodeByBlocks(node, blockIndexes))
+    .filter((node): node is PaperStructureNode => Boolean(node));
+}
+
+function filterStructureNodeByBlocks(
+  node: PaperStructureNode,
+  blockIndexes: Set<number>
+): PaperStructureNode | null {
+  const childMatches = node.children
+    .map((child) => filterStructureNodeByBlocks(child, blockIndexes))
+    .filter((child): child is PaperStructureNode => Boolean(child));
+  const localMatch = nodeMatchesAnyBlock(node, blockIndexes);
+  if (!localMatch && childMatches.length === 0) return null;
+  return {
+    ...node,
+    children: childMatches,
+    items: [],
+    content_item_refs: [],
+  };
+}
+
+function cloneStructureNodeWithoutItems(node: PaperStructureNode): PaperStructureNode {
+  return {
+    ...node,
+    children: node.children.map(cloneStructureNodeWithoutItems),
+    items: [],
+    content_item_refs: [],
+  };
+}
+
+function nodeMatchesAnyBlock(node: PaperStructureNode, blockIndexes: Set<number>) {
+  if (node.start_block === undefined || node.end_block === undefined) return false;
+  for (const blockIndex of blockIndexes) {
+    if (blockIndex >= node.start_block && blockIndex <= node.end_block) return true;
+  }
+  return false;
 }
 
 function diffValueSummary(value: unknown) {
@@ -874,6 +918,85 @@ function StructureScopeSummary({
         <p>{verdict}</p>
       </div>
     </div>
+  );
+}
+
+function RelatedStructureTree({
+  nodes,
+  activeNodeId,
+  nodeRefs,
+  onSelectNode,
+}: {
+  nodes: PaperStructureNode[];
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onSelectNode: (nodeId: string) => void;
+}) {
+  if (!nodes.length) {
+    return (
+      <div className="emptyState">
+        当前差异没有返回可定位的章节结构。
+      </div>
+    );
+  }
+  return (
+    <div className="treeList">
+      {nodes.map((node) => (
+        <RelatedStructureNode
+          key={node.node_id}
+          node={node}
+          activeNodeId={activeNodeId}
+          nodeRefs={nodeRefs}
+          onSelectNode={onSelectNode}
+        />
+      ))}
+    </div>
+  );
+}
+
+function RelatedStructureNode({
+  node,
+  activeNodeId,
+  nodeRefs,
+  onSelectNode,
+}: {
+  node: PaperStructureNode;
+  activeNodeId: string;
+  nodeRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  onSelectNode: (nodeId: string) => void;
+}) {
+  return (
+    <article
+      className={`treeNode level${Math.min(node.level, 3)} ${activeNodeId === node.node_id ? "activeTreeNode" : ""}`}
+      ref={(element) => {
+        nodeRefs.current[node.node_id] = element;
+      }}
+    >
+      <header className="treeNodeHeader">
+        <button type="button" className="treeNodeTitle treeNodeJump" onClick={() => onSelectNode(node.node_id)}>
+          <strong>{node.label || node.kind}</strong>
+          <span>{node.title || "未命名分隔点"}</span>
+          <small>
+            块 {node.start_block ?? "-"}-{node.end_block ?? "-"}
+          </small>
+        </button>
+      </header>
+      {node.children.length > 0 ? (
+        <div className="treeNodeBody">
+          <div className="treeChildren">
+            {node.children.map((child) => (
+              <RelatedStructureNode
+                key={child.node_id}
+                node={child}
+                activeNodeId={activeNodeId}
+                nodeRefs={nodeRefs}
+                onSelectNode={onSelectNode}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </article>
   );
 }
 
