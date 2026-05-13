@@ -6795,3 +6795,59 @@ backend/scripts/setup_backend.sh --check
 ### 后续关注
 
 - `paper_structure_tree` 已经带上 placement 视图，但前端结构页还没有把 `content_sequence/text_projection` 作为可视证据展开；如果后续要做模板填充链路联调，这里可以再补一层只读展示。
+
+## 2026-05-13 结构页章节导航 diff 展示修复
+
+这轮聚焦结构页右侧工作区在 chapter navigation review tree-first 之后的适配问题：
+
+1. `frontend/src/pages/StructurePage.tsx`
+   - 右侧“复核前结构子树”现在优先读取 `task.current_navigation_subtree`，兼容旧的 `current_structure_subtree`。
+   - 局部原文上下文现在在缺少 `evidence_packet.content_segments` 时，回退读取 chapter review task 的 `source_paragraphs`。
+   - diff 渲染从旧的 segment signature 扩展到 chapter navigation diff，支持 `field_changed` / `child_count_changed` 这类 `before/after` 标量展示。
+   - 当结构确认记录已经生成时，顶部动作改为明确提示“确认记录已生成”，并把“确认后进入规则检查”提升为下一步动作，避免用户误以为页面卡住。
+
+2. 现象分析
+   - 当前 session `02fdae6e-f395-4044-9218-f13527db49dd` 的 chapter AI review 并不是“没有结果”，而是 46 条里只有 1 条 `structure_tree_compare.status=changed`，其余均为 `same`。
+   - 旧前端把 `same` 条目过滤后，只剩 navigation diff；但该 diff 的 `before/after` 不再是旧 segment 数组，于是右侧看起来像“没有可展示 diff”。
+   - 同时该 session 已存在 `structure-confirmation` gate ready，因此“一键确认结构”灰掉是状态进入下一步后的表现；页面现在会明确把“应用确认”展示为当前动作。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-13 结构复核弹窗导航 diff 展示修复
+
+这轮继续收结构页右侧/弹窗在 chapter navigation review tree-first 之后的展示问题：
+
+1. `frontend/src/pages/StructureReviewPage.tsx`
+   - `chapter_navigation_review` 不再复用“正文切分前后对比”视图，而是改成：
+     - 局部原文证据
+     - 复核前导航子树
+     - AI 候选导航子树
+   - 这样可以明确表达：导航复核对比的是**同一段局部证据下的两种结构方案**，不是两份不同正文。
+   - diff 卡片新增导航 diff 摘要，支持 `child_count_changed` / `field_changed` 等 tree diff。
+
+2. `frontend/src/types/workflow.ts`
+   - 补充 `suggestion.review_kind` 与 `suggestion.navigation_changes`，让 tree-first 结构复核结果能被前端显式建模，而不是落到 `Record<string, unknown>` 的隐式兼容里。
+
+3. 现象分析
+   - 当前 session `02fdae6e-f395-4044-9218-f13527db49dd` 的 46 条 chapter AI review 里，只有 1 条 `structure_tree_compare.status=changed`，其余都是 `same`。
+   - 原来弹窗仍把这类导航复核当作正文切分复核来画，于是会出现“前后正文不一致”的误导；本质上不是正文 diff 算法比较错对象，而是 UI 把 tree diff 误渲染成了内容 diff。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

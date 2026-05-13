@@ -781,7 +781,7 @@ export type PaperContentItem = {
 
 export type PaperStructureNode = {
   node_id: string;
-  source: "chapter_map";
+  source: "chapter_map" | "paper_structure_tree";
   path: string;
   level: number;
   label: string;
@@ -789,7 +789,22 @@ export type PaperStructureNode = {
   start_block?: number;
   end_block?: number;
   title_block?: number;
-  kind: "front_matter" | "chapter" | "section" | "subsection" | "back_matter" | "references" | "acknowledgements";
+  kind:
+    | "front_matter"
+    | "cover"
+    | "originality_commitment"
+    | "copyright_authorization"
+    | "abstract_zh"
+    | "abstract_en"
+    | "toc"
+    | "appendix"
+    | "body"
+    | "chapter"
+    | "section"
+    | "subsection"
+    | "back_matter"
+    | "references"
+    | "acknowledgements";
   content_item_refs?: string[];
   children: PaperStructureNode[];
   items: PaperContentItem[];
@@ -855,6 +870,7 @@ export type StructureAiReviewPayload = {
   task?: Record<string, unknown>;
   suggestion?: {
     review_id?: string;
+    review_kind?: string;
     target?: Record<string, unknown>;
     status?: string;
     verdict?: string;
@@ -865,6 +881,7 @@ export type StructureAiReviewPayload = {
     proposed_segments?: Array<Record<string, unknown>>;
     block_role_updates?: Array<Record<string, unknown>>;
     caption_bindings?: Array<Record<string, unknown>>;
+    navigation_changes?: Array<Record<string, unknown>>;
     structure_tree_compare?: {
       status?: string;
       compare_mode?: string;

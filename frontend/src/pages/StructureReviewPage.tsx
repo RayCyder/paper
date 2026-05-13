@@ -44,6 +44,8 @@ export function StructureReviewPage({
   const structureDiffs = Array.isArray(structureCompare?.diffs) ? structureCompare.diffs : [];
   const actionableFindings = findings.filter(hasActionableFinding);
   const compareAction = deriveStructureCompareAction(structureCompare, suggestion);
+  const reviewKind = String(suggestion?.review_kind || review?.task?.artifact || "");
+  const isNavigationReview = reviewKind.includes("chapter_navigation_review") || reviewKind.includes("chaptermap_v2_structure_review");
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
     : "人工接受该结构项。";
@@ -77,7 +79,11 @@ export function StructureReviewPage({
 
         <div className="structureReviewModalBody">
           <main className="structureReviewMain">
-            <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
+            {isNavigationReview ? (
+              <NavigationReviewPreview review={review} item={item} />
+            ) : (
+              <ReviewContentPreview item={item} segments={proposedSegments} task={review?.task} />
+            )}
 
             <section className="reviewFindingPanel structureProposalPanel" aria-label="结构树对比决策">
               <div className="sectionHeader">
@@ -214,23 +220,11 @@ export function StructureReviewPage({
                       "risk"
                     ]}
                   />
-                  {structureDiffs.slice(0, 3).map((diff, index) => (
-                    <StructureRecordCard
-                      key={`compare-diff-${index}`}
-                      title={`差异 ${index + 1}`}
-                      record={diff}
-                      preferredKeys={[
-                        "type",
-                        "blocks",
-                        "changed_fields",
-                        "local",
-                        "ai",
-                        "action"
-                      ]}
-                    />
+                  {structureDiffs.slice(0, 6).map((diff, index) => (
+                    <StructureDiffCard key={`compare-diff-${index}`} diff={diff} index={index} />
                   ))}
                   {structureDiffs.length > 3 ? (
-                    <div className="structureProposalPanelFooter">仅展示前 3 条差异，完整内容见高级信息。</div>
+                    <div className="structureProposalPanelFooter">仅展示前 6 条差异，完整内容见高级信息。</div>
                   ) : null}
                 </div>
               </section>
@@ -411,6 +405,144 @@ function ReviewContentPreview({
         </div>
       </div>
     </section>
+  );
+}
+
+function NavigationReviewPreview({
+  review,
+  item
+}: {
+  review?: StructureAiReviewPayload;
+  item: StructureReviewItem;
+}) {
+  const task = review?.task;
+  const suggestion = review?.suggestion;
+  const sourceParagraphs = navigationSourceParagraphs(task);
+  const currentOutline = structureTreeOutline(readReviewTreeNode(task, "current_navigation_subtree"));
+  const aiOutline = structureTreeOutline(suggestion?.structure_tree);
+  return (
+    <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
+      <div className="sectionHeader">
+        <h3>导航结构对比</h3>
+        <span className="issueMeta">对比的是同一段局部证据下的结构子树，不是两份不同正文。</span>
+      </div>
+      <div className="reviewCompareStack reviewCompareStackNavigation">
+        <div>
+          <div className="reviewCompareLabel">局部原文证据</div>
+          <NavigationSourcePreview item={item} sourceParagraphs={sourceParagraphs} />
+        </div>
+        <div>
+          <div className="reviewCompareLabel">复核前结构子树</div>
+          <NavigationTreePreview lines={currentOutline} emptyText="当前任务没有返回导航基线子树。" />
+        </div>
+        <div>
+          <div className="reviewCompareLabel">AI 候选结构子树</div>
+          <NavigationTreePreview lines={aiOutline} emptyText="AI 没有返回新的导航子树。" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function NavigationSourcePreview({
+  item,
+  sourceParagraphs
+}: {
+  item: StructureReviewItem;
+  sourceParagraphs: Array<{ meta: string; text: string }>;
+}) {
+  return (
+    <div className="aiAppliedPreview currentReviewPreview" aria-label="章节导航复核的局部原文">
+      <article className="paperMarkdown aiAppliedPaperPreview">
+        {sourceParagraphs.length > 0 ? sourceParagraphs.map((line, index) => (
+          <div key={`${item.review_id}:nav-source:${index}`} className="paperBlock paperParagraph aiAppliedSegment">
+            <span className="paperBlockMeta">{line.meta}</span>
+            <p>{line.text}</p>
+          </div>
+        )) : (
+          <div className="paperBlock paperParagraph aiAppliedSegment">
+            <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
+            <p>{originalReviewText(item) || "当前复核对象没有可展示的局部原文。"}</p>
+          </div>
+        )}
+      </article>
+    </div>
+  );
+}
+
+function NavigationTreePreview({
+  lines,
+  emptyText
+}: {
+  lines: Array<{ depth: number; text: string }>;
+  emptyText: string;
+}) {
+  if (!lines.length) {
+    return (
+      <div className="aiAppliedPreview emptyAiReviewTable" aria-label="导航结构为空">
+        <div className="table">
+          <div className="row tableHeader">
+            <span>节点</span>
+          </div>
+          <div className="row emptyAiReviewRow">
+            <span>{emptyText}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="aiAppliedPreview currentReviewPreview" aria-label="导航结构子树">
+      <article className="paperMarkdown aiAppliedPaperPreview">
+        {lines.map((line, index) => (
+          <div
+            key={`${line.depth}:${index}:${line.text}`}
+            className="paperBlock paperParagraph aiAppliedSegment navigationTreeLine"
+            style={{ paddingLeft: `${line.depth * 18}px` }}
+          >
+            <span>{line.text}</span>
+          </div>
+        ))}
+      </article>
+    </div>
+  );
+}
+
+function StructureDiffCard({
+  diff,
+  index
+}: {
+  diff: Record<string, unknown>;
+  index: number;
+}) {
+  const changedFields = Array.isArray(diff.changed_fields)
+    ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
+  const before = diffValueSummary(diff.before);
+  const after = diffValueSummary(diff.after);
+  const summary = structureDiffSummary(diff, before, after, changedFields);
+  return (
+    <div className="structureRecordCard structureDiffSummaryCard">
+      <div className="structureRecordHeader">
+        <strong>{structureDiffTitle(diff, index)}</strong>
+      </div>
+      <div className="structureRecordBody">
+        <div className="structureRecordRow">
+          <span>差异类型</span>
+          <strong>{String(diff.type || "structure_changed")}</strong>
+        </div>
+        <div className="structureRecordRow">
+          <span>变化说明</span>
+          <strong>{summary}</strong>
+        </div>
+        {changedFields.length > 0 ? (
+          <div className="structureRecordRow">
+            <span>变化字段</span>
+            <strong>{changedFields.join("、")}</strong>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -674,6 +806,117 @@ function formatSegmentTitle(segment: Record<string, unknown>, index: number) {
   return `${segmentId}${role}`;
 }
 
+function navigationSourceParagraphs(task: Record<string, unknown> | undefined) {
+  const paragraphs = Array.isArray(task?.source_paragraphs) ? task.source_paragraphs : [];
+  return paragraphs
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object" && !Array.isArray(entry)))
+    .slice(0, 8)
+    .map((entry, index) => {
+      const block = entry.block_index ?? "-";
+      const role = entry.role ? ` · ${String(entry.role)}` : "";
+      const meta = `#${String(block)}${role || ` · source-${index + 1}`}`;
+      const text = String(entry.text ?? "").trim();
+      return {
+        meta,
+        text: text || "当前证据片段没有可展示文本。"
+      };
+    });
+}
+
+function readReviewTreeNode(task: Record<string, unknown> | undefined, key: string) {
+  const packet = recordValue(task?.evidence_packet);
+  return recordValue(packet?.[key]) ?? recordValue(task?.[key]);
+}
+
+function structureTreeOutline(tree: Record<string, unknown> | undefined) {
+  const node = unwrapTreeNode(tree);
+  const lines: Array<{ depth: number; text: string }> = [];
+  collectStructureOutline(node, 0, lines);
+  return lines.slice(0, 16);
+}
+
+function unwrapTreeNode(tree: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!tree) return undefined;
+  const unit = recordValue(tree.unit);
+  if (unit) return unit;
+  return tree;
+}
+
+function collectStructureOutline(
+  node: Record<string, unknown> | undefined,
+  depth: number,
+  lines: Array<{ depth: number; text: string }>
+) {
+  if (!node) return;
+  const label = structureNodeText(node);
+  if (label) lines.push({ depth, text: label });
+  const children = Array.isArray(node.children) ? node.children : [];
+  for (const child of children) {
+    collectStructureOutline(recordValue(child), depth + 1, lines);
+  }
+}
+
+function structureNodeText(node: Record<string, unknown>) {
+  const type = String(node.type || node.role || "").trim();
+  const titleRecord = recordValue(node.title);
+  const title = firstNonEmptyText(node.label, titleRecord?.text, node.text, node.name, node.id);
+  const number = String(node.number || "").trim();
+  const start = node.start_block ?? recordValue(node.range)?.start_block;
+  const end = node.end_block ?? recordValue(node.range)?.end_block;
+  const rangeText = start === undefined
+    ? ""
+    : end === undefined || end === start
+    ? ` [${String(start)}]`
+    : ` [${String(start)}-${String(end)}]`;
+  return [number, title || type].filter(Boolean).join(" ").trim() + rangeText;
+}
+
+function structureDiffTitle(diff: Record<string, unknown>, index: number) {
+  const blockIndex = diff.block_index;
+  if (blockIndex !== undefined && blockIndex !== null && blockIndex !== "") {
+    return `块 ${String(blockIndex)}`;
+  }
+  return `差异 ${index + 1}`;
+}
+
+function structureDiffSummary(
+  diff: Record<string, unknown>,
+  before: string,
+  after: string,
+  changedFields: string[]
+) {
+  const diffType = String(diff.type || "structure_changed");
+  if (diffType === "child_count_changed") {
+    return `子节点数量从 ${before || "0"} 变为 ${after || "0"}。`;
+  }
+  if (diffType === "field_changed") {
+    const field = String(diff.field || changedFields[0] || "字段");
+    return `${field} 从 ${before || "空"} 变为 ${after || "空"}。`;
+  }
+  return `${before || "空"} -> ${after || "空"}。`;
+}
+
+function diffValueSummary(value: unknown) {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (!Array.isArray(value)) {
+    if (typeof value === "object") return JSON.stringify(value);
+    return "";
+  }
+  return value
+    .map((entry) => {
+      const record = recordValue(entry) ?? {};
+      const type = String(record.type || "").trim();
+      const role = String(record.role || "").trim();
+      const label = String(record.label || "").trim();
+      return [label, role, type].filter(Boolean).join(" / ");
+    })
+    .filter(Boolean)
+    .join(" | ");
+}
+
 function formatStructureKey(key: string) {
   const labels: Record<string, string> = {
     block_start: "起始块",
@@ -710,4 +953,11 @@ function formatUnknownValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(formatUnknownValue).join("；");
   if (value && typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+function firstNonEmptyText(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
 }
