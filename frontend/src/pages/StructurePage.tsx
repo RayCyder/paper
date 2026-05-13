@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { LoadingButton, Metric } from "../components/common";
 import {
+  CurrentStructureContentPreview,
+  SourceParagraphPreview,
+  type StructurePreviewLine,
+} from "../components/structure/StructureContentPreview";
+import {
   allStructureConfirmableItems,
   buildPaperStructureTree,
   extractChapterStructureGateItems,
@@ -93,9 +98,17 @@ export function StructurePage({
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const contentBlockCount = useMemo(() => countStructureTreeBlocks(paperStructureTree), [paperStructureTree]);
   const chapterCount = useMemo(() => countStructureTreeNodes(paperStructureTree, "chapter"), [paperStructureTree]);
-  const structureWorkspaceItems = useMemo(
+  const structureWorkspaceCandidates = useMemo(
     () => buildStructureWorkspaceItems(chapterGateReady ? reviewItems : chapterGateItems, workspaceAiReviews, decisions),
     [chapterGateItems, chapterGateReady, decisions, reviewItems, workspaceAiReviews]
+  );
+  const structureWorkspaceItems = useMemo(
+    () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "changed"),
+    [structureWorkspaceCandidates]
+  );
+  const scopeMismatchCount = useMemo(
+    () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "source_scope_mismatch").length,
+    [structureWorkspaceCandidates]
   );
   const allAiReviewsSame = aiReviewCount > 0 && Object.values(aiReviews).every((review) => {
     const compareStatus = review?.structure_review_adjustment?.compare_status
@@ -121,7 +134,7 @@ export function StructurePage({
   const activeWorkspaceItem = structureWorkspaceItems.find((item) => item.reviewId === activeWorkspaceReviewId)
     ?? structureWorkspaceItems[0]
     ?? null;
-  const totalReviewCount = chapterGateReady ? reviewItems.length : chapterGateIssueCount;
+  const totalReviewCount = structureWorkspaceItems.length;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
     : 0;
@@ -144,7 +157,8 @@ export function StructurePage({
     parseTaskStatus,
     chapterGateReady,
     chapterGateIssueCount,
-    reviewItemsCount: reviewItems.length,
+    reviewItemsCount: structureWorkspaceItems.length,
+    scopeMismatchCount,
     needsRevisionCount,
     gateStatus: String(confirmation?.gate_status ?? ""),
     applicationStatus: String(application?.gate_status ?? "")
@@ -206,7 +220,9 @@ export function StructurePage({
             {!hasStructurePayload
               ? "正在读取当前 session 的结构结果和复核状态。"
               : !chapterGateReady
-              ? `当前有 ${chapterGateIssueCount} 个 chaptermap 结构阻断项，需要先完成整体结构复核。`
+              ? scopeMismatchCount > 0
+                ? `当前没有成立的结构树差异；有 ${scopeMismatchCount} 条复核结果属于正文范围不一致，需要先修正基线。`
+                : `当前有 ${chapterGateIssueCount} 个 chaptermap 结构阻断项，需要先完成整体结构复核。`
               : autoPassingStructure
               ? "本轮结构 AI 复核没有发现差异，系统正在自动确认并进入规则检查。"
               : aiReviewCount > 0
@@ -219,8 +235,9 @@ export function StructurePage({
           <div className="metrics structureMetrics">
             <Metric label="内容块" value={contentBlockCount || "-"} />
             <Metric label="章节数" value={chapterCount || "-"} />
-            <Metric label={chapterGateReady ? "待复核" : "骨架阻断"} value={totalReviewCount} />
+            <Metric label={chapterGateReady ? "结构差异" : "骨架差异"} value={totalReviewCount} />
             <Metric label="AI复核" value={aiReviewCount} />
+            <Metric label="范围异常" value={scopeMismatchCount} />
             <Metric label="已确认" value={acceptedCount} />
             <Metric label="待回退" value={needsRevisionCount} />
             <Metric label="未覆盖" value={confirmationSummary.uncovered_review_item_count ?? "-"} />
@@ -342,13 +359,15 @@ export function StructurePage({
                       <div>
                         <strong>当前正文</strong>
                         <span>
-                          {activeWorkspaceItem.currentContent.meta}
+                          {activeWorkspaceItem.currentParagraphs[0]?.meta || "当前解析正文"}
                         </span>
                       </div>
                     </header>
                     <div className="structureGitPaneBody">
-                      <StructureTextPane
-                        text={activeWorkspaceItem.currentContent.text}
+                      <CurrentStructureContentPreview
+                        item={activeWorkspaceItem.item}
+                        sourceParagraphs={activeWorkspaceItem.currentParagraphs}
+                        ariaLabel="当前复核项的正文内容"
                         emptyText="当前复核项没有可展示的正文内容。"
                       />
                     </div>
@@ -358,14 +377,15 @@ export function StructurePage({
                       <div>
                         <strong>AI 正文基线</strong>
                         <span>
-                          {activeWorkspaceItem.aiContent.meta}
+                          {activeWorkspaceItem.aiParagraphs[0]?.meta || "AI 输入正文"}
                         </span>
                       </div>
                     </header>
                     <div className="structureGitPaneBody">
-                      <StructureTextPane
-                        text={activeWorkspaceItem.aiContent.text}
+                      <SourceParagraphPreview
+                        lines={activeWorkspaceItem.aiParagraphs}
                         emptyText="当前复核结果没有附带发给 AI 的正文基线。"
+                        ariaLabel="发给 AI 的正文基线"
                       />
                     </div>
                   </section>
@@ -412,9 +432,9 @@ type StructureWorkspaceItem = {
   aiSegmentCount: number;
   decisionLabel: string;
   diffLines: Array<{ title: string; detail: string }>;
-  sourceContent: Array<{ meta: string; text: string }>;
-  currentContent: { meta: string; text: string };
-  aiContent: { meta: string; text: string };
+  sourceContent: StructurePreviewLine[];
+  currentParagraphs: StructurePreviewLine[];
+  aiParagraphs: StructurePreviewLine[];
   sharedSourceRange: unknown;
   currentScopeRange: unknown;
   aiScopeRange: unknown;
@@ -478,8 +498,8 @@ function buildStructureWorkspaceItems(
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
         sourceContent,
-        currentContent: workspaceCurrentContent(item),
-        aiContent: workspaceAiContent(sourceContent),
+        currentParagraphs: workspaceCurrentParagraphs(item),
+        aiParagraphs: workspaceAiParagraphs(sourceContent),
         sharedSourceRange: compare.shared_source_content?.block_range,
         currentScopeRange: compare.before?.block_range,
         aiScopeRange: compare.after?.block_range,
@@ -526,10 +546,9 @@ function structureWorkspaceStatusLabel(status: string) {
 
 function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload): StructureReviewItem {
   const target = asRecord(review?.suggestion?.target) ?? asRecord(review?.task?.target) ?? {};
-  const sourceValue = String(target.source || "");
   return {
     review_id: reviewId,
-    source: sourceValue === "content_map" ? "content_map" : sourceValue === "chaptermap_v2" ? "chaptermap_v2" : "chapter_map",
+    source: "paper_structure_tree",
     path: String(target.path || reviewId),
     object_type: String(target.target_type || ""),
     text: String(target.path || reviewId),
@@ -632,24 +651,31 @@ function buildWorkspacePreview(
   };
 }
 
-function workspaceCurrentContent(item: StructureReviewItem) {
-  return {
-    meta: currentWorkspaceMeta(item),
-    text: currentReviewPreviewText(item),
-  };
+function workspaceCurrentParagraphs(item: StructureReviewItem): StructurePreviewLine[] {
+  const raw = asRecord(item.evidence?.raw);
+  const target = asRecord(raw?.target);
+  const sourceParagraphs = Array.isArray(target?.source_paragraphs)
+    ? target.source_paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  const lines = sourceParagraphs
+    .map((paragraph) => {
+      const text = firstText(paragraph.text);
+      if (!text) return null;
+      const blockIndex = numericValue(paragraph.block_index);
+      const role = firstText(paragraph.role, paragraph.kind) || "paragraph";
+      return {
+        meta: `#${String(blockIndex ?? "-")} · ${role} · 当前解析`,
+        text,
+      };
+    })
+    .filter((line): line is StructurePreviewLine => Boolean(line));
+  if (lines.length > 0) return lines;
+  const fallbackText = currentReviewPreviewText(item);
+  return fallbackText ? [{ meta: currentWorkspaceMeta(item), text: fallbackText }] : [];
 }
 
-function workspaceAiContent(sourceContent: Array<{ meta: string; text: string }>) {
-  if (sourceContent[0]?.text) {
-    return {
-      meta: sourceContent[0].meta || "AI 输入正文",
-      text: sourceContent.map((segment) => segment.text).join("\n\n").trim(),
-    };
-  }
-  return {
-    meta: "AI 输入正文",
-    text: "",
-  };
+function workspaceAiParagraphs(sourceContent: StructurePreviewLine[]) {
+  return sourceContent.filter((line) => line.text.trim());
 }
 
 function blockNumberFromMeta(meta: string) {
@@ -692,13 +718,6 @@ function readCompareTree(tree: unknown) {
   const record = asRecord(tree);
   const unit = asRecord(record?.unit);
   return unit ?? record;
-}
-
-function StructureTextPane({ text, emptyText }: { text: string; emptyText: string }) {
-  if (!text.trim()) {
-    return <p className="structureOutlineEmpty">{emptyText}</p>;
-  }
-  return <pre className="structureTextPane">{text}</pre>;
 }
 
 function asRecord(value: unknown) {
@@ -940,6 +959,7 @@ function structureStatusText({
   chapterGateReady,
   chapterGateIssueCount,
   reviewItemsCount,
+  scopeMismatchCount,
   needsRevisionCount,
   gateStatus,
   applicationStatus
@@ -949,13 +969,18 @@ function structureStatusText({
   chapterGateReady: boolean;
   chapterGateIssueCount: number;
   reviewItemsCount: number;
+  scopeMismatchCount: number;
   needsRevisionCount: number;
   gateStatus: string;
   applicationStatus: string;
 }) {
   if (!structure && parseTaskStatus?.title) return parseTaskStatus.title;
   if (!structure) return "等待上传并解析论文";
-  if (!chapterGateReady) return `chaptermap 结构复核待处理（${chapterGateIssueCount}）`;
+  if (!chapterGateReady) {
+    if (reviewItemsCount > 0) return `chaptermap 结构差异待确认（${reviewItemsCount}）`;
+    if (scopeMismatchCount > 0) return `chaptermap 复核范围待修正（${scopeMismatchCount}）`;
+    return `chaptermap 结构复核待处理（${chapterGateIssueCount}）`;
+  }
   if (applicationStatus === "ready" || applicationStatus === "applied") return "确认结果已应用";
   if (needsRevisionCount > 0) return `有 ${needsRevisionCount} 个退修项待处理`;
   if (gateStatus === "ready") return "结构确认可应用";

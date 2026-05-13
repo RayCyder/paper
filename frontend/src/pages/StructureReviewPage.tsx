@@ -1,4 +1,11 @@
 import { JsonPreview, LoadingButton, Metric } from "../components/common";
+import {
+  AiAppliedStructurePreview as SharedAiAppliedStructurePreview,
+  CurrentStructureContentPreview as SharedCurrentStructureContentPreview,
+  EmptyAiReviewResultTable as SharedEmptyAiReviewResultTable,
+  OriginalStructureContentPreview as SharedOriginalStructureContentPreview,
+  SourceParagraphPreview as SharedSourceParagraphPreview,
+} from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem } from "../lib/structure";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
 
@@ -459,18 +466,18 @@ function ReviewContentPreview({
       <div className="reviewCompareStack">
         <div>
           <div className="reviewCompareLabel">论文原文</div>
-          <OriginalReviewContentPreview item={item} />
+          <SharedOriginalStructureContentPreview item={item} />
         </div>
         <div>
           <div className="reviewCompareLabel">复核前（正则划分）</div>
-          <CurrentReviewContentPreview item={item} />
+          <SharedCurrentStructureContentPreview item={item} />
         </div>
         <div>
           <div className="reviewCompareLabel">AI 复核后</div>
           {hasAiSegments ? (
-            <AiAppliedStructurePreview segments={displaySegments} task={task} />
+            <SharedAiAppliedStructurePreview segments={displaySegments} task={task} />
           ) : (
-            <EmptyAiReviewResultTable />
+            <SharedEmptyAiReviewResultTable />
           )}
         </div>
       </div>
@@ -545,7 +552,11 @@ function NavigationReviewPreview({
       ) : null}
       <div>
         <div className="reviewCompareLabel">对比基线</div>
-        <NavigationSourcePreview item={item} sourceParagraphs={sourceParagraphs} />
+        <SharedSourceParagraphPreview
+          lines={sourceParagraphs}
+          emptyText={originalReviewText(item) || "当前复核对象没有可展示的局部原文。"}
+          ariaLabel="章节导航复核的局部原文"
+        />
       </div>
       <div className="reviewCompareStack reviewCompareStackTwoPane">
         <div>
@@ -708,85 +719,6 @@ function StructureDiffCard({
             <strong>{changedFields.join("、")}</strong>
           </div>
         ) : null}
-      </div>
-    </div>
-  );
-}
-
-function OriginalReviewContentPreview({ item }: { item: StructureReviewItem }) {
-  const text = originalReviewText(item);
-  return (
-    <div className="aiAppliedPreview originalReviewPreview" aria-label="当前被 AI 复核的论文原文">
-      <article className="paperMarkdown aiAppliedPaperPreview">
-        <div className="paperBlock paperParagraph aiAppliedSegment">
-          <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
-          <pre className="reviewOriginalText">{text || "当前复核对象没有可展示的论文原文。"}</pre>
-        </div>
-      </article>
-    </div>
-  );
-}
-
-function CurrentReviewContentPreview({ item }: { item: StructureReviewItem }) {
-  const text = currentReviewText(item);
-  const listItems = currentReviewListItems(item);
-  const ListTag = currentReviewListOrdered(item) ? "ol" : "ul";
-  return (
-    <div className="aiAppliedPreview currentReviewPreview" aria-label="当前被 AI 复核的论文内容">
-      <article className="paperMarkdown aiAppliedPaperPreview">
-        {listItems.length > 0 ? (
-          <div className="paperBlock paperListBlock aiAppliedSegment">
-            <div className="paperBlockMeta">{currentReviewMeta(item)}</div>
-            <ListTag className="paperList">
-              {listItems.map((line, index) => (
-                <li key={`${item.review_id}:current-list:${index}`}>{line}</li>
-              ))}
-            </ListTag>
-          </div>
-        ) : (
-          <div className="paperBlock paperParagraph aiAppliedSegment">
-            <span className="paperBlockMeta">{currentReviewMeta(item)}</span>
-            <p>{text || "当前复核对象没有可展示的正文片段，请运行 AI 复核查看建议划分。"}</p>
-          </div>
-        )}
-      </article>
-    </div>
-  );
-}
-
-function AiAppliedStructurePreview({ segments, task }: { segments: Array<Record<string, unknown>>; task?: Record<string, unknown> }) {
-  return (
-    <div className="aiAppliedPreview" aria-label="采用 AI 后的局部结构预览">
-      <article className="paperMarkdown aiAppliedPaperPreview">
-        {segments.map((segment, index) => (
-          <AiAppliedSegmentBlock
-            key={`${segment.segment_id ?? segment.block_start ?? index}:preview`}
-            segment={segment}
-            index={index}
-            task={task}
-          />
-        ))}
-      </article>
-    </div>
-  );
-}
-
-function EmptyAiReviewResultTable() {
-  return (
-    <div className="aiAppliedPreview emptyAiReviewTable" aria-label="AI 复核后暂无内容">
-      <div className="table">
-        <div className="row tableHeader">
-          <span>片段</span>
-          <span>建议角色</span>
-          <span>归属</span>
-          <span>说明</span>
-        </div>
-        <div className="row emptyAiReviewRow">
-          <span>-</span>
-          <span>-</span>
-          <span>-</span>
-          <span>暂无 AI 复核结果。</span>
-        </div>
       </div>
     </div>
   );

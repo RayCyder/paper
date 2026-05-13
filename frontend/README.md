@@ -334,6 +334,30 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页只统计真实结构差异
+
+继续收紧结构解析页的 tree-first 语义，避免把 `source_scope_mismatch` 误展示成“待复核结构差异”：
+
+1. `StructurePage.tsx`
+   - `buildStructureWorkspaceItems()` 仍接全部 tree-first compare 结果，但主工作区只保留 `compare_status = changed` 的条目。
+   - `source_scope_mismatch` 从主 diff 列表中剥离，只作为“范围异常”计数显示，不再算作“结构差异/待复核”。
+   - 当前正文改为直接复用共享内容展示组件，并优先读取 gate issue 自带的 `raw.target.source_paragraphs`。
+   - AI 正文基线改为复用共享正文展示组件，直接展示 compare 返回的 shared source baseline。
+
+2. `workflow-ui-smoke.mjs`
+   - smoke 断言同步切到 `workspaceCurrentParagraphs / workspaceAiParagraphs` 和共享内容展示组件，移除对旧文本 helper 的依赖。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 结果：workflow smoke 16 项通过；Vite 生产构建通过；后端部署脚本 check-only 通过。
 
 二次分析：
