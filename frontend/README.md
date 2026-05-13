@@ -1,5 +1,35 @@
 # web frontend
 
+## 2026-05-14
+
+- 清理结构解析页：
+  - 顶部总览收成一个主状态区，只保留当前状态、确认进度、关键计数和必要动作。
+  - 去掉结构页底部的 AI 结构复核摘要 / 最近 AI 结构复核 / 结构分段复核发现等调试式堆叠。
+  - 退修标记结果只保留轻量摘要，不再输出两张 JSON 摘要卡。
+- 验证：
+  - `npm run build`
+  - `npm run smoke:workflow`
+  - `backend/scripts/setup_backend.sh --check`
+
+## 2026-05-14
+
+- 清理结构复核前端对旧版 AI review 产物的支持：
+  - `StructureReviewPage` 现在只接受新的 tree-first 结构复核契约。
+  - 缺少 `review_kind + structure_tree_compare + shared_source_content + before/after tree` 的旧记录，不再尝试兜底展示，直接提示用户重新运行结构复核。
+  - `StructurePage` 主列表也只消费新的 compare 产物；检测到旧版 review 时，仅提示“重新运行结构复核”。
+- 同步补了 smoke 断言，固定“不再回退旧 task artifact / 旧 navigation subtree”的前端行为。
+- 验证：
+  - `npm run build`
+  - `npm run smoke:workflow`
+  - `backend/scripts/setup_backend.sh --check`
+
+## 2026-05-14
+
+- 收紧 `StructureReviewPage` 的章节导航复核弹窗：导航型 review 只展示共享正文、复核前子树、AI 子树和紧凑差异结论，不再在 review 数据异步补齐后回退到旧的 verbose 调试卡片布局。
+- 验证：
+  - `npm run build`
+  - `npm run smoke:workflow`
+
 ## 技术选型
 
 前端采用 React + Vite。第一阶段重点是工作台式交互，不做营销页。
@@ -6870,6 +6900,111 @@ backend/scripts/setup_backend.sh --check
      - shared source block range
      - current tree block range
      - ai tree block range
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-14 结构差异页收成双栏对比
+
+1. `StructurePage.tsx`
+   - 结构差异详情区改成更接近 git diff 的工作区：
+     - 顶部一行基线信息
+     - 一块“对比基线”正文
+     - 左栏“当前结构”
+     - 右栏“AI 结构”
+   - 删除右侧工作区里的 hero 摘要卡、差异结论卡和多余操作堆叠。
+   - 当 compare 为 `source_scope_mismatch` 时，只显示范围告警和左右覆盖范围，不再把它伪装成普通结构 diff。
+
+2. `StructureReviewPage.tsx`
+   - 章节导航复核弹窗同步改成：
+     - 基线说明
+     - 对比基线
+     - 左右两栏结构对比
+   - 右侧弹窗不再混入“结构树对比建议 / 差异摘要卡”这类额外 UI。
+
+3. `styles.css`
+   - 新增：
+     - `structureDiffHeaderActions`
+     - `structureCompareBaseline`
+     - `structureCompareWarning`
+     - `structureCompareGridTwoPane`
+     - `reviewCompareStackTwoPane`
+   - 让结构差异展示稳定保持双栏布局。
+
+4. `workflow-ui-smoke.mjs`
+   - 更新新的 compare 基线和双栏文案断言。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-13 结构差异列表区分 source scope mismatch
+
+继续把结构页主列表也对齐到新的章节导航 compare 语义：
+
+1. `StructurePage.tsx`
+   - 结构差异卡片优先消费 `compare.shared_source_content` 作为正文预览。
+   - 主列表和详情区的 old/new 子树优先消费 `compare.before/after.structure_tree`，不再回退到 task/suggestion 的零散字段拼接。
+   - `compare_status=source_scope_mismatch` 会单独显示为“范围不一致”，不再与正常 `changed` 混成一类。
+
+2. 差异摘要
+   - 列表摘要文案改成“先修正复核范围，再决定是否采用”。
+   - 详情里的 diff 卡片会直接展示：
+     - shared source range
+     - current tree range
+     - ai tree range
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-14 简化结构差异窗口，突出对比本体
+
+继续收结构解析页右侧窗口，把视觉重心从调试卡片改到“共享正文 / 旧结构 / 新结构 / 差异结论”：
+
+1. `StructurePage.tsx`
+   - 详情区标题改成“结构差异对比”。
+   - 移除两张 SummaryCard 作为主视觉，改成一个紧凑的 hero 区，只保留：
+     - 当前对象
+     - 对比状态
+     - 差异数量
+     - 变动块
+     - 当前决策
+   - 把详情主体重排成：
+     - 共享正文
+     - 复核前结构
+     - AI 候选结构
+     - 差异结论
+   - “转为主动标记 / 标记待回退” 收进“更多操作”，降低对主对比视图的干扰。
+
+2. `styles.css`
+   - 新增 `structureCompareHero`、`structureCompareGrid`、`structureMoreActions` 等样式。
+   - 让右侧详情区更像一个对比工作区，而不是信息杂糅的调试面板。
+
+3. `workflow-ui-smoke.mjs`
+   - 同步更新 `source_scope_mismatch` 相关文案断言。
 
 验证：
 
