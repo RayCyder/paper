@@ -106,6 +106,10 @@ export function StructurePage({
     () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "changed"),
     [structureWorkspaceCandidates]
   );
+  const displayedWorkspaceItems = useMemo(
+    () => (chapterGateReady ? structureWorkspaceItems : structureWorkspaceCandidates),
+    [chapterGateReady, structureWorkspaceCandidates, structureWorkspaceItems]
+  );
   const scopeMismatchCount = useMemo(
     () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "source_scope_mismatch").length,
     [structureWorkspaceCandidates]
@@ -121,7 +125,7 @@ export function StructurePage({
     && confirmation?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
-  const totalReviewCount = structureWorkspaceItems.length;
+  const totalReviewCount = displayedWorkspaceItems.length;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
     : 0;
@@ -144,7 +148,7 @@ export function StructurePage({
     parseTaskStatus,
     chapterGateReady,
     chapterGateIssueCount,
-    reviewItemsCount: structureWorkspaceItems.length,
+    reviewItemsCount: displayedWorkspaceItems.length,
     scopeMismatchCount,
     needsRevisionCount,
     gateStatus: String(confirmation?.gate_status ?? ""),
@@ -265,15 +269,15 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {hasStructurePayload && structureWorkspaceItems.length > 0 && (
+      {hasStructurePayload && displayedWorkspaceItems.length > 0 && (
         <section className="structureIssueStack" aria-label="结构差异复核工作区">
           <div className="sectionHeader">
             <h3>问题列表</h3>
             <span className="issueMeta">
-              {chapterGateReady ? "按问题逐条展示真实结构差异，可单独确认，也可一键确认全部。" : "当前先处理 chaptermap 骨架差异。"}
+              {chapterGateReady ? "按问题逐条展示真实结构差异，可单独确认，也可一键确认全部。" : "当前先处理 chaptermap 骨架问题；范围异常也会在这里展开，方便直接看正文边界。"}
             </span>
           </div>
-          {structureWorkspaceItems.map((workspaceItem, index) => {
+          {displayedWorkspaceItems.map((workspaceItem, index) => {
             const currentDecision = decisions[workspaceItem.reviewId];
             const decisionStatus = currentDecision?.review_status ?? "pending";
             return (

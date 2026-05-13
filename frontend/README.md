@@ -351,6 +351,7 @@ backend/scripts/setup_backend.sh --check
      - `标记待回退`
      - `查看详情`
    - 顶部保留 `一键确认结构`，满足批量确认路径。
+   - 当仍处于 `chaptermap_review` 阶段时，不再把 `source_scope_mismatch` 之类的问题藏起来；这类骨架问题也会直接平铺出来，方便先看正文边界。
 
 2. `styles.css`
    - 新增 `structureIssueStack / structureIssueCard / structureIssueActions` 等样式。

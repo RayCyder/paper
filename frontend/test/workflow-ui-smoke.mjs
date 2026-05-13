@@ -672,7 +672,7 @@ const checks = [
       assertIncludes(files.structurePage, "标记待回退");
       assertIncludes(files.structurePage, "当前正文");
       assertIncludes(files.structurePage, "AI 正文基线");
-      assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架差异。");
+      assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架问题；范围异常也会在这里展开，方便直接看正文边界。");
       assertIncludes(files.structurePage, "workspaceCurrentParagraphs");
       assertIncludes(files.structurePage, "workspaceAiParagraphs");
       assertIncludes(files.structurePage, "CurrentStructureContentPreview");
