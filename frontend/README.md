@@ -334,6 +334,31 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页问题列表改成结构摘要
+
+继续收紧结构解析页下方的问题列表，不再在列表里平铺正文内容，改成只展示和当前问题直接相关的结构摘要：
+
+1. `StructurePage.tsx`
+   - 每个问题卡片改成左右两栏：
+     - `当前结构`
+     - `AI 结构`
+   - 每栏只列结构节点摘要，例如 `4 section [150-151]`、`1 subsection [152-156]`。
+   - 保留问题摘要、差异状态和确认动作，去掉列表级正文预览。
+
+2. `styles.css`
+   - 新增问题摘要双栏布局样式。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：
@@ -7274,4 +7299,3 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
-

@@ -1,11 +1,6 @@
 import { useMemo } from "react";
 import { LoadingButton, Metric } from "../components/common";
 import {
-  CurrentStructureContentPreview,
-  SourceParagraphPreview,
-  type StructurePreviewLine,
-} from "../components/structure/StructureContentPreview";
-import {
   allStructureConfirmableItems,
   buildPaperStructureTree,
   extractChapterStructureGateItems,
@@ -285,53 +280,35 @@ export function StructurePage({
                   </div>
                 </header>
 
-                <div className="structureDiffSourceStrip" aria-label="对比基线">
-                  <span className="structureDiffSourceStripLabel">对比基线</span>
-                  <div className="structureDiffSourceStripBody">
-                    {workspaceItem.sourceContent.length > 0 ? workspaceItem.sourceContent.map((line, lineIndex) => (
-                      <div key={`${workspaceItem.reviewId}:source:${lineIndex}`} className="structureDiffSourceLine">
-                        <strong>{line.meta}</strong>
-                        <p>{line.text}</p>
-                      </div>
-                    )) : (
-                      <div className="structureDiffSourceLine">
-                        <strong>未返回对比基线</strong>
-                        <p>当前复核结果没有附带本次发送给 AI 的正文内容。</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="structureGitDiff">
-                  <section className="structureGitPane structureGitPaneCurrent">
-                    <header className="structureGitPaneHeader">
-                      <div>
-                        <strong>当前正文</strong>
-                        <span>{workspaceItem.currentParagraphs[0]?.meta || "当前解析正文"}</span>
-                      </div>
+                <div className="structureIssueSummaryGrid" aria-label={`问题 ${index + 1} 的结构摘要对比`}>
+                  <section className="structureIssueSummaryPane">
+                    <header className="structureIssueSummaryHeader">
+                      <strong>当前结构</strong>
                     </header>
-                    <div className="structureGitPaneBody">
-                      <CurrentStructureContentPreview
-                        item={workspaceItem.item}
-                        sourceParagraphs={workspaceItem.currentParagraphs}
-                        ariaLabel={`问题 ${index + 1} 的当前正文`}
-                        emptyText="当前复核项没有可展示的正文内容。"
-                      />
+                    <div className="structureIssueSummaryBody">
+                      {workspaceItem.currentStructureSummary.length > 0 ? workspaceItem.currentStructureSummary.map((line) => (
+                        <div key={`${workspaceItem.reviewId}:current:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                          <strong>{line.meta}</strong>
+                          <span>{line.text}</span>
+                        </div>
+                      )) : (
+                        <div className="structureIssueSummaryEmpty">当前结构没有可展示的摘要。</div>
+                      )}
                     </div>
                   </section>
-                  <section className="structureGitPane structureGitPaneAi">
-                    <header className="structureGitPaneHeader">
-                      <div>
-                        <strong>AI 正文基线</strong>
-                        <span>{workspaceItem.aiParagraphs[0]?.meta || "AI 输入正文"}</span>
-                      </div>
+                  <section className="structureIssueSummaryPane">
+                    <header className="structureIssueSummaryHeader">
+                      <strong>AI 结构</strong>
                     </header>
-                    <div className="structureGitPaneBody">
-                      <SourceParagraphPreview
-                        lines={workspaceItem.aiParagraphs}
-                        emptyText="当前复核结果没有附带发给 AI 的正文基线。"
-                        ariaLabel={`问题 ${index + 1} 的 AI 正文基线`}
-                      />
+                    <div className="structureIssueSummaryBody">
+                      {workspaceItem.aiStructureSummary.length > 0 ? workspaceItem.aiStructureSummary.map((line) => (
+                        <div key={`${workspaceItem.reviewId}:ai:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                          <strong>{line.meta}</strong>
+                          <span>{line.text}</span>
+                        </div>
+                      )) : (
+                        <div className="structureIssueSummaryEmpty">AI 结果没有可展示的摘要。</div>
+                      )}
                     </div>
                   </section>
                 </div>
@@ -405,9 +382,8 @@ type StructureWorkspaceItem = {
   aiSegmentCount: number;
   decisionLabel: string;
   diffLines: Array<{ title: string; detail: string }>;
-  sourceContent: StructurePreviewLine[];
-  currentParagraphs: StructurePreviewLine[];
-  aiParagraphs: StructurePreviewLine[];
+  currentStructureSummary: Array<{ meta: string; text: string }>;
+  aiStructureSummary: Array<{ meta: string; text: string }>;
   sharedSourceRange: unknown;
   currentScopeRange: unknown;
   aiScopeRange: unknown;
@@ -440,8 +416,10 @@ function buildStructureWorkspaceItems(
         : compareStatus === "same"
         ? "confirmed"
         : "neutral";
-      const sourceContent = compareSharedSourceContent(compare, review?.task);
+      const sourceContent = compareSharedSourceContent(compare);
       const preview = buildWorkspacePreview(item, sourceContent, changedBlocks);
+      const currentTree = readCompareTree(compare.before?.structure_tree);
+      const aiTree = readCompareTree(compare.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
       const riskLabel = String(compare.risk || "unknown");
       const summary = compareStatus === "changed"
         ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，默认采用 AI 结果，必要时再回退。`
@@ -470,9 +448,8 @@ function buildStructureWorkspaceItems(
         aiSegmentCount: numericValue(compare.summary?.ai_segment_count) ?? 0,
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
-        sourceContent,
-        currentParagraphs: workspaceCurrentParagraphs(item),
-        aiParagraphs: workspaceAiParagraphs(sourceContent),
+        currentStructureSummary: summarizeStructureTree(currentTree, "当前结构"),
+        aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构"),
         sharedSourceRange: compare.shared_source_content?.block_range,
         currentScopeRange: compare.before?.block_range,
         aiScopeRange: compare.after?.block_range,
@@ -566,8 +543,7 @@ function diffValueSummary(value: unknown) {
 }
 
 function compareSharedSourceContent(
-  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined,
-  _task: Record<string, unknown> | undefined
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
 ) {
   const shared = compare?.shared_source_content;
   const text = firstText(shared?.shared_text, shared?.text_preview);
@@ -624,33 +600,6 @@ function buildWorkspacePreview(
   };
 }
 
-function workspaceCurrentParagraphs(item: StructureReviewItem): StructurePreviewLine[] {
-  const raw = asRecord(item.evidence?.raw);
-  const target = asRecord(raw?.target);
-  const sourceParagraphs = Array.isArray(target?.source_paragraphs)
-    ? target.source_paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
-    : [];
-  const lines = sourceParagraphs
-    .map((paragraph) => {
-      const text = firstText(paragraph.text);
-      if (!text) return null;
-      const blockIndex = numericValue(paragraph.block_index);
-      const role = firstText(paragraph.role, paragraph.kind) || "paragraph";
-      return {
-        meta: `#${String(blockIndex ?? "-")} · ${role} · 当前解析`,
-        text,
-      };
-    })
-    .filter((line): line is StructurePreviewLine => Boolean(line));
-  if (lines.length > 0) return lines;
-  const fallbackText = currentReviewPreviewText(item);
-  return fallbackText ? [{ meta: currentWorkspaceMeta(item), text: fallbackText }] : [];
-}
-
-function workspaceAiParagraphs(sourceContent: StructurePreviewLine[]) {
-  return sourceContent.filter((line) => line.text.trim());
-}
-
 function blockNumberFromMeta(meta: string) {
   const matched = /块\s+(\d+)/.exec(meta);
   if (!matched) return undefined;
@@ -673,18 +622,27 @@ function currentReviewPreviewText(item: StructureReviewItem) {
   return firstText(evidence.selected_text, item.text) || "当前卡片没有可展示的论文局部内容。";
 }
 
-function currentWorkspaceMeta(item: StructureReviewItem) {
-  const evidence = asRecord(item.evidence) ?? {};
-  const titleBlock = numericValue(evidence.title_block);
-  const startBlock = numericValue(evidence.start_block);
-  const endBlock = numericValue(evidence.end_block);
-  if (startBlock !== undefined || endBlock !== undefined) {
-    return `当前解析 · blocks ${formatBlockRange([startBlock ?? null, endBlock ?? null])}`;
+function summarizeStructureTree(
+  tree: Record<string, unknown> | undefined,
+  fallbackLabel: string,
+  depth = 0
+): Array<{ meta: string; text: string }> {
+  if (!tree) {
+    return [{ meta: fallbackLabel, text: "未返回结构树摘要" }];
   }
-  if (titleBlock !== undefined) {
-    return `当前解析 · block ${titleBlock}`;
-  }
-  return "当前解析正文";
+  const label = firstText(tree.label, tree.number) || fallbackLabel;
+  const role = firstText(tree.type, tree.role, tree.kind) || "node";
+  const range = asRecord(tree.range);
+  const rangeLabel = formatBlockRange([range?.start_block ?? null, range?.end_block ?? null]);
+  const title = firstText(tree.title) || "—";
+  const lines = [{
+    meta: `${"  ".repeat(depth)}${label} ${role} [${rangeLabel}]`.trim(),
+    text: title,
+  }];
+  const children = Array.isArray(tree.children)
+    ? tree.children.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  return lines.concat(children.flatMap((child) => summarizeStructureTree(child, "子节点", depth + 1)));
 }
 
 function readCompareTree(tree: unknown) {
