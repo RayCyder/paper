@@ -7891,3 +7891,36 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 restore 只请求当前 workflow facts 对应的 surface
+
+继续清理 session 恢复链，处理 `parse_failed` 会话在启动时盲目请求 `/structure`、`/fixes`、`/preview`，导致浏览器里刷一串 `409/404` 的问题：
+
+1. `/frontend/src/app/useWorkflowController.ts`
+   - 新增：
+     - `shouldRestoreStructureSurface(...)`
+     - `shouldRestoreRuleSurface(...)`
+     - `shouldRestoreFixesSurface(...)`
+     - `shouldRestorePreviewSurface(...)`
+   - `restoreSession()` 和 `restoreCachedWorkflow()` 不再无条件恢复所有 surface，而是先看：
+     - `workflow_stage_state.facts`
+     - `workflow_stage_state.artifacts`
+     - session 已恢复的 `parse / rules / generation / validation / generated_rule_comparison`
+
+2. `/frontend/src/app/workflowSupport.ts`
+   - `WorkflowCache.session` 改成允许完整 `SessionState`，避免缓存恢复路径把 session 误缩成精简 shape。
+
+3. 结果
+   - 对 `parse_failed` 这种只有 session summary、但没有结构树/预览产物的会话，前端恢复时不再去撞 `/structure` 和 `/preview`。
+   - 浏览器 console 里那类可预期但无意义的 `409 Conflict` / `404 Not Found` 会明显减少。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

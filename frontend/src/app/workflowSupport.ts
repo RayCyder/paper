@@ -1,5 +1,5 @@
 import { apiGet } from "../api/client";
-import type { DocumentRecord, Stage } from "../types/workflow";
+import type { DocumentRecord, SessionState, Stage } from "../types/workflow";
 
 export type StageDefinition = {
   id: Stage;
@@ -34,26 +34,26 @@ export const stages: Array<StageDefinition> = [
     label: "结构解析",
     group: "main",
     order: 2,
-    description: "先确认 chaptermap 骨架，再继续细粒度 structure 复核。",
-    goal: "先用 AI + 人工确认论文整体章节结构，再确认章节内细粒度结构能作为规则检查定位基础。",
-    nextAction: "整体骨架和细粒度结构都确认后，再进入规则检查报告。",
-    scope: "chaptermap 展示、整体结构 AI 复核、人工确定，以及后续细粒度 structure 复核与确认应用。",
-    outOfScope: "不在这里执行规则检查或修复 DOCX。",
-    handoff: "只有整体章节结构和细粒度结构都确认后，才交接到规则检查报告。",
-    actionOrder: ["先查看 chaptermap 骨架", "完成整体结构 AI 复核与人工确定", "继续细粒度 structure 复核并应用确认"]
+    description: "先用正则解析章节骨架，再由 AI 复核最小三级单元并自动应用，随后基于复核后结构做章内内容复核。",
+    goal: "保证章节边界先正确，再让列表、图表标题绑定、代码表等正文语义进入后续规则检查。",
+    nextAction: "结构复核和内容复核都完成后，再进入规则检查报告。",
+    scope: "章节骨架展示、结构 AI 自动复核应用、基于 AI 结构的正文内容复核与证据汇总。",
+    outOfScope: "不在这里执行规则检查、修复 DOCX 或维护正式规则库。",
+    handoff: "复核后的 paper_structure_tree 作为规则检查和修复链的唯一结构语义输入。",
+    actionOrder: ["查看当前结构树和章节边界", "执行结构 AI 复核并自动落盘", "基于复核后结构执行正文内容复核"]
   },
   {
     id: "rules",
     label: "规则检查报告",
     group: "main",
     order: 3,
-    description: "聚焦当前论文的问题报告和处理路径。",
-    goal: "区分格式不合格、结构阻断、AI 配置问题和人工处理项。",
+    description: "基于复核后的结构树执行规则检查，并区分结构问题、正文语义问题和格式问题。",
+    goal: "在统一结构语义下区分自动修复、AI 建议修复和仍需人工处理的问题。",
     nextAction: "规则检查完成后自动进入论文修复。",
-    scope: "运行规则、阅读论文检查报告、问题归类和修复交接。",
+    scope: "运行规则、阅读论文检查报告、查看结构/内容复核证据和修复交接。",
     outOfScope: "不在这里逐项采用修复，也不维护正式规则库。",
     handoff: "从报告页携带问题分类自动交接到论文修复。",
-    actionOrder: ["等待自动规则检查完成", "查看结构疑点、内容问题和规则/格式问题", "自动进入论文修复并生成修复版论文"]
+    actionOrder: ["等待规则检查完成", "查看结构疑点、正文语义问题和格式问题", "自动进入论文修复并生成修复版论文"]
   },
   {
     id: "fixes",
@@ -166,11 +166,7 @@ const WORKFLOW_CACHE_KEY = "paper-web-workflow-v1";
 export type WorkflowCache = {
   stage?: Stage;
   documentRecord?: DocumentRecord | null;
-  session?: {
-    session_id: string;
-    status?: string;
-    document_id?: string;
-  } | null;
+  session?: SessionState | null;
   lastTaskId?: string;
 };
 
@@ -179,6 +175,7 @@ export type SharedWorkflowLocation = {
   sessionId: string;
   token: string;
   stage: Stage | "";
+  reviewId: string;
 };
 
 type SharedStageParam = Stage | "compare" | "";
@@ -214,11 +211,18 @@ export function readSharedWorkflowLocation(): SharedWorkflowLocation {
     documentId: params.get("document_id") || "",
     sessionId: params.get("session_id") || "",
     token: params.get("token") || "",
-    stage: stageFromSharedParam(stage)
+    stage: stageFromSharedParam(stage),
+    reviewId: params.get("review_id") || "",
   };
 }
 
-export function writeSharedWorkflowLocation(documentId?: string, sessionId?: string, token?: string, stage?: Stage) {
+export function writeSharedWorkflowLocation(
+  documentId?: string,
+  sessionId?: string,
+  token?: string,
+  stage?: Stage,
+  reviewId?: string
+) {
   const params = new URLSearchParams(window.location.search);
   if (documentId) {
     params.set("document_id", documentId);
@@ -241,12 +245,23 @@ export function writeSharedWorkflowLocation(documentId?: string, sessionId?: str
   } else {
     params.delete("stage");
   }
+  if (reviewId) {
+    params.set("review_id", reviewId);
+  } else {
+    params.delete("review_id");
+  }
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
   window.history.replaceState(null, "", nextUrl);
 }
 
-export function workflowShareUrl(documentId?: string, sessionId?: string, token?: string, stage?: Stage): string {
+export function workflowShareUrl(
+  documentId?: string,
+  sessionId?: string,
+  token?: string,
+  stage?: Stage,
+  reviewId?: string
+): string {
   const url = new URL(window.location.href);
   if (documentId) {
     url.searchParams.set("document_id", documentId);
@@ -266,6 +281,11 @@ export function workflowShareUrl(documentId?: string, sessionId?: string, token?
     url.searchParams.set("stage", sharedStage);
   } else {
     url.searchParams.delete("stage");
+  }
+  if (reviewId) {
+    url.searchParams.set("review_id", reviewId);
+  } else {
+    url.searchParams.delete("review_id");
   }
   return url.toString();
 }

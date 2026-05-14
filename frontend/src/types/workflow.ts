@@ -25,6 +25,7 @@ export type WorkflowStageState = {
     fixes_ready?: boolean;
     structure_issue_count?: number;
   };
+  artifacts?: Record<string, unknown>;
 };
 
 export type DocumentRecord = {
@@ -58,6 +59,8 @@ export type SessionState = {
   structure_application?: StructureApplicationPayload;
   structure_ai_reviews?: Record<string, StructureAiReviewPayload>;
   structure_display_override?: Record<string, unknown>;
+  parse?: Record<string, unknown> | null;
+  rules?: Record<string, unknown> | null;
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   generated_rule_comparison?: GeneratedRuleComparisonPayload;

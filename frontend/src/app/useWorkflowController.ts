@@ -238,6 +238,41 @@ function mergeWorkflowStageStateIntoSession<T extends { session: SessionState; w
   };
 }
 
+function hasArtifactPath(value: unknown): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function shouldRestoreStructureSurface(session: SessionState | null, state: WorkflowStageState | null): boolean {
+  if (!session?.session_id) return false;
+  if (state?.facts?.parse_ready === false) return false;
+  return hasArtifactPath(state?.artifacts?.active_paper_structure_tree_path) || hasArtifactPath(session.parse?.paper_structure_tree_path);
+}
+
+function shouldRestoreRuleSurface(session: SessionState | null, state: WorkflowStageState | null): boolean {
+  if (!session?.session_id) return false;
+  if (state?.facts?.rules_ready === false && !hasArtifactPath(state?.artifacts?.format_check_batch_path)) return false;
+  return hasArtifactPath(state?.artifacts?.format_check_batch_path) || hasArtifactPath(session.rules?.format_check_batch_path) || Boolean(state?.facts?.rules_ready);
+}
+
+function shouldRestoreFixesSurface(session: SessionState | null, state: WorkflowStageState | null): boolean {
+  if (!session?.session_id) return false;
+  if (state?.facts?.fixes_ready) return true;
+  if (hasArtifactPath(state?.artifacts?.fix_plan_preview_path)) return true;
+  return Boolean(session.generation || session.validation || session.generated_rule_comparison);
+}
+
+function shouldRestorePreviewSurface(session: SessionState | null, state: WorkflowStageState | null): boolean {
+  if (!session?.session_id) return false;
+  if (
+    hasArtifactPath(state?.artifacts?.generated_docx_batch_path)
+    || hasArtifactPath(state?.artifacts?.docx_validation_batch_path)
+    || hasArtifactPath(state?.artifacts?.generated_format_comparison_path)
+  ) {
+    return true;
+  }
+  return Boolean(session.generation || session.validation || session.generated_rule_comparison);
+}
+
 function synthesizeMainWorkflowStageState(params: {
   session: SessionState | null;
   structure: StructurePayload | null;
@@ -910,13 +945,22 @@ export function useWorkflowController() {
         await restoreOptional(() => loadTask(cached.lastTaskId, { silent: true }));
       }
       if (!shared.documentId && !shared.sessionId && cached.session?.session_id) {
-        await restoreOptional(() => loadStructure(cached.session!.session_id, { silent: true }));
+        const cachedStageState = cached.session.workflow_stage_state ?? null;
+        if (shouldRestoreStructureSurface(cached.session, cachedStageState)) {
+          await restoreOptional(() => loadStructure(cached.session!.session_id, { silent: true }));
+        }
         await restoreOptional(() => loadTaskHistory(cached.session!.session_id, { silent: true }));
-        await restoreOptional(() => loadRuleReport(cached.session!.session_id, { silent: true }));
-        await restoreOptional(() => loadFixQueue(cached.session!.session_id, { silent: true }));
+        if (shouldRestoreRuleSurface(cached.session, cachedStageState)) {
+          await restoreOptional(() => loadRuleReport(cached.session!.session_id, { silent: true }));
+        }
+        if (shouldRestoreFixesSurface(cached.session, cachedStageState)) {
+          await restoreOptional(() => loadFixQueue(cached.session!.session_id, { silent: true }));
+        }
         await restoreOptional(() => loadAiAudits(cached.session!.session_id, { silent: true }));
         await restoreOptional(() => loadUserMarks(cached.session!.session_id, { silent: true }));
-        await restoreOptional(() => loadPreview(cached.session!.session_id, { silent: true }));
+        if (shouldRestorePreviewSurface(cached.session, cachedStageState)) {
+          await restoreOptional(() => loadPreview(cached.session!.session_id, { silent: true }));
+        }
       }
     } catch (err) {
       clearWorkflowCache();
@@ -978,6 +1022,7 @@ export function useWorkflowController() {
   ) {
     const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`));
     const restoredSession = restored.session;
+    const restoredStageState = restoredSession.workflow_stage_state ?? restored.workflow_stage_state ?? null;
     const documentId = restoredSession.document_id;
     clearSessionArtifacts();
     setSession(restoredSession);
@@ -995,12 +1040,20 @@ export function useWorkflowController() {
       await loadTask(latestTaskId, { silent: true });
     }
     if (restoredGenerated) setGenerated(restoredGenerated);
-    await restoreOptional(() => loadStructure(sessionId, { silent: true }));
-    await restoreOptional(() => loadRuleReport(sessionId, { silent: true }));
-    await restoreOptional(() => loadFixQueue(sessionId, { silent: true }));
+    if (shouldRestoreStructureSurface(restoredSession, restoredStageState)) {
+      await restoreOptional(() => loadStructure(sessionId, { silent: true }));
+    }
+    if (shouldRestoreRuleSurface(restoredSession, restoredStageState)) {
+      await restoreOptional(() => loadRuleReport(sessionId, { silent: true }));
+    }
+    if (shouldRestoreFixesSurface(restoredSession, restoredStageState)) {
+      await restoreOptional(() => loadFixQueue(sessionId, { silent: true }));
+    }
     await restoreOptional(() => loadAiAudits(sessionId, { silent: true }));
     await restoreOptional(() => loadUserMarks(sessionId, { silent: true }));
-    await restoreOptional(() => loadPreview(sessionId, { silent: true }));
+    if (shouldRestorePreviewSurface(restoredSession, restoredStageState)) {
+      await restoreOptional(() => loadPreview(sessionId, { silent: true }));
+    }
     setWorkflowStage(options.stage ?? stage, { manual: true, sessionId });
     const reviewId = typeof options.reviewId === "string" ? options.reviewId : "";
     if (reviewId) {
