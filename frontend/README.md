@@ -487,6 +487,37 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构确认项缺失时回退到 changed AI review
+
+继续修正结构页刷新后的空白问题。发现有些 session 已经进入：
+
+- `chapter_structure_phase.ready = true`
+
+但后端返回的：
+
+- `structure_confirmation.review_items = []`
+
+同时 `session.structure_ai_reviews` 里仍有 `changed` 的 tree-first review。此前前端一旦严格只信 `review_items`，刷新后就会出现“没有问题列表”的空白状态。
+
+这轮修正：
+
+1. `frontend/src/pages/StructurePage.tsx`
+   - 当页面已经进入 detailed structure review 阶段时：
+     - 优先使用后端显式返回的 `review_items`
+     - 如果它为空，则回退到 `session.structure_ai_reviews` 里 `compare_status = changed` 的 tree-first review，临时生成确认项
+   - 这样刷新后不会把仍待确认的结构差异整块隐藏掉
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：

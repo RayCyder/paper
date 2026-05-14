@@ -65,21 +65,33 @@ export function StructurePage({
   const chapterGateReady = hasStructurePayload && chapterStructurePhase?.ready !== false;
   const chapterGateIssueCount = Number(chapterStructurePhase?.issue_count ?? 0);
   const chapterGateItems = useMemo(() => extractChapterStructureGateItems(structure), [structure]);
-  const reviewItems = useMemo(
-    () => (chapterGateReady ? extractStructureReviewItems(structure) : chapterGateItems),
-    [chapterGateItems, chapterGateReady, structure]
-  );
-  const allConfirmableItems = useMemo(
-    () => (chapterGateReady ? allStructureConfirmableItems(structure) : chapterGateItems),
-    [chapterGateItems, chapterGateReady, structure]
-  );
-  const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
-  const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
-  const aiReviewCount = Object.keys(aiReviews).length;
   const supportedAiReviewEntries = useMemo(
     () => Object.entries(aiReviews).filter(([, review]) => supportsTreeFirstAiReview(review)),
     [aiReviews]
   );
+  const fallbackDetailedReviewItems = useMemo(
+    () => buildFallbackDetailedReviewItems(supportedAiReviewEntries),
+    [supportedAiReviewEntries]
+  );
+  const reviewItems = useMemo(
+    () => {
+      if (!chapterGateReady) return chapterGateItems;
+      const extracted = extractStructureReviewItems(structure);
+      return extracted.length > 0 ? extracted : fallbackDetailedReviewItems;
+    },
+    [chapterGateItems, chapterGateReady, fallbackDetailedReviewItems, structure]
+  );
+  const allConfirmableItems = useMemo(
+    () => {
+      if (!chapterGateReady) return chapterGateItems;
+      const extracted = allStructureConfirmableItems(structure);
+      return extracted.length > 0 ? extracted : fallbackDetailedReviewItems;
+    },
+    [chapterGateItems, chapterGateReady, fallbackDetailedReviewItems, structure]
+  );
+  const acceptedCount = Object.values(decisions).filter((item) => item.review_status === "accepted").length;
+  const needsRevisionCount = Object.values(decisions).filter((item) => item.review_status === "needs_revision").length;
+  const aiReviewCount = Object.keys(aiReviews).length;
   const unsupportedAiReviewCount = aiReviewCount - supportedAiReviewEntries.length;
   const reviewItemIds = useMemo(
     () => new Set(reviewItems.map((item) => item.review_id)),
@@ -485,6 +497,14 @@ function buildChapterGateAiReviews(reviewItems: StructureReviewItem[]) {
     }
   }
   return result;
+}
+
+function buildFallbackDetailedReviewItems(
+  entries: Array<[string, StructureAiReviewPayload]>
+): StructureReviewItem[] {
+  return entries
+    .filter(([, review]) => String(review?.suggestion?.structure_tree_compare?.status ?? "") === "changed")
+    .map(([reviewId, review]) => fallbackReviewItem(reviewId, review));
 }
 
 function workspaceItemRank(item: StructureWorkspaceItem) {
