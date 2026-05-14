@@ -4897,3 +4897,44 @@ PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m u
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 边角入口也开始收口到 workflow facts
+
+### 本轮实现
+
+在上一轮把主动作前准入切到 `workflow_stage_facts(...)` 之后，这一轮继续把几处边角入口也收进同一套语义：
+
+1. `backend/app/api/rules.py`
+   - `POST /api/sessions/{session_id}/rules/run`
+   - 手动 rerun 前不再只看 `structure_ai_review_gate`，而是先读 `workflow_stage_facts(session)` 判断 structure 是否已真正 ready
+
+2. `backend/app/api/sessions.py`
+   - `_chapter_structure_phase(session)`
+     - 结构页 phase 计算开始优先看 workflow facts 的 `structure_ready`
+   - `apply_structure_confirmation(...)`
+     - 结构确认应用后，是否自动串起 rules 任务，改成读刷新后的 `workflow_stage_facts`
+     - 不再只根据局部 gate 字段直接决定
+
+3. `backend/test/test_workflow_atomicity_contract.py`
+   - 新增 `test_stage_reroute_and_post_apply_hooks_consult_workflow_stage_facts`
+   - 固化：
+     - rules reroute
+     - structure apply 后自动接续
+     - structure page phase
+     这几条边角入口也已经开始消费统一 workflow facts
+
+### 结果分析
+
+这一步的重点不是改返回结果，而是继续缩小“后端本地直接解读结构 gate”的范围。现在不只是 task action 入口，连 reroute / auto-follow-up / structure phase 这些容易遗漏的路径，也开始围绕 engine workflow contract 对齐。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m unittest -v \
+  backend.test.test_workflow_atomicity_contract \
+  backend.test.test_workflow_stage_state_contract
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

@@ -190,9 +190,10 @@ def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]
 
 
 def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
+    stage_facts = workflow_stage_facts(session)
     gate_status = structure_ai_review_gate_status(session)
     gate = gate_status.get("gate") if isinstance(gate_status.get("gate"), dict) else {}
-    ready = bool(gate_status.get("ready"))
+    ready = bool(stage_facts.get("structure_ready"))
     summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
     issue_count = int(summary.get("issue_count") or 0)
     return {
@@ -741,9 +742,11 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
             context=task_context_for_session(session),
             phase="apply_structure_confirmation",
         )
-    gate_status = structure_ai_review_gate_status(get_session(session_id))
-    result["gate_status"] = "ready" if gate_status["ready"] else gate_status.get("gate_status") or "blocked"
-    if gate_status["ready"]:
+    refreshed = get_session(session_id)
+    stage_facts = workflow_stage_facts(refreshed)
+    gate_status = structure_ai_review_gate_status(refreshed)
+    result["gate_status"] = "ready" if stage_facts.get("structure_ready") else gate_status.get("gate_status") or "blocked"
+    if stage_facts.get("structure_ready"):
         auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_confirmation_apply")
         if auto_rules_task:
             result["auto_rules_task"] = auto_rules_task

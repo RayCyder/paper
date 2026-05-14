@@ -329,8 +329,9 @@ def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
                 "task_id": active_task["task_id"],
                 "result": accepted_task_payload(active_task, deduplicated=True),
             }
+        stage_facts = workflow_stage_facts(session)
         gate_status = structure_ai_review_gate_status(session)
-        if not gate_status["ready"]:
+        if not stage_facts.get("structure_ready"):
             from app.services.parse_tasks import RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, _submit_structure_ai_review_task
 
             structure_task = _submit_structure_ai_review_task(session_id, trigger="manual_rules_rerun_structure_ai_review")
