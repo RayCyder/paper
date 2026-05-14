@@ -359,6 +359,36 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 changed review 回退标题改为论文式编号
+
+继续收紧结构页里 `changed` review 的回退标题展示，避免在后端没有显式 `review_items` 时，把内部 path 直接显示成：
+
+- `chapters[2].sections[3]`
+
+这次改动：
+
+1. `StructurePage.tsx`
+   - `fallbackReviewItem()` 不再直接把 `target.path` 当标题。
+   - 改为优先按 `path + target.number + target.title` 生成论文式编号标题。
+   - 例如：
+     - `chapters[2].sections[3] + number=4 + title=详细设计`
+     - 会显示成 `3.4 详细设计`
+
+2. 这次也顺手确认了错位来源：
+   - review 卡片标题错位，来自前端 fallback 逻辑把内部 path 暴露给了用户。
+   - review 正文与标题看起来不完全对齐，则来自 chapter review 的 AI 输入窗口本来就会带前后边界上下文，不只截当前节正文。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构摘要编号按层连续显示
 
 继续收紧问题列表里的结构摘要编号展示，避免摘要里出现重复的“第一章”这类错乱编号：

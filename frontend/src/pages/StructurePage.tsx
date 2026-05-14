@@ -524,14 +524,29 @@ function structureWorkspaceStatusLabel(status: string) {
 
 function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload): StructureReviewItem {
   const target = asRecord(review?.suggestion?.target) ?? asRecord(review?.task?.target) ?? {};
+  const path = String(target.path || reviewId);
+  const title = firstText(target.title);
+  const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));
+  const visibleText = [visibleNumber, title].filter(Boolean).join(" ").trim() || path;
   return {
     review_id: reviewId,
     source: "paper_structure_tree",
-    path: String(target.path || reviewId),
+    path,
     object_type: String(target.target_type || ""),
-    text: String(target.path || reviewId),
+    text: visibleText,
     evidence: {}
   };
+}
+
+function humanReadableTargetNumber(path: string, explicitNumber: string) {
+  const fromPath = ordinalFromStructurePath(path);
+  const normalizedExplicit = normalizeHeadingNumber(explicitNumber);
+  if (!fromPath) return normalizedExplicit;
+  if (!normalizedExplicit) return fromPath;
+  const pathParts = fromPath.split(".");
+  const explicitParts = normalizedExplicit.split(".");
+  if (explicitParts.length >= pathParts.length) return normalizedExplicit;
+  return [...pathParts.slice(0, pathParts.length - explicitParts.length), ...explicitParts].join(".");
 }
 
 function buildDiffLines(diffs: Array<Record<string, unknown>>) {

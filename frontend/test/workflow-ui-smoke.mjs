@@ -500,6 +500,8 @@ const checks = [
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
       assertIncludes(files.controller, 'setStage("structure")');
       assertIncludes(files.controller, "await loadStructure(session.session_id, { silent: true })");
+      assertIncludes(files.structurePage, "const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));");
+      assertIncludes(files.structurePage, "const visibleText = [visibleNumber, title].filter(Boolean).join(\" \").trim() || path;");
       assertIncludes(files.controller, "generatedWorkflowFromSession");
       assertIncludes(files.controller, "mergeGeneratedWorkflowFromRestoredTask");
       assertIncludes(files.controller, "restoredGeneratedTaskIds");
