@@ -213,6 +213,10 @@ backend/scripts/setup_backend.sh --check
    - engine workflow state 可在缺少本地 raw gate 时合成结构 gate 摘要；
    - 关键结构阻断入口持续显式依赖 `workflow_structure_gate_status()`。
 5. `missing_parse_block_result()` 也开始优先读 engine `gates.parse` / `facts.parse_ready`，避免 parse 阻断 payload 和 workflow contract 再分别来自两套判断。
+6. backend fallback 版 `workflow_stage_state()` 收窄为“只认显式事实”：
+   - `structure_ready` 不再被旧 rule report 或 `session.status` 推断出来；
+   - `rules_ready` 必须以 `structure_ready + rule report` 为前提；
+   - `fixes_ready` 必须以 `rules_ready + fixes workspace` 为前提。
 
 验证：
 

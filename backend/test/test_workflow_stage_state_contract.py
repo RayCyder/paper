@@ -78,6 +78,53 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["recommended_stage"], "fixes")
         self.assertEqual(state["allowed_stages"], ["structure", "rules", "fixes"])
 
+    def test_fallback_state_does_not_unlock_fixes_from_stale_rule_report_when_structure_is_blocked(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            tree_path = Path(temp_dir) / "paper-structure-tree.json"
+            batch_path = Path(temp_dir) / "format-check-batch.json"
+            tree_path.write_text("{}", encoding="utf-8")
+            batch_path.write_text("{}", encoding="utf-8")
+            session = {
+                "session_id": "s-stale",
+                "status": "rules_ready",
+                "parse": {"paper_structure_tree_path": str(tree_path)},
+                "structure_ai_review_gate": {
+                    "gate_status": "blocked",
+                    "summary": {"issue_count": 2},
+                },
+                "rules": {"status": "rules_ready", "format_check_batch_path": str(batch_path)},
+                "generation": {"status": "generating"},
+            }
+            state = workflow_stage_state(session)
+
+        self.assertEqual(state["recommended_stage"], "structure")
+        self.assertEqual(state["allowed_stages"], ["structure"])
+        self.assertFalse(state["facts"]["rules_ready"])
+        self.assertFalse(state["facts"]["fixes_ready"])
+
+    def test_fallback_state_does_not_infer_structure_ready_from_rules_status_alone(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            tree_path = Path(temp_dir) / "paper-structure-tree.json"
+            tree_path.write_text("{}", encoding="utf-8")
+            session = {
+                "session_id": "s-status-only",
+                "status": "rules_running",
+                "parse": {"paper_structure_tree_path": str(tree_path)},
+                "structure_ai_review_gate": {
+                    "gate_status": "pending",
+                    "summary": {"issue_count": 0},
+                },
+            }
+            state = workflow_stage_state(session)
+
+        self.assertFalse(state["facts"]["structure_ready"])
+        self.assertEqual(state["recommended_stage"], "structure")
+        self.assertEqual(state["allowed_stages"], ["structure"])
+
     def test_prefers_engine_workflow_state_when_artifacts_dir_is_available(self) -> None:
         from app.api.session_utils import workflow_stage_state
 

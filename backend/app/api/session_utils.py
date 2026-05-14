@@ -232,33 +232,6 @@ def _has_fixes_workspace(session: dict[str, Any]) -> bool:
     )
 
 
-def _is_rules_or_later_status(status: str) -> bool:
-    if status.startswith("generated_rules_"):
-        return True
-    return status in {
-        "rules_queued",
-        "rules_running",
-        "rules_ready",
-        "rules_completed",
-        "fixes_proposed",
-        "applying_preview_fixes",
-        "generating",
-        "generate_queued",
-        "validating",
-        "generated",
-        "validated",
-        "generation_failed",
-        "validate_failed",
-        "generated_review_queued",
-        "generated_review_failed",
-        "generating_after_fix",
-        "validating_after_fix",
-        "comparing_generated_rules",
-        "fix_rerun_queued",
-        "fix_rerun_failed",
-    }
-
-
 def _is_fixes_or_later_status(status: str) -> bool:
     if status.startswith("generated_rules_"):
         return True
@@ -312,16 +285,15 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     parse_ready = bool(parse_status.get("ready"))
     structure_gate = structure_ai_review_gate_status(session)
     structure_ready = bool(
-        parse_ready and (
+        parse_ready
+        and (
             structure_gate.get("ready")
             or _has_structure_application_ready(session)
             or _has_structure_confirmation_ready(session)
-            or _has_usable_rule_report(session)
-            or _is_rules_or_later_status(status)
         )
     )
-    rules_ready = bool(_has_usable_rule_report(session) or _is_rules_or_later_status(status))
-    fixes_ready = bool(_has_fixes_workspace(session) or _is_fixes_or_later_status(status))
+    rules_ready = bool(structure_ready and _has_usable_rule_report(session))
+    fixes_ready = bool(rules_ready and _has_fixes_workspace(session))
 
     blockers: dict[str, list[str]] = {
         "structure": [],
@@ -340,12 +312,12 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     allowed_stages = ["structure"]
     if structure_ready:
         allowed_stages.append("rules")
-    if rules_ready or fixes_ready:
+    if rules_ready:
         allowed_stages.append("fixes")
 
-    if fixes_ready or _is_fixes_or_later_status(status):
+    if fixes_ready:
         recommended_stage = "fixes"
-    elif rules_ready or status in {"rules_queued", "rules_running", "ai_rules_running"}:
+    elif rules_ready:
         recommended_stage = "rules"
     else:
         recommended_stage = "structure"
@@ -353,9 +325,11 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     current_stage = recommended_stage
     if status in {"parse_running", "structure_ai_review_running", "structure_ai_review_queued", "structure_ai_review_blocked"}:
         current_stage = "structure"
-    elif status in {"rules_queued", "rules_running", "ai_rules_running"}:
+    elif rules_ready and status in {"rules_queued", "rules_running", "ai_rules_running"}:
         current_stage = "rules"
-    elif _is_fixes_or_later_status(status):
+    elif rules_ready and status in {"fixes_proposed", "applying_preview_fixes"}:
+        current_stage = "fixes"
+    elif fixes_ready and _is_fixes_or_later_status(status):
         current_stage = "fixes"
 
     aliases = {
