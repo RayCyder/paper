@@ -385,7 +385,7 @@ function fallbackMainStage(stage: string, workflow: ReturnType<typeof useWorkflo
 }
 
 function backendStageState(workflow: ReturnType<typeof useWorkflowController>) {
-  return workflow.session?.workflow_stage_state ?? workflow.structure?.workflow_stage_state ?? null;
+  return workflow.workflowStageState ?? workflow.session?.workflow_stage_state ?? workflow.structure?.workflow_stage_state ?? null;
 }
 
 function normalizeBackendMainStage(stage: string | undefined, workflow: ReturnType<typeof useWorkflowController>) {

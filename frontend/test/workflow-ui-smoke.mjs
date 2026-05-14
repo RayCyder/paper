@@ -172,7 +172,7 @@ const checks = [
       assertIncludes(files.controller, "setWorkflowStage(options.stage ?? stage, { manual: true, sessionId });");
       assertIncludes(files.controller, "mainWorkflowStageState");
       assertIncludes(files.controller, "normalizeMainWorkflowStage");
-      assertIncludes(files.controller, "stageState?.recommended_stage");
+      assertIncludes(files.controller, "workflowStageState?.recommended_stage");
       assertIncludes(files.controller, 'if (stages.find((item) => item.id === stage)?.group !== "main") return;');
       assertIncludes(files.controller, 'setWorkflowStage(recommended);');
       assertIncludes(files.controller, 'const isGenerateTaskRunning = hasActiveTaskKind("generate_document");');

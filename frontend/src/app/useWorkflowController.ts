@@ -223,6 +223,106 @@ function mainWorkflowStageState(session: SessionState | null, structure: Structu
   return session?.workflow_stage_state ?? structure?.workflow_stage_state ?? null;
 }
 
+function synthesizeMainWorkflowStageState(params: {
+  session: SessionState | null;
+  structure: StructurePayload | null;
+  ruleReport: RuleReportPayload | null;
+  fixQueue: FixQueuePayload | null;
+  fixPreview: FixPreviewPayload | null;
+  generated: GeneratedWorkflowPayload | null;
+  preview: PreviewPayload | null;
+  repairRerun: RepairRerunPayload | null;
+  isParseTaskRunning: boolean;
+  isStructureAiReviewTaskRunning: boolean;
+  isRulesTaskRunning: boolean;
+  isGenerateTaskRunning: boolean;
+  isReviewGeneratedTaskRunning: boolean;
+  isValidateTaskRunning: boolean;
+  isApplyPreviewRerunTaskRunning: boolean;
+}): WorkflowStageState | null {
+  const { session } = params;
+  if (!session?.session_id) return null;
+  const status = String(session.status ?? "");
+  const hasStructureBlockers = Number(params.ruleReport?.issue_view?.workflow_counts?.["结构阻断"] ?? 0) > 0;
+  const hasUsableRuleReport = hasUsableRuleReportPayload(params.ruleReport);
+  const hasFixesWorkspace = Boolean(
+    params.fixQueue
+    || params.fixPreview
+    || params.generated
+    || params.preview
+    || params.repairRerun
+    || session.generation
+    || session.validation
+    || session.generated_rule_comparison
+  );
+  const applicationStatus = String(session.structure_application?.gate_status ?? "");
+  const structureConfirmationReady = false;
+  const chapterPhaseReady = params.structure?.chapter_structure_phase?.ready;
+  const structureGateStatus = String(session.structure_ai_review_gate?.gate_status ?? "");
+  const structureReady = Boolean(
+    !params.isParseTaskRunning
+    && !params.isStructureAiReviewTaskRunning
+    && !hasStructureBlockers
+    && (
+      applicationStatus === "ready"
+      || applicationStatus === "applied"
+      || structureConfirmationReady
+      || hasUsableRuleReport
+      || hasFixesWorkspace
+      || status.startsWith("generated_rules_")
+      || (chapterPhaseReady === true && structureGateStatus === "ready")
+    )
+  );
+  const rulesReady = Boolean(
+    structureReady
+    && (
+      hasUsableRuleReport
+      || hasFixesWorkspace
+      || params.isRulesTaskRunning
+      || isRulesOrLaterStatus(status)
+    )
+  );
+  const fixesReady = Boolean(
+    !params.isParseTaskRunning
+    && !params.isStructureAiReviewTaskRunning
+    && !hasStructureBlockers
+    && (
+      hasFixesWorkspace
+      || params.isGenerateTaskRunning
+      || params.isReviewGeneratedTaskRunning
+      || params.isValidateTaskRunning
+      || params.isApplyPreviewRerunTaskRunning
+      || isFixesOrLaterStatus(status)
+    )
+  );
+  const allowedStages: Array<"structure" | "rules" | "fixes"> = ["structure"];
+  if (rulesReady || params.isRulesTaskRunning) allowedStages.push("rules");
+  if (fixesReady) allowedStages.push("fixes");
+  const currentStage: "structure" | "rules" | "fixes" =
+    fixesReady ? "fixes" : (rulesReady || params.isRulesTaskRunning ? "rules" : "structure");
+  return {
+    current_stage: currentStage,
+    recommended_stage: currentStage,
+    allowed_stages: allowedStages,
+    aliases: {
+      generate: "fixes",
+      download: "fixes",
+    },
+    blockers: {
+      rules: structureReady ? [] : ["structure_pending"],
+      fixes: rulesReady ? [] : ["rules_pending"],
+    },
+    facts: {
+      status,
+      parse_ready: Boolean(session.session_id),
+      structure_ready: structureReady,
+      rules_ready: rulesReady,
+      fixes_ready: fixesReady,
+      structure_issue_count: Number(params.structure?.chapter_structure_phase?.issue_count ?? 0),
+    },
+  };
+}
+
 function normalizeMainWorkflowStage(stage: string | undefined, state: WorkflowStageState | null): Stage | "" {
   if (!stage) return "";
   if (stage === "generate" || stage === "download") return "fixes";
@@ -679,21 +779,37 @@ export function useWorkflowController() {
   const isValidateTaskRunning = hasActiveTaskKind("validate_document");
   const isApplyPreviewRerunTaskRunning = hasActiveTaskKind("apply_preview_fixes_and_rerun");
 
+  const workflowStageState = mainWorkflowStageState(session, structure) ?? synthesizeMainWorkflowStageState({
+    session,
+    structure,
+    ruleReport,
+    fixQueue,
+    fixPreview,
+    generated,
+    preview,
+    repairRerun,
+    isParseTaskRunning,
+    isStructureAiReviewTaskRunning,
+    isRulesTaskRunning,
+    isGenerateTaskRunning,
+    isReviewGeneratedTaskRunning,
+    isValidateTaskRunning,
+    isApplyPreviewRerunTaskRunning,
+  });
+
   useEffect(() => {
     const sessionId = session?.session_id || "";
     if (!sessionId) return;
     if (stage === "upload") return;
     if (stages.find((item) => item.id === stage)?.group !== "main") return;
     if (manualStageSelection.current?.sessionId === sessionId) return;
-    const stageState = mainWorkflowStageState(session, structure);
-    const recommended = normalizeMainWorkflowStage(stageState?.recommended_stage, stageState);
+    const recommended = normalizeMainWorkflowStage(workflowStageState?.recommended_stage, workflowStageState);
     if (!recommended || recommended === stage) return;
     setWorkflowStage(recommended);
   }, [
     stage,
     session?.session_id,
-    session?.workflow_stage_state,
-    structure?.workflow_stage_state,
+    workflowStageState,
   ]);
 
   useEffect(() => {
@@ -2117,6 +2233,7 @@ export function useWorkflowController() {
     upload,
     startParse,
     userMarkDraft,
-    userMarks
+    userMarks,
+    workflowStageState
   };
 }

@@ -7795,3 +7795,41 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 controller 在缺少 backend stage contract 时合成本地 workflow stage
+
+继续把前端阶段治理从零散 if/强制跳转收成一条更统一的主线：
+
+1. `/frontend/src/app/useWorkflowController.ts`
+   - 新增 `synthesizeMainWorkflowStageState(...)`。
+   - 当 `session.workflow_stage_state` 和 `structure.workflow_stage_state` 都缺失时，controller 会基于本地已恢复的事实合成一份保守的 stage state：
+     - `ruleReport`
+     - `fixQueue`
+     - `fixPreview`
+     - `generated`
+     - `preview`
+     - `repairRerun`
+     - `session.generation`
+     - `session.validation`
+     - `session.generated_rule_comparison`
+     - 各类运行中 task 状态
+   - 推荐阶段同步 effect 不再直接依赖 raw backend payload，而是统一依赖 `workflowStageState`。
+
+2. `/frontend/src/app/App.tsx`
+   - `backendStageState(...)` 改成优先消费 `workflow.workflowStageState`。
+   - 这样即使线上 backend 还没把 `workflow_stage_state` 带回来，`App` 的主阶段可进入/可停留/回退逻辑也能复用同一份合成状态。
+
+3. 结果
+   - “规则检查 -> 修复论文 -> 生成/对比” 这条链在 session 恢复后更稳定。
+   - 前端不再只靠 URL 的 `stage=rules` 或局部 task 回调来决定当前阶段，而是开始统一走一份 stage state。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
