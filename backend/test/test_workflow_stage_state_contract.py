@@ -143,6 +143,41 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(gate["issue_count"], 3)
         self.assertEqual(gate["gate"]["summary"]["chapter_review_target_count"], 5)
 
+    def test_workflow_parse_status_can_be_synthesized_from_engine_state(self) -> None:
+        from app.api.session_utils import workflow_parse_status
+
+        with TemporaryDirectory() as temp_dir:
+            session = {
+                "session_id": "s-6",
+                "status": "parse_failed",
+                "artifacts_dir": temp_dir,
+            }
+            engine_state = {
+                "artifact": "paper-workflow-state",
+                "version": "v1",
+                "current_stage": "structure",
+                "recommended_stage": "structure",
+                "allowed_stages": ["structure"],
+                "aliases": {"generate": "fixes", "download": "fixes"},
+                "blockers": {"structure": ["structure_readiness_blocked"], "rules": ["parse_artifacts_missing"], "fixes": ["parse_artifacts_missing"]},
+                "facts": {"parse_ready": False, "structure_ready": False, "rules_ready": False, "fixes_ready": False},
+                "gates": {
+                    "parse": {
+                        "status": "blocked",
+                        "ready": False,
+                        "blockers": ["structure_readiness_blocked"],
+                        "summary": {"chapter_count": 0, "paper_structure_node_count": 0},
+                    }
+                },
+                "artifacts": {"results_dir": temp_dir},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                parse_status = workflow_parse_status(session)
+
+        self.assertFalse(parse_status["ready"])
+        self.assertEqual(parse_status["gate_status"], "blocked")
+        self.assertIn("structure_readiness_blocked", parse_status["blockers"])
+
 
 if __name__ == "__main__":
     unittest.main()

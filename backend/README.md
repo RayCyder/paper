@@ -212,6 +212,7 @@ backend/scripts/setup_backend.sh --check
 4. 新增测试覆盖：
    - engine workflow state 可在缺少本地 raw gate 时合成结构 gate 摘要；
    - 关键结构阻断入口持续显式依赖 `workflow_structure_gate_status()`。
+5. `missing_parse_block_result()` 也开始优先读 engine `gates.parse` / `facts.parse_ready`，避免 parse 阻断 payload 和 workflow contract 再分别来自两套判断。
 
 验证：
 

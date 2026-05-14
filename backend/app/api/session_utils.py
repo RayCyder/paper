@@ -42,7 +42,7 @@ def parse_artifacts_status(session: dict[str, Any]) -> dict[str, Any]:
 
 
 def missing_parse_block_result(session: dict[str, Any], *, status: str, gate_status: str) -> dict[str, Any]:
-    parse_status = parse_artifacts_status(session)
+    parse_status = workflow_parse_status(session)
     return {
         "status": status,
         "gate_status": gate_status,
@@ -72,6 +72,36 @@ def structure_ai_review_gate_status(session: dict[str, Any]) -> dict[str, Any]:
         "gate_status": gate_status or ("pending" if pending else None),
         "review_path": gate.get("review_path"),
     }
+
+
+def workflow_parse_status(session: dict[str, Any]) -> dict[str, Any]:
+    state = workflow_stage_state(session)
+    facts = state.get("facts") if isinstance(state.get("facts"), dict) else {}
+    gates = state.get("gates") if isinstance(state.get("gates"), dict) else {}
+    parse_gate = gates.get("parse") if isinstance(gates.get("parse"), dict) else {}
+    local_parse = parse_artifacts_status(session)
+
+    ready = bool(facts.get("parse_ready") or local_parse.get("ready") or parse_gate.get("ready"))
+    gate_status = str(parse_gate.get("status") or ("ready" if ready else "blocked")).strip()
+    blockers = [str(item) for item in (parse_gate.get("blockers") or []) if isinstance(item, str)]
+    missing = local_parse.get("missing") if isinstance(local_parse.get("missing"), list) else []
+    source = str(local_parse.get("source") or parse_gate.get("source") or ("workflow_state" if ready else "missing")).strip()
+    paths = local_parse.get("paths") if isinstance(local_parse.get("paths"), dict) else {}
+
+    summary = parse_gate.get("summary") if isinstance(parse_gate.get("summary"), dict) else {}
+    result = {
+        "ready": ready,
+        "gate_status": gate_status,
+        "source": source,
+        "paths": paths,
+        "missing": missing,
+        "blockers": blockers,
+    }
+    if summary:
+        result["summary"] = summary
+    if not ready:
+        result["reason"] = local_parse.get("reason") or "parse artifacts missing; run document parsing before rules or generation"
+    return result
 
 
 def workflow_structure_gate_status(session: dict[str, Any]) -> dict[str, Any]:
