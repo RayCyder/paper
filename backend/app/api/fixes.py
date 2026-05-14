@@ -12,8 +12,7 @@ from app.api.session_utils import (
     refresh_queue_counts,
     structure_ai_review_block_result,
     structure_ai_review_gate_status,
-    structure_content_map_overrides,
-    structure_chapter_map_overrides,
+    workflow_stage_facts,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import (
@@ -125,8 +124,8 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
             current_session = get_session(session_id)
             current_session["fix_dsl_application"] = application
             current_session["fix_post_check_plan"] = application.get("post_check_plan") or {}
-            parse_status = parse_artifacts_status(current_session)
-            if not parse_status.get("ready"):
+            stage_facts = workflow_stage_facts(current_session)
+            if not stage_facts.get("parse_ready"):
                 generation = missing_parse_block_result(
                     current_session,
                     status="fix_generation_blocked_by_missing_parse",
@@ -147,7 +146,7 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
                     "generation": generation,
                 }
             gate_status = structure_ai_review_gate_status(current_session)
-            if not gate_status["ready"]:
+            if not stage_facts.get("structure_ready"):
                 generation = structure_ai_review_block_result(
                     current_session,
                     status="fix_generation_blocked_by_structure_ai_review",
@@ -179,11 +178,6 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
                     strict_level=payload.strict_level,
                     table_fill_mode=payload.table_fill_mode,
                 ),
-                content_map_overrides={
-                    **structure_content_map_overrides(current_session),
-                    **(application.get("content_map_overrides") or {}),
-                }
-                or None,
             )
             update_task_progress(
                 task_id,
@@ -342,7 +336,6 @@ def preview_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
     def action() -> dict[str, Any]:
         result = formatter_service.preview_fix_plan(
             results_dir=Path(session["artifacts_dir"]),
-            content_map_overrides=structure_content_map_overrides(session),
         )
         session["status"] = result["status"]
         session["fix_preview"] = result

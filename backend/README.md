@@ -4851,3 +4851,49 @@ npm run build
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 动作前准入开始读取 engine workflow facts
+
+### 本轮实现
+
+1. `backend/app/api/session_utils.py`
+   - 新增 `workflow_stage_facts(session)`：
+     - 统一从 `workflow_stage_state()` 里抽取
+       - `parse_ready`
+       - `structure_ready`
+       - `rules_ready`
+       - `fixes_ready`
+   - 让动作前准入逻辑不再各自解释 session/status，而是共享同一份 workflow facts。
+
+2. 以下三条主动作入口改为先读 `workflow_stage_facts(...)`
+   - `backend/app/api/rules.py`
+     - `_run_rules_for_session`
+   - `backend/app/api/fixes.py`
+     - `_apply_preview_fixes_and_rerun_for_session`
+   - `backend/app/api/sessions.py`
+     - `_generate_document_for_session`
+
+3. `backend/test/test_workflow_atomicity_contract.py`
+   - 新增 `test_main_stage_actions_consult_workflow_stage_facts_before_running`
+   - 固化 rules / fixes / generate 三条主动作前检查已经切到 workflow facts
+
+### 结果分析
+
+这一步没有改变现有阻断结果的返回 shape，仍然复用：
+
+- `missing_parse_block_result`
+- `structure_ai_review_block_result`
+
+但准入判断的来源已经开始统一到 engine workflow contract 上了。这样后面继续收口时，我们可以逐步替换阻断原因和 gate 细节，而不需要再在每个动作里重复解释 parse/structure 状态。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m unittest -v \
+  backend.test.test_workflow_atomicity_contract \
+  backend.test.test_workflow_stage_state_contract
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

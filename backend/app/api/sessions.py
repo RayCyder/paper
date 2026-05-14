@@ -13,6 +13,7 @@ from app.api.session_utils import (
     parse_artifacts_status,
     structure_ai_review_block_result,
     structure_ai_review_gate_status,
+    workflow_stage_facts,
     workflow_stage_state,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
@@ -335,8 +336,6 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     if tree_path:
         structure_tree, structure_source = _read_structure_tree(tree_path)
         structure_source["source"] = tree_source
-        content_map = {}
-        chapter_map = {}
         structure_confirmation = {
             "structure_tree": structure_tree,
             "structure_tree_source": structure_source,
@@ -347,13 +346,9 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     return {
         "session": {**session, "workflow_stage_state": stage_state},
         "structure_tree": structure_confirmation.get("structure_tree") if tree_path else None,
-        "content_map": structure_confirmation.get("content_map", {}),
-        "chapter_map": structure_confirmation.get("chapter_map", {}),
         "chapter_structure_phase": _chapter_structure_phase(session),
         "structure_sources": {
             "structure_tree": structure_confirmation.get("structure_tree_source", {}),
-            "content_map": structure_confirmation.get("content_source", {}),
-            "chapter_map": structure_confirmation.get("chapter_source", {}),
             "parse_source": "paper_structure_tree",
         },
         "structure_confirmation": confirmation,
@@ -875,8 +870,8 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
         try:
             current_session = get_session(session_id)
             payload = _generation_request_from_session(current_session)
-            parse_status = parse_artifacts_status(current_session)
-            if not parse_status.get("ready"):
+            stage_facts = workflow_stage_facts(current_session)
+            if not stage_facts.get("parse_ready"):
                 result = missing_parse_block_result(
                     current_session,
                     status="generation_blocked_by_missing_parse",
@@ -894,7 +889,7 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
                 )
                 return {"status": result["status"], "generation": result}
             gate_status = structure_ai_review_gate_status(current_session)
-            if not gate_status["ready"]:
+            if not stage_facts.get("structure_ready"):
                 result = structure_ai_review_block_result(
                     current_session,
                     status="generation_blocked_by_structure_ai_review",

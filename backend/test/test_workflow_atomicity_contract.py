@@ -72,6 +72,22 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
                 self.assertIn("session_task_lock", source)
                 self.assertIn("SESSION_WORKSPACE_RUNTIME_LOCK", source)
 
+    def test_main_stage_actions_consult_workflow_stage_facts_before_running(self) -> None:
+        try:
+            from app.api import fixes, rules, sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        actions = [
+            rules._run_rules_for_session,
+            fixes._apply_preview_fixes_and_rerun_for_session,
+            sessions._generate_document_for_session,
+        ]
+        for action in actions:
+            with self.subTest(action=action.__name__):
+                source = inspect.getsource(action)
+                self.assertIn("workflow_stage_facts", source)
+
     def test_missing_structure_gate_is_pending_not_ready(self) -> None:
         try:
             from app.api.session_utils import structure_ai_review_gate_status

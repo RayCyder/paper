@@ -6,15 +6,14 @@ from typing import Any
 from fastapi import APIRouter, Body, HTTPException
 
 from app.api.session_utils import (
+    current_structure_tree_path,
     missing_parse_block_result,
     parse_artifacts_status,
     structure_ai_review_block_result,
     structure_ai_review_gate_status,
-    structure_chapter_map_overrides,
-    structure_content_map_overrides,
+    workflow_stage_facts,
 )
 from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS
-from paper_formater.format_rules import build_chapter_map_from_structure_tree, build_content_map_from_structure_tree
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import (
@@ -30,6 +29,10 @@ from app.services.tasks import (
     update_task_progress,
 )
 from app.storage.filesystem import get_authorized_session, get_session, read_json, save_session, task_context_for_session
+from paper_formater.structure_tree_queries import (
+    project_chapter_map_from_structure_tree,
+    project_content_map_from_structure_tree,
+)
 
 router = APIRouter(prefix="/api", tags=["rules"])
 
@@ -91,8 +94,8 @@ def _run_rules_for_session(
         stale_seconds=max(float(max(PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS) + 60), 60.0),
     ):
         current_session = get_session(session_id)
-        parse_status = parse_artifacts_status(current_session)
-        if not parse_status.get("ready"):
+        stage_facts = workflow_stage_facts(current_session)
+        if not stage_facts.get("parse_ready"):
             result = missing_parse_block_result(
                 current_session,
                 status="rules_blocked_by_missing_parse",
@@ -110,7 +113,7 @@ def _run_rules_for_session(
             )
             return result
         gate_status = structure_ai_review_gate_status(current_session)
-        if not gate_status["ready"]:
+        if not stage_facts.get("structure_ready"):
             result = structure_ai_review_block_result(
                 current_session,
                 status="rules_blocked_by_structure_ai_review",
@@ -135,8 +138,6 @@ def _run_rules_for_session(
             update_task_progress(task_id, {"phase": "ai_rules_engine_running" if rule_scope == "ai" else "rules_engine_running", "rule_scope": rule_scope})
             result = formatter_service.run_rules(
                 results_dir=Path(current_session["artifacts_dir"]),
-                content_map_overrides=structure_content_map_overrides(current_session),
-                chapter_map_overrides=structure_chapter_map_overrides(current_session),
                 ai_options=build_ai_options(use_ai=use_ai),
                 rule_scope=rule_scope,
             )
@@ -272,26 +273,16 @@ def update_format_rule_detail(rule_id: str, payload: dict[str, Any] = Body(...))
 def test_format_rule(session_id: str, payload: dict[str, Any] = Body(...), token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     rule = payload.get("rule") if isinstance(payload.get("rule"), dict) else payload
-    parse = session.get("parse") or {}
-    if not parse.get("paper_structure_tree_path") and (not parse.get("content_map_path") or not parse.get("chapter_map_path")):
+    selected_tree = current_structure_tree_path(session)
+    if not selected_tree:
         raise HTTPException(status_code=409, detail="parse task has not completed")
-
-    if parse.get("content_map_path") and parse.get("chapter_map_path"):
-        content_map = read_json(Path(parse["content_map_path"]))
-        chapter_map = read_json(Path(parse["chapter_map_path"]))
-    elif parse.get("paper_structure_tree_path"):
-        paper_structure_tree = read_json(Path(parse["paper_structure_tree_path"]))
-        content_map = build_content_map_from_structure_tree(paper_structure_tree)
-        chapter_map = build_chapter_map_from_structure_tree(paper_structure_tree)
-        if not isinstance(content_map, dict) or not isinstance(chapter_map, dict):
-            raise HTTPException(
-                status_code=422,
-                detail="rule test requires parse context that can be projected to content/chapter maps",
-            )
-    else:
+    paper_structure_tree = read_json(Path(selected_tree[0]))
+    content_map = project_content_map_from_structure_tree(paper_structure_tree)
+    chapter_map = project_chapter_map_from_structure_tree(paper_structure_tree)
+    if not isinstance(content_map, dict) or not isinstance(chapter_map, dict):
         raise HTTPException(
             status_code=422,
-            detail="rule test requires content/chapter maps or paper_structure_tree_path from parse artifacts",
+            detail="rule test requires parse context that can be projected to content/chapter maps",
         )
     try:
         return formatter_service.test_format_rule(

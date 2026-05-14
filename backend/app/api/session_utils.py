@@ -291,3 +291,16 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
             "structure_issue_count": int(structure_gate.get("issue_count") or 0),
         },
     }
+
+
+def workflow_stage_facts(session: dict[str, Any]) -> dict[str, Any]:
+    state = workflow_stage_state(session)
+    facts = state.get("facts") if isinstance(state.get("facts"), dict) else {}
+    return {
+        "state": state,
+        "facts": facts,
+        "parse_ready": bool(facts.get("parse_ready")),
+        "structure_ready": bool(facts.get("structure_ready")),
+        "rules_ready": bool(facts.get("rules_ready")),
+        "fixes_ready": bool(facts.get("fixes_ready")),
+    }
