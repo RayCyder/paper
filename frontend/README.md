@@ -360,6 +360,73 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 清理过期 lastTask 恢复导致的 artifact not found 报错
+
+针对结构页刷新或恢复 session 后偶发的：
+
+- `artifact not found: <uuid>.json`
+
+这轮把前端的任务恢复链收紧成“缺失任务视为过期缓存”，不再把底层任务 JSON 文件名直接抛给页面。
+
+1. `src/app/useWorkflowController.ts`
+   - 新增 `isMissingTaskError()`。
+   - `loadTask()` 在遇到 `task not found or expired` 或旧式 `artifact not found: <uuid>.json` 时，直接清空过期的 `lastTaskId/lastTask`，不再把错误挂到 UI。
+   - 保留其他真实网络/鉴权错误的可见性。
+
+### 结果分析
+
+这类报错的来源不是当前结构数据本身，而是浏览器缓存或分享链接恢复时仍带着一个已经不存在的 `lastTaskId`。页面启动后会自动轮询 `/api/tasks/{task_id}`；如果后端任务文件已被清理，旧实现会把底层文件缺失直接显示成用户可见错误。现在这类状态会被当成“过期缓存任务”静默回收，不再干扰结构页阶段切换和详情展示。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-14 梳理 structure -> rules 主阶段回退逻辑
+
+针对“结构解析确认后先跳到规则检查、又被打回结构解析”的抖动，这轮把主阶段逻辑拆成了两层：
+
+1. `src/app/App.tsx`
+   - 新增 `canStayOnMainStage()`，专门回答“当前阶段是否还能稳定停留”。
+   - 保留 `canOpenMainStage()` 作为导航按钮可点击条件。
+   - `rules`/`fixes` 阶段的停留条件不再和导航按钮完全共用，避免后端数据刷新存在短暂空窗时被立即打回 `structure`。
+   - `isStructureReadyForRules()` 现在同时识别：
+     - `structureApplication`
+     - `session.structure_application`
+     - `structureConfirmation`
+     - 已存在的可用 `ruleReport`
+
+2. 回退路径改成按当前阶段分层处理：
+   - `rules` 无法停留时，优先退回 `structure`
+   - `fixes/generate/download` 无法停留时，优先退回 `rules`，再退 `structure`
+   - 不再一律从任意主阶段直接打回 `structure`
+
+### 结果分析
+
+之前的抖动本质上是两套语义混在一起：
+
+- 导航按钮是否允许点击
+- 当前阶段是否允许继续停留
+
+`rules` 阶段尤其容易出问题，因为控制器会在规则任务刚提交或报告刚恢复时先把页面推到 `rules`，但 `App` 里的全局 gate 又用更严格的“按钮可点击”条件立即把它打回 `structure`。现在这两层已经分开，阶段在短暂刷新窗口里会优先保持稳定，不再因为中间态数据未完全回填就来回跳。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 单条结构复核正文改成论文式展示
 
 继续优化右侧单条结构复核详情页的正文显示，不再把左右两侧渲染成普通表格单元格，而是按论文内容语义展示：
