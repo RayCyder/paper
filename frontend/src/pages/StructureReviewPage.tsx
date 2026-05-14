@@ -1,4 +1,4 @@
-import { JsonPreview, LoadingButton, Metric } from "../components/common";
+import { JsonPreview, LoadingButton } from "../components/common";
 import {
   StackedStructureDiffPreview,
   type StructurePreviewLine,
@@ -38,19 +38,13 @@ export function StructureReviewPage({
   }
 
   const suggestion = review?.suggestion;
-  const findings = suggestion?.content_segment_findings ?? [];
-  const splitPoints = suggestion?.split_points ?? [];
-  const proposedSegments = suggestion?.proposed_segments ?? [];
-  const blockRoleUpdates = suggestion?.block_role_updates ?? [];
-  const captionBindings = suggestion?.caption_bindings ?? [];
-  const structureFindings = suggestion?.structure_findings ?? [];
   const structureCompare = suggestion?.structure_tree_compare;
-  const structureDiffs = Array.isArray(structureCompare?.diffs) ? structureCompare.diffs : [];
-  const actionableFindings = findings.filter(hasActionableFinding);
-  const compareAction = deriveStructureCompareAction(structureCompare, suggestion);
   const reviewKind = String(suggestion?.review_kind || "");
   const isNavigationReview = reviewKind.includes("chapter_navigation_review") || reviewKind.includes("chaptermap_v2_structure_review");
   const hasSupportedReview = supportsTreeFirstReview(review);
+  const compareAction = deriveStructureCompareAction(structureCompare, suggestion);
+  const headerTitle = displayReviewTitle(item);
+  const headerMeta = reviewHeaderMeta(item, reviewKind, structureCompare);
   const adoptedNotes = suggestion
     ? `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim()
     : "人工接受该结构项。";
@@ -65,8 +59,9 @@ export function StructureReviewPage({
       <section className="structureReviewModal" role="dialog" aria-modal="true" aria-label="结构复核">
         <header className="structureReviewModalHeader">
           <div>
-            <h2>{item.text || item.review_id}</h2>
-            <p>{item.source} / {item.path}</p>
+            <span className="modalEyebrow">{reviewTypeLabel(reviewKind)}</span>
+            <h2>{headerTitle}</h2>
+            <p>{headerMeta}</p>
           </div>
           <div className="actions">
             <button type="button" onClick={onBack}>关闭</button>
@@ -90,25 +85,26 @@ export function StructureReviewPage({
               <NavigationReviewWorkspace
                 review={review}
                 item={item}
+                decision={decision}
+                onSaveDecision={onSaveDecision}
+                canApplyAiSuggestion={canApplyAiSuggestion}
+                adoptedNotes={adoptedNotes}
+                keepOriginalNotes={keepOriginalNotes}
               />
             ) : (
-              <>
-                <ReviewContentPreview item={item} review={review} />
-              </>
+              <ReviewContentPreview
+                item={item}
+                review={review}
+                decision={decision}
+                onSaveDecision={onSaveDecision}
+                canApplyAiSuggestion={canApplyAiSuggestion}
+                adoptedNotes={adoptedNotes}
+                keepOriginalNotes={keepOriginalNotes}
+              />
             )}
 
             <details className="reviewAdvancedPanel">
               <summary>高级信息</summary>
-              <div className="metrics compactMetrics">
-                <Metric label="分段数" value={findings.length} />
-                <Metric label="分割点" value={splitPoints.length} />
-                <Metric label="建议划分" value={proposedSegments.length} />
-                <Metric label="角色调整" value={blockRoleUpdates.length} />
-                <Metric label="题注绑定" value={captionBindings.length} />
-                <Metric label="可处理发现" value={actionableFindings.length} />
-                <Metric label="结构对比" value={structureCompare?.status || "unknown"} />
-                <Metric label="保存后" value="后端合并并刷新结构" />
-              </div>
               <ReviewAdvancedInfo item={item} review={review} decision={decision} />
             </details>
           </main>
@@ -116,23 +112,6 @@ export function StructureReviewPage({
 
         <footer className="structureReviewModalFooter">
           <span>采用 AI 结果会提交后端合并，成功后刷新结构并继续后续检查。</span>
-          <div className="actions">
-            <button
-              type="button"
-              className={canApplyAiSuggestion ? "selectedAction" : ""}
-              disabled={!canApplyAiSuggestion}
-              onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
-            >
-              采用AI结果
-            </button>
-            <button
-              type="button"
-              className={canApplyAiSuggestion ? "" : "selectedAction"}
-              onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}
-            >
-              忽略并保留原解析
-            </button>
-          </div>
         </footer>
       </section>
     </div>
@@ -142,12 +121,30 @@ export function StructureReviewPage({
 function NavigationReviewWorkspace({
   review,
   item,
+  decision,
+  onSaveDecision,
+  canApplyAiSuggestion,
+  adoptedNotes,
+  keepOriginalNotes,
 }: {
   review?: StructureAiReviewPayload;
   item: StructureReviewItem;
+  decision?: StructureDecision;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
+  canApplyAiSuggestion: boolean;
+  adoptedNotes: string;
+  keepOriginalNotes: string;
 }) {
   return (
-    <NavigationReviewPreview review={review} item={item} />
+    <NavigationReviewPreview
+      review={review}
+      item={item}
+      decision={decision}
+      onSaveDecision={onSaveDecision}
+      canApplyAiSuggestion={canApplyAiSuggestion}
+      adoptedNotes={adoptedNotes}
+      keepOriginalNotes={keepOriginalNotes}
+    />
   );
 }
 
@@ -162,28 +159,24 @@ function ReviewAdvancedInfo({
 }) {
   return (
     <div className="reviewAdvancedStack">
-      <details open>
-        <summary>AI 输入 task</summary>
-        <JsonPreview value={review?.task ?? {}} />
+      <details>
+        <summary>当前复核对象 item</summary>
+        <JsonPreview value={item} />
       </details>
-      <details open>
+      <details>
         <summary>AI 输出 suggestion</summary>
         <JsonPreview value={review?.suggestion ?? {}} />
+      </details>
+      <details>
+        <summary>AI 输入 task</summary>
+        <JsonPreview value={review?.task ?? {}} />
       </details>
       <details>
         <summary>用户决策 decision</summary>
         <JsonPreview value={decision ?? {}} />
       </details>
-      <details>
-        <summary>复核对象 item</summary>
-        <JsonPreview value={item} />
-      </details>
     </div>
   );
-}
-
-function hasActionableFinding(finding: Record<string, unknown>) {
-  return Boolean(finding.issue || finding.reason || finding.description || finding.evidence_text || finding.suggested_action);
 }
 
 function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestion"] | undefined) {
@@ -248,10 +241,20 @@ function deriveStructureCompareAction(
 
 function ReviewContentPreview({
   item,
-  review
+  review,
+  decision,
+  onSaveDecision,
+  canApplyAiSuggestion,
+  adoptedNotes,
+  keepOriginalNotes,
 }: {
   item: StructureReviewItem;
   review?: StructureAiReviewPayload;
+  decision?: StructureDecision;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
+  canApplyAiSuggestion: boolean;
+  adoptedNotes: string;
+  keepOriginalNotes: string;
 }) {
   const task = review?.task;
   const suggestion = review?.suggestion;
@@ -262,9 +265,10 @@ function ReviewContentPreview({
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
-        <h3>AI diff 详情</h3>
+        <h3>正文结构复核</h3>
         <span className="issueMeta">{compareAction.label}</span>
       </div>
+      <StructureCompareSummary compare={compare} />
       <StackedStructureDiffPreview
         currentTitle="当前正文"
         currentLines={detailCurrentParagraphs(item)}
@@ -273,6 +277,13 @@ function ReviewContentPreview({
         emptyCurrentText="当前复核对象没有可展示的正文片段。"
         emptyAiText="AI 尚未返回可展示的正文结果。"
         ariaLabel="结构复核正文差异详情"
+      />
+      <StructureReviewDecisionBar
+        decision={decision}
+        canApplyAiSuggestion={canApplyAiSuggestion}
+        onSaveDecision={onSaveDecision}
+        adoptedNotes={adoptedNotes}
+        keepOriginalNotes={keepOriginalNotes}
       />
     </section>
   );
@@ -312,10 +323,20 @@ function ReviewRerunNotice({
 
 function NavigationReviewPreview({
   review,
-  item
+  item,
+  decision,
+  onSaveDecision,
+  canApplyAiSuggestion,
+  adoptedNotes,
+  keepOriginalNotes,
 }: {
   review?: StructureAiReviewPayload;
   item: StructureReviewItem;
+  decision?: StructureDecision;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
+  canApplyAiSuggestion: boolean;
+  adoptedNotes: string;
+  keepOriginalNotes: string;
 }) {
   const task = review?.task;
   const suggestion = review?.suggestion;
@@ -328,9 +349,10 @@ function NavigationReviewPreview({
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
       <div className="sectionHeader">
-        <h3>AI diff 详情</h3>
+        <h3>章节结构复核</h3>
         <span className="issueMeta">{compareAction.label}</span>
       </div>
+      <StructureCompareSummary compare={compare} />
       {scopeMismatch ? (
         <div className="structureCompareWarning">
           当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内，先修正复核范围，再决定是否采用。
@@ -345,7 +367,76 @@ function NavigationReviewPreview({
         emptyAiText="AI 没有返回可展示的对比基线。"
         ariaLabel="章节导航复核正文差异详情"
       />
+      <StructureReviewDecisionBar
+        decision={decision}
+        canApplyAiSuggestion={canApplyAiSuggestion}
+        onSaveDecision={onSaveDecision}
+        adoptedNotes={adoptedNotes}
+        keepOriginalNotes={keepOriginalNotes}
+      />
     </section>
+  );
+}
+
+function StructureReviewDecisionBar({
+  decision,
+  canApplyAiSuggestion,
+  onSaveDecision,
+  adoptedNotes,
+  keepOriginalNotes,
+}: {
+  decision?: StructureDecision;
+  canApplyAiSuggestion: boolean;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
+  adoptedNotes: string;
+  keepOriginalNotes: string;
+}) {
+  const current = decision?.review_status ?? "pending";
+  return (
+    <div className="structureReviewDecisionBar">
+      <span>确认当前证据后，直接在这里决定是否采用 AI 结果。</span>
+      <div className="actions">
+        <button
+          type="button"
+          className={canApplyAiSuggestion && current === "accepted" ? "selectedAction" : ""}
+          disabled={!canApplyAiSuggestion}
+          onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
+        >
+          采用 AI
+        </button>
+        <button
+          type="button"
+          className={!canApplyAiSuggestion || current === "accepted" ? "selectedAction" : ""}
+          onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}
+        >
+          保留当前结构
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StructureCompareSummary({
+  compare,
+}: {
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined;
+}) {
+  const beforeTree = readCompareTree(compare?.before?.structure_tree);
+  const afterTree = readCompareTree(compare?.after?.structure_tree);
+  if (!beforeTree && !afterTree) return null;
+  return (
+    <div className="structureCompareSummaryStrip" aria-label="结构摘要">
+      <div>
+        <span>当前结构</span>
+        <strong>{compareTreeSummary(beforeTree)}</strong>
+      </div>
+      <div>
+        <span>AI 结构</span>
+        <strong>{compareTreeSummary(afterTree)}</strong>
+      </div>
+    </div>
   );
 }
 
@@ -357,6 +448,49 @@ function originalReviewText(item: StructureReviewItem) {
   const selectedText = item.evidence?.selected_text;
   if (typeof selectedText === "string" && selectedText) return selectedText;
   return item.text ?? "";
+}
+
+function displayReviewTitle(item: StructureReviewItem) {
+  return item.text?.trim() || item.review_id;
+}
+
+function reviewTypeLabel(reviewKind: string) {
+  if (reviewKind.includes("chapter_navigation_review") || reviewKind.includes("chaptermap_v2_structure_review")) {
+    return "章节结构复核";
+  }
+  if (reviewKind) {
+    return "正文结构复核";
+  }
+  return "结构复核";
+}
+
+function reviewHeaderMeta(
+  item: StructureReviewItem,
+  reviewKind: string,
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined
+) {
+  const targetType = item.object_type || (reviewKind.includes("chapter_navigation_review") ? "section" : "structure");
+  const blockRange = formatDetailRange(compare?.shared_source_content?.block_range)
+    || formatEvidenceRange(item.evidence)
+    || "-";
+  return `${targetType} · blocks ${blockRange}`;
+}
+
+function formatEvidenceRange(evidence: Record<string, unknown> | undefined) {
+  if (!evidence) return "";
+  const start = numericValue(evidence.start_block ?? evidence.title_block ?? evidence.selected_block_index);
+  const end = numericValue(evidence.end_block ?? evidence.selected_block_index);
+  if (start === undefined && end === undefined) return "";
+  return `${String(start ?? end ?? "-")}..${String(end ?? start ?? "-")}`;
+}
+
+function formatDetailRange(value: unknown) {
+  if (!Array.isArray(value) || value.length < 2) return "";
+  const [start, end] = value;
+  if (start == null && end == null) return "";
+  return `${String(start ?? "-")}..${String(end ?? "-")}`;
 }
 
 function currentReviewText(item: StructureReviewItem) {
@@ -535,6 +669,22 @@ function unwrapTreeNode(tree: Record<string, unknown> | undefined): Record<strin
   const unit = recordValue(tree.unit);
   if (unit) return unit;
   return tree;
+}
+
+function compareTreeSummary(tree: Record<string, unknown> | undefined) {
+  if (!tree) return "未返回结构摘要";
+  const title = firstNonEmptyText(tree.title, tree.heading, tree.name) || "未命名结构";
+  const number = normalizeHeadingText(firstNonEmptyText(tree.number, tree.label));
+  const type = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
+  const children = Array.isArray(tree.children)
+    ? tree.children.filter((value) => Boolean(recordValue(value))).length
+    : 0;
+  const titleText = [number, title].filter(Boolean).join(" ").trim() || title;
+  return children > 0 ? `${titleText} + ${children} 个子节点` : `${titleText} · ${type}`;
+}
+
+function normalizeHeadingText(value: string) {
+  return value.trim().replace(/\s+/g, " ");
 }
 function detailCurrentParagraphs(item: StructureReviewItem): StructurePreviewLine[] {
   const raw = recordValue(item.evidence?.raw);

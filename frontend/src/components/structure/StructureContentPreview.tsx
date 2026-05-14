@@ -241,7 +241,7 @@ function DiffTextTable({
           const meta = line?.meta ?? "—";
           const changed = text.trim() !== otherText.trim();
           return (
-            <div key={`${title}:${index}`} className={`row structureDiffRow ${changed ? "changed" : ""}`}>
+            <div key={`${title}:${row.key}:${index}`} className={`row structureDiffRow ${changed ? "changed" : ""}`}>
               <span>{meta}</span>
               <span className="structureDiffTextCell">
                 <HighlightedDiffText text={text} otherText={otherText} emptyText="—" />
@@ -285,16 +285,61 @@ function HighlightedDiffText({
 }
 
 type DiffAlignedRow = {
+  key: string;
   current?: StructurePreviewLine;
   ai?: StructurePreviewLine;
 };
 
 function alignDiffRows(currentLines: StructurePreviewLine[], aiLines: StructurePreviewLine[]): DiffAlignedRow[] {
-  const size = Math.max(currentLines.length, aiLines.length, 1);
-  return Array.from({ length: size }, (_, index) => ({
-    current: currentLines[index],
-    ai: aiLines[index],
+  const currentByKey = new Map<string, StructurePreviewLine>();
+  const aiByKey = new Map<string, StructurePreviewLine>();
+  const orderedKeys: string[] = [];
+  const seen = new Set<string>();
+
+  const register = (
+    target: Map<string, StructurePreviewLine>,
+    line: StructurePreviewLine,
+    index: number,
+    side: "current" | "ai"
+  ) => {
+    const baseKey = structurePreviewAlignmentKey(line, index);
+    let key = baseKey;
+    let suffix = 1;
+    while (target.has(key)) {
+      key = `${baseKey}:${side}:${suffix}`;
+      suffix += 1;
+    }
+    target.set(key, line);
+    if (!seen.has(key)) {
+      seen.add(key);
+      orderedKeys.push(key);
+    }
+  };
+
+  currentLines.forEach((line, index) => register(currentByKey, line, index, "current"));
+  aiLines.forEach((line, index) => register(aiByKey, line, index, "ai"));
+
+  if (!orderedKeys.length) {
+    orderedKeys.push("empty");
+  }
+
+  return orderedKeys.map((key) => ({
+    key,
+    current: currentByKey.get(key),
+    ai: aiByKey.get(key),
   }));
+}
+
+function structurePreviewAlignmentKey(line: StructurePreviewLine, index: number) {
+  const blockMatch = /#(\d+)/.exec(line.meta);
+  if (blockMatch) return `block:${blockMatch[1]}`;
+  const rangeMatch = /blocks?\s+(\d+\.\.\d+)/i.exec(line.meta);
+  if (rangeMatch) return `range:${rangeMatch[1]}`;
+  const metaPrefix = line.meta.split("·")[0]?.trim();
+  if (metaPrefix) return `meta:${metaPrefix}`;
+  const textPrefix = line.text.trim().slice(0, 40);
+  if (textPrefix) return `text:${textPrefix}`;
+  return `row:${index}`;
 }
 
 function diffSpan(text: string, otherText: string) {

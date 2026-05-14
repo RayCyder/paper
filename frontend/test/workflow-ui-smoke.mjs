@@ -89,7 +89,7 @@ const checks = [
       assertIncludes(files.app, "结构解析执行中，完成后才能检查规则。");
       assertIncludes(files.app, "结构 AI 复核执行中，完成后才能检查规则。");
       assertIncludes(files.app, "请先上传论文，并点击新建检查报告或选择历史检查报告。");
-      assertIncludes(files.app, "请先完成整体章节结构复核、细粒度结构确认并应用。");
+      assertIncludes(files.app, "请先完成结构 AI 自动复核，并基于复核后结构完成正文内容复核。");
       assertNotIncludes(files.app, 'workflow.setStage("download")');
       assertIncludes(files.app, "请先上传论文并新建或选择解析流程。");
       assertNotIncludes(files.app, "返回上传");
@@ -102,7 +102,7 @@ const checks = [
       assertIncludes(files.workflow, 'label: "下载论文"');
       assertIncludes(files.workflow, 'id: "download"');
       assertIncludes(files.workflow, "已合并到修复论文页");
-      assertIncludes(files.workflow, "先确认 chaptermap 骨架");
+      assertIncludes(files.structurePage, "先展示当前章节骨架，再执行结构 AI 自动复核");
       assertIncludes(files.styles, ".primaryFlowButtons");
       assertNotIncludes(files.styles, ".returnUploadButton");
     }
@@ -127,7 +127,7 @@ const checks = [
       assertIncludes(files.controller, "function latestSessionId");
       assertIncludes(files.controller, "autoSelectLatestSession");
       assertIncludes(files.controller, "const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);");
-      assertIncludes(files.controller, "if (shared.documentId) setStage(shared.stage || \"upload\");");
+      assertIncludes(files.controller, "if (shared.documentId) setWorkflowStage(shared.stage || \"upload\", { manual: true });");
       assertIncludes(files.controller, "skipDocumentRestore");
       assertIncludes(files.workflow, "stage: Stage | \"\"");
       assertIncludes(files.workflow, "params.get(\"stage\")");
@@ -167,8 +167,22 @@ const checks = [
       assertIncludes(files.controller, 'lastTask?.kind !== "run_structure_ai_review"');
       assertIncludes(files.controller, "const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result)");
       assertIncludes(files.controller, "await rememberTask(autoRulesTaskId, targetSessionId)");
-      assertIncludes(files.controller, 'setStage("structure")');
+      assertIncludes(files.controller, 'setWorkflowStage("structure")');
       assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "structure" })');
+      assertIncludes(files.controller, "setWorkflowStage(options.stage ?? stage, { manual: true, sessionId });");
+      assertIncludes(files.controller, "hasUsableRuleReportPayload");
+      assertIncludes(files.controller, "isRulesOrLaterStatus");
+      assertIncludes(files.controller, "isFixesOrLaterStatus");
+      assertIncludes(files.controller, 'if (status.startsWith("generated_rules_")) return true;');
+      assertIncludes(files.controller, 'if (stage !== "structure") return;');
+      assertIncludes(files.controller, 'if (!allStructureAiReviewsSame(session)) return;');
+      assertIncludes(files.controller, 'setWorkflowStage("rules");');
+      assertIncludes(files.controller, 'if (stage !== "rules") return;');
+      assertIncludes(files.controller, 'const isGenerateTaskRunning = hasActiveTaskKind("generate_document");');
+      assertIncludes(files.controller, 'const isReviewGeneratedTaskRunning = hasActiveTaskKind("review_generated_document");');
+      assertIncludes(files.controller, 'const isValidateTaskRunning = hasActiveTaskKind("validate_document");');
+      assertIncludes(files.controller, 'const isApplyPreviewRerunTaskRunning = hasActiveTaskKind("apply_preview_fixes_and_rerun");');
+      assertNotIncludes(files.controller, "reconcileStageWithSession(");
     }
   },
   {
@@ -200,10 +214,13 @@ const checks = [
       assertNotIncludes(files.rulesPage, "onFixes");
       assertIncludes(files.controller, "autoGenerateRuleTasks");
       assertIncludes(files.controller, "await loadRuleReport(targetSessionId, { silent: true })");
-      assertIncludes(files.controller, 'setStage("fixes")');
+      assertIncludes(files.controller, 'setWorkflowStage("fixes")');
       assertIncludes(files.controller, "await generate(targetSessionId)");
-      assertOrder(files.controller, "await loadRuleReport(targetSessionId, { silent: true })", 'setStage("fixes")');
-      assertOrder(files.controller, 'setStage("fixes")', "await generate(targetSessionId)");
+      assertOrder(files.controller, "await loadRuleReport(targetSessionId, { silent: true })", 'setWorkflowStage("fixes")');
+      assertOrder(files.controller, 'setWorkflowStage("fixes")', "await generate(targetSessionId)");
+      assertIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {\n        await runRules(session.session_id);\n      }");
+      assertNotIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {\n        setStage(\"rules\");");
+      assertNotIncludes(files.controller, "await loadRuleReport(targetSessionId, { silent: true });\n      setStage(\"structure\");");
       assertNotIncludes(files.rulesPage, "ruleWorkflowConsole");
       assertNotIncludes(files.rulesPage, "buildRuleWorkflowSteps");
       assertNotIncludes(files.styles, ".ruleWorkflowConsole");
@@ -438,7 +455,7 @@ const checks = [
       assertNotIncludes(files.styles, ".issueDetailGrid");
       assertNotIncludes(files.generatePage, "模板生成契约");
       assertNotIncludes(files.generatePage, "TemplateGenerationContractPanel");
-      assertIncludes(files.controller, 'setStage("fixes")');
+      assertIncludes(files.controller, 'setWorkflowStage("fixes")');
       assertNotIncludes(files.controller, 'setStage("generate")');
       assertIncludes(files.controller, 'const targetSessionId = typeof sessionId === "string" ? sessionId : session?.session_id;');
       assertIncludes(files.controller, "`/api/sessions/${targetSessionId}/generate`");
@@ -498,7 +515,7 @@ const checks = [
       assertIncludes(files.controller, "applyStructureAiReview");
       assertIncludes(files.controller, "/structure/ai-review/apply");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
-      assertIncludes(files.controller, 'setStage("structure")');
+      assertIncludes(files.controller, 'setWorkflowStage("structure")');
       assertIncludes(files.controller, "await loadStructure(session.session_id, { silent: true })");
       assertIncludes(files.structurePage, "const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));");
       assertIncludes(files.structurePage, "const visibleText = [visibleNumber, title].filter(Boolean).join(\" \").trim() || path;");
@@ -546,7 +563,6 @@ const checks = [
       assertIncludes(files.styles, "z-index: 80");
       assertIncludes(files.styles, "height: calc(100vh - 20px)");
       assertIncludes(files.styles, "width: calc(100vw - 20px)");
-      assertIncludes(files.structureReviewPage, "actionableFindings");
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
@@ -559,11 +575,14 @@ const checks = [
       assertIncludes(files.structureReviewPage, "用户决策 decision");
       assertIncludes(files.structureReviewPage, "复核对象 item");
       assertIncludes(files.structureReviewPage, "ReviewContentPreview");
-      assertIncludes(files.structureReviewPage, "AI diff 详情");
+      assertIncludes(files.structureReviewPage, "章节结构复核");
+      assertIncludes(files.structureReviewPage, "正文结构复核");
       assertIncludes(files.structureReviewPage, "当前正文");
       assertIncludes(files.structureReviewPage, "AI 结果");
       assertIncludes(files.structureReviewPage, "AI 基线");
       assertIncludes(files.structureReviewPage, "StackedStructureDiffPreview");
+      assertIncludes(files.structureReviewPage, "StructureCompareSummary");
+      assertIncludes(files.structureReviewPage, "StructureReviewDecisionBar");
       assertIncludes(files.structureReviewPage, "detailCurrentParagraphs");
       assertIncludes(files.structureReviewPage, "detailAiParagraphs");
       assertIncludes(files.structureReviewPage, "navigationCompareParagraphs");
@@ -573,7 +592,6 @@ const checks = [
       assertIncludes(files.structureReviewPage, "isBodyListSegment");
       assertIncludes(files.structureReviewPage, "aiAppliedSegmentLines");
       assertNotIncludes(files.structureReviewPage, "建议分割点");
-      assertIncludes(files.structureReviewPage, "split_points");
       assertIncludes(files.structureReviewPage, "proposed_segments");
       assertIncludes(files.structureReviewPage, "block_role_updates");
       assertIncludes(files.structureReviewPage, "caption_bindings");
@@ -589,6 +607,7 @@ const checks = [
       assertNotIncludes(files.structureReviewPage, "review?.task?.artifact ||");
       assertNotIncludes(files.structureReviewPage, "current_navigation_subtree");
       assertIncludes(files.structureReviewPage, 'onSaveDecision("accepted", adoptedNotes, true)');
+      assertIncludes(files.structureReviewPage, "确认当前证据后，直接在这里决定是否采用 AI 结果。");
       assertNotIncludes(files.structureReviewPage, "reviewStatusFromSuggestion");
       assertIncludes(files.app, "{ applyAiSuggestion }");
       assertIncludes(files.structureLib, "buildPaperStructureTreeFromArtifact");
@@ -598,6 +617,9 @@ const checks = [
       assertIncludes(files.structureLib, "extractStructureReviewItems");
       assertIncludes(files.structureLib, "allStructureConfirmableItems");
       assertIncludes(files.structureLib, "normalizeServiceReviewItem");
+      assertIncludes(files.structurePage, '() => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same")');
+      assertIncludes(files.structurePage, "return structureWorkspaceItems.length > 0 ? structureWorkspaceItems : structureWorkspaceCandidates;");
+      assertNotIncludes(files.structurePage, 'filter(([, review]) => String(review?.suggestion?.structure_tree_compare?.status ?? "") === "changed")');
       assertIncludes(files.paperPreview, 'review_id: `paper_structure_tree:${item.path}`');
       assertIncludes(files.paperPreview, 'source: "paper_structure_tree"');
       assertIncludes(files.ruleDrilldown, 'source: "paper_structure_tree"');
@@ -623,8 +645,8 @@ const checks = [
       assertIncludes(files.styles, ".aiAppliedSegmentText");
       assertIncludes(files.styles, ".reviewAdvancedStack");
       assertIncludes(files.styles, ".structureRecordCard");
-      assertIncludes(files.structureReviewPage, "采用AI结果");
-      assertIncludes(files.structureReviewPage, "后端合并并刷新结构");
+      assertIncludes(files.structureReviewPage, "采用 AI");
+      assertIncludes(files.structureReviewPage, "采用 AI 结果会提交后端合并");
       assertIncludes(files.structureReviewPage, "采用 AI 结果会提交后端合并");
       assertNotIncludes(files.structureReviewPage, "标记为需修改");
       assertNotIncludes(files.structureReviewPage, "根据 AI 复核标记为需修改");
@@ -664,7 +686,7 @@ const checks = [
       assertIncludes(files.structurePage, "标记待回退");
       assertIncludes(files.structurePage, "当前结构");
       assertIncludes(files.structurePage, "AI 结构");
-      assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架问题；范围异常也会在这里展开，方便直接看正文边界。");
+      assertIncludes(files.structurePage, "当前先处理章节骨架范围问题；范围异常也会在这里展开，方便直接看正文边界。");
       assertIncludes(files.structurePage, "summarizeStructureTree");
       assertIncludes(files.structurePage, "displayStructureHeadingNumber");
       assertIncludes(files.structurePage, "ordinalFromStructurePath");

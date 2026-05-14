@@ -334,6 +334,44 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 单条结构复核详情页收成 review 工具
+
+继续收紧右侧单条 `AI 结构复核` 详情页，目标是让它更像 review tool，而不是 JSON 调试面板：
+
+1. `StructureReviewPage.tsx`
+   - 页头不再突出 `source / path`，改成：
+     - 类型标签（章节结构复核 / 正文结构复核）
+     - 用户可读标题
+     - `target_type + blocks range`
+   - 在正文 diff 上方新增轻量结构摘要条：
+     - `当前结构`
+     - `AI 结构`
+   - 把主决策按钮移到正文 diff 下方，直接就地：
+     - `采用 AI`
+     - `保留当前结构`
+   - 高级 JSON 区统一保留，但全部默认折叠。
+
+2. `StructureContentPreview.tsx`
+   - `StackedStructureDiffPreview` 的行对齐从“纯按 index”收成：
+     - 优先按 `#block`
+     - 再按 `blocks a..b`
+     - 最后才回退到 meta/text
+   - 这样正文 diff 对“插入一行标题 / 多一行 subsection”更稳，不会轻易整块错位。
+
+3. `styles.css`
+   - 增加结构摘要条和就地决策条样式。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页问题列表改成结构摘要
 
 继续收紧结构解析页下方的问题列表，不再在列表里平铺正文内容，改成只展示和当前问题直接相关的结构摘要：
