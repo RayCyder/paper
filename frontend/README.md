@@ -7864,3 +7864,30 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 session 恢复兼容顶层 workflow_stage_state
+
+继续补一层兼容，避免 backend 返回 shape 处于过渡态时，前端恢复流程丢掉 stage contract：
+
+1. `/frontend/src/app/useWorkflowController.ts`
+   - 新增 `mergeWorkflowStageStateIntoSession(...)`。
+   - 当 `/api/sessions/{id}` 返回顶层 `workflow_stage_state`，但 `session.workflow_stage_state` 缺失时，恢复逻辑会自动把顶层 contract 合并回 session。
+   - `loadSessionSummary()`、`restoreSession()` 和 `loadStructure()` 都补上了这层兼容。
+
+2. `/frontend/src/types/workflow.ts`
+   - `SessionRestorePayload` 增加可选 `workflow_stage_state` 顶层字段，和 backend contract 对齐。
+
+3. 结果
+   - backend 即使出现“顶层有 contract、session 里暂时没有”的过渡返回，前端仍能继续恢复统一的 `workflowStageState`。
+   - 这让 session 恢复与结构页刷新对混合版本 backend 更稳。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

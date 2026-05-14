@@ -1,7 +1,9 @@
 import unittest
 from pathlib import Path
+from shutil import rmtree
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import uuid4
 
 
 class WorkflowStageStateContractTests(unittest.TestCase):
@@ -231,6 +233,102 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertFalse(parse_status["ready"])
         self.assertEqual(parse_status["gate_status"], "blocked")
         self.assertIn("structure_readiness_blocked", parse_status["blockers"])
+
+    def test_session_and_structure_endpoints_include_workflow_stage_state(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"workflow-state-doc-{uuid4().hex[:8]}"
+        session_id = f"workflow-state-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        tree_path = artifacts_dir / "student-a" / "paper-structure-tree.json"
+        rule_batch_path = artifacts_dir / "format-check-batch.json"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "workflow-state.docx",
+                    "sha256": "7" * 64,
+                    "path": str(document_dir / "workflow-state.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                tree_path,
+                {
+                    "student": "student-a",
+                    "root": {
+                        "type": "document",
+                        "children": [{"type": "body", "id": "body", "children": []}],
+                    },
+                },
+            )
+            write_json(rule_batch_path, {"status": "rules_ready"},)
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_new_failures",
+                    "student": "student-a",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(tree_path)},
+                    "structure_ai_review_gate": {"gate_status": "ready", "summary": {"issue_count": 0}},
+                    "structure_application": {"gate_status": "applied"},
+                    "rules": {"status": "rules_ready", "format_check_batch_path": str(rule_batch_path)},
+                    "generation": {"status": "generated"},
+                    "validation": {"status": "validated"},
+                    "generated_rule_comparison": {"status": "generated_rules_new_failures", "summary": {"new_issue_count": 1}},
+                },
+            )
+
+            client = TestClient(app)
+            session_response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(session_response.status_code, 200, session_response.text)
+            session_payload = session_response.json()
+            self.assertIn("workflow_stage_state", session_payload)
+            self.assertIn("workflow_stage_state", session_payload["session"])
+            self.assertEqual(
+                session_payload["session"]["workflow_stage_state"],
+                session_payload["workflow_stage_state"],
+            )
+            self.assertIn(
+                session_payload["workflow_stage_state"]["recommended_stage"],
+                {"structure", "rules", "fixes"},
+            )
+
+            structure_response = client.get(f"/api/sessions/{session_id}/structure", params={"token": token})
+            self.assertEqual(structure_response.status_code, 200, structure_response.text)
+            structure_payload = structure_response.json()
+            self.assertIn("workflow_stage_state", structure_payload)
+            self.assertIn("workflow_stage_state", structure_payload["session"])
+            self.assertEqual(
+                structure_payload["session"]["workflow_stage_state"],
+                structure_payload["workflow_stage_state"],
+            )
+            self.assertIn(
+                structure_payload["workflow_stage_state"]["recommended_stage"],
+                {"structure", "rules", "fixes"},
+            )
+        finally:
+            if document_dir.exists():
+                rmtree(document_dir)
+            if session_dir.exists():
+                rmtree(session_dir)
 
 
 if __name__ == "__main__":

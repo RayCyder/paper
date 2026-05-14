@@ -223,6 +223,21 @@ function mainWorkflowStageState(session: SessionState | null, structure: Structu
   return session?.workflow_stage_state ?? structure?.workflow_stage_state ?? null;
 }
 
+function mergeWorkflowStageStateIntoSession<T extends { session: SessionState; workflow_stage_state?: WorkflowStageState }>(
+  payload: T
+): T {
+  const sessionState = payload.session?.workflow_stage_state;
+  const topLevel = payload.workflow_stage_state;
+  if (sessionState || !topLevel) return payload;
+  return {
+    ...payload,
+    session: {
+      ...payload.session,
+      workflow_stage_state: topLevel,
+    },
+  };
+}
+
 function synthesizeMainWorkflowStageState(params: {
   session: SessionState | null;
   structure: StructurePayload | null;
@@ -579,7 +594,7 @@ export function useWorkflowController() {
     if (!sessionId) return null;
     if (options.silent) {
       try {
-        const restored = await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`);
+        const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`));
         setSession(restored.session);
         return restored;
       } catch {
@@ -590,8 +605,9 @@ export function useWorkflowController() {
       actionId: "session.summary.reload",
       label: "正在刷新会话状态"
     });
-    if (restored) setSession(restored.session);
-    return restored;
+    const normalized = restored ? mergeWorkflowStageStateIntoSession(restored) : null;
+    if (normalized) setSession(normalized.session);
+    return normalized;
   }
 
   const activeHistoryTask = taskHistory.find((task) => task.task_id !== lastTask?.task_id && isTaskActive(task));
@@ -960,7 +976,7 @@ export function useWorkflowController() {
     sessionId: string,
     options: { stage?: Stage; skipDocumentRestore?: boolean; reviewId?: string } = {}
   ) {
-    const restored = await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`);
+    const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`));
     const restoredSession = restored.session;
     const documentId = restoredSession.document_id;
     clearSessionArtifacts();
@@ -1311,7 +1327,11 @@ export function useWorkflowController() {
         });
     if (loaded) {
       setStructure(loaded);
-      setSession(loaded.session);
+      setSession(
+        loaded.workflow_stage_state && !loaded.session.workflow_stage_state
+          ? { ...loaded.session, workflow_stage_state: loaded.workflow_stage_state }
+          : loaded.session
+      );
       const normalizedConfirmation = normalizeStructureConfirmation(loaded.structure_confirmation);
       setStructureConfirmation(normalizedConfirmation);
       setStructureDecisions(structureDecisionsByReviewId(normalizedConfirmation));

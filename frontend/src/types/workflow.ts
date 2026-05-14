@@ -89,6 +89,7 @@ export type DocumentSessionsPayload = {
 export type SessionRestorePayload = {
   session: SessionState;
   summary?: SessionHistoryItem;
+  workflow_stage_state?: WorkflowStageState;
 };
 
 export type TaskRecord = {

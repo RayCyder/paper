@@ -4969,3 +4969,27 @@ PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m u
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+## 2026-05-14 workflow stage state endpoint contract
+
+继续补 backend contract 防线，明确要求这两个恢复入口都必须带上 workflow stage state：
+
+1. `/backend/test/test_workflow_stage_state_contract.py`
+   - 新增 endpoint 级测试：
+     - `GET /api/sessions/{session_id}`
+     - `GET /api/sessions/{session_id}/structure`
+   - 断言：
+     - top-level `workflow_stage_state` 存在
+     - `session.workflow_stage_state` 也存在
+     - 两处 payload 必须一致
+
+2. 目的
+   - 防止后续 backend 改动后，只在内部 helper 里计算了 stage state，却忘记把它真正暴露给 session/structure 恢复接口。
+   - 这也是排查线上“接口仍未返回 workflow_stage_state”时的本地 contract 基线。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract
+backend/scripts/setup_backend.sh --check
+```
