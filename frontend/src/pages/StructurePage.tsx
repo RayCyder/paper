@@ -81,13 +81,21 @@ export function StructurePage({
     [aiReviews]
   );
   const unsupportedAiReviewCount = aiReviewCount - supportedAiReviewEntries.length;
+  const reviewItemIds = useMemo(
+    () => new Set(reviewItems.map((item) => item.review_id)),
+    [reviewItems]
+  );
   const chapterGateAiReviews = useMemo(
     () => buildChapterGateAiReviews(chapterGateItems),
     [chapterGateItems]
   );
   const workspaceAiReviews = useMemo(
-    () => (chapterGateReady ? Object.fromEntries(supportedAiReviewEntries) : chapterGateAiReviews),
-    [chapterGateAiReviews, chapterGateReady, supportedAiReviewEntries]
+    () => (
+      chapterGateReady
+        ? Object.fromEntries(supportedAiReviewEntries.filter(([reviewId]) => reviewItemIds.has(reviewId)))
+        : chapterGateAiReviews
+    ),
+    [chapterGateAiReviews, chapterGateReady, reviewItemIds, supportedAiReviewEntries]
   );
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const structureWorkspaceCandidates = useMemo(

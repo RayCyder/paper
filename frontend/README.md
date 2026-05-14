@@ -459,6 +459,34 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构页不再展示过期 AI review
+
+继续修正结构页的待复核列表。发现一个 session 已经进入：
+
+- `chapter_structure_phase.issue_count = 0`
+
+但 `session.structure_ai_reviews` 里还保留着早先的 `changed` 结果，前端之前会把这些历史 review 继续当成当前待处理项渲染出来。
+
+这轮修正：
+
+1. `frontend/src/pages/StructurePage.tsx`
+   - 当页面已经处于 `chapterGateReady = true` 的阶段时，
+   - `workspaceAiReviews` 只保留 **当前 `reviewItems` 对应的 review_id**
+   - 不再把 session 里遗留的旧 AI review 混进当前工作区
+
+这样当后端已经没有待复核项时，结构页也不会继续显示过期的 `changed` 卡片。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：
