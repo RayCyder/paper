@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 
 class WorkflowStageStateContractTests(unittest.TestCase):
@@ -76,6 +77,35 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["current_stage"], "fixes")
         self.assertEqual(state["recommended_stage"], "fixes")
         self.assertEqual(state["allowed_stages"], ["structure", "rules", "fixes"])
+
+    def test_prefers_engine_workflow_state_when_artifacts_dir_is_available(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            session = {
+                "session_id": "s-4",
+                "status": "rules_ready",
+                "artifacts_dir": temp_dir,
+            }
+            engine_state = {
+                "artifact": "paper-workflow-state",
+                "version": "v1",
+                "current_stage": "rules",
+                "recommended_stage": "rules",
+                "allowed_stages": ["structure", "rules"],
+                "aliases": {"generate": "fixes", "download": "fixes"},
+                "blockers": {"structure": [], "rules": [], "fixes": ["rule_report_pending"]},
+                "facts": {"parse_ready": True, "structure_ready": True, "rules_ready": True, "fixes_ready": False},
+                "gates": {},
+                "artifacts": {"results_dir": temp_dir},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state) as mocked:
+                state = workflow_stage_state(session)
+
+        mocked.assert_called_once()
+        self.assertEqual(state["artifact"], "paper-workflow-state")
+        self.assertEqual(state["recommended_stage"], "rules")
+        self.assertEqual(state["facts"]["status"], "rules_ready")
 
 
 if __name__ == "__main__":

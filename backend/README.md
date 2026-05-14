@@ -4818,3 +4818,36 @@ PYTHONPYCACHEPREFIX=/tmp/paper-backend-state-pycache conda run -n base python -m
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 backend workflow stage oracle starts consuming engine contract
+
+### 本轮实现
+
+1. `backend/app/api/session_utils.py`
+   - `workflow_stage_state(session)` 现在优先尝试读取 engine 侧的：
+     - `PaperFormatterService.get_workflow_state(results_dir=...)`
+   - 只有在缺少 `artifacts_dir`、目录不存在、或者 engine contract 无法读取时，才回退到 backend 本地旧逻辑。
+   - 这样 backend 的阶段判断开始正式向 `paper-formater` 对齐，而不是继续把 `session.status` 当主语义源。
+
+2. `backend/test/test_workflow_stage_state_contract.py`
+   - 新增 `test_prefers_engine_workflow_state_when_artifacts_dir_is_available`
+   - 固化 backend 在 artifacts 可用时优先信任 engine workflow contract 的行为。
+
+### 结果分析
+
+这一步还没有把 `rules.py` / `fixes.py` / `sessions.py` 里所有动作前准入检查都切到 engine gate，但已经先把“页面阶段判断的主状态源”收口了。这样前端和 backend 再往后清理时，至少会优先围绕同一份 engine workflow state 工作。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-adapter-pycache conda run -n base python -m unittest -v \
+  backend.test.test_workflow_stage_state_contract \
+  backend.test.test_workflow_atomicity_contract
+
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

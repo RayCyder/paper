@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from app.services.formatter import formatter_service
+
 
 def current_structure_tree_path(session: dict[str, Any]) -> tuple[str, str] | None:
     structure_application = session.get("structure_application") if isinstance(session.get("structure_application"), dict) else {}
@@ -194,7 +196,31 @@ def _is_fixes_or_later_status(status: str) -> bool:
     }
 
 
+def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | None:
+    results_dir = str(session.get("artifacts_dir") or "").strip()
+    if not results_dir:
+        return None
+    candidate = Path(results_dir)
+    if not candidate.exists():
+        return None
+    try:
+        payload = formatter_service.get_workflow_state(results_dir=candidate)
+    except Exception:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    facts = payload.get("facts") if isinstance(payload.get("facts"), dict) else {}
+    merged_facts = dict(facts)
+    merged_facts.setdefault("status", str(session.get("status") or "").strip())
+    payload["facts"] = merged_facts
+    return payload
+
+
 def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
+    engine_state = _engine_workflow_stage_state(session)
+    if engine_state is not None:
+        return engine_state
+
     status = str(session.get("status") or "").strip()
     parse_status = parse_artifacts_status(session)
     parse_ready = bool(parse_status.get("ready"))
