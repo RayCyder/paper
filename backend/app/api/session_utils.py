@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.formatter import formatter_service
+from paper_formater.workflow_state import WORKFLOW_STATE_DEFINITION_ID, WORKFLOW_STATE_VERSION
 
 
 def current_structure_tree_path(session: dict[str, Any]) -> tuple[str, str] | None:
@@ -336,11 +337,66 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
         "generate": "fixes",
         "download": "fixes",
     }
+    selected_tree = current_structure_tree_path(session)
+    structure_tree_path = selected_tree[0] if selected_tree else ""
+    structure_tree_source = selected_tree[1] if selected_tree else ""
+    rules = session.get("rules") if isinstance(session.get("rules"), dict) else {}
+    structure_confirmation = (
+        session.get("structure_confirmation") if isinstance(session.get("structure_confirmation"), dict) else {}
+    )
+    structure_application = (
+        session.get("structure_application") if isinstance(session.get("structure_application"), dict) else {}
+    )
+    generation = session.get("generation") if isinstance(session.get("generation"), dict) else {}
+    validation = session.get("validation") if isinstance(session.get("validation"), dict) else {}
+    generated_rule_comparison = (
+        session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
+    )
+    fixes_preview = session.get("fix_preview") if isinstance(session.get("fix_preview"), dict) else {}
+
+    parse_gate = {
+        "status": "ready" if parse_ready else "blocked",
+        "ready": parse_ready,
+        "blockers": list(blockers["structure"]),
+        "summary": {},
+    }
+    structure_gate_payload = {
+        "status": "ready" if structure_ready else (structure_gate.get("gate_status") or "blocked"),
+        "ready": structure_ready,
+        "blockers": list(blockers["structure"]),
+        "summary": {
+            "chapter_review_issue_count": int(structure_gate.get("issue_count") or 0),
+        },
+    }
+    if structure_gate.get("review_path"):
+        structure_gate_payload["review_path"] = structure_gate.get("review_path")
+    rules_gate = {
+        "status": "ready" if rules_ready else "pending",
+        "ready": rules_ready,
+        "blockers": list(blockers["rules"]),
+        "summary": {},
+    }
+    fixes_gate = {
+        "status": "ready" if fixes_ready else "pending",
+        "ready": fixes_ready,
+        "workspace_present": _has_fixes_workspace(session),
+        "blockers": list(blockers["fixes"]),
+        "summary": {},
+    }
+
     return {
+        "artifact": WORKFLOW_STATE_DEFINITION_ID,
+        "version": WORKFLOW_STATE_VERSION,
         "current_stage": current_stage,
         "recommended_stage": recommended_stage,
         "allowed_stages": allowed_stages,
         "aliases": aliases,
+        "gates": {
+            "parse": parse_gate,
+            "structure": structure_gate_payload,
+            "rules": rules_gate,
+            "fixes": fixes_gate,
+        },
         "blockers": blockers,
         "facts": {
             "status": status,
@@ -348,7 +404,24 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
             "structure_ready": structure_ready,
             "rules_ready": rules_ready,
             "fixes_ready": fixes_ready,
-            "structure_issue_count": int(structure_gate.get("issue_count") or 0),
+            "chapter_review_issue_count": int(structure_gate.get("issue_count") or 0),
+        },
+        "artifacts": {
+            "results_dir": str(session.get("artifacts_dir") or ""),
+            "active_paper_structure_tree_path": structure_tree_path,
+            "active_paper_structure_tree_source": structure_tree_source,
+            "structure_confirmation_path": str(structure_confirmation.get("confirmation_path") or ""),
+            "structure_application_path": str(structure_application.get("application_path") or ""),
+            "format_check_batch_path": str(rules.get("format_check_batch_path") or ""),
+            "fix_plan_preview_path": str(fixes_preview.get("preview_path") or ""),
+            "generated_docx_batch_path": str(generation.get("generated_docx_batch_path") or ""),
+            "docx_validation_batch_path": str(validation.get("validation_batch_path") or ""),
+            "generated_format_comparison_path": str(generated_rule_comparison.get("comparison_path") or ""),
+        },
+        "source": {
+            "kind": "backend_fallback",
+            "parse_source": parse_status.get("source"),
+            "structure_gate_status": structure_gate.get("gate_status"),
         },
     }
 

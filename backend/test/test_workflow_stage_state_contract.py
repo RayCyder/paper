@@ -27,6 +27,11 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["recommended_stage"], "structure")
         self.assertEqual(state["allowed_stages"], ["structure"])
         self.assertIn("structure_review_pending", state["blockers"]["rules"])
+        self.assertEqual(state["artifact"], "paper-workflow-state")
+        self.assertEqual(state["version"], "v1")
+        self.assertIn("gates", state)
+        self.assertIn("artifacts", state)
+        self.assertEqual(state["source"]["kind"], "backend_fallback")
 
     def test_allows_rules_after_structure_application_ready(self) -> None:
         from app.api.session_utils import workflow_stage_state
@@ -51,6 +56,8 @@ class WorkflowStageStateContractTests(unittest.TestCase):
 
         self.assertEqual(state["recommended_stage"], "rules")
         self.assertEqual(state["allowed_stages"], ["structure", "rules", "fixes"])
+        self.assertEqual(state["gates"]["rules"]["status"], "ready")
+        self.assertEqual(state["artifacts"]["format_check_batch_path"], str(batch_path))
 
     def test_recommends_fixes_once_generation_workspace_exists(self) -> None:
         from app.api.session_utils import workflow_stage_state

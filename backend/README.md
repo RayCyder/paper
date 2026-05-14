@@ -217,6 +217,9 @@ backend/scripts/setup_backend.sh --check
    - `structure_ready` 不再被旧 rule report 或 `session.status` 推断出来；
    - `rules_ready` 必须以 `structure_ready + rule report` 为前提；
    - `fixes_ready` 必须以 `rules_ready + fixes workspace` 为前提。
+7. fallback 输出 shape 继续向 engine contract 靠拢：
+   - 统一返回 `artifact/version/gates/artifacts/source`；
+   - 让 engine path 和 backend fallback path 在前端消费时尽量少分支。
 
 验证：
 
