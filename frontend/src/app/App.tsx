@@ -37,6 +37,8 @@ export default function App() {
     currentStage.group,
     workflow.stage,
     workflow.session?.session_id,
+    workflow.structureApplication?.gate_status,
+    workflow.structureConfirmation?.gate_status,
     workflow.ruleReport,
     workflow.isParseTaskRunning,
     workflow.isStructureAiReviewTaskRunning
@@ -345,6 +347,8 @@ function rulesRunDisabledReason(workflow: ReturnType<typeof useWorkflowControlle
 function isStructureReadyForRules(workflow: ReturnType<typeof useWorkflowController>) {
   const applicationStatus = String(workflow.structureApplication?.gate_status ?? "");
   if (applicationStatus === "ready" || applicationStatus === "applied") return true;
+  const confirmationStatus = String(workflow.structureConfirmation?.gate_status ?? "");
+  if (confirmationStatus === "ready") return true;
   return hasUsableRuleReport(workflow);
 }
 

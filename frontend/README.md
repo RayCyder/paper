@@ -410,6 +410,33 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构确认后避免在 structure / rules 间来回跳
+
+继续修正结构确认后的前端自动跳转抖动。问题是：
+
+- `applyStructureConfirmation()` 会先把页面切到 `rules`
+- 但紧接着 `App.tsx` 会再次检查 `canOpenMainStage("rules")`
+- 如果这时 `session.structure_application` 还没从后端刷新回来，旧逻辑会误判 `rules` 还不能进入
+- 页面就会被打回 `structure`
+
+这轮修正：
+
+1. `frontend/src/app/App.tsx`
+   - `isStructureReadyForRules()` 不再只认 `structureApplication.gate_status`
+   - 当 `structureConfirmation.gate_status === "ready"` 时，也允许进入 `rules`
+   - 同时把 `structureApplication.gate_status` / `structureConfirmation.gate_status` 加进主流程 gate effect 依赖，避免状态更新后不重新判定
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：
