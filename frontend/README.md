@@ -518,6 +518,42 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构摘要根节点编号锚到 review path
+
+继续修正结构页问题摘要的编号。发现 AI 返回的子树根节点常常只带局部编号，例如：
+
+- `number = "4"`
+
+但它实际对应的是：
+
+- `path = chapters[2].sections[3]`
+
+前端此前直接显示局部编号，就会出现：
+
+- `4 详细设计`
+
+而正确展示应当是：
+
+- `3.4 详细设计`
+
+这轮修正：
+
+1. `frontend/src/pages/StructurePage.tsx`
+   - 结构摘要根节点优先用 `review item.path` 推导完整层级编号
+   - 只有缺少 path 时才退回到子树里自带的局部编号
+   - 子节点继续在父级编号下展开，例如 `3.4.1`、`3.4.2`
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：

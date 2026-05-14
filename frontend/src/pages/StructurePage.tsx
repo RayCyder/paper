@@ -468,8 +468,8 @@ function buildStructureWorkspaceItems(
         aiSegmentCount: numericValue(compare.summary?.ai_segment_count) ?? 0,
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
-        currentStructureSummary: summarizeStructureTree(currentTree, "当前结构"),
-        aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构"),
+        currentStructureSummary: summarizeStructureTree(currentTree, "当前结构", 0, 0, "", item.path),
+        aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
         sharedSourceRange: compare.shared_source_content?.block_range,
         currentScopeRange: compare.before?.block_range,
         aiScopeRange: compare.after?.block_range,
@@ -655,7 +655,8 @@ function summarizeStructureTree(
   fallbackLabel: string,
   depth = 0,
   siblingIndex = 0,
-  parentNumber = ""
+  parentNumber = "",
+  rootPath = ""
 ): Array<{ meta: string; text: string }> {
   if (!tree) {
     return [{ meta: fallbackLabel, text: "未返回结构树摘要" }];
@@ -664,7 +665,7 @@ function summarizeStructureTree(
   const range = asRecord(tree.range);
   const rangeLabel = formatBlockRange([range?.start_block ?? null, range?.end_block ?? null]);
   const title = firstText(tree.title) || "—";
-  const headingNumber = displayStructureHeadingNumber(tree, depth, siblingIndex, parentNumber);
+  const headingNumber = displayStructureHeadingNumber(tree, depth, siblingIndex, parentNumber, rootPath);
   const lines = [{
     meta: `${"  ".repeat(depth)}${[headingNumber, title].filter(Boolean).join(" ")} [${rangeLabel}]`.trim(),
     text: role,
@@ -672,15 +673,20 @@ function summarizeStructureTree(
   const children = Array.isArray(tree.children)
     ? tree.children.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
     : [];
-  return lines.concat(children.flatMap((child, index) => summarizeStructureTree(child, "子节点", depth + 1, index, headingNumber)));
+  return lines.concat(children.flatMap((child, index) => summarizeStructureTree(child, "子节点", depth + 1, index, headingNumber, rootPath)));
 }
 
 function displayStructureHeadingNumber(
   tree: Record<string, unknown>,
   depth: number,
   siblingIndex: number,
-  parentNumber: string
+  parentNumber: string,
+  rootPath: string
 ) {
+  if (depth === 0) {
+    const fromRootPath = ordinalFromStructurePath(rootPath || firstText(tree.id, tree.path));
+    if (fromRootPath) return fromRootPath;
+  }
   const explicit = normalizeHeadingNumber(firstText(tree.number, tree.label));
   if (explicit) {
     if (depth > 0 && parentNumber && !explicit.includes(".")) {
