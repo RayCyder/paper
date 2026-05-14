@@ -437,6 +437,28 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 结构摘要改成论文风格编号
+
+继续修正结构页问题列表里的结构摘要展示，不再显示内部格式如 `4 section [-]`，改成贴近论文目录/标题风格的编号：
+
+1. `frontend/src/pages/StructurePage.tsx`
+   - 结构摘要优先显示真实标题编号和标题文本，例如：
+     - `3.4 详细设计 [193-194]`
+     - `3.4.1 章节分配与任务管理模块的实现 [195-198]`
+   - `section/subsection` 如果只带局部编号，会自动挂到父级编号上。
+   - 如果没有显式编号，再退回到 path 推导出的层级编号。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：

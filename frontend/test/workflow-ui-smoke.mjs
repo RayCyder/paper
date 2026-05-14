@@ -664,8 +664,9 @@ const checks = [
       assertIncludes(files.structurePage, "AI 结构");
       assertIncludes(files.structurePage, "当前先处理 chaptermap 骨架问题；范围异常也会在这里展开，方便直接看正文边界。");
       assertIncludes(files.structurePage, "summarizeStructureTree");
-      assertIncludes(files.structurePage, "displayStructureOrdinal");
+      assertIncludes(files.structurePage, "displayStructureHeadingNumber");
       assertIncludes(files.structurePage, "ordinalFromStructurePath");
+      assertIncludes(files.structurePage, "normalizeHeadingNumber");
       assertNotIncludes(files.structurePage, "workspaceCurrentParagraphs");
       assertNotIncludes(files.structurePage, "workspaceAiParagraphs");
       assertNotIncludes(files.structurePage, "CurrentStructureContentPreview");
