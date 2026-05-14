@@ -7762,3 +7762,36 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 缺少 backend stage state 时仍稳定停留在修复工作区
+
+继续收口主流程阶段 fallback，处理“论文已经生成，但页面被旧的 `stage=rules` 和本地启发式卡回规则页”的恢复问题：
+
+1. `/frontend/src/app/App.tsx`
+   - 新增 `hasFixesWorkspace(...)`，把这些恢复态事实统一视为已经进入修复/生成工作区：
+     - `fixQueue`
+     - `fixPreview`
+     - `generated`
+     - `preview`
+     - `repairRerun`
+     - `session.generation`
+     - `session.validation`
+     - `session.generated_rule_comparison`
+   - `fixes` 阶段本地准入不再强依赖已加载的规则报告；只要存在上述修复/生成产物且没有结构阻断，就允许进入。
+   - `rules` 阶段在检测到 `fixes` 已可停留时主动让位，避免 session 已经完成生成/对比却继续停在规则页。
+   - `fallbackMainStage(...)` 现在优先回到 `fixes`，再回退到 `rules/structure`。
+
+2. 结果
+   - 即使运行中的 backend 还没返回 `workflow_stage_state`，前端也能从 session 已恢复的 generation/comparison 事实里稳定判断“当前应停在修复论文工作区”。
+   - 修复了已生成论文后又自动退回规则检查页，并导致“修复论文”按钮禁用的恢复路径。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

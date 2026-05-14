@@ -329,7 +329,7 @@ function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflow
       Boolean(workflow.session) &&
       !workflow.isParseTaskRunning &&
       !workflow.isStructureAiReviewTaskRunning &&
-      hasUsableRuleReport(workflow) &&
+      (hasUsableRuleReport(workflow) || hasFixesWorkspace(workflow)) &&
       !hasStructureBlockers(workflow)
     );
   }
@@ -344,6 +344,7 @@ function canStayOnMainStage(stage: string, workflow: ReturnType<typeof useWorkfl
   if (stage === "rules") {
     if (!workflow.session) return false;
     if (workflow.isParseTaskRunning || workflow.isStructureAiReviewTaskRunning) return false;
+    if (canStayOnMainStage("fixes", workflow)) return false;
     return (
       isStructureReadyForRules(workflow)
       || workflow.isRulesTaskRunning
@@ -371,7 +372,10 @@ function fallbackMainStage(stage: string, workflow: ReturnType<typeof useWorkflo
   const backendFallback = backendRecommendedMainStage(workflow);
   if (backendFallback) return backendFallback;
   if (!workflow.session?.session_id) return "upload";
-  if (["fixes", "generate", "download"].includes(stage) && canStayOnMainStage("rules", workflow)) {
+  if (canStayOnMainStage("fixes", workflow)) {
+    return "fixes";
+  }
+  if (["fixes", "generate", "download", "rules"].includes(stage) && canStayOnMainStage("rules", workflow)) {
     return "rules";
   }
   if ((stage === "rules" || stage === "fixes" || stage === "generate" || stage === "download") && canOpenMainStage("structure", workflow)) {
@@ -467,6 +471,19 @@ function hasStructureBlockers(workflow: ReturnType<typeof useWorkflowController>
   const workflowCounts = workflow.ruleReport?.issue_view?.workflow_counts ?? {};
   const structureCount = Number(workflowCounts["结构阻断"] ?? 0);
   return Number.isFinite(structureCount) && structureCount > 0;
+}
+
+function hasFixesWorkspace(workflow: ReturnType<typeof useWorkflowController>) {
+  return Boolean(
+    workflow.fixQueue
+    || workflow.fixPreview
+    || workflow.generated
+    || workflow.preview
+    || workflow.repairRerun
+    || workflow.session?.generation
+    || workflow.session?.validation
+    || workflow.session?.generated_rule_comparison
+  );
 }
 
 function isRulesOrLaterStatus(status: string) {
