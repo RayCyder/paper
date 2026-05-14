@@ -334,6 +334,33 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 单条结构复核正文统一锚到共享基线
+
+继续收紧右侧单条结构复核详情页，解决“当前结构正文”和“AI 结构正文”不是同一份内容的问题：
+
+1. `StructureReviewPage.tsx`
+   - 内容复核和章节复核两类详情页，正文双表格都优先读取：
+     - `suggestion.structure_tree_compare.shared_source_content`
+   - 只有缺少共享基线时，才回退到：
+     - 当前侧：`raw.target.source_paragraphs`
+     - AI 侧：`proposed_segments / task evidence`
+
+2. 这样调整后：
+   - 左右两侧先保证是在看**同一段正文**
+   - 结构差异主要由上方的 `当前结构 / AI 结构` 摘要条表达
+   - 不再出现“正文内容本身就不一致，导致无法判断结构差异”的误导
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 单条结构复核详情页收成 review 工具
 
 继续收紧右侧单条 `AI 结构复核` 详情页，目标是让它更像 review tool，而不是 JSON 调试面板：

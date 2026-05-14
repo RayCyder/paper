@@ -262,6 +262,7 @@ function ReviewContentPreview({
   const displaySegments = aiAppliedDisplaySegments(segments, task);
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线");
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
@@ -271,9 +272,9 @@ function ReviewContentPreview({
       <StructureCompareSummary compare={compare} />
       <StackedStructureDiffPreview
         currentTitle="当前正文"
-        currentLines={detailCurrentParagraphs(item)}
-        aiTitle="AI 结果"
-        aiLines={detailAiParagraphs(displaySegments, task)}
+        currentLines={baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item)}
+        aiTitle="AI 正文"
+        aiLines={baselineLines.length > 0 ? baselineLines : detailAiParagraphs(displaySegments, task)}
         emptyCurrentText="当前复核对象没有可展示的正文片段。"
         emptyAiText="AI 尚未返回可展示的正文结果。"
         ariaLabel="结构复核正文差异详情"
@@ -343,8 +344,9 @@ function NavigationReviewPreview({
   const compare = suggestion?.structure_tree_compare;
   const compareStatus = String(compare?.status || "");
   const scopeMismatch = compareStatus === "source_scope_mismatch";
-  const currentLines = detailCurrentParagraphs(item);
-  const aiLines = navigationCompareParagraphs(compare);
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线");
+  const currentLines = baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item);
+  const aiLines = baselineLines.length > 0 ? baselineLines : navigationCompareParagraphs(compare);
   const compareAction = deriveStructureCompareAction(compare, suggestion);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
@@ -727,6 +729,18 @@ function navigationCompareParagraphs(
     | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
     | undefined
 ): StructurePreviewLine[] {
+  const lines = sharedBaselineParagraphs(compare, "AI 基线");
+  if (lines.length > 0) return lines;
+
+  return [];
+}
+
+function sharedBaselineParagraphs(
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined,
+  label: string
+): StructurePreviewLine[] {
   const shared = compare?.shared_source_content;
   const sharedRecord = recordValue(shared);
   const paragraphs = Array.isArray(sharedRecord?.paragraphs)
@@ -739,7 +753,7 @@ function navigationCompareParagraphs(
       const blockIndex = numericValue(paragraph.block_index);
       const role = firstNonEmptyText(paragraph.role, paragraph.kind) || "paragraph";
       return {
-        meta: `#${String(blockIndex ?? "-")} · ${role} · AI 基线`,
+        meta: `#${String(blockIndex ?? "-")} · ${role} · ${label}`,
         text,
       };
     })
@@ -751,7 +765,7 @@ function navigationCompareParagraphs(
   const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
   const paragraphCount = typeof shared?.paragraph_count === "number" ? shared.paragraph_count : 0;
   return [{
-    meta: `共享正文 · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
+    meta: `${label} · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
     text: sharedText,
   }];
 }
