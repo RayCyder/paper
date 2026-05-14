@@ -8,13 +8,12 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from app.api.session_utils import (
-    current_content_map_overrides,
+    current_structure_tree_path,
     missing_parse_block_result,
     parse_artifacts_status,
     structure_ai_review_block_result,
     structure_ai_review_gate_status,
-    structure_chapter_map_overrides,
-    structure_content_map_overrides,
+    workflow_stage_state,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
 from app.schemas.requests import (
@@ -78,17 +77,6 @@ def _generation_request_from_session(session: dict[str, Any]) -> GenerationReque
     if not isinstance(raw_request, dict):
         raw_request = {}
     return GenerationRequest(**raw_request)
-
-
-def _single_student_override(overrides: dict[str, str], base_path: str) -> str | None:
-    if not overrides:
-        return None
-    student = Path(base_path).parent.name
-    if student in overrides:
-        return overrides[student]
-    if len(overrides) == 1:
-        return next(iter(overrides.values()))
-    return None
 
 
 def _extract_block_indexes(value: Any) -> list[int]:
@@ -192,24 +180,6 @@ def _derive_dominant_changed_field(diffs: list[Any]) -> str | None:
     return sorted(counts.items(), key=lambda item: item[1], reverse=True)[0][0]
 
 
-def _read_structure_map(base_path: str, overrides: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
-    selected_path = _single_student_override(overrides, base_path)
-    if selected_path:
-        try:
-            return read_json(Path(selected_path)), {
-                "path": selected_path,
-                "source": "structure_application_override",
-                "base_path": base_path,
-            }
-        except Exception:
-            pass
-    return read_json(Path(base_path)), {
-        "path": base_path,
-        "source": "parse_artifact",
-        "base_path": base_path,
-    }
-
-
 def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]]:
     return read_json(Path(base_path)), {
         "path": base_path,
@@ -289,10 +259,13 @@ def _hydrate_generated_rule_comparison(session: dict[str, Any]) -> None:
 def get_session_summary(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     _hydrate_structure_ai_review_tasks(session)
+    _refresh_structure_ai_review_regex_summary(session)
     _hydrate_generated_rule_comparison(session)
+    stage_state = workflow_stage_state(session)
     return {
-        "session": session,
+        "session": {**session, "workflow_stage_state": stage_state},
         "summary": summarize_session(session),
+        "workflow_stage_state": stage_state,
     }
 
 
@@ -350,16 +323,18 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     _hydrate_structure_ai_review_tasks(session)
     parse_artifacts = parse_artifacts_status(session)
     parse = session.get("parse") or {}
-    tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
-    if not tree_path and parse_artifacts.get("ready") is True:
-        candidate_tree = str((parse_artifacts.get("paths") or {}).get("structure_tree_path") or "").strip()
-        if candidate_tree:
-            tree_path = candidate_tree
+    selected_tree = current_structure_tree_path(session)
+    tree_path = selected_tree[0] if selected_tree else ""
+    tree_source = selected_tree[1] if selected_tree else ""
     if not tree_path and parse_artifacts.get("ready") is not True:
         raise HTTPException(status_code=409, detail="parse task has not completed")
-    confirmation = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
+    try:
+        confirmation = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
+    except FileNotFoundError:
+        confirmation = session.get("structure_confirmation") if isinstance(session.get("structure_confirmation"), dict) else None
     if tree_path:
         structure_tree, structure_source = _read_structure_tree(tree_path)
+        structure_source["source"] = tree_source
         content_map = {}
         chapter_map = {}
         structure_confirmation = {
@@ -367,24 +342,10 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
             "structure_tree_source": structure_source,
         }
     else:
-        # Backward compatibility for legacy sessions that still store content/chapter maps.
-        content_map, content_source = _read_structure_map(
-            str(parse.get("content_map_path")),
-            structure_content_map_overrides(session),
-        )
-        chapter_map, chapter_source = _read_structure_map(
-            str(parse.get("chapter_map_path")),
-            structure_chapter_map_overrides(session),
-        )
-        structure_confirmation = {
-            "content_map": content_map,
-            "content_source": content_source,
-            "chapter_map": chapter_map,
-            "chapter_source": chapter_source,
-            "parse_source": "legacy_maps",
-        }
+        raise HTTPException(status_code=409, detail="paper structure tree is not available")
+    stage_state = workflow_stage_state(session)
     return {
-        "session": session,
+        "session": {**session, "workflow_stage_state": stage_state},
         "structure_tree": structure_confirmation.get("structure_tree") if tree_path else None,
         "content_map": structure_confirmation.get("content_map", {}),
         "chapter_map": structure_confirmation.get("chapter_map", {}),
@@ -393,9 +354,10 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
             "structure_tree": structure_confirmation.get("structure_tree_source", {}),
             "content_map": structure_confirmation.get("content_source", {}),
             "chapter_map": structure_confirmation.get("chapter_source", {}),
-            "parse_source": "paper_structure_tree" if tree_path else "legacy_maps",
+            "parse_source": "paper_structure_tree",
         },
         "structure_confirmation": confirmation,
+        "workflow_stage_state": stage_state,
     }
 
 
@@ -488,8 +450,8 @@ def _validate_structure_ai_review_target(target: dict[str, Any]) -> None:
         raise HTTPException(status_code=400, detail="structure ai review requires target")
     source = str(target.get("source") or "").strip()
     path = str(target.get("path") or "").strip()
-    if source not in {"content_map", "chapter_map"}:
-        raise HTTPException(status_code=400, detail="target.source must be content_map or chapter_map")
+    if source not in {"paper_structure_tree", "chapter_navigation_tree", "chaptermap_v2"}:
+        raise HTTPException(status_code=400, detail="target.source must be paper_structure_tree or chapter_navigation_tree or chaptermap_v2")
     if not path:
         raise HTTPException(status_code=400, detail="target.path is required")
 
@@ -512,6 +474,37 @@ def _hydrate_structure_ai_review_tasks(session: dict[str, Any]) -> None:
             review["task"] = task
 
 
+def _structure_ai_review_regex_summary(session: dict[str, Any]) -> dict[str, Any]:
+    reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}
+    hint_counts: dict[str, int] = {}
+    role_counts: dict[str, int] = {}
+    matched_block_count = 0
+    review_count = 0
+    for review in reviews.values():
+        if not isinstance(review, dict):
+            continue
+        suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
+        regex_summary = suggestion.get("regex_summary") if isinstance(suggestion.get("regex_summary"), dict) else {}
+        if not regex_summary:
+            continue
+        review_count += 1
+        matched_block_count += int(regex_summary.get("matched_block_count") or 0)
+        for hint, count in (regex_summary.get("hint_counts") or {}).items():
+            hint_counts[str(hint)] = hint_counts.get(str(hint), 0) + int(count or 0)
+        for role, count in (regex_summary.get("suggested_role_counts") or {}).items():
+            role_counts[str(role)] = role_counts.get(str(role), 0) + int(count or 0)
+    return {
+        "review_count": review_count,
+        "matched_block_count": matched_block_count,
+        "hint_counts": hint_counts,
+        "suggested_role_counts": role_counts,
+    }
+
+
+def _refresh_structure_ai_review_regex_summary(session: dict[str, Any]) -> None:
+    session["structure_ai_review_regex_summary"] = _structure_ai_review_regex_summary(session)
+
+
 @router.get("/{session_id}/structure/ai-review")
 def get_structure_ai_review_usage(session_id: str, token: str | None = None) -> dict[str, Any]:
     get_authorized_session(session_id, token=token)
@@ -520,9 +513,9 @@ def get_structure_ai_review_usage(session_id: str, token: str | None = None) -> 
         "message": "structure ai review requires POST with a target payload",
         "required_body": {
             "target": {
-                "source": "chapter_map",
+                "source": "paper_structure_tree",
                 "path": "chapters[0].sections[0]",
-                "review_id": "chapter_map:chapters[0].sections[0]",
+                "review_id": "paper_structure_tree:chapters[0].sections[0]",
                 "target_type": "section",
             }
         },
@@ -585,6 +578,7 @@ def review_structure_item(
                 "updated_at": now_iso(),
             }
             session["structure_ai_reviews"] = reviews
+            _refresh_structure_ai_review_regex_summary(session)
         session["status"] = "structure_ai_reviewed"
         save_session(session)
         return result
@@ -634,16 +628,7 @@ def retry_structure_ai_review_batch(session_id: str, token: str | None = None) -
 
 def _merge_structure_application(existing: Any, result: dict[str, Any]) -> dict[str, Any]:
     previous = existing if isinstance(existing, dict) else {}
-    merged = {**previous, **result}
-    merged["content_map_overrides"] = {
-        **(previous.get("content_map_overrides") if isinstance(previous.get("content_map_overrides"), dict) else {}),
-        **(result.get("content_map_overrides") if isinstance(result.get("content_map_overrides"), dict) else {}),
-    }
-    merged["chapter_map_overrides"] = {
-        **(previous.get("chapter_map_overrides") if isinstance(previous.get("chapter_map_overrides"), dict) else {}),
-        **(result.get("chapter_map_overrides") if isinstance(result.get("chapter_map_overrides"), dict) else {}),
-    }
-    return merged
+    return {**previous, **result}
 
 
 def _mark_structure_ai_review_gate_resolved(session: dict[str, Any], review_id: str) -> None:
@@ -938,7 +923,6 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
                     strict_level=payload.strict_level,
                     table_fill_mode=payload.table_fill_mode,
                 ),
-                content_map_overrides=current_content_map_overrides(current_session),
             )
             update_task_progress(
                 task_id,

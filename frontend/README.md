@@ -360,6 +360,54 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 前端开始改为消费后端 workflow_stage_state
+
+这轮不再继续堆前端本地阶段判断，而是先让 `App` 和 controller 围绕后端给出的阶段状态运行。
+
+1. `src/app/App.tsx`
+   - `canOpenMainStage`
+   - `canStayOnMainStage`
+   - `fallbackMainStage`
+   - 现在优先消费 `session.workflow_stage_state` / `structure.workflow_stage_state`。
+   - `generate/download` 继续作为 `fixes` 别名处理。
+
+2. `src/app/useWorkflowController.ts`
+   - 新增 `mainWorkflowStageState()` / `normalizeMainWorkflowStage()`。
+   - 删除旧的：
+     - `structure -> rules`
+     - `rules -> fixes`
+     两段本地自动推阶段 effect。
+   - 改成一条统一 effect：当当前处于主流程页面，且没有人工手动切页时，优先跟随后端 `recommended_stage`。
+   - `loadTask()` 轮询任务时，额外静默刷新 `/api/sessions/{session_id}`，让最新 `workflow_stage_state` 跟着任务推进同步回来。
+
+3. `src/types/workflow.ts`
+   - 增加 `WorkflowStageState` 类型，并挂到 `SessionState` / `StructurePayload` 上。
+
+4. `test/workflow-ui-smoke.mjs`
+   - smoke 改成校验新的：
+     - `mainWorkflowStageState`
+     - `normalizeMainWorkflowStage`
+     - `recommended_stage`
+     消费路径，不再要求旧的前端本地 `setWorkflowStage("rules")` 推进逻辑。
+
+### 结果分析
+
+这一轮的重点不是改视觉，而是先把“谁来决定当前该停在哪个阶段”收敛。现在前端仍然保留少量任务完成后的本地动作，但主流程的阶段推荐和回退已经开始统一依赖后端 contract，后续继续清理时不需要再围绕零散 effect 补条件。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-state-pycache conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract
+
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 清理过期 lastTask 恢复导致的 artifact not found 报错
 
 针对结构页刷新或恢复 session 后偶发的：

@@ -46,6 +46,23 @@ cd web/backend
 python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
+推荐使用 `tmux` 托管后端开发服务，避免终端关闭后进程丢失。
+
+重启后端：
+
+```bash
+tmux kill-session -t paper-backend
+tmux new-session -d -s paper-backend 'cd /Volumes/Apple/code/tools/paper/backend && /opt/miniconda3/bin/python3 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000'
+```
+
+查看状态：
+
+```bash
+tmux ls
+tmux attach -t paper-backend
+tmux capture-pane -pt paper-backend
+```
+
 环境变量约定：
 
 1. `PAPER_WEB_DATA_ROOT`：后续用于覆盖 `.data` 根目录；当前实现仍使用 `backend/.data` 常量。
@@ -4681,3 +4698,79 @@ backend/scripts/setup_backend.sh --check
 ### 后续关注
 
 - 任务时间线相关的更大范围后端测试仍有旧假设，需要继续把“自动进入 rules”的历史预期改成“两段结构 gate 后再进入 rules”。
+
+## 2026-05-14 任务详情接口不再暴露底层 artifact 文件名
+
+针对前端恢复旧 `lastTaskId` 时偶发的：
+
+- `artifact not found: <uuid>.json`
+
+这轮先把后端任务详情接口收成稳定错误语义。
+
+1. `backend/app/api/tasks.py`
+   - `GET /api/tasks/{task_id}` 在任务文件不存在时，不再让 `read_json(task_record_path(...))` 直接抛出底层 `artifact not found`。
+   - 现在统一返回：
+     - `task not found or expired`
+
+### 结果分析
+
+这个改动本身不改变任务恢复策略，但它收住了一个不该暴露给用户的后端实现细节：任务记录缺失时，用户只需要知道“这个任务已经不存在或过期”，不需要看到内部 JSON 文件名。前端随后可以把它当成过期缓存任务处理，而不是把底层 artifact 错误原样展示。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-14 后端统一输出 workflow_stage_state
+
+这轮开始把前端主流程阶段判断从“前端自己推理”往“后端统一给结论”收。
+
+1. `backend/app/api/session_utils.py`
+   - 新增 `workflow_stage_state(session)`。
+   - 统一输出：
+     - `current_stage`
+     - `recommended_stage`
+     - `allowed_stages`
+     - `aliases`
+     - `blockers`
+     - `facts`
+   - 阶段判断综合使用：
+     - parse artifact 是否 ready
+     - structure gate / confirmation / application
+     - rule report 是否可用
+     - fixes / generation / validation workspace 是否已存在
+
+2. `backend/app/api/sessions.py`
+   - `GET /api/sessions/{session_id}`
+   - `GET /api/sessions/{session_id}/structure`
+   - 现在都会把 `workflow_stage_state` 返回给前端。
+
+3. `backend/test/test_workflow_stage_state_contract.py`
+   - 固化 3 个阶段契约：
+     - structure 未完成时阻断 rules
+     - structure ready 且已有规则报告时允许进入 rules/fixes
+     - 生成工作区存在时推荐停在 fixes
+
+### 结果分析
+
+这一步还没有把所有前端自动跳转 effect 完全删干净，但先把“流程阶段的业务判断”收成了后端单点契约。后面前端继续清理时，就不需要再在多个页面和 effect 里重复推理 structure/rules/fixes 的关系。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-state-pycache conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract
+
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

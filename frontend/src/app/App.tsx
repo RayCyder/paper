@@ -45,7 +45,13 @@ export default function App() {
     workflow.generated,
     workflow.preview,
     workflow.repairRerun,
+    workflow.fixQueue,
+    workflow.fixPreview,
     workflow.isRulesTaskRunning,
+    workflow.isGenerateTaskRunning,
+    workflow.isReviewGeneratedTaskRunning,
+    workflow.isValidateTaskRunning,
+    workflow.isApplyPreviewRerunTaskRunning,
     workflow.isParseTaskRunning,
     workflow.isStructureAiReviewTaskRunning
   ]);
@@ -306,6 +312,8 @@ export default function App() {
 }
 
 function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
+  const backendOpen = canUseBackendStageState(stage, workflow);
+  if (backendOpen !== null) return backendOpen;
   if (stage === "upload") return true;
   if (stage === "structure") return Boolean(workflow.session || workflow.structure);
   if (stage === "rules") {
@@ -329,6 +337,8 @@ function canOpenMainStage(stage: string, workflow: ReturnType<typeof useWorkflow
 }
 
 function canStayOnMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
+  const backendStay = canStayWithBackendStageState(stage, workflow);
+  if (backendStay !== null) return backendStay;
   if (stage === "upload") return true;
   if (stage === "structure") return canOpenMainStage("structure", workflow);
   if (stage === "rules") {
@@ -345,14 +355,21 @@ function canStayOnMainStage(stage: string, workflow: ReturnType<typeof useWorkfl
     if (workflow.isParseTaskRunning || workflow.isStructureAiReviewTaskRunning) return false;
     return (
       canOpenMainStage("fixes", workflow)
+      || Boolean(workflow.fixQueue || workflow.fixPreview)
       || Boolean(workflow.generated || workflow.preview || workflow.repairRerun)
+      || workflow.isGenerateTaskRunning
+      || workflow.isReviewGeneratedTaskRunning
+      || workflow.isValidateTaskRunning
+      || workflow.isApplyPreviewRerunTaskRunning
       || isFixesOrLaterStatus(String(workflow.session?.status ?? ""))
     );
   }
   return true;
 }
 
-function fallbackMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
+function fallbackMainStage(stage: string, workflow: ReturnType<typeof useWorkflowController>): "upload" | "structure" | "rules" | "fixes" {
+  const backendFallback = backendRecommendedMainStage(workflow);
+  if (backendFallback) return backendFallback;
   if (!workflow.session?.session_id) return "upload";
   if (["fixes", "generate", "download"].includes(stage) && canStayOnMainStage("rules", workflow)) {
     return "rules";
@@ -361,6 +378,47 @@ function fallbackMainStage(stage: string, workflow: ReturnType<typeof useWorkflo
     return "structure";
   }
   return "upload";
+}
+
+function backendStageState(workflow: ReturnType<typeof useWorkflowController>) {
+  return workflow.session?.workflow_stage_state ?? workflow.structure?.workflow_stage_state ?? null;
+}
+
+function normalizeBackendMainStage(stage: string | undefined, workflow: ReturnType<typeof useWorkflowController>) {
+  if (!stage) return "";
+  if (stage === "generate" || stage === "download") return "fixes";
+  const aliases = backendStageState(workflow)?.aliases ?? {};
+  return String(aliases[stage as keyof typeof aliases] || stage);
+}
+
+function canUseBackendStageState(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
+  const state = backendStageState(workflow);
+  if (!state) return null;
+  if (stage === "upload") return true;
+  const normalized = normalizeBackendMainStage(stage, workflow);
+  const allowed = new Set((state.allowed_stages ?? []).map((item) => normalizeBackendMainStage(item, workflow)));
+  const recommended = normalizeBackendMainStage(state.recommended_stage, workflow);
+  const current = normalizeBackendMainStage(state.current_stage, workflow);
+  return allowed.has(normalized) || recommended === normalized || current === normalized;
+}
+
+function canStayWithBackendStageState(stage: string, workflow: ReturnType<typeof useWorkflowController>) {
+  const state = backendStageState(workflow);
+  if (!state) return null;
+  if (stage === "upload") return true;
+  const normalized = normalizeBackendMainStage(stage, workflow);
+  const allowed = new Set((state.allowed_stages ?? []).map((item) => normalizeBackendMainStage(item, workflow)));
+  return allowed.has(normalized) || normalizeBackendMainStage(state.current_stage, workflow) === normalized;
+}
+
+function backendRecommendedMainStage(
+  workflow: ReturnType<typeof useWorkflowController>
+): "" | "structure" | "rules" | "fixes" {
+  const state = backendStageState(workflow);
+  if (!state) return "";
+  const recommended = normalizeBackendMainStage(state.recommended_stage, workflow);
+  if (recommended === "structure" || recommended === "rules" || recommended === "fixes") return recommended;
+  return "";
 }
 
 function disabledMainStageTitle(stage: string, workflow?: ReturnType<typeof useWorkflowController>) {

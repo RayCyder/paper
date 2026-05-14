@@ -11,6 +11,22 @@ export type Stage =
   | "generate"
   | "download";
 
+export type WorkflowStageState = {
+  current_stage?: "structure" | "rules" | "fixes";
+  recommended_stage?: "structure" | "rules" | "fixes";
+  allowed_stages?: Array<"structure" | "rules" | "fixes">;
+  aliases?: Partial<Record<Stage, "structure" | "rules" | "fixes">>;
+  blockers?: Partial<Record<"structure" | "rules" | "fixes", string[]>>;
+  facts?: {
+    status?: string;
+    parse_ready?: boolean;
+    structure_ready?: boolean;
+    rules_ready?: boolean;
+    fixes_ready?: boolean;
+    structure_issue_count?: number;
+  };
+};
+
 export type DocumentRecord = {
   document_id: string;
   filename: string;
@@ -22,6 +38,13 @@ export type SessionState = {
   session_id: string;
   status?: string;
   document_id?: string;
+  workflow_stage_state?: WorkflowStageState;
+  structure_ai_review_regex_summary?: {
+    review_count?: number;
+    matched_block_count?: number;
+    hint_counts?: Record<string, number>;
+    suggested_role_counts?: Record<string, number>;
+  };
   structure_ai_review_gate?: {
     status?: string;
     gate_status?: string;
@@ -54,6 +77,8 @@ export type SessionHistoryItem = {
   has_fix_queue?: boolean;
   has_generation?: boolean;
   has_preview?: boolean;
+  has_structure_ai_reviews?: boolean;
+  structure_ai_review_regex_matched_block_count?: number;
 };
 
 export type DocumentSessionsPayload = {
@@ -103,9 +128,8 @@ export type TaskHistoryPayload = {
 
 export type StructurePayload = {
   session: SessionState;
+  workflow_stage_state?: WorkflowStageState;
   structure_tree?: Record<string, unknown> | null;
-  content_map: Record<string, unknown>;
-  chapter_map: Record<string, unknown>;
   chapter_structure_phase?: {
     stage?: "chaptermap_review" | "detailed_structure_review";
     gate_status?: string;
@@ -754,7 +778,7 @@ export type UserMarkDraft = {
 
 export type StructureReviewItem = {
   review_id: string;
-  source: "content_map" | "chapter_map" | "chaptermap_v2";
+  source: "paper_structure_tree";
   path: string;
   index?: number;
   object_type?: string;
@@ -845,8 +869,8 @@ export type StructureApplicationPayload = {
     skipped_decision_count?: number;
   };
   blockers?: Array<string>;
-  content_map_overrides?: Record<string, string>;
-  chapter_map_overrides?: Record<string, string>;
+  paper_structure_tree_path?: string;
+  chapter_navigation_tree_path?: string;
 };
 
 export type StructureRevisionMarksPayload = {
@@ -882,6 +906,12 @@ export type StructureAiReviewPayload = {
     block_role_updates?: Array<Record<string, unknown>>;
     caption_bindings?: Array<Record<string, unknown>>;
     navigation_changes?: Array<Record<string, unknown>>;
+    regex_summary?: {
+      matched_block_count?: number;
+      matched_block_indexes?: number[];
+      hint_counts?: Record<string, number>;
+      suggested_role_counts?: Record<string, number>;
+    };
     structure_tree_compare?: {
       status?: string;
       compare_mode?: string;

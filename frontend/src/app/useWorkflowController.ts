@@ -23,7 +23,12 @@ import {
   type UserMarkReviewPackageRequest,
   type UserMarkReviewRequest
 } from "../api/client";
-import { buildStructureDecision, canAiReviewStructureItem } from "../lib/structure";
+import {
+  allStructureConfirmableItems,
+  buildStructureDecision,
+  canAiReviewStructureItem,
+  extractStructureReviewItems
+} from "../lib/structure";
 import {
   clearWorkflowCache,
   findExistingDocument,
@@ -75,6 +80,7 @@ import type {
   StructureReviewItem,
   TaskHistoryPayload,
   TaskRecord,
+  WorkflowStageState,
   UserMarkCandidatesPayload,
   UserMarkDraft
 } from "../types/workflow";
@@ -184,6 +190,12 @@ function isMissingSessionError(error: unknown): boolean {
   return message.includes("session not found or expired") || message.includes("artifact not found: session.json");
 }
 
+function isMissingTaskError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("task not found or expired")
+    || /artifact not found:\s*[0-9a-f-]+\.json/i.test(message);
+}
+
 function sessionTimeValue(item: SessionHistoryItem): number {
   const value = item.updated_at || item.created_at || "";
   const parsed = Date.parse(value);
@@ -194,12 +206,87 @@ function latestSessionId(sessions: SessionHistoryItem[]): string {
   return [...sessions].sort((left, right) => sessionTimeValue(right) - sessionTimeValue(left))[0]?.session_id ?? "";
 }
 
+function allStructureAiReviewsSame(session: SessionState | null): boolean {
+  const reviews = session?.structure_ai_reviews;
+  if (!reviews || typeof reviews !== "object") return false;
+  const values = Object.values(reviews).filter((item): item is StructureAiReviewPayload => Boolean(item));
+  if (values.length === 0) return false;
+  return values.every((review) => {
+    const compare = review?.structure_review_adjustment?.compare_status
+      ?? review?.suggestion?.structure_tree_compare?.status
+      ?? "missing";
+    return String(compare) === "same";
+  });
+}
+
+function mainWorkflowStageState(session: SessionState | null, structure: StructurePayload | null): WorkflowStageState | null {
+  return session?.workflow_stage_state ?? structure?.workflow_stage_state ?? null;
+}
+
+function normalizeMainWorkflowStage(stage: string | undefined, state: WorkflowStageState | null): Stage | "" {
+  if (!stage) return "";
+  if (stage === "generate" || stage === "download") return "fixes";
+  const alias = state?.aliases?.[stage as Stage];
+  return (alias as Stage | undefined) ?? (stage as Stage);
+}
+
+function hasUsableRuleReportPayload(report: RuleReportPayload | null): boolean {
+  if (!report) return false;
+  const batchStatus = String(report.batch?.status ?? "");
+  if (batchStatus === "missing_format_check_batch") return false;
+  if (batchStatus.includes("blocked_by_structure_ai_review")) return false;
+  if (Array.isArray(report.reports) && report.reports.length > 0) return true;
+  return Boolean(report.issue_view?.issue_count || Object.keys(report.issue_view?.workflow_counts ?? {}).length > 0);
+}
+
+function isRulesOrLaterStatus(status: string): boolean {
+  if (status.startsWith("generated_rules_")) return true;
+  return [
+    "rules_running",
+    "rules_completed",
+    "fixes_ready",
+    "generation_running",
+    "generated",
+    "generation_failed",
+    "validation_running",
+    "validated",
+    "validation_failed",
+  ].includes(status);
+}
+
+function isFixesOrLaterStatus(status: string): boolean {
+  if (status.startsWith("generated_rules_")) return true;
+  return [
+    "fixes_ready",
+    "generation_running",
+    "generated",
+    "generation_failed",
+    "validation_running",
+    "validated",
+    "validation_failed",
+  ].includes(status);
+}
+
 export function useWorkflowController() {
   const cachedWorkflow = useMemo(() => readWorkflowCache(), []);
-  const [stage, setStage] = useState<Stage>(cachedWorkflow.stage ?? "upload");
-  const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(cachedWorkflow.documentRecord ?? null);
+  const sharedWorkflow = useMemo(() => readSharedWorkflowLocation(), []);
+  const shouldHydrateFromCacheInitially = useMemo(() => {
+    if (!sharedWorkflow.documentId && !sharedWorkflow.sessionId) return true;
+    const cachedDocumentId = cachedWorkflow.documentRecord?.document_id ?? "";
+    const cachedSessionId = cachedWorkflow.session?.session_id ?? "";
+    if (sharedWorkflow.documentId && cachedDocumentId !== sharedWorkflow.documentId) return false;
+    if (sharedWorkflow.sessionId && cachedSessionId !== sharedWorkflow.sessionId) return false;
+    return true;
+  }, [cachedWorkflow.documentRecord?.document_id, cachedWorkflow.session?.session_id, sharedWorkflow.documentId, sharedWorkflow.sessionId]);
+  const initialWorkflow = shouldHydrateFromCacheInitially ? cachedWorkflow : {};
+  const [stage, setStageState] = useState<Stage>((initialWorkflow as { stage?: Stage }).stage ?? "upload");
+  const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(
+    (initialWorkflow as { documentRecord?: DocumentRecord | null }).documentRecord ?? null
+  );
   const [documentSessions, setDocumentSessions] = useState<SessionHistoryItem[]>([]);
-  const [session, setSession] = useState<SessionState | null>(cachedWorkflow.session ?? null);
+  const [session, setSession] = useState<SessionState | null>(
+    (initialWorkflow as { session?: SessionState | null }).session ?? null
+  );
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
   const [selectedStructureReviewItem, setSelectedStructureReviewItem] = useState<StructureReviewItem | null>(null);
@@ -233,7 +320,7 @@ export function useWorkflowController() {
   const [userMarkDraft, setUserMarkDraft] = useState<UserMarkDraft | null>(null);
   const [generated, setGenerated] = useState<GeneratedWorkflowPayload | null>(null);
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
-  const [lastTaskId, setLastTaskId] = useState(cachedWorkflow.lastTaskId ?? "");
+  const [lastTaskId, setLastTaskId] = useState((initialWorkflow as { lastTaskId?: string }).lastTaskId ?? "");
   const [lastTask, setLastTask] = useState<TaskRecord | null>(null);
   const [taskHistory, setTaskHistory] = useState<TaskRecord[]>([]);
   const [activeActions, setActiveActions] = useState<Record<string, string>>({});
@@ -243,9 +330,27 @@ export function useWorkflowController() {
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
   const autoRuleStructureReviewTasks = useRef<Set<string>>(new Set());
   const autoGenerateRuleTasks = useRef<Set<string>>(new Set());
+  const autoAdvanceStructureSessions = useRef<Set<string>>(new Set());
   const restoredTaskIds = useRef<Set<string>>(new Set());
   const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
   const restoringWorkflow = useRef(true);
+  const manualStageSelection = useRef<{ sessionId: string; stage: Stage } | null>(null);
+
+  function setWorkflowStage(nextStage: Stage, options: { manual?: boolean; sessionId?: string } = {}) {
+    if (options.manual) {
+      manualStageSelection.current = {
+        sessionId: options.sessionId ?? session?.session_id ?? "",
+        stage: nextStage,
+      };
+    } else {
+      manualStageSelection.current = null;
+    }
+    setStageState(nextStage);
+  }
+
+  function setStage(nextStage: Stage) {
+    setWorkflowStage(nextStage, { manual: true });
+  }
 
   const canUseSession = Boolean(session?.session_id);
   const downloadUrl = useMemo(
@@ -305,16 +410,38 @@ export function useWorkflowController() {
         const task = await apiGet<TaskRecord>(`/api/tasks/${taskId}`);
         setLastTask(task);
         if (taskId !== lastTaskId) setLastTaskId(taskId);
+        const contextSessionId = taskContextSessionId(task) || session?.session_id || "";
+        if (contextSessionId) {
+          await restoreOptional(() => loadSessionSummary(contextSessionId, { silent: true }));
+        }
         return task;
       } catch (err) {
+        if (isMissingTaskError(err)) {
+          setLastTask((current) => (current?.task_id === taskId ? null : current));
+          setLastTaskId((current) => (current === taskId ? "" : current));
+          return null;
+        }
         setError(err instanceof Error ? err.message : String(err));
         return null;
       }
     }
-    const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`));
+    const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`), {
+      onError: (err) => {
+        if (isMissingTaskError(err)) {
+          setLastTask((current) => (current?.task_id === taskId ? null : current));
+          setLastTaskId((current) => (current === taskId ? "" : current));
+          return;
+        }
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
     if (task) {
       setLastTask(task);
       if (taskId !== lastTaskId) setLastTaskId(taskId);
+      const contextSessionId = taskContextSessionId(task) || session?.session_id || "";
+      if (contextSessionId) {
+        await restoreOptional(() => loadSessionSummary(contextSessionId, { silent: true }));
+      }
     }
     return task;
   }
@@ -348,6 +475,25 @@ export function useWorkflowController() {
     return task;
   }
 
+  async function loadSessionSummary(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+    if (!sessionId) return null;
+    if (options.silent) {
+      try {
+        const restored = await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`);
+        setSession(restored.session);
+        return restored;
+      } catch {
+        return null;
+      }
+    }
+    const restored = await run(() => apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`), {
+      actionId: "session.summary.reload",
+      label: "正在刷新会话状态"
+    });
+    if (restored) setSession(restored.session);
+    return restored;
+  }
+
   const activeHistoryTask = taskHistory.find((task) => task.task_id !== lastTask?.task_id && isTaskActive(task));
   const pollingTaskId = isTaskActive(lastTask) ? lastTaskId : activeHistoryTask?.task_id ?? "";
 
@@ -374,7 +520,7 @@ export function useWorkflowController() {
     autoGenerateRuleTasks.current.add(lastTask.task_id);
     void (async () => {
       await loadRuleReport(targetSessionId, { silent: true });
-      setStage("fixes");
+      setWorkflowStage("fixes");
       await generate(targetSessionId);
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
@@ -396,7 +542,7 @@ export function useWorkflowController() {
         const autoRulesTaskId = autoRulesTaskIdFromParseTask(lastTask);
         if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
       }
-      setStage("structure");
+      setWorkflowStage("structure");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
@@ -419,9 +565,44 @@ export function useWorkflowController() {
       const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result);
       if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
       await loadRuleReport(targetSessionId, { silent: true });
-      setStage("structure");
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
+  useEffect(() => {
+    const sessionId = session?.session_id || "";
+    if (!sessionId || !structure) return;
+    if (stage !== "structure") return;
+    if (manualStageSelection.current?.sessionId === sessionId && manualStageSelection.current?.stage === "structure") return;
+    if (autoAdvanceStructureSessions.current.has(sessionId)) return;
+    if (structure.chapter_structure_phase?.ready !== true) return;
+    if (session?.structure_ai_review_gate?.gate_status !== "ready") return;
+    if (!allStructureAiReviewsSame(session)) return;
+    if (structureApplication?.gate_status === "ready" || structureApplication?.gate_status === "applied") {
+      return;
+    }
+    autoAdvanceStructureSessions.current.add(sessionId);
+    void (async () => {
+      const confirmed = structureConfirmation?.gate_status === "ready"
+        ? structureConfirmation
+        : await confirmStructure(allStructureConfirmableItems(structure));
+      if (!confirmed || confirmed.gate_status !== "ready") {
+        autoAdvanceStructureSessions.current.delete(sessionId);
+        return;
+      }
+      const applied = await applyStructureConfirmation();
+      if (!applied || (applied.gate_status !== "ready" && applied.gate_status !== "applied")) {
+        autoAdvanceStructureSessions.current.delete(sessionId);
+      }
+    })();
+  }, [
+    stage,
+    structure,
+    structureApplication?.gate_status,
+    structureConfirmation?.gate_status,
+    session?.session_id,
+    session?.structure_ai_review_gate?.gate_status,
+    session?.structure_ai_reviews,
+  ]);
 
   useEffect(() => {
     if (lastTask?.kind !== "generate_document" || lastTask.status !== "completed") return;
@@ -442,7 +623,7 @@ export function useWorkflowController() {
       const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
       void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
     }
-        setStage("fixes");
+        setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -458,14 +639,14 @@ export function useWorkflowController() {
       }
     }
     void loadPreview(undefined, { silent: true });
-    setStage("fixes");
+    setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
     void loadPreview(undefined, { silent: true });
-    setStage("fixes");
+    setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
@@ -482,7 +663,7 @@ export function useWorkflowController() {
       }
     }
     void loadPreview(undefined, { silent: true });
-    setStage("fixes");
+    setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   const isTaskPolling = Boolean(pollingTaskId);
@@ -493,6 +674,27 @@ export function useWorkflowController() {
   const isRulesTaskRunning = hasActiveTaskKind("run_rules");
   const isAiRulesTaskRunning = hasActiveTaskKind("run_ai_rules");
   const isAiRuleReadinessTaskRunning = hasActiveTaskKind("audit_ai_rule_readiness");
+  const isGenerateTaskRunning = hasActiveTaskKind("generate_document");
+  const isReviewGeneratedTaskRunning = hasActiveTaskKind("review_generated_document");
+  const isValidateTaskRunning = hasActiveTaskKind("validate_document");
+  const isApplyPreviewRerunTaskRunning = hasActiveTaskKind("apply_preview_fixes_and_rerun");
+
+  useEffect(() => {
+    const sessionId = session?.session_id || "";
+    if (!sessionId) return;
+    if (stage === "upload") return;
+    if (stages.find((item) => item.id === stage)?.group !== "main") return;
+    if (manualStageSelection.current?.sessionId === sessionId) return;
+    const stageState = mainWorkflowStageState(session, structure);
+    const recommended = normalizeMainWorkflowStage(stageState?.recommended_stage, stageState);
+    if (!recommended || recommended === stage) return;
+    setWorkflowStage(recommended);
+  }, [
+    stage,
+    session?.session_id,
+    session?.workflow_stage_state,
+    structure?.workflow_stage_state,
+  ]);
 
   useEffect(() => {
     if (restoringWorkflow.current) return;
@@ -509,7 +711,8 @@ export function useWorkflowController() {
         documentRecord?.document_id || shared.documentId,
         lastTaskSessionId,
         documentRecord?.share_token || shared.token,
-        stage
+        stage,
+        selectedStructureReviewItem?.review_id || shared.reviewId
       );
       return;
     }
@@ -517,9 +720,10 @@ export function useWorkflowController() {
       documentRecord?.document_id || session?.document_id,
       session?.session_id,
       documentRecord?.share_token,
-      session?.session_id ? stage : undefined
+      session?.session_id ? stage : undefined,
+      selectedStructureReviewItem?.review_id
     );
-  }, [stage, documentRecord, session, lastTaskId, lastTask]);
+  }, [stage, documentRecord, session, lastTaskId, lastTask, selectedStructureReviewItem?.review_id]);
 
   useEffect(() => {
     void loadEngineContract({ silent: true });
@@ -543,23 +747,24 @@ export function useWorkflowController() {
         shared.documentId || cached.documentRecord.document_id,
         shared.sessionId || cached.session?.session_id,
         cached.documentRecord.share_token,
-        shared.stage || cached.stage
+        shared.stage || cached.stage,
+        shared.reviewId
       );
     }
     if (!shared.documentId && !shared.sessionId) {
       if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
       if (cached.session) setSession(cached.session);
-      if (cached.stage) setStage(cached.stage);
+      if (cached.stage) setWorkflowStage(cached.stage, { manual: true, sessionId: cached.session?.session_id ?? "" });
       if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
     } else if (cachedMatchesUrl && !shared.stage) {
       if (cached.documentRecord) setDocumentRecord(cached.documentRecord);
       if (cached.session) setSession(cached.session);
-      if (cached.stage) setStage(cached.stage);
+      if (cached.stage) setWorkflowStage(cached.stage, { manual: true, sessionId: cached.session?.session_id ?? "" });
       if (cached.lastTaskId) setLastTaskId(cached.lastTaskId);
     }
     try {
       if (shared.sessionId) {
-        await restoreSession(shared.sessionId, { stage: shared.stage || "structure" });
+        await restoreSession(shared.sessionId, { stage: shared.stage || "structure", reviewId: shared.reviewId });
         return;
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
@@ -567,10 +772,11 @@ export function useWorkflowController() {
         const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);
         const restoredSessionId = await restoreDocument(documentId, {
           autoSelectLatestSession,
-          stage: shared.stage || "structure"
+          stage: shared.stage || "structure",
+          reviewId: shared.reviewId
         });
         if (restoredSessionId) return;
-        if (shared.documentId) setStage(shared.stage || "upload");
+        if (shared.documentId) setWorkflowStage(shared.stage || "upload", { manual: true });
       }
       if (!shared.documentId && !shared.sessionId && cached.lastTaskId) {
         await restoreOptional(() => loadTask(cached.lastTaskId, { silent: true }));
@@ -588,21 +794,28 @@ export function useWorkflowController() {
       clearWorkflowCache();
       setDocumentRecord(null);
       setSession(null);
-      setStage("upload");
+      setWorkflowStage("upload");
       setError(err instanceof Error ? `缓存会话恢复失败：${err.message}` : "缓存会话恢复失败");
     } finally {
       restoringWorkflow.current = false;
     }
   }
 
-  async function restoreDocument(documentId: string, options: { autoSelectLatestSession?: boolean; stage?: Stage } = {}) {
+  async function restoreDocument(
+    documentId: string,
+    options: { autoSelectLatestSession?: boolean; stage?: Stage; reviewId?: string } = {}
+  ) {
     const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${documentId}`);
     setDocumentRecord(restoredDocument);
     const sessions = await loadDocumentSessions(documentId, { silent: true });
     if (options.autoSelectLatestSession) {
       const targetSessionId = latestSessionId(sessions);
       if (targetSessionId) {
-        await restoreSession(targetSessionId, { stage: options.stage ?? "structure", skipDocumentRestore: true });
+        await restoreSession(targetSessionId, {
+          stage: options.stage ?? "structure",
+          skipDocumentRestore: true,
+          reviewId: options.reviewId
+        });
         return targetSessionId;
       }
     }
@@ -612,6 +825,7 @@ export function useWorkflowController() {
   function clearSessionArtifacts() {
     setStructure(null);
     setStructureDecisions({});
+    setSelectedStructureReviewItem(null);
     setStructureConfirmation(null);
     setStructureApplication(null);
     setStructureRevisionMarks(null);
@@ -630,7 +844,10 @@ export function useWorkflowController() {
     setTaskHistory([]);
   }
 
-  async function restoreSession(sessionId: string, options: { stage?: Stage; skipDocumentRestore?: boolean } = {}) {
+  async function restoreSession(
+    sessionId: string,
+    options: { stage?: Stage; skipDocumentRestore?: boolean; reviewId?: string } = {}
+  ) {
     const restored = await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`);
     const restoredSession = restored.session;
     const documentId = restoredSession.document_id;
@@ -656,7 +873,19 @@ export function useWorkflowController() {
     await restoreOptional(() => loadAiAudits(sessionId, { silent: true }));
     await restoreOptional(() => loadUserMarks(sessionId, { silent: true }));
     await restoreOptional(() => loadPreview(sessionId, { silent: true }));
-    setStage(options.stage ?? stage);
+    setWorkflowStage(options.stage ?? stage, { manual: true, sessionId });
+    const reviewId = typeof options.reviewId === "string" ? options.reviewId : "";
+    if (reviewId) {
+      await restoreOptional(() => reopenStructureReviewItem(sessionId, reviewId));
+    }
+  }
+
+  async function reopenStructureReviewItem(sessionId: string, reviewId: string) {
+    if (!reviewId) return;
+    const structurePayload = structure ?? await loadStructure(sessionId, { silent: true });
+    const items = structurePayload ? extractStructureReviewItems(structurePayload) : [];
+    const matched = items.find((item) => item.review_id === reviewId);
+    if (matched) setSelectedStructureReviewItem(matched);
   }
 
   async function restoreOptional(action: () => Promise<unknown>) {
@@ -705,7 +934,7 @@ export function useWorkflowController() {
     const cleanRuleId = ruleId.trim();
     if (!cleanRuleId) return;
     setSelectedRuleId(cleanRuleId);
-    setStage("ruleDetail");
+    setWorkflowStage("ruleDetail");
     void loadFormatRuleTestDatasets({ silent: true });
     await loadFormatRuleDetail(cleanRuleId);
   }
@@ -727,7 +956,7 @@ export function useWorkflowController() {
       setFormatRuleDetail(detail);
       setFormatRuleTest(null);
       setSelectedRuleId(detail.rule_id || String(detail.rule?.id ?? ""));
-      setStage("ruleDetail");
+      setWorkflowStage("ruleDetail");
       void loadFormatRuleTestDatasets({ silent: true });
     }
     return detail;
@@ -926,7 +1155,7 @@ export function useWorkflowController() {
             ? "检测到重复文件，暂无历史报告，可新建检查报告。"
             : ""
       );
-      setStage("upload");
+      setWorkflowStage("upload");
     }
   }
 
@@ -943,7 +1172,7 @@ export function useWorkflowController() {
     );
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
-      setStage("structure");
+      setWorkflowStage("structure");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
       await loadDocumentSessions(documentRecord.document_id, { silent: true });
       if (!isTaskActive(task) && task?.status === "completed") {
@@ -977,6 +1206,7 @@ export function useWorkflowController() {
       setStructureApplication(loaded.session.structure_application ?? null);
       await loadTaskHistory(sessionId, options);
     }
+    return loaded ?? null;
   }
 
   async function resumeParse(sessionId = session?.session_id) {
@@ -993,7 +1223,7 @@ export function useWorkflowController() {
             return;
           }
           setSession(null);
-          setStage("upload");
+          setWorkflowStage("upload");
           clearWorkflowCache();
           writeSharedWorkflowLocation(documentRecord?.document_id, undefined, documentRecord?.share_token);
           if (documentRecord?.document_id) {
@@ -1004,7 +1234,7 @@ export function useWorkflowController() {
       }
     );
     if (parsed?.task_id) {
-      setStage("structure");
+      setWorkflowStage("structure");
       const task = await rememberTask(parsed.task_id, sessionId);
       if (!isTaskActive(task) && task?.status === "completed") {
         await loadStructure(sessionId);
@@ -1073,7 +1303,6 @@ export function useWorkflowController() {
         await loadStructure(session.session_id, { silent: true });
       }
       if (applied.result.gate_status === "ready") {
-        setStage("rules");
         await runRules(session.session_id);
       }
       return applied.result;
@@ -1109,7 +1338,7 @@ export function useWorkflowController() {
         current ? { ...current, status: String(applied.result.status ?? current.status) } : current
       );
       await loadStructure(session.session_id, { silent: true });
-      setStage("structure");
+      setWorkflowStage("structure");
       return applied.result;
     }
     return null;
@@ -1132,7 +1361,7 @@ export function useWorkflowController() {
       await rememberTask(exported.task_id);
       setStructureRevisionMarks(exported.result);
       await loadUserMarks();
-      setStage("structure");
+      setWorkflowStage("structure");
     }
   }
 
@@ -1142,10 +1371,24 @@ export function useWorkflowController() {
       return;
     }
     setSelectedStructureReviewItem(item);
+    writeSharedWorkflowLocation(
+      documentRecord?.document_id || session?.document_id,
+      session?.session_id,
+      documentRecord?.share_token,
+      "structure",
+      item.review_id
+    );
   }
 
   function closeStructureReviewItem() {
     setSelectedStructureReviewItem(null);
+    writeSharedWorkflowLocation(
+      documentRecord?.document_id || session?.document_id,
+      session?.session_id,
+      documentRecord?.share_token,
+      stage,
+      ""
+    );
   }
 
   async function reviewStructureItem(item = selectedStructureReviewItem) {
@@ -1327,7 +1570,7 @@ export function useWorkflowController() {
     if (audit) {
       await rememberTask(audit.task_id);
       setAiRuleReadiness(audit.result);
-      setStage("ai");
+      setWorkflowStage("ai");
     }
   }
 
@@ -1344,7 +1587,7 @@ export function useWorkflowController() {
       await rememberTask(proposed.task_id);
       const loadedQueue = await loadFixQueue(session.session_id);
       if (loadedQueue) {
-        setStage("fixes");
+        setWorkflowStage("fixes");
       }
     }
   }
@@ -1422,7 +1665,7 @@ export function useWorkflowController() {
     if (audit) {
       await rememberTask(audit.task_id);
       setAiEvidenceAudit(audit.result);
-      setStage("ai");
+      setWorkflowStage("ai");
     }
   }
 
@@ -1460,7 +1703,7 @@ export function useWorkflowController() {
     if (audit) {
       await rememberTask(audit.task_id);
       setAiLaneAudit(audit.result);
-      setStage("ai");
+      setWorkflowStage("ai");
     }
   }
 
@@ -1494,7 +1737,7 @@ export function useWorkflowController() {
           setGenerated(rerun);
           await loadPreview();
         }
-    setStage("fixes");
+    setWorkflowStage("fixes");
       }
     } finally {
       runningActions.current.delete("apply_preview_fixes_and_rerun");
@@ -1521,7 +1764,7 @@ export function useWorkflowController() {
         setGenerated(null);
         setPreview(null);
         await rememberTask(result.task_id, targetSessionId);
-        setStage("fixes");
+        setWorkflowStage("fixes");
       }
     } finally {
       runningActions.current.delete("generate_document");
@@ -1542,7 +1785,7 @@ export function useWorkflowController() {
     try {
       if (validation) {
         await rememberTask(validation.task_id);
-        setStage("fixes");
+        setWorkflowStage("fixes");
       }
     } finally {
       runningActions.current.delete("validate_document");
@@ -1576,7 +1819,7 @@ export function useWorkflowController() {
     if (created) {
       await rememberTask(created.task_id);
       await loadUserMarks();
-      setStage("marks");
+      setWorkflowStage("marks");
     }
   }
 
@@ -1752,7 +1995,7 @@ export function useWorkflowController() {
 
   function draftRuleUserMark(draft: UserMarkDraft) {
     setUserMarkDraft(draft);
-    setStage("marks");
+    setWorkflowStage("marks");
   }
 
   function togglePreview(previewId: string) {
@@ -1816,6 +2059,10 @@ export function useWorkflowController() {
     isRulesTaskRunning,
     isAiRulesTaskRunning,
     isAiRuleReadinessTaskRunning,
+    isGenerateTaskRunning,
+    isReviewGeneratedTaskRunning,
+    isValidateTaskRunning,
+    isApplyPreviewRerunTaskRunning,
     isActionLoading,
     loadingActions,
     uploadNotice,

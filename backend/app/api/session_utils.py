@@ -4,87 +4,32 @@ from pathlib import Path
 from typing import Any
 
 
-def structure_content_map_overrides(session: dict[str, Any]) -> dict[str, str]:
-    return (session.get("structure_application") or {}).get("content_map_overrides") or {}
-
-
-def structure_chapter_map_overrides(session: dict[str, Any]) -> dict[str, str]:
-    return (session.get("structure_application") or {}).get("chapter_map_overrides") or {}
-
-
-def current_content_map_overrides(session: dict[str, Any]) -> dict[str, str] | None:
-    structure_overrides = structure_content_map_overrides(session)
-    fix_overrides = (
-        (session.get("fix_dsl_application") or {}).get("content_map_overrides")
-        or (session.get("fix_application") or {}).get("content_map_overrides")
-        or {}
-    )
-    combined = {**structure_overrides, **fix_overrides}
-    return combined or None
+def current_structure_tree_path(session: dict[str, Any]) -> tuple[str, str] | None:
+    structure_application = session.get("structure_application") if isinstance(session.get("structure_application"), dict) else {}
+    applied_tree_path = str(structure_application.get("paper_structure_tree_path") or "").strip()
+    if applied_tree_path and Path(applied_tree_path).exists():
+        return applied_tree_path, "structure_application"
+    parse_meta = session.get("parse") if isinstance(session.get("parse"), dict) else {}
+    parse_tree_path = str(parse_meta.get("paper_structure_tree_path") or "").strip()
+    if parse_tree_path and Path(parse_tree_path).exists():
+        return parse_tree_path, "parse_artifact"
+    return None
 
 
 def parse_artifacts_status(session: dict[str, Any]) -> dict[str, Any]:
-    parse_meta = session.get("parse") if isinstance(session.get("parse"), dict) else {}
-    structure_tree_path = str(parse_meta.get("paper_structure_tree_path") or "").strip()
+    selected_tree = current_structure_tree_path(session)
+    structure_tree_path = selected_tree[0] if selected_tree else ""
     paths = {"structure_tree_path": structure_tree_path}
     exists = {"structure_tree_path": bool(structure_tree_path and Path(structure_tree_path).exists())}
     if exists["structure_tree_path"]:
         return {
             "ready": True,
-            "source": "session_parse",
+            "source": selected_tree[1] if selected_tree else "parse_artifact",
             "paths": paths,
             "missing": [],
         }
 
-    artifact_pairs: list[dict[str, str]] = []
-    artifacts_dir_value = str(session.get("artifacts_dir") or "").strip()
-    artifacts_dir = Path(artifacts_dir_value) if artifacts_dir_value else None
-    if artifacts_dir and artifacts_dir.exists():
-        discovered: set[str] = set()
-        for tree_path in artifacts_dir.glob("*/paper-structure-tree.json"):
-            confirmed = tree_path.parent / "paper-structure-tree.confirmed.json"
-            selected = str(confirmed if confirmed.exists() else tree_path)
-            if selected not in discovered:
-                artifact_pairs.append({"student": tree_path.parent.name, "structure_tree_path": selected})
-                discovered.add(selected)
-        for tree_path in artifacts_dir.glob("*/paper-structure-tree.confirmed.json"):
-            selected = str(tree_path)
-            if selected not in discovered:
-                artifact_pairs.append({"student": tree_path.parent.name, "structure_tree_path": selected})
-                discovered.add(selected)
-    if artifact_pairs:
-        return {
-            "ready": True,
-            "source": "artifact_scan",
-            "paths": artifact_pairs[0],
-            "student_count": len(artifact_pairs),
-            "missing": [],
-        }
-
-    # Fallback for historical sessions where only legacy map artifacts still exist.
-    legacy_content_map_path = str(parse_meta.get("content_map_path") or "").strip()
-    legacy_chapter_map_path = str(parse_meta.get("chapter_map_path") or "").strip()
-    legacy_exists = {
-        "content_map_path": bool(legacy_content_map_path and Path(legacy_content_map_path).exists()),
-        "chapter_map_path": bool(legacy_chapter_map_path and Path(legacy_chapter_map_path).exists()),
-    }
-    if legacy_exists["content_map_path"] and legacy_exists["chapter_map_path"]:
-        return {
-            "ready": True,
-            "source": "legacy_maps",
-            "paths": {
-                "content_map_path": legacy_content_map_path,
-                "chapter_map_path": legacy_chapter_map_path,
-            },
-            "missing": [],
-        }
-
     missing = [key for key, found in exists.items() if not found]
-    if legacy_content_map_path or legacy_chapter_map_path:
-        if not legacy_exists["content_map_path"]:
-            missing.append("content_map_path")
-        if not legacy_exists["chapter_map_path"]:
-            missing.append("chapter_map_path")
     return {
         "ready": False,
         "source": "missing",
@@ -153,3 +98,166 @@ def queue_counts(queue: dict[str, Any]) -> dict[str, int]:
 def refresh_queue_counts(queue: dict[str, Any]) -> dict[str, Any]:
     queue.update(queue_counts(queue))
     return queue
+
+
+def _has_structure_confirmation_ready(session: dict[str, Any]) -> bool:
+    confirmation = session.get("structure_confirmation") if isinstance(session.get("structure_confirmation"), dict) else {}
+    gate_status = str(confirmation.get("gate_status") or "").strip()
+    return gate_status == "ready"
+
+
+def _has_structure_application_ready(session: dict[str, Any]) -> bool:
+    application = session.get("structure_application") if isinstance(session.get("structure_application"), dict) else {}
+    gate_status = str(application.get("gate_status") or "").strip()
+    return gate_status in {"ready", "applied"}
+
+
+def _has_usable_rule_report(session: dict[str, Any]) -> bool:
+    rules = session.get("rules") if isinstance(session.get("rules"), dict) else {}
+    status = str(rules.get("status") or "").strip()
+    if status in {
+        "missing_format_check_batch",
+        "rules_blocked_by_structure_ai_review",
+        "rules_blocked_by_missing_parse",
+    }:
+        return False
+    batch_path = str(rules.get("format_check_batch_path") or "").strip()
+    if batch_path and Path(batch_path).exists():
+        return True
+    issue_view = rules.get("issue_view") if isinstance(rules.get("issue_view"), dict) else {}
+    if int(issue_view.get("issue_count") or 0) > 0:
+        return True
+    if isinstance(issue_view.get("workflow_counts"), dict) and issue_view.get("workflow_counts"):
+        return True
+    summary = rules.get("summary") if isinstance(rules.get("summary"), dict) else {}
+    return bool(summary)
+
+
+def _has_fixes_workspace(session: dict[str, Any]) -> bool:
+    return any(
+        isinstance(session.get(key), dict) and bool(session.get(key))
+        for key in ("fix_queue", "fix_preview", "generation", "validation", "generated_rule_comparison")
+    )
+
+
+def _is_rules_or_later_status(status: str) -> bool:
+    if status.startswith("generated_rules_"):
+        return True
+    return status in {
+        "rules_queued",
+        "rules_running",
+        "rules_ready",
+        "rules_completed",
+        "fixes_proposed",
+        "applying_preview_fixes",
+        "generating",
+        "generate_queued",
+        "validating",
+        "generated",
+        "validated",
+        "generation_failed",
+        "validate_failed",
+        "generated_review_queued",
+        "generated_review_failed",
+        "generating_after_fix",
+        "validating_after_fix",
+        "comparing_generated_rules",
+        "fix_rerun_queued",
+        "fix_rerun_failed",
+    }
+
+
+def _is_fixes_or_later_status(status: str) -> bool:
+    if status.startswith("generated_rules_"):
+        return True
+    return status in {
+        "fixes_proposed",
+        "applying_preview_fixes",
+        "generating",
+        "generate_queued",
+        "validating",
+        "generated",
+        "validated",
+        "generation_failed",
+        "validate_failed",
+        "generated_review_queued",
+        "generated_review_failed",
+        "generating_after_fix",
+        "validating_after_fix",
+        "comparing_generated_rules",
+        "fix_rerun_queued",
+        "fix_rerun_failed",
+    }
+
+
+def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
+    status = str(session.get("status") or "").strip()
+    parse_status = parse_artifacts_status(session)
+    parse_ready = bool(parse_status.get("ready"))
+    structure_gate = structure_ai_review_gate_status(session)
+    structure_ready = bool(
+        parse_ready and (
+            structure_gate.get("ready")
+            or _has_structure_application_ready(session)
+            or _has_structure_confirmation_ready(session)
+            or _has_usable_rule_report(session)
+            or _is_rules_or_later_status(status)
+        )
+    )
+    rules_ready = bool(_has_usable_rule_report(session) or _is_rules_or_later_status(status))
+    fixes_ready = bool(_has_fixes_workspace(session) or _is_fixes_or_later_status(status))
+
+    blockers: dict[str, list[str]] = {
+        "structure": [],
+        "rules": [],
+        "fixes": [],
+    }
+    if not parse_ready:
+        blockers["rules"].append("parse_artifacts_missing")
+        blockers["fixes"].append("parse_artifacts_missing")
+    if not structure_ready:
+        blockers["rules"].append("structure_review_pending")
+        blockers["fixes"].append("structure_review_pending")
+    if structure_ready and not rules_ready:
+        blockers["fixes"].append("rule_report_pending")
+
+    allowed_stages = ["structure"]
+    if structure_ready:
+        allowed_stages.append("rules")
+    if rules_ready or fixes_ready:
+        allowed_stages.append("fixes")
+
+    if fixes_ready or _is_fixes_or_later_status(status):
+        recommended_stage = "fixes"
+    elif rules_ready or status in {"rules_queued", "rules_running", "ai_rules_running"}:
+        recommended_stage = "rules"
+    else:
+        recommended_stage = "structure"
+
+    current_stage = recommended_stage
+    if status in {"parse_running", "structure_ai_review_running", "structure_ai_review_queued", "structure_ai_review_blocked"}:
+        current_stage = "structure"
+    elif status in {"rules_queued", "rules_running", "ai_rules_running"}:
+        current_stage = "rules"
+    elif _is_fixes_or_later_status(status):
+        current_stage = "fixes"
+
+    aliases = {
+        "generate": "fixes",
+        "download": "fixes",
+    }
+    return {
+        "current_stage": current_stage,
+        "recommended_stage": recommended_stage,
+        "allowed_stages": allowed_stages,
+        "aliases": aliases,
+        "blockers": blockers,
+        "facts": {
+            "status": status,
+            "parse_ready": parse_ready,
+            "structure_ready": structure_ready,
+            "rules_ready": rules_ready,
+            "fixes_ready": fixes_ready,
+            "structure_issue_count": int(structure_gate.get("issue_count") or 0),
+        },
+    }
