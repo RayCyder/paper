@@ -279,7 +279,7 @@ export function countNodeItems(node: PaperStructureNode): number {
 export function structureNodeToReviewItem(node: PaperStructureNode): StructureReviewItem {
   return {
     review_id: node.node_id,
-    source: "chapter_map",
+    source: "paper_structure_tree",
     path: node.path,
     index: node.title_block ?? node.start_block,
     object_type: node.kind,
@@ -343,39 +343,72 @@ export function extractChapterStructureGateItems(structure: StructurePayload | n
     if (!isRecord(issue)) return [];
     const raw = isRecord(issue.raw) ? issue.raw : {};
     const target = isRecord(raw.target) ? raw.target : {};
+    const suggestion = isRecord(raw.suggestion) ? raw.suggestion : {};
+    const compare = isRecord(suggestion.structure_tree_compare) ? suggestion.structure_tree_compare : {};
     const path = firstText(target.path);
-    const sourceValue = firstText(target.source);
-    const source = sourceValue === "content_map"
-      ? "content_map"
-      : sourceValue === "chaptermap_v2"
-      ? "chaptermap_v2"
-      : "chapter_map";
     if (!path) return [];
     const node = treeByPath.get(path);
+    const before = isRecord(compare.before) ? compare.before : {};
+    const sharedSource = isRecord(compare.shared_source_content) ? compare.shared_source_content : {};
+    const sourceParagraphs = Array.isArray(target.source_paragraphs)
+      ? target.source_paragraphs.filter(isRecord)
+      : [];
+    const firstSourceParagraph = sourceParagraphs[0];
+    const issueBlocks = arrayValue(issue.block_indexes).map(numericValue).filter((value): value is number => value !== undefined);
+    const compareRange = pairNumberRange(before.block_range) ?? pairNumberRange(sharedSource.block_range);
+    const startBlock =
+      numericValue(node?.start_block)
+      ?? numericValue(firstSourceParagraph?.block_index)
+      ?? issueBlocks[0]
+      ?? compareRange?.[0]
+      ?? undefined;
+    const endBlock =
+      numericValue(node?.end_block)
+      ?? numericValue(sourceParagraphs[sourceParagraphs.length - 1]?.block_index)
+      ?? issueBlocks[issueBlocks.length - 1]
+      ?? compareRange?.[1]
+      ?? startBlock;
+    const titleBlock =
+      numericValue(node?.title_block)
+      ?? numericValue(firstSourceParagraph?.block_index)
+      ?? issueBlocks[0]
+      ?? startBlock;
+    const titleText =
+      [node?.label, node?.title].filter(Boolean).join(" ").trim()
+      || firstText(target.number, target.title)
+      || firstText(issue.title, issue.location, path);
     return [
       {
-        review_id: firstText(target.review_id, issue.issue_id) || `${source}:${path}`,
-        source,
+        review_id: firstText(target.review_id, issue.issue_id) || `paper_structure_tree:${path}`,
+        source: "paper_structure_tree",
         path,
-        index: numericValue(node?.title_block ?? node?.start_block),
+        index: titleBlock,
         object_type: firstText(target.target_type, node?.kind),
         confidence: undefined,
         needs_review: true,
         reason: firstText(issue.message, raw.message, raw.reason) || "章节结构 AI 复核要求人工确认。",
-        text: [node?.label, node?.title].filter(Boolean).join(" ").trim() || path,
+        text: titleText,
         evidence: {
           issue_id: firstText(issue.issue_id) || `structure-issue-${index + 1}`,
           issue_type: firstText(raw.issue_type, issue.issue_type),
           risk: firstText(raw.risk, issue.risk),
-          title_block: node?.title_block,
-          start_block: node?.start_block,
-          end_block: node?.end_block,
+          title_block: titleBlock,
+          start_block: startBlock,
+          end_block: endBlock,
           raw: issue
         }
       } satisfies StructureReviewItem
     ];
   });
   return dedupeReviewItems(items);
+}
+
+function pairNumberRange(value: unknown): [number, number] | undefined {
+  if (!Array.isArray(value) || value.length < 2) return undefined;
+  const start = numericValue(value[0]);
+  const end = numericValue(value[1]);
+  if (start === undefined && end === undefined) return undefined;
+  return [start ?? end ?? 0, end ?? start ?? 0];
 }
 
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
@@ -413,7 +446,7 @@ function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewI
   return {
     ...item,
     review_id: String(item.review_id),
-    source: item.source === "chapter_map" || item.source === "chaptermap_v2" ? item.source : "content_map",
+    source: "paper_structure_tree",
     path: String(item.path ?? ""),
     evidence: item.evidence ?? {}
   };

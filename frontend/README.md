@@ -382,6 +382,34 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 chapter gate 问题卡缺树节点时也要显示
+
+继续修正结构页的 chapter gate 问题列表。当前 session 里出现了 `gate.issue_count = 1`，但问题卡没有展开内容。原因是：
+
+- `issue.raw.target.path = chapters[3].sections[2]`
+- 当前 `paper_structure_tree` 里却没有同 path 的节点
+- 前端之前过度依赖树节点补标题和 block range，结果卡片摘要被做空
+
+这轮修正：
+
+1. `frontend/src/lib/structure.ts`
+   - `extractChapterStructureGateItems()` 在树节点缺失时，改用 `issue.raw.target`、`source_paragraphs`、`issue.block_indexes` 和 compare 的 shared range 兜底：
+     - `review_id`
+     - `text`
+     - `title_block / start_block / end_block`
+   - 这样即使树 path 对不上，chapter gate 问题卡也能正常显示标题和范围。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 结构页改成逐题平铺复核
 
 按当前产品节奏，结构解析页先收成更直接的“问题列表”工作台，不再让用户在左侧点卡片、右侧看详情：
