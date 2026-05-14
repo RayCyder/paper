@@ -3841,6 +3841,8 @@ button.selectedAction {
 
 .structureDiffEntry.changed {
   background: #fffaf0;
+  border-left: 4px solid #d39a44;
+  padding-left: 10px;
 }
 
 .structureDiffTextCell {
@@ -3853,10 +3855,11 @@ button.selectedAction {
 }
 
 .structureDiffHighlight {
-  background: #ffe7a3;
+  background: #ffd76a;
   color: #172b3d;
   border-radius: 2px;
-  padding: 0 1px;
+  box-shadow: 0 0 0 1px rgba(211, 154, 68, 0.28);
+  padding: 0 2px;
 }
 
 .structureReviewDecisionBar {

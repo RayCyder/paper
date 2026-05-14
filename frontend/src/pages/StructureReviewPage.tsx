@@ -262,7 +262,7 @@ function ReviewContentPreview({
   const displaySegments = aiAppliedDisplaySegments(segments, task);
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
-  const baselineLines = sharedBaselineParagraphs(compare, "结构基线");
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
@@ -344,7 +344,7 @@ function NavigationReviewPreview({
   const compare = suggestion?.structure_tree_compare;
   const compareStatus = String(compare?.status || "");
   const scopeMismatch = compareStatus === "source_scope_mismatch";
-  const baselineLines = sharedBaselineParagraphs(compare, "结构基线");
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
   const currentLines = baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item);
   const aiLines = baselineLines.length > 0 ? baselineLines : navigationCompareParagraphs(compare);
   const compareAction = deriveStructureCompareAction(compare, suggestion);
@@ -739,19 +739,38 @@ function sharedBaselineParagraphs(
   compare:
     | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
     | undefined,
-  label: string
+  label: string,
+  rootPath = ""
 ): StructurePreviewLine[] {
   const shared = compare?.shared_source_content;
   const sharedRecord = recordValue(shared);
   const paragraphs = Array.isArray(sharedRecord?.paragraphs)
     ? sharedRecord.paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
     : [];
-  const lines = paragraphs
+  const targetStartBlock = numericValue(recordValue(compare?.before?.structure_tree?.unit ?? compare?.before?.structure_tree)?.start_block);
+  const sortedParagraphs = [...paragraphs].sort((left, right) => {
+    const leftBlock = numericValue(left.block_index) ?? Number.MAX_SAFE_INTEGER;
+    const rightBlock = numericValue(right.block_index) ?? Number.MAX_SAFE_INTEGER;
+    return leftBlock - rightBlock;
+  });
+  let currentSectionNumber = parentSectionNumber(rootPath);
+  const lines = sortedParagraphs
     .map((paragraph) => {
-      const text = firstNonEmptyText(paragraph.text);
-      if (!text) return null;
       const blockIndex = numericValue(paragraph.block_index);
       const role = firstNonEmptyText(paragraph.role, paragraph.kind) || "paragraph";
+      const visibleNumber = visibleParagraphNumber(
+        paragraph,
+        role,
+        blockIndex,
+        currentSectionNumber,
+        rootPath,
+        targetStartBlock
+      );
+      if (role === "section_heading" && visibleNumber) {
+        currentSectionNumber = visibleNumber;
+      }
+      const text = prefixVisibleNumber(firstNonEmptyText(paragraph.text), visibleNumber);
+      if (!text) return null;
       return {
         meta: `#${String(blockIndex ?? "-")} · ${role} · ${label}`,
         text,
@@ -768,6 +787,68 @@ function sharedBaselineParagraphs(
     meta: `${label} · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
     text: sharedText,
   }];
+}
+
+function visibleParagraphNumber(
+  paragraph: Record<string, unknown>,
+  role: string,
+  blockIndex: number | undefined,
+  currentSectionNumber: string,
+  rootPath: string,
+  targetStartBlock: number | undefined
+) {
+  const label = firstNonEmptyText(paragraph.heading_number, paragraph.list_label);
+  if (role === "section_heading") {
+    if (label) {
+      const chapterPrefix = chapterNumberFromPath(rootPath);
+      return label.includes(".") || !chapterPrefix ? label : `${chapterPrefix}.${label}`;
+    }
+    if (blockIndex !== undefined && blockIndex === targetStartBlock) {
+      return ordinalFromStructurePath(rootPath);
+    }
+    return "";
+  }
+  if (role === "subsection_heading") {
+    if (label && currentSectionNumber) return `${currentSectionNumber}.${label}`;
+    return label;
+  }
+  if (label && isListLikeRole(role)) return label;
+  return "";
+}
+
+function prefixVisibleNumber(text: string, visibleNumber: string) {
+  const body = text.trim();
+  if (!visibleNumber) return body;
+  if (body.startsWith(`${visibleNumber} `) || body.startsWith(`${visibleNumber}、`) || body.startsWith(`${visibleNumber}.`)) {
+    return body;
+  }
+  return body ? `${visibleNumber} ${body}` : visibleNumber;
+}
+
+function chapterNumberFromPath(path: string) {
+  const matched = /chapters\[(\d+)\]/.exec(path);
+  if (!matched) return "";
+  return String(Number(matched[1]) + 1);
+}
+
+function parentSectionNumber(path: string) {
+  const ordinal = ordinalFromStructurePath(path);
+  if (!ordinal) return "";
+  const parts = ordinal.split(".");
+  if (parts.length <= 1) return ordinal;
+  return parts.slice(0, -1).join(".");
+}
+
+function ordinalFromStructurePath(path: string) {
+  if (!path) return "";
+  const matches = Array.from(path.matchAll(/(chapters|sections|subsections)\[(\d+)\]/g));
+  if (!matches.length) return "";
+  return matches.map((matched) => String(Number(matched[2]) + 1)).join(".");
+}
+
+function isListLikeRole(role: string) {
+  const normalized = role.toLowerCase();
+  return normalized.includes("list");
 }
 
 function formatBlockRange(value: unknown) {

@@ -334,6 +334,32 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 单条结构复核正文补齐章节编号并强化高亮
+
+继续优化右侧单条结构复核详情页的正文对比：
+
+1. `StructureReviewPage.tsx`
+   - 共享正文基线按 `block_index` 排序，避免边界上下文顺序打乱。
+   - 对标题和列表补可见编号：
+     - 根标题优先按 `review item path` 推导完整编号，例如 `3.4`
+     - 同章的 section/subsection 则按上下文补成 `3.3 / 3.3.1 / 3.4`
+   - 这样正文预览会更接近真实论文的标题层级。
+
+2. `styles.css`
+   - 变化块增加左侧强调边框。
+   - 行内高亮颜色和边缘提示加重，改动位置更容易一眼看出。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 单条结构复核正文改成论文式展示
 
 继续优化右侧单条结构复核详情页的正文显示，不再把左右两侧渲染成普通表格单元格，而是按论文内容语义展示：
