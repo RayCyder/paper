@@ -3816,42 +3816,30 @@ button.selectedAction {
   gap: 14px;
 }
 
-.structureDiffTablePreview {
+.structureDiffPaperPreview {
   padding: 0;
   overflow: hidden;
 }
 
-.structureDiffTable {
-  border: 0;
-  border-radius: 6px;
-}
-
-.structureDiffTable .row {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.9fr);
-  gap: 8px;
-  min-width: 0;
-}
-
-.structureDiffTable .row > span {
-  border-top: 1px solid #edf2f7;
-  color: #314a63;
-  font-size: 13px;
-  line-height: 1.6;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 10px 12px;
-}
-
-.structureDiffTable .tableHeader > span {
+.structureDiffPaperHeader {
   background: #f3f7fb;
-  border-top: 0;
+  border-bottom: 1px solid #e1e9f1;
   color: #607286;
   font-size: 12px;
   font-weight: 700;
+  padding: 10px 12px;
 }
 
-.structureDiffRow.changed > span {
+.structureDiffPaperBody {
+  border: 0;
+  max-height: none;
+}
+
+.structureDiffEntry {
+  border-top: 1px solid #edf2f7;
+}
+
+.structureDiffEntry.changed {
   background: #fffaf0;
 }
 

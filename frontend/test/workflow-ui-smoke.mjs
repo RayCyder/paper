@@ -636,7 +636,9 @@ const checks = [
       assertIncludes(files.styles, ".structureProposalPanel");
       assertIncludes(files.styles, ".reviewContentPreview");
       assertIncludes(files.styles, ".stackedStructureDiff");
-      assertIncludes(files.styles, ".structureDiffTable");
+      assertIncludes(files.styles, ".structureDiffPaperPreview");
+      assertIncludes(files.styles, ".structureDiffPaperHeader");
+      assertIncludes(files.styles, ".structureDiffEntry");
       assertIncludes(files.styles, ".structureDiffHighlight");
       assertIncludes(files.styles, "white-space: pre-wrap");
       assertIncludes(files.styles, ".aiAppliedPreview");

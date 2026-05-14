@@ -334,6 +334,38 @@ cd ..
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-14 单条结构复核正文改成论文式展示
+
+继续优化右侧单条结构复核详情页的正文显示，不再把左右两侧渲染成普通表格单元格，而是按论文内容语义展示：
+
+1. `StructureContentPreview.tsx`
+   - `StackedStructureDiffPreview` 改成论文式 block 渲染：
+     - 标题按 `h2/h3`
+     - 列表按 `ol/ul`
+     - 普通正文按段落
+   - 仍保留左右对齐，但阅读体验更接近真实论文。
+
+2. `styles.css`
+   - diff 视图从表格样式切到论文式卡片头 + 正文块。
+   - 变化项继续用浅色背景和局部高亮表示。
+
+3. `workflow-ui-smoke.mjs`
+   - 断言同步改到新的：
+     - `.structureDiffPaperPreview`
+     - `.structureDiffPaperHeader`
+     - `.structureDiffEntry`
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 单条结构复核正文统一锚到共享基线
 
 继续收紧右侧单条结构复核详情页，解决“当前结构正文”和“AI 结构正文”不是同一份内容的问题：

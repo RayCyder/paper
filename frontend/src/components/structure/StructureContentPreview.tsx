@@ -110,13 +110,13 @@ export function StackedStructureDiffPreview({
   const rows = alignDiffRows(currentLines, aiLines);
   return (
     <section className="stackedStructureDiff" aria-label={ariaLabel}>
-      <DiffTextTable
+      <DiffPaperPreview
         title={currentTitle}
         rows={rows}
         side="current"
         emptyText={emptyCurrentText}
       />
-      <DiffTextTable
+      <DiffPaperPreview
         title={aiTitle}
         rows={rows}
         side="ai"
@@ -212,7 +212,7 @@ function currentReviewMeta(item: StructureReviewItem) {
   return `#${String(blockIndex)} · ${String(role)} · 当前解析`;
 }
 
-function DiffTextTable({
+function DiffPaperPreview({
   title,
   rows,
   side,
@@ -228,12 +228,9 @@ function DiffTextTable({
     return Boolean(line?.text?.trim());
   });
   return (
-    <div className="aiAppliedPreview structureDiffTablePreview" aria-label={title}>
-      <div className="table structureDiffTable">
-        <div className="row tableHeader">
-          <span>{title}</span>
-          <span>正文内容</span>
-        </div>
+    <div className="aiAppliedPreview structureDiffPaperPreview" aria-label={title}>
+      <div className="structureDiffPaperHeader">{title}</div>
+      <article className="paperMarkdown aiAppliedPaperPreview structureDiffPaperBody">
         {hasContent ? rows.map((row, index) => {
           const line = side === "current" ? row.current : row.ai;
           const otherText = side === "current" ? row.ai?.text ?? "" : row.current?.text ?? "";
@@ -241,20 +238,21 @@ function DiffTextTable({
           const meta = line?.meta ?? "—";
           const changed = text.trim() !== otherText.trim();
           return (
-            <div key={`${title}:${row.key}:${index}`} className={`row structureDiffRow ${changed ? "changed" : ""}`}>
-              <span>{meta}</span>
-              <span className="structureDiffTextCell">
-                <HighlightedDiffText text={text} otherText={otherText} emptyText="—" />
-              </span>
-            </div>
+            <PaperStyledDiffEntry
+              key={`${title}:${row.key}:${index}`}
+              meta={meta}
+              text={text}
+              otherText={otherText}
+              changed={changed}
+            />
           );
         }) : (
-          <div className="row emptyAiReviewRow structureDiffRow">
-            <span>—</span>
-            <span className="structureDiffTextCell">{emptyText}</span>
+          <div className="paperBlock paperParagraph aiAppliedSegment structureDiffEntry empty">
+            <span className="paperBlockMeta">—</span>
+            <p>{emptyText}</p>
           </div>
         )}
-      </div>
+      </article>
     </div>
   );
 }
@@ -282,6 +280,77 @@ function HighlightedDiffText({
       {diff.suffix}
     </span>
   );
+}
+
+function PaperStyledDiffEntry({
+  meta,
+  text,
+  otherText,
+  changed,
+}: {
+  meta: string;
+  text: string;
+  otherText: string;
+  changed: boolean;
+}) {
+  const role = roleFromMeta(meta);
+  const headingLevel = previewHeadingLevel(role);
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const listLike = isBodyListSegment(role, lines);
+  const blockClass = `aiAppliedSegment structureDiffEntry${changed ? " changed" : ""}`;
+
+  if (headingLevel) {
+    const HeadingTag = `h${headingLevel}` as "h2" | "h3";
+    return (
+      <section className={`paperMarkdownSection level${headingLevel} ${blockClass}`}>
+        <span className="paperBlockMeta">{meta}</span>
+        <HeadingTag>
+          <HighlightedDiffText text={text} otherText={otherText} emptyText="—" />
+        </HeadingTag>
+      </section>
+    );
+  }
+
+  if (listLike) {
+    const ordered = !lines.some((line) => /^[•-]/.test(line));
+    const ListTag = ordered ? "ol" : "ul";
+    return (
+      <div className={`paperBlock paperListBlock ${blockClass}`}>
+        <div className="paperBlockMeta">{meta}</div>
+        <ListTag className="paperList">
+          {lines.length > 0 ? lines.map((line, index) => (
+            <li key={`${meta}:${index}`}>
+              <HighlightedDiffText text={line} otherText={otherTextLine(otherText, index)} emptyText="—" />
+            </li>
+          )) : <li>—</li>}
+        </ListTag>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`paperBlock paperParagraph ${blockClass}`}>
+      <span className="paperBlockMeta">{meta}</span>
+      {lines.length > 1 ? (
+        <pre className="reviewOriginalText aiAppliedSegmentText">
+          <HighlightedDiffText text={text} otherText={otherText} emptyText="—" />
+        </pre>
+      ) : (
+        <p>
+          <HighlightedDiffText text={text} otherText={otherText} emptyText="—" />
+        </p>
+      )}
+    </div>
+  );
+}
+
+function roleFromMeta(meta: string) {
+  const parts = meta.split("·").map((part) => part.trim()).filter(Boolean);
+  return parts[1] || "";
+}
+
+function otherTextLine(otherText: string, index: number) {
+  return otherText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[index] || "";
 }
 
 type DiffAlignedRow = {
