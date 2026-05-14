@@ -405,6 +405,8 @@ const checks = [
       assertIncludes(files.fixesPage, "<span>未能修复</span>");
       assertIncludes(files.fixesPage, "供人工判断或转为标记");
       assertIncludes(files.fixesPage, "内容修复建议");
+      assertIncludes(files.fixesPage, 'className="optionalRepairMeta"');
+      assertIncludes(files.fixesPage, "可选流程，{repairableRows.length || previewReadyCount || 0} 项可确认，{selectedCount} 项已确认。");
       assertIncludes(files.fixesPage, "未能修复的问题");
       assertIncludes(files.fixesPage, 'className="subpanel optionalRepairPanel"');
       assertIncludes(files.fixesPage, 'className="subpanel repairStatusPanel"');

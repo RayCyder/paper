@@ -171,10 +171,12 @@ export function FixesPage({
         <summary>
           <div>
             <strong>内容修复建议</strong>
-            <span>可选流程，{repairableRows.length || previewReadyCount || 0} 项可确认，{selectedCount} 项已确认</span>
           </div>
         </summary>
         <div className="optionalRepairIntro">
+          <p className="optionalRepairMeta">
+            可选流程，{repairableRows.length || previewReadyCount || 0} 项可确认，{selectedCount} 项已确认。
+          </p>
           <p>内容修复只处理语义改写或 AI/规则建议内容。默认不执行，用户确认后才会被应用到后续生成。</p>
           <div className="actions">
             <LoadingButton

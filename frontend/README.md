@@ -360,6 +360,33 @@ cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
 
+## 2026-05-15 生成页可选区继续折叠
+
+继续收窄论文生成/修复主线，保持第一屏只聚焦：
+
+- 生成修复版论文
+- 对比结果
+- 下载状态
+
+这轮调整：
+
+1. `FixesPage` 的“内容修复建议”在折叠状态下只保留标题。
+2. 原来的摘要文案：
+   - `可选流程，N 项可确认，M 项已确认`
+   挪到展开内容内部，避免默认状态打断主线。
+3. `生成诊断 JSON`、`后置复跑计划`、`修复能力诊断` 继续保持默认折叠。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-14 前端开始改为消费后端 workflow_stage_state
 
 这轮不再继续堆前端本地阶段判断，而是先让 `App` 和 controller 围绕后端给出的阶段状态运行。
