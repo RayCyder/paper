@@ -99,6 +99,23 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
                 source = inspect.getsource(action)
                 self.assertIn("workflow_stage_facts", source)
 
+    def test_structure_block_paths_consult_workflow_structure_gate_status(self) -> None:
+        try:
+            from app.api import fixes, rules, sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        actions = [
+            rules._run_rules_for_session,
+            fixes._apply_preview_fixes_and_rerun_for_session,
+            sessions._generate_document_for_session,
+            sessions._chapter_structure_phase,
+        ]
+        for action in actions:
+            with self.subTest(action=action.__name__):
+                source = inspect.getsource(action)
+                self.assertIn("workflow_structure_gate_status", source)
+
     def test_missing_structure_gate_is_pending_not_ready(self) -> None:
         try:
             from app.api.session_utils import structure_ai_review_gate_status

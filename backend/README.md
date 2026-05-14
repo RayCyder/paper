@@ -202,6 +202,29 @@ backend/scripts/setup_backend.sh --check
 
 结果：规则详情编辑接口测试 2 项通过；部署脚本 check-only 通过，engine contract ok。
 
+### 2026-05-14 workflow gate helper 对齐
+
+本轮继续清理后端状态逻辑，重点不是再扩阶段判断，而是把现有 block/reroute 返回里仍然残留的本地 gate 语义，尽量收回到 workflow contract 一侧：
+
+1. `session_utils.py` 新增 `workflow_structure_gate_status(session)`，优先消费 `workflow_stage_state()` 里的 engine gate/facts，再用本地 `structure_ai_review_gate` 补 `review_path` 等细节。
+2. `rules.py`、`fixes.py`、`sessions.py` 里结构阻断路径和 `chapter_structure_phase` 改为统一读取 `workflow_structure_gate_status()`。
+3. `structure_ai_review_block_result()` 也改为复用这层 helper，避免准入判断和返回 payload 再来自两套不同来源。
+4. 新增测试覆盖：
+   - engine workflow state 可在缺少本地 raw gate 时合成结构 gate 摘要；
+   - 关键结构阻断入口持续显式依赖 `workflow_structure_gate_status()`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m unittest -v \
+  backend.test.test_workflow_atomicity_contract \
+  backend.test.test_workflow_stage_state_contract
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
 ### 2026-05-07 规则管理接口结果
 
 已完成：

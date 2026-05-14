@@ -12,9 +12,9 @@ from app.api.session_utils import (
     missing_parse_block_result,
     parse_artifacts_status,
     structure_ai_review_block_result,
-    structure_ai_review_gate_status,
     workflow_stage_facts,
     workflow_stage_state,
+    workflow_structure_gate_status,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
 from app.schemas.requests import (
@@ -191,7 +191,7 @@ def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]
 
 def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
     stage_facts = workflow_stage_facts(session)
-    gate_status = structure_ai_review_gate_status(session)
+    gate_status = workflow_structure_gate_status(session)
     gate = gate_status.get("gate") if isinstance(gate_status.get("gate"), dict) else {}
     ready = bool(stage_facts.get("structure_ready"))
     summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
@@ -744,7 +744,7 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
         )
     refreshed = get_session(session_id)
     stage_facts = workflow_stage_facts(refreshed)
-    gate_status = structure_ai_review_gate_status(refreshed)
+    gate_status = workflow_structure_gate_status(refreshed)
     result["gate_status"] = "ready" if stage_facts.get("structure_ready") else gate_status.get("gate_status") or "blocked"
     if stage_facts.get("structure_ready"):
         auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_confirmation_apply")
@@ -891,7 +891,7 @@ def _generate_document_for_session(session_id: str, task_id: str) -> dict[str, A
                     },
                 )
                 return {"status": result["status"], "generation": result}
-            gate_status = structure_ai_review_gate_status(current_session)
+            gate_status = workflow_structure_gate_status(current_session)
             if not stage_facts.get("structure_ready"):
                 result = structure_ai_review_block_result(
                     current_session,

@@ -7,12 +7,11 @@ from fastapi import APIRouter, HTTPException
 
 from app.api.session_utils import (
     missing_parse_block_result,
-    parse_artifacts_status,
     queue_counts,
     refresh_queue_counts,
     structure_ai_review_block_result,
-    structure_ai_review_gate_status,
     workflow_stage_facts,
+    workflow_structure_gate_status,
 )
 from app.core.config import DEFAULT_TEMPLATE_DOCX
 from app.schemas.requests import (
@@ -145,7 +144,7 @@ def _apply_preview_fixes_and_rerun_for_session(session_id: str, task_id: str) ->
                     "application": application,
                     "generation": generation,
                 }
-            gate_status = structure_ai_review_gate_status(current_session)
+            gate_status = workflow_structure_gate_status(current_session)
             if not stage_facts.get("structure_ready"):
                 generation = structure_ai_review_block_result(
                     current_session,

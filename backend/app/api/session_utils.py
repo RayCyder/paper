@@ -74,8 +74,64 @@ def structure_ai_review_gate_status(session: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def workflow_structure_gate_status(session: dict[str, Any]) -> dict[str, Any]:
+    state = workflow_stage_state(session)
+    facts = state.get("facts") if isinstance(state.get("facts"), dict) else {}
+    gates = state.get("gates") if isinstance(state.get("gates"), dict) else {}
+    structure_gate = gates.get("structure") if isinstance(gates.get("structure"), dict) else {}
+    local_gate_status = structure_ai_review_gate_status(session)
+    local_gate = local_gate_status.get("gate") if isinstance(local_gate_status.get("gate"), dict) else {}
+    local_gate_present = bool(local_gate)
+    local_summary = local_gate.get("summary") if isinstance(local_gate.get("summary"), dict) else {}
+    engine_summary = structure_gate.get("summary") if isinstance(structure_gate.get("summary"), dict) else {}
+
+    review_path = str(
+        local_gate_status.get("review_path")
+        or local_gate.get("review_path")
+        or structure_gate.get("review_path")
+        or ""
+    ).strip()
+    issue_count = int(
+        (local_gate_status.get("issue_count") if local_gate_present else 0)
+        or local_summary.get("issue_count")
+        or engine_summary.get("issue_count")
+        or engine_summary.get("chapter_review_issue_count")
+        or facts.get("chapter_review_issue_count")
+        or 0
+    )
+    gate_status = str(
+        (local_gate_status.get("gate_status") if local_gate_present else None)
+        or (local_gate.get("gate_status") if local_gate_present else None)
+        or structure_gate.get("status")
+        or ("ready" if facts.get("structure_ready") else "blocked")
+    ).strip()
+    ready = bool(facts.get("structure_ready") or (local_gate_status.get("ready") if local_gate_present else False) or structure_gate.get("ready"))
+    pending = gate_status in {"", "pending", "queued", "running"}
+
+    merged_summary = dict(engine_summary)
+    merged_summary.update(local_summary)
+    if "issue_count" not in merged_summary and issue_count:
+        merged_summary["issue_count"] = issue_count
+
+    merged_gate = dict(structure_gate)
+    merged_gate.update(local_gate)
+    merged_gate["gate_status"] = gate_status or ("pending" if pending else None)
+    merged_gate["summary"] = merged_summary
+    if review_path:
+        merged_gate["review_path"] = review_path
+
+    return {
+        "ready": ready,
+        "pending": pending,
+        "gate": merged_gate,
+        "issue_count": issue_count,
+        "gate_status": gate_status or ("pending" if pending else None),
+        "review_path": review_path or None,
+    }
+
+
 def structure_ai_review_block_result(session: dict[str, Any], *, status: str, gate_status: str) -> dict[str, Any]:
-    gate_status_payload = structure_ai_review_gate_status(session)
+    gate_status_payload = workflow_structure_gate_status(session)
     return {
         "status": status,
         "gate_status": gate_status,

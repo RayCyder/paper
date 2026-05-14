@@ -107,6 +107,42 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["recommended_stage"], "rules")
         self.assertEqual(state["facts"]["status"], "rules_ready")
 
+    def test_workflow_structure_gate_status_can_be_synthesized_from_engine_state(self) -> None:
+        from app.api.session_utils import workflow_structure_gate_status
+
+        with TemporaryDirectory() as temp_dir:
+            session = {
+                "session_id": "s-5",
+                "status": "structure_ai_review_blocked",
+                "artifacts_dir": temp_dir,
+            }
+            engine_state = {
+                "artifact": "paper-workflow-state",
+                "version": "v1",
+                "current_stage": "structure",
+                "recommended_stage": "structure",
+                "allowed_stages": ["structure"],
+                "aliases": {"generate": "fixes", "download": "fixes"},
+                "blockers": {"structure": [], "rules": ["structure_review_pending"], "fixes": ["structure_review_pending"]},
+                "facts": {"parse_ready": True, "structure_ready": False, "rules_ready": False, "fixes_ready": False, "chapter_review_issue_count": 3},
+                "gates": {
+                    "structure": {
+                        "status": "blocked",
+                        "ready": False,
+                        "blockers": ["chapter_structure_review_pending"],
+                        "summary": {"chapter_review_issue_count": 3, "chapter_review_target_count": 5},
+                    }
+                },
+                "artifacts": {"results_dir": temp_dir},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                gate = workflow_structure_gate_status(session)
+
+        self.assertFalse(gate["ready"])
+        self.assertEqual(gate["gate_status"], "blocked")
+        self.assertEqual(gate["issue_count"], 3)
+        self.assertEqual(gate["gate"]["summary"]["chapter_review_target_count"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()
