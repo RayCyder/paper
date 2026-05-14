@@ -7833,3 +7833,34 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 任务完成回调不再抢阶段
+
+继续减少 `useWorkflowController.ts` 里“任务一完成就直接改阶段”的旧逻辑，让阶段主要由 `workflowStageState` 决定：
+
+1. `/frontend/src/app/useWorkflowController.ts`
+   - `generate_document`
+   - `review_generated_document`
+   - `validate_document`
+   - `apply_preview_fixes_and_rerun`
+
+   这些任务的 completed effect 现在只负责：
+   - 刷新 `generated / repairRerun / preview`
+   - 恢复 review task / comparison 等事实
+
+   不再在任务完成回调里再次强制 `setWorkflowStage("fixes")`。
+
+2. 结果
+   - 任务完成后的数据恢复和阶段推进开始分离。
+   - 避免刚恢复到某个完成态，又被旧的 completion effect 抢着改一次阶段，降低 `rules / fixes / structure` 之间来回抖动的概率。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

@@ -723,7 +723,6 @@ export function useWorkflowController() {
       const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
       void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
     }
-        setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
@@ -739,14 +738,12 @@ export function useWorkflowController() {
       }
     }
     void loadPreview(undefined, { silent: true });
-    setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
     void loadPreview(undefined, { silent: true });
-    setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   useEffect(() => {
@@ -763,7 +760,6 @@ export function useWorkflowController() {
       }
     }
     void loadPreview(undefined, { silent: true });
-    setWorkflowStage("fixes");
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
 
   const isTaskPolling = Boolean(pollingTaskId);
