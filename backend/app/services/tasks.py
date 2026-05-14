@@ -28,6 +28,8 @@ TASK_DISPATCH_SCHEMA = "paper_web_task_dispatch.v1"
 SESSION_WORKSPACE_RUNTIME_LOCK = "session-workspace-runtime"
 SESSION_WORKSPACE_TASK_KINDS = {
     "parse_document",
+    "run_structure_ai_review_batch",
+    "run_structure_ai_review",
     "run_rules",
     "run_ai_rules",
     "apply_preview_fixes_and_rerun",
@@ -796,9 +798,13 @@ def submit_tracked_task(
 
 
 def accepted_task_payload(task: dict[str, Any], *, deduplicated: bool = False) -> dict[str, Any]:
+    status = str(task.get("status") or "")
     return {
+        "submission_status": "accepted",
         "status": task.get("status"),
         "task_id": task["task_id"],
+        "poll_required": status not in {"completed", "failed", "interrupted", "timed_out"},
+        "execution_mode": ((task.get("execution") or {}).get("mode") if isinstance(task.get("execution"), dict) else None),
         "execution": task.get("execution"),
         "dispatch": task.get("dispatch"),
         "progress": task.get("progress"),

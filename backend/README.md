@@ -4774,3 +4774,47 @@ npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-14 后端状态止血：structure gate pending 与任务提交契约
+
+### 本轮实现
+
+1. `backend/app/services/tasks.py`
+   - 把 `run_structure_ai_review_batch` / `run_structure_ai_review` 纳入 `SESSION_WORKSPACE_TASK_KINDS`。
+   - 这样 structure AI review 进行中时，rules / fixes / generate 不会再把 workspace 误判为空闲。
+   - `accepted_task_payload()` 补充稳定提交字段：
+     - `submission_status`
+     - `poll_required`
+     - `execution_mode`
+   - 这层先做成向后兼容增量，保留现有 `status/task_id/execution/progress` 字段。
+
+2. `backend/app/api/session_utils.py`
+   - `structure_ai_review_gate_status()` 不再把“缺少 gate 结果”当成 ready。
+   - 现在显式区分：
+     - `ready`
+     - `pending`
+   - 缺少 review gate artifact 时返回 `pending`，避免 structure review 仍在异步运行时放行 rules/fixes。
+
+3. `backend/test/test_workflow_atomicity_contract.py`
+   - 固化 structure review 进入 workspace lock。
+   - 固化缺少 gate 时返回 `pending` 而不是 `ready`。
+   - 固化 accepted task payload 的稳定字段。
+
+### 结果分析
+
+这一步先修了两类最容易把流程搞乱的后端问题：
+
+- structure review 任务没有被纳入 workspace 运行锁
+- structure gate 缺失时被误判为已通过
+
+同时把 task accepted 响应补成了更稳定的异步提交语义，但还没有完全把所有 API 响应统一成“后端模式无关”的生命周期契约。下一步要继续推进的是把 workflow 业务阶段的判断正式下沉到 `paper-formater` 的 `get_workflow_state()`。
+
+### 本轮验证
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-backend-state-pycache conda run -n base python -m unittest -v backend.test.test_workflow_atomicity_contract
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```

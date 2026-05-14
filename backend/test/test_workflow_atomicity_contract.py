@@ -16,6 +16,8 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
         self.assertTrue(
             {
                 "parse_document",
+                "run_structure_ai_review_batch",
+                "run_structure_ai_review",
                 "run_rules",
                 "run_ai_rules",
                 "apply_preview_fixes_and_rerun",
@@ -69,6 +71,51 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
                 source = inspect.getsource(action)
                 self.assertIn("session_task_lock", source)
                 self.assertIn("SESSION_WORKSPACE_RUNTIME_LOCK", source)
+
+    def test_missing_structure_gate_is_pending_not_ready(self) -> None:
+        try:
+            from app.api.session_utils import structure_ai_review_gate_status
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        status = structure_ai_review_gate_status({})
+        self.assertFalse(status["ready"])
+        self.assertTrue(status["pending"])
+        self.assertEqual(status["gate_status"], "pending")
+
+    def test_accepted_task_payload_exposes_stable_submission_fields(self) -> None:
+        try:
+            from app.services.tasks import accepted_task_payload
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        queued = accepted_task_payload(
+            {
+                "task_id": "task-queued",
+                "status": "queued",
+                "execution": {"mode": "file"},
+                "dispatch": {"action": "run_rules"},
+                "progress": {"phase": "run_rules"},
+                "progress_events": [],
+            }
+        )
+        self.assertEqual(queued["submission_status"], "accepted")
+        self.assertEqual(queued["execution_mode"], "file")
+        self.assertTrue(queued["poll_required"])
+
+        completed = accepted_task_payload(
+            {
+                "task_id": "task-completed",
+                "status": "completed",
+                "execution": {"mode": "inline"},
+                "dispatch": {"action": "run_rules"},
+                "progress": {"phase": "run_rules"},
+                "progress_events": [],
+            }
+        )
+        self.assertEqual(completed["submission_status"], "accepted")
+        self.assertEqual(completed["execution_mode"], "inline")
+        self.assertFalse(completed["poll_required"])
 
     def test_session_restore_hydrates_generated_comparison_from_latest_artifact(self) -> None:
         try:
