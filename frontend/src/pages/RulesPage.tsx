@@ -26,6 +26,7 @@ type RulesPageProps = {
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
+  onOpenStructure: () => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   canRun: boolean;
@@ -44,6 +45,7 @@ export const RulesPage = memo(function RulesPage({
   onRun,
   onAuditAiRuleReadiness,
   onOpenCatalog,
+  onOpenStructure,
   onAiReview,
   aiReviews,
   canRun,
@@ -55,13 +57,18 @@ export const RulesPage = memo(function RulesPage({
 }: RulesPageProps) {
   const [selectedIssueId, setSelectedIssueId] = useState("");
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
-  const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(ruleIssues), [ruleIssues]);
+  const visibleRuleIssues = useMemo(
+    () => ruleIssues.filter((issue) => issue.workflow_group !== "结构阻断" && issue.fixability !== "先处理结构"),
+    [ruleIssues]
+  );
+  const structureBlockerCount = ruleIssues.length - visibleRuleIssues.length;
+  const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(visibleRuleIssues), [visibleRuleIssues]);
   const aiRuntimeWarning = useMemo(() => summarizeAiRuntimeWarnings(report), [report]);
   const structureContextLabel = useMemo(() => formatStructureContextLabel(report), [report]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const selectedIssue = selectedIssueId
-    ? ruleIssues.find((item) => item.issue_id === selectedIssueId) ?? null
-    : ruleIssues[0] ?? null;
+    ? visibleRuleIssues.find((item) => item.issue_id === selectedIssueId) ?? null
+    : visibleRuleIssues[0] ?? null;
   const highlightedBlocks = new Set(selectedIssue?.block_indexes ?? []);
   const reportReady = Boolean(report);
   const ruleRunLabel = rulesRunning ? "检查中" : reportReady ? "再次检查" : "开始检查";
@@ -99,6 +106,12 @@ export const RulesPage = memo(function RulesPage({
       {structureContextLabel && (
         <div className="notice">
           规则结构来源：{structureContextLabel}
+        </div>
+      )}
+      {structureBlockerCount > 0 && (
+        <div className="notice warningNotice structureRedirectNotice">
+          当前有 {structureBlockerCount} 条结构阻断项，已移到结构解析页统一处理。
+          <button type="button" onClick={onOpenStructure}>前往结构解析</button>
         </div>
       )}
       <details className="rawStructure">
@@ -151,7 +164,6 @@ function formatStructureContextLabel(report: RuleReportPayload | null) {
   const labels: Record<string, string> = {
     confirmed_structure_tree: "已确认结构树",
     parsed_structure_tree: "解析结构树",
-    legacy_content_chapter_maps: "兼容 content-map / chapter-map",
     unknown: "未知来源"
   };
   return Object.entries(counts)
@@ -172,6 +184,7 @@ function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) 
     previous.canRun === next.canRun &&
     previous.busy === next.busy &&
     previous.rulesRunning === next.rulesRunning &&
-    previous.aiRuleReadinessRunning === next.aiRuleReadinessRunning
+    previous.aiRuleReadinessRunning === next.aiRuleReadinessRunning &&
+    previous.onOpenStructure === next.onOpenStructure
   );
 }

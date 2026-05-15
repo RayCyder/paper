@@ -148,6 +148,7 @@ export default function App() {
         {workflow.stage === "structure" && (
           <StructurePage
             structure={workflow.structure}
+            report={workflow.ruleReport}
             canConfirm={workflow.canUseSession}
             onReload={() => workflow.loadStructure()}
             onResumeParse={workflow.resumeParse}
@@ -177,6 +178,7 @@ export default function App() {
             onRun={workflow.runRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
+            onOpenStructure={() => workflow.setStage("structure")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             canRun={workflow.canUseSession && !workflow.isParseTaskRunning && !workflow.isStructureAiReviewTaskRunning}
@@ -487,7 +489,7 @@ function hasFixesWorkspace(workflow: ReturnType<typeof useWorkflowController>) {
 }
 
 function isRulesOrLaterStatus(status: string) {
-  if (status.startsWith("generated_rules_")) return true;
+  if (status.startsWith("generated_rules_") || status.startsWith("generated_structure_")) return true;
   return [
     "rules_running",
     "rules_completed",
@@ -502,7 +504,7 @@ function isRulesOrLaterStatus(status: string) {
 }
 
 function isFixesOrLaterStatus(status: string) {
-  if (status.startsWith("generated_rules_")) return true;
+  if (status.startsWith("generated_rules_") || status.startsWith("generated_structure_")) return true;
   return [
     "fixes_ready",
     "generation_running",

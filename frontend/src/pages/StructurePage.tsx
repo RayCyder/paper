@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { LoadingButton, Metric } from "../components/common";
+import { extractRuleIssues } from "../lib/rules";
 import {
   allStructureConfirmableItems,
   buildPaperStructureTree,
@@ -8,6 +9,7 @@ import {
 } from "../lib/structure";
 import type {
   PaperStructureNode,
+  RuleReportPayload,
   StructureApplicationPayload,
   StructureAiReviewPayload,
   StructureConfirmationPayload,
@@ -21,6 +23,7 @@ import type {
 
 export function StructurePage({
   structure,
+  report,
   canConfirm,
   onReload,
   onResumeParse,
@@ -41,6 +44,7 @@ export function StructurePage({
   loadingActions
 }: {
   structure: StructurePayload | null;
+  report: RuleReportPayload | null;
   canConfirm: boolean;
   onReload: () => void;
   onResumeParse: () => void;
@@ -60,6 +64,7 @@ export function StructurePage({
   onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
   loadingActions: Record<string, boolean>;
 }) {
+  const [reviewListMode, setReviewListMode] = useState<"attention" | "all">("attention");
   const hasStructurePayload = Boolean(structure);
   const chapterStructurePhase = structure?.chapter_structure_phase ?? null;
   const chapterGateReady = hasStructurePayload && chapterStructurePhase?.ready !== false;
@@ -110,17 +115,37 @@ export function StructurePage({
     [chapterGateAiReviews, chapterGateReady, reviewItemIds, supportedAiReviewEntries]
   );
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
+  const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
+  const structureBlockerIssues = useMemo(
+    () => ruleIssues.filter((issue) => issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构"),
+    [ruleIssues]
+  );
+  const structureBlockerCards = useMemo(
+    () => structureBlockerIssues.map((issue) => ({
+      issue,
+      reviewItem: structureIssueToReviewItem(issue)
+    })),
+    [structureBlockerIssues]
+  );
   const structureWorkspaceCandidates = useMemo(
     () => buildStructureWorkspaceItems(chapterGateReady ? reviewItems : chapterGateItems, workspaceAiReviews, decisions),
     [chapterGateItems, chapterGateReady, decisions, reviewItems, workspaceAiReviews]
   );
   const structureWorkspaceItems = useMemo(
-    () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "changed"),
+    () => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same"),
+    [structureWorkspaceCandidates]
+  );
+  const passedStructureWorkspaceItems = useMemo(
+    () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "same"),
     [structureWorkspaceCandidates]
   );
   const displayedWorkspaceItems = useMemo(
-    () => (chapterGateReady ? structureWorkspaceItems : structureWorkspaceCandidates),
-    [chapterGateReady, structureWorkspaceCandidates, structureWorkspaceItems]
+    () => {
+      if (!chapterGateReady) return structureWorkspaceCandidates;
+      if (reviewListMode === "all") return structureWorkspaceCandidates;
+      return structureWorkspaceItems;
+    },
+    [chapterGateReady, reviewListMode, structureWorkspaceCandidates, structureWorkspaceItems]
   );
   const scopeMismatchCount = useMemo(
     () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "source_scope_mismatch").length,
@@ -176,8 +201,8 @@ export function StructurePage({
             {!hasStructurePayload
               ? "正在加载结构结果。"
               : chapterGateReady
-              ? "解析基线树只作为内部事实；页面默认展示 AI 复核后的结构差异，用户只确认变化点。"
-              : "先展示并确认 chaptermap 骨架，完成整体结构 AI 复核与人工确定后，再进入细粒度 structure 解析与复核。"}
+              ? "结构解析页负责承接结构阻断、章节骨架复核和局部结构确认；规则报告页只保留真正的规则问题。"
+              : "先确认章节骨架，再进入局部结构复核；这里只有结构问题，不再和规则报告混放。"}
           </p>
           {unsupportedAiReviewCount > 0 ? (
             <p className="panelLead">
@@ -216,7 +241,7 @@ export function StructurePage({
             <strong>{statusText}</strong>
           </div>
           <div className="structureHeroBadge">
-              {!hasStructurePayload ? "加载中" : chapterGateReady ? "AI 差异复核" : "chaptermap 复核"}
+              {!hasStructurePayload ? "加载中" : chapterGateReady ? "结构确认入口" : "chaptermap 复核"}
           </div>
           </div>
           <p>
@@ -228,9 +253,11 @@ export function StructurePage({
                 : `当前有 ${chapterGateIssueCount} 个 chaptermap 结构阻断项，需要先完成整体结构复核。`
               : autoPassingStructure
               ? "本轮结构 AI 复核没有发现差异，系统正在自动确认并进入规则检查。"
+              : structureWorkspaceItems.length === 0 && aiReviewCount > 0
+              ? `已完成 ${aiReviewCount} 条 AI 结构复核，当前全部通过，默认隐藏通过项；需要时可切换查看完整复核列表。`
               : aiReviewCount > 0
-              ? `已完成 ${aiReviewCount} 条 AI 结构复核，当前只展示复核差异和局部上下文。`
-              : "等待 AI 结构复核完成后再展示结构差异。"}
+              ? `已完成 ${aiReviewCount} 条 AI 结构复核，当前只展示需要你处理的结构差异和阻断项。`
+              : "等待 AI 结构复核完成后，再进入局部结构确认。"}
           </p>
           <div className="progressTrack" aria-label={`结构确认进度 ${confirmProgress}%`}>
             <span style={{ width: `${confirmProgress}%` }} />
@@ -270,12 +297,91 @@ export function StructurePage({
           </div>
         </div>
       </section>
+      {hasStructurePayload && structureBlockerCards.length > 0 && (
+        <section className="subpanel structureBlockerPanel" aria-label="结构阻断工作区">
+          <div className="sectionHeader">
+            <h3>结构阻断</h3>
+            <span className="issueMeta">这些问题来自规则检查前置门禁，现已统一回收到结构解析页处理。</span>
+          </div>
+          <div className="structureBlockerList">
+            {structureBlockerCards.map(({ issue, reviewItem }) => {
+              const adjustment = asRecord(issue.structure_review_adjustment);
+              const compareProfile = asRecord(adjustment.compare_change_profile);
+              const meta = [
+                issue.location,
+                issue.structure_review_hint || "",
+                adjustment.compare_status ? `对比状态：${String(adjustment.compare_status)}` : "",
+                compareProfile.dominant_field ? `关键字段：${String(compareProfile.dominant_field)}` : ""
+              ].filter(Boolean);
+              return (
+                <article key={issue.issue_id} className="structureBlockerCard">
+                  <div className="structureBlockerCardHeader">
+                    <strong>{issue.title}</strong>
+                    <span className="structureDiffStatus tone-attention">结构阻断</span>
+                  </div>
+                  <p className="structureBlockerReason">{issue.actual || issue.reason}</p>
+                  <p className="structureBlockerExpected">期望：{issue.expected}</p>
+                  {meta.length > 0 ? (
+                    <div className="structureBlockerMeta">{meta.join(" · ")}</div>
+                  ) : null}
+                  <div className="structureBlockerActions">
+                    {reviewItem ? (
+                      <button type="button" onClick={() => onAiReview(reviewItem)}>
+                        打开结构复核
+                      </button>
+                    ) : null}
+                    <button type="button" onClick={onReload}>
+                      刷新结构结果
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0 && (
+        <section className="subpanel" aria-label="结构复核显示选项">
+          <div className="sectionHeader">
+            <h3>局部结构复核队列</h3>
+            <span className="issueMeta">
+              {structureWorkspaceItems.length > 0
+                ? `当前有 ${structureWorkspaceItems.length} 条需关注项，另有 ${passedStructureWorkspaceItems.length} 条通过项。`
+                : `当前 ${passedStructureWorkspaceItems.length} 条 AI 结构复核均已通过，默认隐藏。`}
+            </span>
+          </div>
+          <div className="actions" role="radiogroup" aria-label="结构复核列表显示模式">
+            <label>
+              <input
+                type="radio"
+                name="structure-review-list-mode"
+                checked={reviewListMode === "attention"}
+                onChange={() => setReviewListMode("attention")}
+              />
+              仅显示需关注项
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="structure-review-list-mode"
+                checked={reviewListMode === "all"}
+                onChange={() => setReviewListMode("all")}
+              />
+              显示全部 AI 结构复核（{structureWorkspaceCandidates.length}）
+            </label>
+          </div>
+        </section>
+      )}
       {hasStructurePayload && displayedWorkspaceItems.length > 0 && (
         <section className="structureIssueStack" aria-label="结构差异复核工作区">
           <div className="sectionHeader">
-            <h3>问题列表</h3>
+            <h3>结构复核列表</h3>
             <span className="issueMeta">
-              {chapterGateReady ? "按问题逐条展示真实结构差异，可单独确认，也可一键确认全部。" : "当前先处理 chaptermap 骨架问题；范围异常也会在这里展开，方便直接看正文边界。"}
+              {chapterGateReady
+                ? reviewListMode === "all"
+                  ? "按问题逐条展示全部 AI 结构复核结果；默认只需要确认存在变化的项目。"
+                  : "按问题逐条展示真实结构差异，可单独确认，也可一键确认全部。"
+                : "当前先处理章节骨架范围问题；范围异常也会在这里展开，方便直接看正文边界。"}
             </span>
           </div>
           {displayedWorkspaceItems.map((workspaceItem, index) => {
@@ -503,7 +609,6 @@ function buildFallbackDetailedReviewItems(
   entries: Array<[string, StructureAiReviewPayload]>
 ): StructureReviewItem[] {
   return entries
-    .filter(([, review]) => String(review?.suggestion?.structure_tree_compare?.status ?? "") === "changed")
     .map(([reviewId, review]) => fallbackReviewItem(reviewId, review));
 }
 
@@ -535,6 +640,43 @@ function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload):
     object_type: String(target.target_type || ""),
     text: visibleText,
     evidence: {}
+  };
+}
+
+function structureIssueToReviewItem(issue: ReturnType<typeof extractRuleIssues>[number]): StructureReviewItem | null {
+  const rawTarget = asRecord(issue.raw.target);
+  const nestedTarget = asRecord(rawTarget.target);
+  const detailTarget = issue.failure_details
+    .map((detail) => asRecord(detail.target))
+    .find((target) => Object.keys(target).length > 0) ?? {};
+  const target = Object.keys(rawTarget).length > 0 ? rawTarget : detailTarget;
+  const reviewId = firstText(target.review_id, nestedTarget.review_id) || issue.issue_id.replace(/^structure-ai-review:/, "");
+  const path = firstText(target.path, nestedTarget.path, issue.node_id);
+  if (!reviewId || !path) return null;
+  const title = firstText(target.title) || issue.original_excerpt || issue.title.replace(/^结构复核需确认：/, "");
+  const objectType = firstText(target.target_type, nestedTarget.target_type) || targetTypeFromLocation(issue.location);
+  const blockIndexes = issue.block_indexes.length > 0 ? issue.block_indexes : uniqueNumbers([target.block_index]);
+  return {
+    review_id: reviewId,
+    source: "paper_structure_tree",
+    path,
+    index: blockIndexes[0],
+    object_type: objectType || "section",
+    confidence: numericValue(target.confidence),
+    needs_review: true,
+    reason: issue.reason || issue.actual,
+    text: title,
+    evidence: {
+      source: "rule_report_structure_blocker",
+      issue_id: issue.issue_id,
+      title,
+      location: issue.location,
+      expected: issue.expected,
+      actual: issue.actual,
+      reason: issue.reason,
+      block_indexes: issue.block_indexes,
+      raw_target: target
+    }
   };
 }
 
@@ -898,10 +1040,10 @@ function progressLabel(value: string) {
     parse_queued: "等待解析执行",
     parse_running: "读取 DOCX 并生成结构产物",
     manifest_ready: "已生成学生清单",
-    content_map_running: "正在解析内容结构",
-    content_map_done: "内容结构解析完成",
-    chapter_map_running: "正在解析章节结构",
-    chapter_map_done: "章节结构解析完成",
+    content_semantics_running: "正在解析正文语义",
+    content_semantics_done: "正文语义解析完成",
+    chapter_structure_running: "正在构建章节骨架",
+    chapter_structure_done: "章节骨架解析完成",
     ai_provider_call_start: "正在调用 AI provider",
     ai_provider_call_end: "AI provider 调用结束",
     task_timeout: "任务超时",

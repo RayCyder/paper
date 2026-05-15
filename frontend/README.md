@@ -1,5 +1,46 @@
 # web frontend
 
+## 2026-05-15
+
+- 结构阻断从规则检查报告页迁回结构解析页：
+  - `RulesPage` 过滤 `结构阻断 / 先处理结构` 问题，只保留真正的规则报告问题。
+  - 规则页新增“前往结构解析”提示，把结构前置门禁交回结构解析页统一处理。
+  - `StructurePage` 新增“结构阻断”工作区，直接承接规则报告里的结构门禁项，并提供“打开结构复核”动作。
+  - 结构解析页文案同步改成主入口口径：先处理结构阻断，再做局部结构复核，最后进入规则检查。
+- 验证：
+  - `backend/scripts/setup_backend.sh --check`
+
+## 2026-05-15 Web 前端实施计划（主流程与边界）
+
+### 你要的三大任务（按主流程拆分）
+
+1. 论文结构展示与确认  
+   - 页面职责：显示解析结果、支持结构确认与转入下一步，不直接参与解析决策。
+   - 当前实现：结构确认、问题定位、分享恢复已在既有工作台形态中完成，下一步继续压缩页面杂糅卡片，突出主流程。
+
+2. 规则检查与问题修复治理  
+   - 页面职责：展示 `rule-report`、问题联动、修复入口与用户标记入口。
+   - AI 与修复治理都作为可执行动作，不在前端解释引擎语义；AI 建议必须通过用户确认再进入应用队列。
+
+3. 模板生成与预览下载  
+   - 页面职责：提交修复队列、触发生成、展示生成对比、提供下载。
+   - 页面保持 `上传 -> 结构 -> 规则 -> 修复 -> 对比 -> 下载`（`http://localhost:5173/`），API 到 `http://127.0.0.1:8000`。
+
+### 本轮执行动作（对应本次“读取 readme 并形成完整计划”）
+
+- 明确前端只读边界：前端显示/交互，不直接处理规则定义、修复 DSL、生成执行规则。
+- 明确 AI 适用范围：AI 用于内容语义复核与建议，确定性修复和规则判定仍依赖后端返回结果与引擎产物。
+- 本轮仅同步计划与验收日志，不新增页面代码。
+
+### 本轮结果与验收约定
+
+- 每次内容改动后默认运行：
+  - `backend/scripts/setup_backend.sh --check`
+  - `npm run build`
+  - `npm run smoke:workflow`
+- 本轮执行结果（2026-05-15）：`backend/scripts/setup_backend.sh --check` 通过；当前未执行 `npm run build`/`smoke:workflow`（本轮仅记录计划与边界）。
+- 后续代码新增将继续优先保证页面“主流程少、边界清晰、无冗余内容”。
+
 ## 2026-05-14
 
 - 清理结构解析页：
@@ -348,6 +389,50 @@ backend/scripts/setup_backend.sh --check
 2. `styles.css`
    - 变化块增加左侧强调边框。
    - 行内高亮颜色和边缘提示加重，改动位置更容易一眼看出。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-15 生成页去掉重复状态区
+
+继续简化论文生成界面：
+
+1. embedded 生成视图里，原来同时存在：
+   - `deliveryActionBar` 的“当前结论”
+   - `DownloadReadinessPanel` 的“下载状态”
+2. 两者都在表达生成/下载 readiness，视觉上重复。
+3. 现在 embedded 场景只保留上方 `deliveryActionBar` 作为唯一状态区。
+4. 独立下载页仍然保留 `DownloadReadinessPanel`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+npm run smoke:workflow
+
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-15 结构页增加 AI 复核显示模式
+
+结构解析页继续收窄主线：
+
+1. 默认仍只展示 `存在变化 / 范围异常` 的结构复核项。
+2. 如果本轮 AI 结构复核全部通过，则问题列表默认不展示。
+3. 新增单选切换：
+   - `仅显示需关注项`
+   - `显示全部 AI 结构复核（N）`
+4. 这样主线默认不被 35 条通过项占满，但用户仍然可以主动查看完整 AI 复核列表。
 
 验证：
 
@@ -7950,4 +8035,37 @@ npm run smoke:workflow
 
 cd /Volumes/Apple/code/tools/paper
 backend/scripts/setup_backend.sh --check
+```
+
+## 2026-05-15 Generated Structure Issue Mapping
+1. `frontend/test/generation-lib-smoke.mjs` 现在固定两类高优先级结构问题的展示映射：`content_children_mismatch` 和 `caption_binding_mismatch`。
+2. 生成页必须把它们渲染成具体结构问题行，带 `structureNodeId`、源/生成计数或绑定信息，而不是只显示泛化的“结构未对齐”。
+3. 验证：`node test/generation-lib-smoke.mjs`、`node test/workflow-ui-smoke.mjs`。
+
+## 2026-05-15 share link stage pin and fixes page stay-put
+1. `src/app/useWorkflowController.ts`
+   - 自动跟随后端 `recommended_stage` 的 effect 现在增加了 share-link stage pin：
+     - 如果 URL 自带 `stage`
+     - 且当前没有 task polling
+     - 就不允许自动切主阶段
+   - 同时，进入 `fixes` 后继续触发：
+     - 自动规则交接生成
+     - 生成论文
+     - 验收生成稿
+     - 应用预览后复跑
+     这些动作时，统一记为手动停留在 `fixes`，不会因为后端把 session 判成 `generated_structure_mismatch` 而立刻回跳 `rules`。
+2. `frontend/test/workflow-ui-smoke.mjs`
+   - 固定了两条 contract：
+     - `setWorkflowStage("fixes", { manual: true, sessionId: ... })`
+     - `if (sharedWorkflow.stage && !isTaskPolling) return;`
+3. 结果
+   - 带 `stage` 的分享链接，在没有执行中任务刷新状态时，页面会稳定停留在链接指定页。
+   - 生成链执行中仍允许自动推进；任务停下后不会被自动拉回规则页打断查看。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+node test/workflow-ui-smoke.mjs
+npm run build
 ```

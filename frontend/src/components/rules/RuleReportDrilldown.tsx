@@ -186,8 +186,6 @@ export function RuleReportDrilldown({
                     <KeywordCoverageEvidence issue={issue} />
                     <AiReviewEvidence issue={issue} />
                     <span className="issueReportHint">{reportHint(issue)}</span>
-                    <StructureReviewHint issue={issue} />
-                    <StructureBlockerActions issue={issue} onAiReview={onAiReview} />
                   </article>
                 );
               })}
@@ -274,104 +272,6 @@ function AiReviewEvidence({ issue }: { issue: RuleIssue }) {
   );
 }
 
-function StructureReviewHint({ issue }: { issue: RuleIssue }) {
-  const hint = issue.structure_review_hint;
-  if (!hint) return null;
-  const adjustment = issue.structure_review_adjustment;
-  const compareProfile = readRecord(adjustment?.compare_change_profile);
-  const diffTypeCounts = readRecord(compareProfile.diff_type_counts);
-  const changedFieldCounts = readRecord(compareProfile.changed_field_counts);
-  const topDiffEntries = Object.entries(diffTypeCounts)
-    .map(([name, count]) => ({ name, count: Number(count) }))
-    .filter((item) => item.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3)
-    .map((item) => `${item.name}(${item.count})`);
-  const topFieldEntries = Object.entries(changedFieldCounts)
-    .map(([name, count]) => ({ name, count: Number(count) }))
-    .filter((item) => item.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3)
-    .map((item) => `${item.name}(${item.count})`);
-  const meta = [
-    adjustment?.compare_status ? `对比状态：${String(adjustment.compare_status)}` : null,
-    adjustment?.adjustment_scope ? `影响范围：${String(adjustment.adjustment_scope)}` : null,
-    adjustment?.changed_segment_count ? `差异段：${String(adjustment.changed_segment_count)}` : null,
-    topDiffEntries.length ? `主要差异：${topDiffEntries.join("、")}` : null,
-    topFieldEntries.length ? `主要字段：${topFieldEntries.join("、")}` : null,
-    compareProfile.dominant_field ? `关键字段：${String(compareProfile.dominant_field)}` : null,
-  ].filter(Boolean);
-  return (
-    <div className="structureReviewHint" onClick={(event) => event.stopPropagation()}>
-      <strong>结构复核联动</strong>
-      <span>{hint}</span>
-      {meta.length > 0 ? <span className="structureReviewHintMeta">{meta.join(" · ")}</span> : null}
-      {adjustment?.changed_blocks?.length ? (
-        <span className="structureReviewHintMeta">变更块位：{adjustment.changed_blocks.slice(0, 8).join(",")}</span>
-      ) : null}
-    </div>
-  );
-}
-
-function StructureBlockerActions({
-  issue,
-  onAiReview
-}: {
-  issue: RuleIssue;
-  onAiReview: (item: StructureReviewItem) => void;
-}) {
-  const item = structureIssueToReviewItem(issue);
-  if (!item) return null;
-  return (
-    <div className="structureBlockerActions" onClick={(event) => event.stopPropagation()}>
-      <div>
-        <strong>待确认结构</strong>
-        <span>{item.text || item.path}</span>
-      </div>
-      <button type="button" onClick={() => onAiReview(item)}>
-        确认处理
-      </button>
-    </div>
-  );
-}
-
-function structureIssueToReviewItem(issue: RuleIssue): StructureReviewItem | null {
-  if (issue.workflow_group !== "结构阻断" && issue.fixability !== "先处理结构") return null;
-  const rawTarget = readRecord(issue.raw.target);
-  const nestedTarget = readRecord(rawTarget.target);
-  const detailTarget = issue.failure_details.map((detail) => readRecord(detail.target)).find((target) => Object.keys(target).length > 0) ?? {};
-  const target = Object.keys(rawTarget).length ? rawTarget : detailTarget;
-  const reviewId = stringValue(target.review_id) || stringValue(nestedTarget.review_id) || issue.issue_id.replace(/^structure-ai-review:/, "");
-  const source = stringValue(target.source) || stringValue(nestedTarget.source) || "chapter_map";
-  const path = stringValue(target.path) || stringValue(nestedTarget.path) || String(issue.node_id ?? "");
-  if (!reviewId || !path) return null;
-  const title = stringValue(target.title) || issue.original_excerpt || issue.title.replace(/^结构复核需确认：/, "");
-  const objectType = stringValue(target.target_type) || stringValue(nestedTarget.target_type) || sourceLabelFromLocation(issue.location);
-  const blockIndexes = issue.block_indexes.length ? issue.block_indexes : uniqueNumbers([target.block_index]);
-  return {
-    review_id: reviewId,
-    source: source === "content_map" ? "content_map" : "chapter_map",
-    path,
-    index: blockIndexes[0],
-    object_type: objectType || "section",
-    confidence: numericValue(target.confidence),
-    needs_review: true,
-    reason: issue.reason || issue.actual,
-    text: title,
-    evidence: {
-      source: "rule_report_structure_blocker",
-      issue_id: issue.issue_id,
-      title,
-      location: issue.location,
-      expected: issue.expected,
-      actual: issue.actual,
-      reason: issue.reason,
-      block_indexes: issue.block_indexes,
-      raw_target: target
-    }
-  };
-}
-
 function readRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -389,9 +289,10 @@ function numericValue(value: unknown) {
   return Number.isFinite(number) ? number : undefined;
 }
 
-function sourceLabelFromLocation(location: string) {
+function targetTypeFromLocation(location: string) {
   const value = location.split("/")[0]?.trim();
-  return value && value !== "chapter_map" ? value : "";
+  if (!value || value === "paper_structure_tree") return "";
+  return value;
 }
 
 function uniqueNumbers(values: unknown[]) {
@@ -429,8 +330,6 @@ function findFirstContentBlockForTarget(nodes: PaperStructureNode[], target: str
 }
 
 function reportHint(issue: RuleIssue) {
-  if (issue.structure_review_hint) return issue.structure_review_hint;
-  if (issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构") return "建议从论文内容旁打开单条 AI 复核";
   if (issue.workflow_group === "内容风险" || issue.fixability === "AI辅助" || issue.fixability === "人工确认") {
     return "内容风险需在修复页统一处理";
   }

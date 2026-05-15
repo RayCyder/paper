@@ -259,6 +259,57 @@ button.clickSpinning:not(:disabled)::before {
   font-size: 12px;
 }
 
+.structureRedirectNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.structureBlockerPanel {
+  border-color: #d8c08d;
+  background: #fffaf0;
+}
+
+.structureBlockerList {
+  display: grid;
+  gap: 12px;
+}
+
+.structureBlockerCard {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #e7d4ad;
+  border-radius: 10px;
+  background: #fffdf8;
+}
+
+.structureBlockerCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.structureBlockerReason,
+.structureBlockerExpected,
+.structureBlockerMeta {
+  margin: 0;
+  color: #4f5f70;
+}
+
+.structureBlockerMeta {
+  font-size: 13px;
+}
+
+.structureBlockerActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .taskStatus[open] .taskStatusCurrent::after {
   content: "收起详情";
 }
