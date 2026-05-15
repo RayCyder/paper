@@ -1,5 +1,32 @@
 # web backend
 
+## 2026-05-15 workflow gate contract 收口（backend 第一轮）
+
+本轮先处理“任务状态变化以 `paper-formater` 为准”这一条里的 backend 适配层问题。
+
+已完成：
+
+1. `backend/app/api/session_utils.py`
+   - `workflow_parse_status()` 不再用本地 artifact existence 把 engine `blocked` 抬成 `ready`。
+   - `workflow_structure_gate_status()` 不再用本地 `session.structure_ai_review_gate` 把 engine `blocked` 抬成 `ready`。
+   - 本地 gate/artifact 现在只补路径、summary 和兼容字段，不再提升 gate readiness。
+2. `backend/test/test_workflow_stage_state_contract.py`
+   - 新增 parse gate / structure gate 两条 contract：
+     - engine `blocked` 时，本地 tree 或本地 ready gate 都不能升级为 `ready`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-stage-contract-pycache conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract
+backend/scripts/setup_backend.sh --check
+```
+
+结果：
+
+- `backend.test.test_workflow_stage_state_contract` 13 项通过
+- `backend/scripts/setup_backend.sh --check` 通过，`engine contract ok`
+
 ## 2026-05-15 Web 后端实施记录（功能边界版）
 
 ### 目标（当前自动化请求）

@@ -81,12 +81,24 @@ def workflow_parse_status(session: dict[str, Any]) -> dict[str, Any]:
     gates = state.get("gates") if isinstance(state.get("gates"), dict) else {}
     parse_gate = gates.get("parse") if isinstance(gates.get("parse"), dict) else {}
     local_parse = parse_artifacts_status(session)
+    parse_gate_present = bool(parse_gate)
+    parse_ready_fact = facts.get("parse_ready")
+    parse_ready_from_fact = parse_ready_fact if isinstance(parse_ready_fact, bool) else None
 
-    ready = bool(facts.get("parse_ready") or local_parse.get("ready") or parse_gate.get("ready"))
-    gate_status = str(parse_gate.get("status") or ("ready" if ready else "blocked")).strip()
+    if parse_gate_present or parse_ready_from_fact is not None:
+        ready = bool(parse_gate.get("ready")) if parse_gate_present else bool(parse_ready_from_fact)
+        gate_status = str(
+            parse_gate.get("status")
+            or ("ready" if ready else "blocked")
+        ).strip()
+        source = str(parse_gate.get("source") or "workflow_state").strip()
+    else:
+        ready = bool(local_parse.get("ready"))
+        gate_status = "ready" if ready else "blocked"
+        source = str(local_parse.get("source") or ("workflow_state" if ready else "missing")).strip()
+
     blockers = [str(item) for item in (parse_gate.get("blockers") or []) if isinstance(item, str)]
     missing = local_parse.get("missing") if isinstance(local_parse.get("missing"), list) else []
-    source = str(local_parse.get("source") or parse_gate.get("source") or ("workflow_state" if ready else "missing")).strip()
     paths = local_parse.get("paths") if isinstance(local_parse.get("paths"), dict) else {}
 
     summary = parse_gate.get("summary") if isinstance(parse_gate.get("summary"), dict) else {}
@@ -130,13 +142,22 @@ def workflow_structure_gate_status(session: dict[str, Any]) -> dict[str, Any]:
         or facts.get("chapter_review_issue_count")
         or 0
     )
-    gate_status = str(
-        (local_gate_status.get("gate_status") if local_gate_present else None)
-        or (local_gate.get("gate_status") if local_gate_present else None)
-        or structure_gate.get("status")
-        or ("ready" if facts.get("structure_ready") else "blocked")
-    ).strip()
-    ready = bool(facts.get("structure_ready") or (local_gate_status.get("ready") if local_gate_present else False) or structure_gate.get("ready"))
+    structure_ready_fact = facts.get("structure_ready")
+    structure_ready_from_fact = structure_ready_fact if isinstance(structure_ready_fact, bool) else None
+    structure_gate_present = bool(structure_gate)
+    if structure_gate_present or structure_ready_from_fact is not None:
+        ready = bool(structure_gate.get("ready")) if structure_gate_present else bool(structure_ready_from_fact)
+        gate_status = str(
+            structure_gate.get("status")
+            or ("ready" if ready else "blocked")
+        ).strip()
+    else:
+        gate_status = str(
+            (local_gate_status.get("gate_status") if local_gate_present else None)
+            or (local_gate.get("gate_status") if local_gate_present else None)
+            or "blocked"
+        ).strip()
+        ready = bool(local_gate_status.get("ready") if local_gate_present else False)
     pending = gate_status in {"", "pending", "queued", "running"}
 
     merged_summary = dict(engine_summary)
