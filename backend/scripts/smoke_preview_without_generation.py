@@ -18,8 +18,7 @@ def main() -> None:
     document_dir = DOCUMENTS_DIR / document_id
     session_dir = SESSIONS_DIR / session_id
     artifacts_dir = session_dir / "artifacts"
-    content_map_path = artifacts_dir / "content-map.json"
-    chapter_map_path = artifacts_dir / "chapter-map.json"
+    tree_path = artifacts_dir / "paper-structure-tree.json"
 
     try:
         write_json(
@@ -34,20 +33,41 @@ def main() -> None:
             },
         )
         write_json(
-            content_map_path,
+            tree_path,
             {
-                "student": "preview-smoke",
-                "items": [
-                    {
-                        "block_index": 1,
-                        "kind": "paragraph",
-                        "role": "abstract",
-                        "text": "预览 smoke 内容",
-                    }
-                ],
+                "root": {
+                    "id": "document",
+                    "type": "document",
+                    "role": "document",
+                    "children": [
+                        {
+                            "id": "body",
+                            "type": "body",
+                            "role": "body",
+                            "children": [
+                                {
+                                    "id": "block:1:abstract_zh_body",
+                                    "type": "paragraph",
+                                    "role": "abstract_zh_body",
+                                    "owner": "front_matter",
+                                    "text": "预览 smoke 内容",
+                                    "range": {"start_block": 1, "end_block": 1},
+                                    "source_refs": [
+                                        {
+                                            "type": "content_map_item",
+                                            "block_index": 1,
+                                            "role": "abstract_zh_body",
+                                        }
+                                    ],
+                                    "children": [],
+                                }
+                            ],
+                        }
+                    ],
+                },
+                "indexes": {"node_count": 2, "content_node_count": 1},
             },
         )
-        write_json(chapter_map_path, {"chapters": []})
         write_json(
             session_dir / "session.json",
             {
@@ -59,8 +79,7 @@ def main() -> None:
                 "updated_at": now_iso(),
                 "artifacts_dir": str(artifacts_dir),
                 "parse": {
-                    "content_map_path": str(content_map_path),
-                    "chapter_map_path": str(chapter_map_path),
+                    "paper_structure_tree_path": str(tree_path),
                 },
                 "generation": {},
             },

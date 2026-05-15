@@ -4,6 +4,30 @@ from unittest.mock import patch
 from uuid import uuid4
 
 
+def _write_ready_structure_tree(write_json, output_dir, student: str, *, title: str = "解析树") -> str:
+    tree_path = output_dir / student / "paper-structure-tree.json"
+    write_json(
+        tree_path,
+        {
+            "student": student,
+            "root": {
+                "type": "document",
+                "children": [
+                    {
+                        "id": f"{student}-chapter",
+                        "type": "chapter",
+                        "number": "1",
+                        "title": title,
+                        "range": {"start_block": 1, "end_block": 1},
+                        "children": [],
+                    }
+                ],
+            },
+        },
+    )
+    return str(tree_path)
+
+
 class BackendParseProgressContractTests(unittest.TestCase):
     def test_parse_document_persists_stage_and_ai_provider_progress(self) -> None:
         try:
@@ -25,17 +49,17 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertFalse(ai_options.use_ai)
             for phase in (
                 "manifest_ready",
-                "content_map_running",
+                "content_semantics_running",
                 "ai_provider_call_start",
                 "ai_provider_call_end",
-                "content_map_done",
-                "chapter_map_running",
-                "chapter_map_done",
+                "content_semantics_done",
+                "chapter_structure_running",
+                "chapter_structure_done",
             ):
                 payload = {"phase": phase}
                 if phase.startswith("ai_provider"):
                     payload.update({"provider": "deepseek-api", "prompt_type": "content_block_review", "timeout": 300})
-                if phase in {"content_map_done", "chapter_map_done"}:
+                if phase in {"content_semantics_done", "chapter_structure_done"}:
                     payload.update(
                         {
                             "content_block_count": 9,
@@ -53,8 +77,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "status": "parsed",
                 "student": student,
                 "results_dir": str(results_dir),
-                "content_map_path": str(results_dir / student / "content-map.json"),
-                "chapter_map_path": str(results_dir / student / "chapter-map.json"),
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, results_dir, student),
                 "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
             }
 
@@ -86,7 +109,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
 
             task = read_json(TASKS_DIR / f"{task_id}.json")
             self.assertEqual(task["status"], "completed")
-            self.assertEqual(task["progress"]["phase"], "chapter_map_done")
+            self.assertEqual(task["progress"]["phase"], "chapter_structure_done")
             self.assertEqual(task["progress"]["provider"], "deepseek-api")
             self.assertEqual(task["progress"]["prompt_type"], "content_block_review")
             self.assertEqual(task["progress"]["timeout"], 300)
@@ -100,7 +123,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(task["progress"]["non_body_item_count"], 2)
 
             session = read_json(SESSIONS_DIR / session_id / "session.json")
-            self.assertEqual(session["status"], "parsed")
+            self.assertEqual(session["status"], "structure_ai_review_passed")
             self.assertEqual(session["parse"]["status"], "parsed")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
@@ -138,17 +161,13 @@ class BackendParseProgressContractTests(unittest.TestCase):
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
             output_dir = results_dir / student
-            content_map_path = output_dir / "content-map.json"
-            chapter_map_path = output_dir / "chapter-map.json"
-            write_json(content_map_path, {"items": []})
-            write_json(chapter_map_path, {"chapters": []})
-            progress_callback({"phase": "chapter_map_done", "content_block_count": 0, "chapter_count": 0})
+            tree_path = _write_ready_structure_tree(write_json, results_dir, student)
+            progress_callback({"phase": "chapter_structure_done", "content_block_count": 0, "chapter_count": 0})
             return {
                 "status": "parsed",
                 "student": student,
                 "results_dir": str(results_dir),
-                "content_map_path": str(content_map_path),
-                "chapter_map_path": str(chapter_map_path),
+                "paper_structure_tree_path": tree_path,
                 "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
             }
 
@@ -231,17 +250,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
         docx_path = document_dir / "auto-structure-review.docx"
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
-            output_dir = results_dir / student
-            content_map_path = output_dir / "content-map.json"
-            chapter_map_path = output_dir / "chapter-map.json"
-            write_json(content_map_path, {"items": []})
-            write_json(chapter_map_path, {"chapters": []})
+            tree_path = _write_ready_structure_tree(write_json, results_dir, student)
             return {
                 "status": "parsed",
                 "student": student,
                 "results_dir": str(results_dir),
-                "content_map_path": str(content_map_path),
-                "chapter_map_path": str(chapter_map_path),
+                "paper_structure_tree_path": tree_path,
                 "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
             }
 
@@ -254,11 +268,11 @@ class BackendParseProgressContractTests(unittest.TestCase):
             "reviews": [
                 {
                     "target": {
-                        "review_id": "chapter_map:chapters[0].sections[0]",
-                        "target": {"source": "chapter_map", "path": "chapters[0].sections[0]", "target_type": "section"},
+                        "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                        "target": {"source": "paper_structure_tree", "path": "chapters[0].sections[0]", "target_type": "section"},
                     },
-                    "task": {"review_id": "chapter_map:chapters[0].sections[0]", "artifact": "single_structure_review_task"},
-                    "suggestion": {"review_id": "chapter_map:chapters[0].sections[0]", "verdict": "keep_current"},
+                    "task": {"review_id": "paper_structure_tree:chapters[0].sections[0]", "artifact": "single_structure_review_task"},
+                    "suggestion": {"review_id": "paper_structure_tree:chapters[0].sections[0]", "verdict": "keep_current"},
                 }
             ],
         }
@@ -303,7 +317,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(session["status"], "structure_ai_review_passed")
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
             self.assertEqual(
-                session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]["source"],
+                session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]["source"],
                 "chapter_structure_ai_review_batch",
             )
             parse_task = read_json(TASKS_DIR / f"{parse_task_id}.json")
@@ -356,8 +370,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "status": "parsed",
                 "student": student,
                 "results_dir": str(results_dir),
-                "content_map_path": str(results_dir / student / "content-map.json"),
-                "chapter_map_path": str(results_dir / student / "chapter-map.json"),
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, results_dir, student),
                 "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
             }
 
@@ -404,7 +417,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertTrue((task["context"] or {}).get("resumed"))
             self.assertEqual(task["progress"]["phase"], "ai_provider_call_skipped")
             session = read_json(session_dir / "session.json")
-            self.assertEqual(session["status"], "parsed")
+            self.assertEqual(session["status"], "structure_ai_review_passed")
             self.assertEqual(session["parse"]["status"], "parsed")
             self.assertFalse((session_dir / ".session-workspace-runtime.lock").exists())
         finally:
@@ -521,7 +534,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertTrue(lock_path.exists())
             progress_callback(
                 {
-                    "phase": "content_map_done",
+                    "phase": "content_semantics_done",
                     "provider": "deepseek-api",
                     "prompt_type": "content_block_review",
                     "timeout": 300,
@@ -535,8 +548,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "status": "parsed",
                 "student": student,
                 "results_dir": str(results_dir),
-                "content_map_path": str(results_dir / student / "content-map.json"),
-                "chapter_map_path": str(results_dir / student / "chapter-map.json"),
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, results_dir, student),
                 "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
             }
 
@@ -607,15 +619,15 @@ class BackendParseProgressContractTests(unittest.TestCase):
             phases = [event["phase"] for event in task_payload["progress_events"]]
             self.assertIn("task_claimed", phases)
             self.assertIn("parse_running", phases)
-            self.assertIn("content_map_done", phases)
-            content_event = next(event for event in task_payload["progress_events"] if event["phase"] == "content_map_done")
+            self.assertIn("content_semantics_done", phases)
+            content_event = next(event for event in task_payload["progress_events"] if event["phase"] == "content_semantics_done")
             self.assertEqual(content_event["provider"], "deepseek-api")
             self.assertEqual(content_event["prompt_type"], "content_block_review")
             self.assertEqual(content_event["content_block_count"], 9)
             self.assertEqual(content_event["chapter_heading_reconciliation_restored_heading_count"], 2)
 
             saved_session = read_json(session_dir / "session.json")
-            self.assertEqual(saved_session["status"], "parsed")
+            self.assertEqual(saved_session["status"], "structure_ai_review_passed")
             self.assertEqual(saved_session["parse"]["status"], "parsed")
             completed_message = read_json(task_message_path(task_id))
             self.assertEqual(completed_message["status"], "completed")
@@ -667,7 +679,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(session_dir / "artifacts"),
-                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                    "parse": {"paper_structure_tree_path": "paper-structure-tree.json"},
                 },
             )
 
@@ -689,6 +701,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
                         "target": target,
                         "verdict": "keep_current",
                         "confidence": "high",
+                        "regex_summary": {
+                            "matched_block_count": 1,
+                            "matched_block_indexes": [12],
+                            "hint_counts": {"body_list_candidate": 1},
+                            "suggested_role_counts": {"body_list_group": 1},
+                        },
                         "content_segment_findings": [
                             {
                                 "segment_id": "block-12-seg-4",
@@ -712,9 +730,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     params={"token": token},
                     json={
                         "target": {
-                            "source": "chapter_map",
+                            "source": "paper_structure_tree",
                             "path": "chapters[0].sections[0]",
-                            "review_id": "chapter_map:chapters[0].sections[0]",
+                            "review_id": "paper_structure_tree:chapters[0].sections[0]",
                             "target_type": "section",
                         }
                     },
@@ -731,12 +749,22 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertIn("structure_ai_review_done", phases)
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "structure_ai_reviewed")
-            stored = session["structure_ai_reviews"]["chapter_map:chapters[0].sections[0]"]
+            stored = session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]
             self.assertEqual(stored["status"], "suggested")
             self.assertEqual(stored["task"]["artifact"], "single_structure_review_task")
             self.assertEqual(stored["task"]["evidence_packet"]["content_segments"][0]["segment_id"], "block-12-seg-4")
             self.assertEqual(stored["suggestion"]["verdict"], "keep_current")
+            self.assertEqual(stored["suggestion"]["regex_summary"]["matched_block_count"], 1)
             self.assertEqual(stored["suggestion"]["content_segment_findings"][0]["issue_type"], "list_level_error")
+            self.assertEqual(session["structure_ai_review_regex_summary"]["matched_block_count"], 1)
+            self.assertEqual(session["structure_ai_review_regex_summary"]["hint_counts"]["body_list_candidate"], 1)
+            self.assertEqual(session["structure_ai_review_regex_summary"]["suggested_role_counts"]["body_list_group"], 1)
+            with patch("app.services.tasks.TASK_BACKEND", "inline"):
+                summary_response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(summary_response.status_code, 200, summary_response.text)
+            summary_payload = summary_response.json()
+            self.assertEqual(summary_payload["session"]["structure_ai_review_regex_summary"]["matched_block_count"], 1)
+            self.assertEqual(summary_payload["summary"]["structure_ai_review_regex_matched_block_count"], 1)
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -784,7 +812,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 task_path,
                 {
                     "artifact": "single_structure_review_task",
-                    "review_id": "chapter_map:back_matter[0]",
+                    "review_id": "paper_structure_tree:back_matter[0]",
                     "evidence_packet": {"content_segments": [{"segment_id": "block-466-reference-entries"}]},
                 },
             )
@@ -799,7 +827,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "structure_ai_reviews": {
-                        "chapter_map:back_matter[0]": {
+                        "paper_structure_tree:back_matter[0]": {
                             "status": "suggested",
                             "task_path": str(task_path),
                             "suggestion": {"verdict": "suggest_change"},
@@ -811,7 +839,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             client = TestClient(app)
             response = client.get(f"/api/sessions/{session_id}", params={"token": token})
             self.assertEqual(response.status_code, 200, response.text)
-            review = response.json()["session"]["structure_ai_reviews"]["chapter_map:back_matter[0]"]
+            review = response.json()["session"]["structure_ai_reviews"]["paper_structure_tree:back_matter[0]"]
             self.assertEqual(review["task"]["artifact"], "single_structure_review_task")
             self.assertEqual(review["task"]["evidence_packet"]["content_segments"][0]["segment_id"], "block-466-reference-entries")
         finally:
@@ -890,8 +918,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "gate_status": "ready",
                 "application_path": str(artifacts_dir / student / "structure-ai-review-application.json"),
                 "application_markdown_path": str(artifacts_dir / student / "structure-ai-review-application.md"),
-                "content_map_overrides": {student: str(confirmed_content)},
-                "chapter_map_overrides": {student: str(confirmed_chapter)},
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, artifacts_dir, student),
                 "summary": {"application_count": 1},
                 "blockers": [],
                 "review_id": review_id,
@@ -914,8 +941,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(payload["result"]["status"], "structure_ai_review_applied")
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "structure_ai_review_applied")
-            self.assertEqual(session["structure_application"]["content_map_overrides"][student], str(confirmed_content))
-            self.assertEqual(session["structure_application"]["chapter_map_overrides"][student], str(confirmed_chapter))
+            self.assertEqual(session["structure_application"]["paper_structure_tree_path"], result["paper_structure_tree_path"])
             stored_review = session["structure_ai_reviews"][review_id]
             self.assertEqual(stored_review["application_status"], "structure_ai_review_applied")
             self.assertTrue(stored_review.get("applied_at"))
@@ -949,7 +975,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
         session_id = f"batch-review-apply-session-{uuid4().hex[:8]}"
         token = uuid4().hex
         student = "batch-review"
-        review_id = "chapter_map:chapters[0].sections[0]"
+        review_id = "paper_structure_tree:chapters[0].sections[0]"
         document_dir = DOCUMENTS_DIR / document_id
         session_dir = SESSIONS_DIR / session_id
         artifacts_dir = session_dir / "artifacts"
@@ -985,7 +1011,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                             "status": "suggested",
                             "source": "chapter_structure_ai_review_batch",
                             "target": {
-                                "source": "chapter_map",
+                                "source": "paper_structure_tree",
                                 "path": "chapters[0].sections[0]",
                                 "review_id": review_id,
                                 "target_type": "section",
@@ -1018,8 +1044,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "gate_status": "ready",
                 "application_path": str(artifacts_dir / student / "structure-ai-review-application.json"),
                 "application_markdown_path": str(artifacts_dir / student / "structure-ai-review-application.md"),
-                "content_map_overrides": {student: str(confirmed_content)},
-                "chapter_map_overrides": {student: str(confirmed_chapter)},
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, artifacts_dir, student),
                 "summary": {"application_count": 1},
                 "blockers": [],
                 "review_id": review_id,
@@ -1040,12 +1065,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
 
             apply_review.assert_called_once()
             self.assertEqual(apply_review.call_args.kwargs["review_id"], review_id)
-            self.assertEqual(apply_review.call_args.kwargs["target"]["source"], "chapter_map")
+            self.assertEqual(apply_review.call_args.kwargs["target"]["source"], "paper_structure_tree")
             self.assertEqual(apply_review.call_args.kwargs["target"]["path"], "chapters[0].sections[0]")
             self.assertEqual(apply_review.call_args.kwargs["suggestion"]["split_points"][0]["segment_id"], "split-1")
             self.assertEqual(payload["result"]["status"], "structure_ai_review_applied")
             session = read_json(session_dir / "session.json")
-            self.assertEqual(session["structure_application"]["content_map_overrides"][student], str(confirmed_content))
+            self.assertEqual(session["structure_application"]["paper_structure_tree_path"], result["paper_structure_tree_path"])
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
             self.assertEqual(session["structure_ai_review_gate"]["summary"]["issue_count"], 0)
             self.assertEqual(
@@ -1118,8 +1143,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                         "status": "parsed",
                         "student": student,
                         "results_dir": str(artifacts_dir),
-                        "content_map_path": str(content_map),
-                        "chapter_map_path": str(chapter_map),
+                        "paper_structure_tree_path": _write_ready_structure_tree(write_json, artifacts_dir, student),
                     },
                     "structure_ai_reviews": {
                         review_id: {
@@ -1145,8 +1169,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "gate_status": "ready",
                 "application_path": str(student_dir / "structure-ai-review-application.json"),
                 "application_markdown_path": str(student_dir / "structure-ai-review-application.md"),
-                "content_map_overrides": {student: str(confirmed_content)},
-                "chapter_map_overrides": {student: str(confirmed_chapter)},
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, artifacts_dir, student),
                 "summary": {"application_count": 1},
                 "blockers": [],
                 "review_id": review_id,
@@ -1240,8 +1263,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                         "status": "parsed",
                         "student": student,
                         "results_dir": str(artifacts_dir),
-                        "content_map_path": str(content_map),
-                        "chapter_map_path": str(chapter_map),
+                        "paper_structure_tree_path": _write_ready_structure_tree(write_json, artifacts_dir, student),
                     },
                     "structure_ai_review_gate": {
                         "status": "structure_ai_review_passed",
@@ -1278,6 +1300,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
             run_rules.assert_called_once()
             self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
             self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
+            self.assertNotIn("content_map_overrides", run_rules.call_args.kwargs)
+            self.assertNotIn("chapter_map_overrides", run_rules.call_args.kwargs)
             self.assertEqual(payload["result"]["gate_status"], "ready")
             self.assertTrue(payload["result"]["auto_rules_task_id"])
             session = read_json(session_dir / "session.json")
@@ -1311,7 +1335,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
         document_id = f"confirm-ai-gate-doc-{uuid4().hex[:8]}"
         session_id = f"confirm-ai-gate-session-{uuid4().hex[:8]}"
         token = uuid4().hex
-        review_id = "chapter_map:chapters[0].sections[0]"
+        review_id = "paper_structure_tree:chapters[0].sections[0]"
         document_dir = DOCUMENTS_DIR / document_id
         session_dir = SESSIONS_DIR / session_id
         artifacts_dir = session_dir / "artifacts"
@@ -1412,10 +1436,8 @@ class BackendParseProgressContractTests(unittest.TestCase):
         try:
             document_dir.mkdir(parents=True, exist_ok=True)
             student_dir.mkdir(parents=True, exist_ok=True)
-            base_content_path = student_dir / "content-map.json"
-            base_chapter_path = student_dir / "chapter-map.json"
-            confirmed_content_path = student_dir / "content-map.confirmed.json"
-            confirmed_chapter_path = student_dir / "chapter-map.confirmed.json"
+            base_tree_path = student_dir / "paper-structure-tree.json"
+            applied_tree_path = student_dir / "paper-structure-tree.ai.json"
             confirmation_path = artifacts_dir / "structure-confirmation.json"
             confirmation_markdown_path = artifacts_dir / "structure-confirmation.md"
             write_json(
@@ -1429,17 +1451,49 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "share_token": token,
                 },
             )
-            write_json(base_content_path, {"items": [{"block_index": 1, "role": "reference_entries", "text": "old"}]})
-            write_json(base_chapter_path, {"back_matter": [{"role": "references", "title": "old"}]})
-            write_json(confirmed_content_path, {"items": [{"block_index": 1, "role": "acknowledgements_body", "text": "new"}]})
-            write_json(confirmed_chapter_path, {"back_matter": [{"role": "acknowledgements", "title": "new"}]})
+            write_json(
+                base_tree_path,
+                {
+                    "root": {
+                        "type": "document",
+                        "children": [
+                            {
+                                "id": "parse-tree",
+                                "type": "chapter",
+                                "number": "1",
+                                "title": "原始解析树",
+                                "range": {"start_block": 1, "end_block": 1},
+                                "children": [],
+                            }
+                        ],
+                    }
+                },
+            )
+            write_json(
+                applied_tree_path,
+                {
+                    "root": {
+                        "type": "document",
+                        "children": [
+                            {
+                                "id": "applied-tree",
+                                "type": "chapter",
+                                "number": "2",
+                                "title": "应用后的结构树",
+                                "range": {"start_block": 2, "end_block": 2},
+                                "children": [],
+                            }
+                        ],
+                    }
+                },
+            )
             write_json(
                 confirmation_path,
                 {
                     "gate_status": "ready",
                     "decisions": [
                         {
-                            "target": {"review_id": "chapter_map:back_matter[0]"},
+                            "target": {"review_id": "paper_structure_tree:back_matter[0]"},
                             "review_status": "accepted",
                             "action": "accept",
                         }
@@ -1458,14 +1512,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {
-                        "content_map_path": str(base_content_path),
-                        "chapter_map_path": str(base_chapter_path),
+                        "paper_structure_tree_path": str(base_tree_path),
                     },
                     "structure_application": {
                         "status": "structure_confirmation_applied",
                         "gate_status": "ready",
-                        "content_map_overrides": {student: str(confirmed_content_path)},
-                        "chapter_map_overrides": {student: str(confirmed_chapter_path)},
+                        "paper_structure_tree_path": str(applied_tree_path),
                     },
                 },
             )
@@ -1474,11 +1526,121 @@ class BackendParseProgressContractTests(unittest.TestCase):
             response = client.get(f"/api/sessions/{session_id}/structure", params={"token": token})
             self.assertEqual(response.status_code, 200, response.text)
             payload = response.json()
-            self.assertEqual(payload["content_map"]["items"][0]["role"], "acknowledgements_body")
-            self.assertEqual(payload["chapter_map"]["back_matter"][0]["role"], "acknowledgements")
-            self.assertEqual(payload["structure_sources"]["content_map"]["source"], "structure_application_override")
-            self.assertEqual(payload["structure_sources"]["chapter_map"]["source"], "structure_application_override")
+            self.assertEqual(payload["structure_sources"]["structure_tree"]["source"], "structure_application")
+            self.assertNotIn("content_map", payload)
+            self.assertNotIn("chapter_map", payload)
+            self.assertNotIn("content_map", payload["structure_sources"])
+            self.assertNotIn("chapter_map", payload["structure_sources"])
+            chapter = payload["structure_tree"]["root"]["children"][0]
+            self.assertEqual(chapter["id"], "applied-tree")
+            self.assertEqual(chapter["title"], "应用后的结构树")
             self.assertEqual(payload["structure_confirmation"]["decisions"][0]["review_status"], "accepted")
+        finally:
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_structure_endpoint_ignores_stale_confirmed_tree_without_session_application(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"tree-doc-{uuid4().hex[:8]}"
+        session_id = f"tree-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        student = "tree-student"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        student_dir = artifacts_dir / student
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            student_dir.mkdir(parents=True, exist_ok=True)
+            base_tree_path = student_dir / "paper-structure-tree.json"
+            confirmed_tree_path = student_dir / "paper-structure-tree.confirmed.json"
+            confirmation_path = artifacts_dir / "structure-confirmation.json"
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "tree.docx",
+                    "sha256": "7" * 64,
+                    "path": str(document_dir / "tree.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                base_tree_path,
+                {
+                    "root": {
+                        "type": "document",
+                        "children": [
+                            {
+                                "id": "parse-tree",
+                                "type": "chapter",
+                                "number": "1",
+                                "title": "解析树",
+                                "range": {"start_block": 1, "end_block": 1},
+                                "children": [],
+                            }
+                        ],
+                    }
+                },
+            )
+            write_json(
+                confirmed_tree_path,
+                {
+                    "root": {
+                        "type": "document",
+                        "children": [
+                            {
+                                "id": "stale-confirmed-tree",
+                                "type": "chapter",
+                                "number": "9",
+                                "title": "旧确认树",
+                                "range": {"start_block": 9, "end_block": 9},
+                                "children": [],
+                            }
+                        ],
+                    }
+                },
+            )
+            write_json(confirmation_path, {"gate_status": "ready", "decisions": []})
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parsed",
+                    "student": student,
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "paper_structure_tree_path": str(base_tree_path),
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.get(f"/api/sessions/{session_id}/structure", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["structure_sources"]["structure_tree"]["source"], "parse_artifact")
+            self.assertNotIn("content_map", payload)
+            self.assertNotIn("chapter_map", payload)
+            self.assertNotIn("content_map", payload["structure_sources"])
+            self.assertNotIn("chapter_map", payload["structure_sources"])
+            chapter = payload["structure_tree"]["root"]["children"][0]
+            self.assertEqual(chapter["id"], "parse-tree")
+            self.assertEqual(chapter["title"], "解析树")
         finally:
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
@@ -1522,7 +1684,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(session_dir / "artifacts"),
-                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                    "parse": {"paper_structure_tree_path": "paper-structure-tree.json"},
                 },
             )
 
@@ -1546,7 +1708,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 json={"target": {"source": "unknown", "path": "chapters[0]"}},
             )
             self.assertEqual(invalid_source.status_code, 400, invalid_source.text)
-            self.assertEqual(invalid_source.json()["detail"], "target.source must be content_map or chapter_map")
+            self.assertEqual(invalid_source.json()["detail"], "target.source must be paper_structure_tree or chapter_navigation_tree or chaptermap_v2")
             self.assertEqual(read_json(session_dir / "session.json")["status"], "parsed")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
@@ -1599,7 +1761,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(session_dir / "artifacts"),
-                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                    "parse": {"paper_structure_tree_path": "paper-structure-tree.json"},
                 },
             )
 
@@ -1617,9 +1779,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     params={"token": token},
                     json={
                         "target": {
-                            "source": "chapter_map",
+                            "source": "paper_structure_tree",
                             "path": "front_matter[0]",
-                            "review_id": "chapter_map:front_matter[0]",
+                            "review_id": "paper_structure_tree:front_matter[0]",
                             "target_type": "front_matter",
                         }
                     },

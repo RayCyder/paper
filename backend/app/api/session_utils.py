@@ -234,7 +234,7 @@ def _has_fixes_workspace(session: dict[str, Any]) -> bool:
 
 
 def _is_fixes_or_later_status(status: str) -> bool:
-    if status.startswith("generated_rules_"):
+    if status.startswith("generated_rules_") or status.startswith("generated_structure_"):
         return True
     return status in {
         "fixes_proposed",
@@ -295,6 +295,17 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     )
     rules_ready = bool(structure_ready and _has_usable_rule_report(session))
     fixes_ready = bool(rules_ready and _has_fixes_workspace(session))
+    generated_rule_comparison = (
+        session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
+    )
+    generated_comparison_status = str(generated_rule_comparison.get("status") or "").strip()
+    generated_review_needs_rules = generated_comparison_status in {
+        "generated_structure_blocked",
+        "generated_structure_mismatch",
+        "generated_rules_blocked",
+        "generated_rules_new_failures",
+        "generated_rules_unresolved",
+    }
 
     blockers: dict[str, list[str]] = {
         "structure": [],
@@ -316,7 +327,9 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     if rules_ready:
         allowed_stages.append("fixes")
 
-    if fixes_ready:
+    if generated_review_needs_rules and rules_ready:
+        recommended_stage = "rules"
+    elif fixes_ready:
         recommended_stage = "fixes"
     elif rules_ready:
         recommended_stage = "rules"
@@ -330,6 +343,8 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
         current_stage = "rules"
     elif rules_ready and status in {"fixes_proposed", "applying_preview_fixes"}:
         current_stage = "fixes"
+    elif generated_review_needs_rules and rules_ready:
+        current_stage = "rules"
     elif fixes_ready and _is_fixes_or_later_status(status):
         current_stage = "fixes"
 
@@ -349,9 +364,6 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     )
     generation = session.get("generation") if isinstance(session.get("generation"), dict) else {}
     validation = session.get("validation") if isinstance(session.get("validation"), dict) else {}
-    generated_rule_comparison = (
-        session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
-    )
     fixes_preview = session.get("fix_preview") if isinstance(session.get("fix_preview"), dict) else {}
 
     parse_gate = {
@@ -404,6 +416,7 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
             "structure_ready": structure_ready,
             "rules_ready": rules_ready,
             "fixes_ready": fixes_ready,
+            "generated_comparison_status": generated_comparison_status,
             "chapter_review_issue_count": int(structure_gate.get("issue_count") or 0),
         },
         "artifacts": {

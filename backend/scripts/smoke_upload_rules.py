@@ -153,8 +153,8 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
             client.get(f"/api/sessions/{session_id}/structure", params=_token_params(str(share_token))),
             label="get structure",
         )
-        if "content_map" not in structure or "chapter_map" not in structure:
-            raise RuntimeError("structure response missing content_map or chapter_map")
+        if not isinstance(structure.get("structure_tree"), dict):
+            raise RuntimeError("structure response missing structure_tree")
 
         rules_accepted = _json_response(
             client.post(f"/api/sessions/{session_id}/rules/run", params=_token_params(str(share_token))),
@@ -190,8 +190,8 @@ def run_smoke(docx_path: Path, *, timeout_seconds: float, poll_seconds: float) -
             "parse_task_status": parse_task.get("status"),
             "rules_task_status": rules_task.get("status"),
             "structure": {
-                "content_map_keys": sorted((structure.get("content_map") or {}).keys())[:12],
-                "chapter_map_keys": sorted((structure.get("chapter_map") or {}).keys())[:12],
+                "tree_root_keys": sorted((structure.get("structure_tree") or {}).get("root", {}).keys())[:12],
+                "tree_source": ((structure.get("structure_sources") or {}).get("structure_tree") or {}).get("source"),
             },
             "rule_report": {
                 "report_count": len(reports),

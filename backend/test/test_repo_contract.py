@@ -69,6 +69,7 @@ class BackendRepositoryContractTests(unittest.TestCase):
         session_dir = SESSIONS_DIR / session_id
         artifacts_dir = session_dir / "artifacts"
         preview_path = artifacts_dir / "fix-plan-preview.json"
+        tree_path = artifacts_dir / "contract-student" / "paper-structure-tree.json"
         post_check_plan = {
             "status": "ready",
             "students": ["contract-student"],
@@ -90,6 +91,15 @@ class BackendRepositoryContractTests(unittest.TestCase):
             )
             write_json(preview_path, {"status": "fix_plan_preview_ready"})
             write_json(
+                tree_path,
+                {
+                    "root": {
+                        "type": "document",
+                        "children": [{"type": "body", "id": "body", "children": []}],
+                    }
+                },
+            )
+            write_json(
                 session_dir / "session.json",
                 {
                     "session_id": session_id,
@@ -99,6 +109,7 @@ class BackendRepositoryContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(tree_path)},
                     "fix_preview": {"preview_path": str(preview_path)},
                 },
             )
@@ -112,7 +123,6 @@ class BackendRepositoryContractTests(unittest.TestCase):
                     return_value={
                         "status": "fix_plan_applied",
                         "post_check_plan": post_check_plan,
-                        "content_map_overrides": {},
                     },
                 ) as apply_fix_plan,
                 patch.object(

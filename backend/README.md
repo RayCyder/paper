@@ -1,5 +1,41 @@
 # web backend
 
+## 2026-05-15 Web 后端实施记录（功能边界版）
+
+### 目标（当前自动化请求）
+
+1. 解析结构：前端上传 `.docx` 后，FastAPI 只负责会话与任务编排，不直接实现解析规则，所有结构产物读取/判断统一来自 `paper-formater` 服务。
+2. 规则与修复执行：后端只负责触发 `run_rules`、`run_ai_rules`、`fixes/propose`、`fixes/apply`、`generate/review` 等任务，并持久化任务时间线；规则是否可执行、AI修复是否需确认由引擎契约与会话字段决定。
+3. 结果展示与下载：`rule-report`、`fixes`、`generated`、`generated_rule_comparison` 与 `preview/download` 通过统一 API 返回，前端按只读页面展示。
+
+### 本轮执行内容（对应本次用户要求）
+
+- 补齐并固定三段式职责说明：`paper-formater`（引擎）是单一事实源，Web 后端是编排器。
+- 强调“前后端分离”规则：
+  - 不在 API 内解释规则语义，不在路由层硬编码修复动作，不在后端内持有规则 DSL。
+  - 所有规则、修复、解析和生成都来自 `paper-formater` 的接口/artifact。
+- 明确 API 入口：上传(8000)与前端(5173)仍保持现状，后续所有新功能按该端口边界交付。
+- 本轮为接下来工程排程提供可执行边界，不新增业务路由改写。
+
+### 本轮验证
+
+- `cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check`（本次自动化要求：每次调整后必须执行；结果将写入下方运行日志）
+- 实际结果（2026-05-15）：通过（`backend setup ok`，`engine contract ok`）
+- 后续如有代码变更，需同步补 `paper/backend/test` 与对应 smoke 脚本，优先验证：
+  - workflow stage contract
+  - 用户标记候选落库与恢复
+  - 结构确认/规则阻断与生成链路
+
+### 下一步执行建议
+
+1. 结合 `paper-formater/readme.md` 的三主线计划，在后端补充：
+   - 自动修复候选（AI 修复）到 `fixes` 队列的统一展示字段；
+   - `rule-type` 与 `fix-strategy` 的 session summary 透传；
+   - 结构确认阻断后流程停留提示（只读）。
+2. 与前端联调共享：
+   - `规则检查 -> 修复审批 -> 预览 -> 下载` 的阶段映射；
+   - share-link stage 与恢复行为保持一致。
+
 ## 技术选型
 
 后端采用 FastAPI。第一阶段只做编排层，不重写 `paper-formater` 的规则逻辑。
@@ -4993,3 +5029,8 @@ cd /Volumes/Apple/code/tools/paper
 PYTHONPYCACHEPREFIX=/tmp/paper-stage-gates-pycache conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract
 backend/scripts/setup_backend.sh --check
 ```
+
+## 2026-05-15 Generated Structure Mismatch Fixture
+1. 新增 `backend/test/fixtures/generated_structure_mismatch_summary.json`，把真实错乱样本抽成可复用 artifact fixture。
+2. `test_workflow_atomicity_contract.py` 和 `test_workflow_stage_state_contract.py` 现在都复用这份 fixture，固定 `content_children_mismatch` 与 `caption_binding_mismatch` 必须通过 session 恢复和 `/api/sessions/{id}` 透传到 Web。
+3. 验证：`PYTHONPYCACHEPREFIX=/tmp/paper-backend-contracts-pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest -v backend.test.test_workflow_atomicity_contract backend.test.test_workflow_stage_state_contract`。

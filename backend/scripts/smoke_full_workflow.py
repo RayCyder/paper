@@ -331,10 +331,9 @@ def run_smoke(
             client.get(f"/api/sessions/{session_id}/structure", params=_token_params(str(share_token))),
             label="get structure",
         )
-        content_map = structure.get("content_map") or {}
-        chapter_map = structure.get("chapter_map") or {}
-        if not isinstance(content_map, dict) or not isinstance(chapter_map, dict):
-            raise RuntimeError("structure response missing content_map or chapter_map objects")
+        structure_tree = structure.get("structure_tree") or {}
+        if not isinstance(structure_tree, dict):
+            raise RuntimeError("structure response missing structure_tree object")
 
         rules_accepted = _json_response(
             client.post(f"/api/sessions/{session_id}/rules/run", params=_token_params(str(share_token))),
@@ -539,8 +538,8 @@ def run_smoke(
             "generate_task_status": generation_task.get("status"),
             "validate_task_status": validation_task.get("status"),
             "structure": {
-                "content_item_count": len(content_map.get("items") or []),
-                "chapter_count": len(chapter_map.get("chapters") or []),
+                "tree_node_count": ((structure_tree.get("indexes") or {}).get("node_count")),
+                "tree_content_node_count": ((structure_tree.get("indexes") or {}).get("content_node_count")),
             },
             "rule_report": {
                 "report_count": len(reports),

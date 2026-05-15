@@ -1,0 +1,66 @@
+{
+  "student_count": 1,
+  "generated_structure_compared_count": 1,
+  "generated_structure_issue_count": 2,
+  "generated_structure_blocked_count": 0,
+  "new_failed_rule_count": 0,
+  "unresolved_rule_count": 0,
+  "results": [
+    {
+      "student": "教学材料在线协作与质量管控系统11",
+      "structure_comparison": {
+        "aligned": false,
+        "issues": [
+          {
+            "issue_type": "content_children_mismatch",
+            "source_path": "back_matter[0]",
+            "generated_path": "back_matter[0]",
+            "source_child_count": 10,
+            "generated_child_count": 20,
+            "source_unit": {
+              "path": "back_matter[0]",
+              "type": "references",
+              "title": "参考文献",
+              "start_block": 214
+            },
+            "generated_unit": {
+              "path": "back_matter[0]",
+              "type": "references",
+              "title": "参考文献",
+              "start_block": 214
+            }
+          },
+          {
+            "issue_type": "caption_binding_mismatch",
+            "source_path": "chapters[0].sections[0]",
+            "generated_path": "chapters[0].sections[0]",
+            "source_unit": {
+              "path": "chapters[0].sections[0]",
+              "type": "section",
+              "number": "1.1",
+              "title": "项目背景及意义",
+              "start_block": 63
+            },
+            "generated_unit": {
+              "path": "chapters[0].sections[0]",
+              "type": "section",
+              "number": "1.1",
+              "title": "项目背景及意义",
+              "start_block": 63
+            },
+            "source_binding": {
+              "bound": true,
+              "caption_role": "figure_caption",
+              "object_role": "figure_body"
+            },
+            "generated_binding": {
+              "bound": false,
+              "caption_role": "figure_caption",
+              "object_role": "figure_body"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

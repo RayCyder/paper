@@ -43,7 +43,7 @@ class BackendFixesContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(session_dir / "artifacts"),
-                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                    "parse": {"paper_structure_tree_path": "paper-structure-tree.json"},
                 },
             )
 

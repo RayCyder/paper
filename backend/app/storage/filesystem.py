@@ -109,6 +109,7 @@ def get_authorized_session(session_id: str, *, token: str | None = None) -> dict
 def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
     parse = session.get("parse") or {}
     structure_tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
+    regex_summary = session.get("structure_ai_review_regex_summary") if isinstance(session.get("structure_ai_review_regex_summary"), dict) else {}
     summary = {
         "session_id": session.get("session_id"),
         "parse_run_id": session.get("session_id"),
@@ -123,6 +124,8 @@ def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
         "has_fix_queue": bool(session.get("fix_queue")),
         "has_generation": bool(session.get("generation")),
         "has_preview": bool(session.get("generation") or session.get("validation")),
+        "has_structure_ai_reviews": bool(session.get("structure_ai_reviews")),
+        "structure_ai_review_regex_matched_block_count": int(regex_summary.get("matched_block_count") or 0),
     }
     return summary
 

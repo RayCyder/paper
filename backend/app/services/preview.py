@@ -7,8 +7,9 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from app.api.session_utils import current_content_map_overrides
+from app.api.session_utils import current_structure_tree_path
 from app.storage.filesystem import latest_generated_docx, read_json
+from paper_formater.structure_tree_queries import StructureTreeView
 
 
 def build_session_preview(session: dict[str, Any]) -> dict[str, Any]:
@@ -35,60 +36,41 @@ def build_session_preview(session: dict[str, Any]) -> dict[str, Any]:
 
 
 def _read_current_content_map(session: dict[str, Any]) -> dict[str, Any]:
-    overrides = current_content_map_overrides(session) or {}
-    if overrides:
-        first_override = next(iter(overrides.values()))
-        return read_json(Path(first_override))
-    parse = session.get("parse") or {}
-    structure_tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
-    if structure_tree_path:
-        tree = read_json(Path(structure_tree_path))
+    selected_tree = current_structure_tree_path(session)
+    if selected_tree:
+        tree = read_json(Path(selected_tree[0]))
         return _content_map_like_from_structure_tree(tree, session.get("student"))
-    path = parse.get("content_map_path")
-    if not path:
-        raise HTTPException(status_code=404, detail="content map not found for preview")
-    return read_json(Path(path))
+    raise HTTPException(status_code=404, detail="paper structure tree not found for preview")
 
 
 def _content_map_like_from_structure_tree(tree: dict[str, Any], student: str | None) -> dict[str, Any]:
+    view = StructureTreeView(tree)
     items: list[dict[str, Any]] = []
-    for node in _walk_structure_nodes(tree.get("root") or {}):
-        refs = node.get("source_refs") or []
-        if not isinstance(refs, list) or not refs:
+    for node in view.iter_content_nodes():
+        refs = view.node_source_refs(node)
+        if not refs:
             continue
         source_ref = refs[0]
-        if not isinstance(source_ref, dict):
-            continue
         block_index = source_ref.get("block_index")
         if block_index is None:
-            continue
-        node_type = str(node.get("type") or "")
-        if node_type in {"document", "front_matter", "body", "back_matter", "chapter", "section", "subsection", "title"}:
             continue
         items.append(
             {
                 "block_index": block_index,
-                "type": node_type,
-                "kind": node_type,
+                "type": str(node.get("type") or ""),
+                "kind": str(node.get("type") or ""),
                 "role": node.get("role"),
-                "owner": node.get("owner"),
+                "owner": view.node_owner(node),
                 "text": node.get("text") or "",
                 "source": source_ref.get("type"),
                 "block_range": source_ref.get("block_range"),
-                "range": node.get("range") or {},
+                "range": view.node_range(node),
             }
         )
     return {
         "student": student or tree.get("student"),
         "items": items,
     }
-
-
-def _walk_structure_nodes(node: dict[str, Any]) -> list[dict[str, Any]]:
-    nodes = [node]
-    for child in node.get("children") or []:
-        nodes.extend(_walk_structure_nodes(child))
-    return nodes
 
 
 def _generated_docx_path(session: dict[str, Any]) -> Path | None:

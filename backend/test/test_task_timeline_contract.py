@@ -7,8 +7,22 @@ from uuid import uuid4
 
 def _write_ready_parse_artifacts(write_json, artifacts_dir, student: str = "student") -> None:
     student_dir = artifacts_dir / student
-    write_json(student_dir / "content-map.json", {"student": student, "content": []})
-    write_json(student_dir / "chapter-map.json", {"student": student, "chapters": []})
+    write_json(
+        student_dir / "paper-structure-tree.json",
+        {
+            "student": student,
+            "root": {
+                "type": "document",
+                "children": [
+                    {
+                        "type": "body",
+                        "id": "body",
+                        "children": [],
+                    }
+                ],
+            },
+        },
+    )
 
 
 class BackendTaskTimelineContractTests(unittest.TestCase):
@@ -275,7 +289,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "rules-worker" / "paper-structure-tree.json")},
                 },
             )
             task = create_task(
@@ -313,6 +327,8 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertEqual(run_rules.call_args.kwargs["results_dir"], artifacts_dir)
             self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
             self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
+            self.assertNotIn("content_map_overrides", run_rules.call_args.kwargs)
+            self.assertNotIn("chapter_map_overrides", run_rules.call_args.kwargs)
 
             task_payload = read_json(TASKS_DIR / f"{task_id}.json")
             self.assertEqual(task_payload["status"], "completed")
@@ -445,7 +461,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "rules-worker-fail" / "paper-structure-tree.json")},
                 },
             )
             task = create_task(
@@ -495,7 +511,6 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         application_payload = {
             "status": "fix_plan_applied",
             "post_check_plan": post_check_plan,
-            "content_map_overrides": {"nodes": []},
         }
         generation_payload = {"status": "generated", "generated_docx_batch_path": "generated-batch.json"}
         validation_payload = {"status": "validated"}
@@ -524,7 +539,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "fix-rerun-worker" / "paper-structure-tree.json")},
                     "rules": {"format_check_batch_path": str(artifacts_dir / "format-check-batch.json")},
                     "fix_preview": {"preview_path": str(preview_path)},
                     "fix_rerun_request": {
@@ -579,6 +594,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertEqual(apply_plan.call_args.kwargs["approved_preview_ids"], ["fix-1"])
             generate.assert_called_once()
             self.assertTrue(generate.call_args.kwargs["generation_options"].strict)
+            self.assertNotIn("content_map_overrides", generate.call_args.kwargs)
             validate.assert_called_once()
             compare.assert_called_once()
             self.assertTrue(compare.call_args.kwargs["ai_options"].use_ai)
@@ -730,7 +746,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "fix-rerun-structure-block" / "paper-structure-tree.json")},
                     "structure_ai_review_gate": {
                         "status": "structure_ai_review_blocked",
                         "gate_status": "blocked",
@@ -1149,8 +1165,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "parse": {
                         "status": "parsed",
                         "summary": {"needs_review_count": 0},
-                        "content_map_path": str(artifacts_dir / "structure-blocked" / "content-map.json"),
-                        "chapter_map_path": str(artifacts_dir / "structure-blocked" / "chapter-map.json"),
+                        "paper_structure_tree_path": str(artifacts_dir / "structure-blocked" / "paper-structure-tree.json"),
                     },
                     "structure_ai_review_gate": {
                         "status": "structure_ai_review_blocked",
@@ -1228,8 +1243,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "parse": {
                         "status": "parsed",
                         "summary": {"needs_review_count": 0},
-                        "content_map_path": str(artifacts_dir / "structure-retry" / "content-map.json"),
-                        "chapter_map_path": str(artifacts_dir / "structure-retry" / "chapter-map.json"),
+                        "paper_structure_tree_path": str(artifacts_dir / "structure-retry" / "paper-structure-tree.json"),
                     },
                     "structure_ai_review_gate": {
                         "status": "structure_ai_review_blocked",
@@ -1300,7 +1314,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(session_dir / "artifacts"),
-                    "parse": {"content_map_path": "content-map.json", "chapter_map_path": "chapter-map.json"},
+                    "parse": {"paper_structure_tree_path": "paper-structure-tree.json"},
                     "fix_preview": {"preview_path": "fix-preview.json"},
                 },
             )
@@ -1377,7 +1391,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
 
         try:
             self.assertEqual(submitted.accepted["dispatch"]["schema"], "paper_web_task_dispatch.v1")
-            self.assertEqual(submitted.accepted["dispatch"]["status"], "completed")
+            self.assertEqual(submitted.accepted["dispatch"]["status"], "queued")
             self.assertEqual(submitted.accepted["dispatch"]["action"], "parse_document")
             self.assertEqual(submitted.accepted["dispatch"]["payload"]["retry"], 1)
             self.assertNotIn("share_token", submitted.accepted["dispatch"]["payload"])
@@ -1388,7 +1402,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
 
             message = read_json(task_message_path(task_id))
             self.assertEqual(message["message_id"], task_id)
-            self.assertEqual(message["status"], "completed")
+            self.assertEqual(message["status"], "queued")
             self.assertEqual(message["action"], "parse_document")
             self.assertNotIn("secret-token", str(message))
             self.assertNotIn("/tmp/private.json", str(message))
@@ -1963,7 +1977,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "timeline-student" / "paper-structure-tree.json")},
                     "structure_application": {"status": "structure_applied"},
                     "rules": {"format_check_batch_path": str(artifacts_dir / "format-check-batch.json")},
                 },
@@ -2059,7 +2073,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "generate-worker" / "paper-structure-tree.json")},
                     "structure_application": {"status": "structure_applied"},
                     "generation_request": {
                         "strict": True,
@@ -2260,7 +2274,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "created_at": now_iso(),
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
-                    "parse": {},
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "generate-structure-block" / "paper-structure-tree.json")},
                     "structure_ai_review_gate": {
                         "status": "structure_ai_review_blocked",
                         "gate_status": "blocked",

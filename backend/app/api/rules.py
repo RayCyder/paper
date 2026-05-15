@@ -9,6 +9,7 @@ from app.api.session_utils import (
     current_structure_tree_path,
     missing_parse_block_result,
     structure_ai_review_block_result,
+    workflow_parse_status,
     workflow_stage_facts,
     workflow_structure_gate_status,
 )
@@ -94,7 +95,9 @@ def _run_rules_for_session(
     ):
         current_session = get_session(session_id)
         stage_facts = workflow_stage_facts(current_session)
-        if not stage_facts.get("parse_ready"):
+        parse_status = workflow_parse_status(current_session)
+        parse_ready = bool(stage_facts.get("parse_ready") or parse_status.get("ready"))
+        if not parse_ready:
             result = missing_parse_block_result(
                 current_session,
                 status="rules_blocked_by_missing_parse",
@@ -112,7 +115,8 @@ def _run_rules_for_session(
             )
             return result
         gate_status = workflow_structure_gate_status(current_session)
-        if not stage_facts.get("structure_ready"):
+        structure_ready = bool(stage_facts.get("structure_ready") or gate_status.get("ready"))
+        if not structure_ready:
             result = structure_ai_review_block_result(
                 current_session,
                 status="rules_blocked_by_structure_ai_review",

@@ -1,9 +1,17 @@
 from __future__ import annotations
 
 import inspect
+import json
 import unittest
+from pathlib import Path
 from shutil import rmtree
 from uuid import uuid4
+
+FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+def _read_generated_structure_mismatch_summary() -> dict:
+    return json.loads((FIXTURE_DIR / "generated_structure_mismatch_summary.json").read_text(encoding="utf-8"))
 
 
 class WorkflowAtomicityContractTests(unittest.TestCase):
@@ -212,6 +220,56 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
             self.assertEqual(summary["new_failed_rule_count"], 0)
             self.assertEqual(summary["source_unchecked_failed_rule_count"], 3)
             self.assertEqual(summary["students"][0]["source_unchecked_failed_rule_ids"], ["abstract_zh.content.keywords_in_abstract"])
+        finally:
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_session_restore_prioritizes_generated_structure_mismatch(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import SESSIONS_DIR
+            from app.storage.filesystem import read_json, session_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"structure-mismatch-{uuid4().hex[:8]}"
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        comparison_path = artifacts_dir / "generated-format-comparison.json"
+        batch = _read_generated_structure_mismatch_summary()
+        batch["skipped_count"] = 0
+        write_json(comparison_path, batch)
+        session = {
+            "session_id": session_id,
+            "document_id": "doc",
+            "status": "generated_rules_compared",
+            "artifacts_dir": str(artifacts_dir),
+            "generated_rule_comparison": {
+                "status": "generated_rules_compared",
+                "summary": {},
+            },
+        }
+        write_json(session_record_path(session_id), session)
+
+        try:
+            sessions._hydrate_generated_rule_comparison(session)
+
+            hydrated = read_json(session_record_path(session_id))
+            self.assertEqual(hydrated["status"], "generated_structure_mismatch")
+            comparison = hydrated["generated_rule_comparison"]
+            self.assertEqual(comparison["status"], "generated_structure_mismatch")
+            self.assertEqual(comparison["summary"]["generated_structure_issue_count"], 2)
+            student = comparison["summary"]["results"][0]
+            issues = student["structure_comparison"]["issues"]
+            self.assertEqual([item["issue_type"] for item in issues], ["content_children_mismatch", "caption_binding_mismatch"])
+            references_issue = issues[0]
+            self.assertEqual(references_issue["source_path"], "back_matter[0]")
+            self.assertEqual(references_issue["source_child_count"], 10)
+            self.assertEqual(references_issue["generated_child_count"], 20)
+            caption_issue = issues[1]
+            self.assertEqual(caption_issue["source_path"], "chapters[0].sections[0]")
+            self.assertEqual(caption_issue["source_binding"]["bound"], True)
+            self.assertEqual(caption_issue["generated_binding"]["bound"], False)
         finally:
             rmtree(session_dir, ignore_errors=True)
 

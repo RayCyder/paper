@@ -12,7 +12,10 @@ router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 @router.get("/{task_id}")
 def get_task(task_id: str, token: str | None = None) -> dict[str, Any]:
-    task = read_json(task_record_path(task_id))
+    path = task_record_path(task_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="task not found or expired")
+    task = read_json(path)
     context = task.get("context") or {}
     if context.get("session_id"):
         try:

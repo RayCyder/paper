@@ -1,9 +1,16 @@
 import unittest
+import json
 from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
+
+FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+def _read_generated_structure_mismatch_summary() -> dict:
+    return json.loads((FIXTURE_DIR / "generated_structure_mismatch_summary.json").read_text(encoding="utf-8"))
 
 
 class WorkflowStageStateContractTests(unittest.TestCase):
@@ -86,6 +93,33 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["current_stage"], "fixes")
         self.assertEqual(state["recommended_stage"], "fixes")
         self.assertEqual(state["allowed_stages"], ["structure", "rules", "fixes"])
+
+    def test_generated_structure_mismatch_keeps_backend_fallback_on_rules_stage(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            tree_path = Path(temp_dir) / "paper-structure-tree.json"
+            batch_path = Path(temp_dir) / "format-check-batch.json"
+            tree_path.write_text("{}", encoding="utf-8")
+            batch_path.write_text("{}", encoding="utf-8")
+            session = {
+                "session_id": "s-structure-mismatch",
+                "status": "generated_structure_mismatch",
+                "parse": {"paper_structure_tree_path": str(tree_path)},
+                "structure_ai_review_gate": {
+                    "gate_status": "ready",
+                    "summary": {"issue_count": 0},
+                },
+                "structure_application": {"gate_status": "applied"},
+                "rules": {"status": "rules_ready", "format_check_batch_path": str(batch_path)},
+                "generation": {"status": "generated"},
+                "generated_rule_comparison": {"status": "generated_structure_mismatch", "summary": {"generated_structure_issue_count": 2}},
+            }
+            state = workflow_stage_state(session)
+
+        self.assertEqual(state["recommended_stage"], "rules")
+        self.assertEqual(state["current_stage"], "rules")
+        self.assertEqual(state["facts"]["generated_comparison_status"], "generated_structure_mismatch")
 
     def test_fallback_state_does_not_unlock_fixes_from_stale_rule_report_when_structure_is_blocked(self) -> None:
         from app.api.session_utils import workflow_stage_state
@@ -324,6 +358,71 @@ class WorkflowStageStateContractTests(unittest.TestCase):
                 structure_payload["workflow_stage_state"]["recommended_stage"],
                 {"structure", "rules", "fixes"},
             )
+        finally:
+            if document_dir.exists():
+                rmtree(document_dir)
+            if session_dir.exists():
+                rmtree(session_dir)
+
+    def test_session_endpoint_preserves_generated_structure_issue_details(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"generated-structure-doc-{uuid4().hex[:8]}"
+        session_id = f"generated-structure-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        comparison_path = artifacts_dir / "generated-format-comparison.json"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "generated-structure.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "generated-structure.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                comparison_path,
+                _read_generated_structure_mismatch_summary(),
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_compared",
+                    "student": "教学材料在线协作与质量管控系统11",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "generated_rule_comparison": {"status": "generated_rules_compared", "summary": {}},
+                },
+            )
+
+            client = TestClient(app)
+            session_response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(session_response.status_code, 200, session_response.text)
+            session_payload = session_response.json()["session"]
+            self.assertEqual(session_payload["status"], "generated_structure_mismatch")
+            comparison = session_payload["generated_rule_comparison"]
+            self.assertEqual(comparison["status"], "generated_structure_mismatch")
+            issues = comparison["summary"]["results"][0]["structure_comparison"]["issues"]
+            self.assertEqual([item["issue_type"] for item in issues], ["content_children_mismatch", "caption_binding_mismatch"])
+            self.assertEqual(issues[0]["generated_child_count"], 20)
+            self.assertEqual(issues[1]["generated_binding"]["bound"], False)
         finally:
             if document_dir.exists():
                 rmtree(document_dir)

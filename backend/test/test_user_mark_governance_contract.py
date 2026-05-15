@@ -1,5 +1,6 @@
 import unittest
 from shutil import rmtree
+from time import monotonic, sleep
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
             from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
             from app.main import app
             from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+            from app.services.tasks import run_task_worker_once
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
 
@@ -167,6 +169,17 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     return_value=stage_payloads["gate"],
                 ),
             ):
+                def run_submitted_task(task_id: str) -> None:
+                    deadline = monotonic() + 3.0
+                    while monotonic() < deadline:
+                        task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+                        if task_payload.get("status") == "completed":
+                            return
+                        sleep(0.05)
+                    worker_result = run_task_worker_once(worker_id="contract-user-mark-worker", limit=1)
+                    self.assertEqual(len(worker_result["processed"]), 1, worker_result)
+                    self.assertEqual(worker_result["processed"][0]["task_id"], task_id, worker_result)
+
                 denied = client.post(f"/api/sessions/{session_id}/user-marks", json=mark_payload)
                 self.assertEqual(denied.status_code, 403, denied.text)
 
@@ -176,8 +189,9 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     json=mark_payload,
                 )
                 self.assertEqual(created.status_code, 200, created.text)
-                self.assertEqual(created.json()["result"]["status"], "completed")
+                self.assertEqual(created.json()["result"]["status"], "queued")
                 self.assertEqual(created.json()["result"]["dispatch"]["handler_status"], "registered")
+                run_submitted_task(created.json()["task_id"])
 
                 listed = client.get(f"/api/sessions/{session_id}/user-marks", params={"token": token})
                 self.assertEqual(listed.status_code, 200, listed.text)
@@ -189,7 +203,8 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                     json={"review_status": "accepted", "reviewer": "contract-test"},
                 )
                 self.assertEqual(reviewed.status_code, 200, reviewed.text)
-                self.assertEqual(reviewed.json()["result"]["status"], "completed")
+                self.assertEqual(reviewed.json()["result"]["status"], "queued")
+                run_submitted_task(reviewed.json()["task_id"])
 
                 stage_calls = [
                     ("export-drafts", {}, "user_mark_draft_export", "candidate_drafts_exported"),
@@ -207,8 +222,9 @@ class BackendUserMarkGovernanceContractTests(unittest.TestCase):
                         json=payload,
                     )
                     self.assertEqual(response.status_code, 200, response.text)
-                    self.assertEqual(response.json()["result"]["status"], "completed")
+                    self.assertEqual(response.json()["result"]["status"], "queued")
                     self.assertEqual(response.json()["result"]["dispatch"]["handler_status"], "registered")
+                    run_submitted_task(response.json()["task_id"])
 
             restored = client.get(f"/api/sessions/{session_id}", params={"token": token})
             self.assertEqual(restored.status_code, 200, restored.text)

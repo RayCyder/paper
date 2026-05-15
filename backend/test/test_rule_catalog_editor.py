@@ -96,8 +96,7 @@ class RuleCatalogEditorTests(unittest.TestCase):
             document_dir = DOCUMENTS_DIR / document_id
             session_dir = SESSIONS_DIR / session_id
             artifacts_dir = session_dir / "artifacts"
-            content_map_path = artifacts_dir / "content-map.json"
-            chapter_map_path = artifacts_dir / "chapter-map.json"
+            tree_path = artifacts_dir / "paper-structure-tree.json"
             try:
                 write_json(
                     document_dir / "document.json",
@@ -111,22 +110,54 @@ class RuleCatalogEditorTests(unittest.TestCase):
                     },
                 )
                 write_json(
-                    content_map_path,
+                    tree_path,
                     {
+                        "schema_version": "paper-structure-tree.v1",
                         "student": "rule-editor",
-                        "items": [
-                            {
-                                "block_index": 1,
-                                "node_id": "section_body",
-                                "role": "section_body",
-                                "label": "正文",
-                                "text": "规则测试正文。",
-                                "content_type": "prose_paragraph",
-                            }
-                        ],
+                        "root": {
+                            "type": "document",
+                            "id": "doc-root",
+                            "children": [
+                                {
+                                    "type": "body",
+                                    "id": "body",
+                                    "children": [
+                                        {
+                                            "type": "chapter",
+                                            "id": "ch-1",
+                                            "number": "1",
+                                            "text": "正文",
+                                            "children": [
+                                                {
+                                                    "type": "section",
+                                                    "id": "sec-1",
+                                                    "number": "1",
+                                                    "text": "绪论",
+                                                    "children": [
+                                                        {
+                                                            "type": "paragraph",
+                                                            "id": "p-1",
+                                                            "range": {"start_block": 1, "end_block": 1},
+                                                            "source_refs": [
+                                                                {
+                                                                    "type": "paragraph_unit",
+                                                                    "text": "规则测试正文。",
+                                                                    "block_index": 1,
+                                                                    "role": "section_body",
+                                                                    "owner": "section:sec-1",
+                                                                }
+                                                            ],
+                                                        }
+                                                    ],
+                                                }
+                                            ],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
                     },
                 )
-                write_json(chapter_map_path, {"student": "rule-editor", "chapters": []})
                 write_json(
                     session_dir / "session.json",
                     {
@@ -138,8 +169,7 @@ class RuleCatalogEditorTests(unittest.TestCase):
                         "updated_at": now_iso(),
                         "artifacts_dir": str(artifacts_dir),
                         "parse": {
-                            "content_map_path": str(content_map_path),
-                            "chapter_map_path": str(chapter_map_path),
+                            "paper_structure_tree_path": str(tree_path),
                         },
                     },
                 )

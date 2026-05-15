@@ -206,8 +206,10 @@ def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
 
 
 def _generated_comparison_status(batch: dict[str, Any]) -> str:
-    if int(batch.get("skipped_count") or 0):
-        return "generated_rules_blocked"
+    if int(batch.get("skipped_count") or 0) or int(batch.get("generated_structure_blocked_count") or 0):
+        return "generated_structure_blocked"
+    if int(batch.get("generated_structure_issue_count") or 0):
+        return "generated_structure_mismatch"
     if int(batch.get("new_failed_rule_count") or 0):
         return "generated_rules_new_failures"
     if int(batch.get("unresolved_rule_count") or 0):
@@ -745,8 +747,16 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
     refreshed = get_session(session_id)
     stage_facts = workflow_stage_facts(refreshed)
     gate_status = workflow_structure_gate_status(refreshed)
-    result["gate_status"] = "ready" if stage_facts.get("structure_ready") else gate_status.get("gate_status") or "blocked"
-    if stage_facts.get("structure_ready"):
+    structure_ready = bool(stage_facts.get("structure_ready") or gate_status.get("ready"))
+    result["gate_status"] = "ready" if structure_ready else gate_status.get("gate_status") or "blocked"
+    if structure_ready:
+        structure_application = (
+            refreshed.get("structure_application") if isinstance(refreshed.get("structure_application"), dict) else {}
+        )
+        if structure_application.get("gate_status") != "ready":
+            structure_application["gate_status"] = "ready"
+            refreshed["structure_application"] = structure_application
+            save_session(refreshed)
         auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_confirmation_apply")
         if auto_rules_task:
             result["auto_rules_task"] = auto_rules_task
