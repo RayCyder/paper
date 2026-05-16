@@ -66,7 +66,7 @@ export function buildStructureDecision(
 export function buildPaperStructureTree(structure: StructurePayload | null): PaperStructureNode[] {
   if (!structure) return [];
   const treeArtifact = isRecord(structure.structure_tree) ? structure.structure_tree : undefined;
-  return treeArtifact ? buildPaperStructureTreeFromArtifact(treeArtifact) : [];
+  return treeArtifact ? buildPaperStructureTreeFromArtifactTree(treeArtifact) : [];
 }
 
 const TREE_STRUCTURAL_TYPES = new Set([
@@ -87,7 +87,8 @@ const TREE_STRUCTURAL_TYPES = new Set([
   "acknowledgements",
 ]);
 
-function buildPaperStructureTreeFromArtifact(tree: Record<string, unknown>): PaperStructureNode[] {
+export function buildPaperStructureTreeFromArtifactTree(tree: Record<string, unknown> | null | undefined): PaperStructureNode[] {
+  if (!isRecord(tree)) return [];
   const root = isRecord(tree.root) ? tree.root : tree;
   return treeArtifactChildrenToStructureNodes(arrayValue(root.children).filter(isRecord), 0);
 }

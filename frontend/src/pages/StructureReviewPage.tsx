@@ -678,11 +678,25 @@ function compareTreeSummary(tree: Record<string, unknown> | undefined) {
   const title = firstNonEmptyText(tree.title, tree.heading, tree.name) || "未命名结构";
   const number = normalizeHeadingText(firstNonEmptyText(tree.number, tree.label));
   const type = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
+  const directBlockRange = Array.isArray(tree.block_range) ? tree.block_range : undefined;
+  const directRange = `${String(
+    numericValue(tree.start_block)
+      ?? numericValue(recordValue(tree.range)?.start_block)
+      ?? numericValue(directBlockRange?.[0])
+      ?? "-"
+  )}..${String(
+    numericValue(tree.end_block)
+      ?? numericValue(recordValue(tree.range)?.end_block)
+      ?? numericValue(directBlockRange?.[1])
+      ?? "-"
+  )}`;
   const children = Array.isArray(tree.children)
     ? tree.children.filter((value) => Boolean(recordValue(value))).length
     : 0;
   const titleText = [number, title].filter(Boolean).join(" ").trim() || title;
-  return children > 0 ? `${titleText} + ${children} 个子节点` : `${titleText} · ${type}`;
+  return children > 0
+    ? `${titleText} [${directRange}] + ${children} 个子节点`
+    : `${titleText} [${directRange}] · ${type}`;
 }
 
 function normalizeHeadingText(value: string) {

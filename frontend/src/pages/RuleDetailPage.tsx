@@ -264,7 +264,7 @@ export function RuleDetailPage({
             {testSource === "dataset"
               ? selectedDatasetDescription(datasets, selectedDatasetId)
               : canTest
-                ? "使用当前上传论文的 content-map 与 chapter-map 测试。"
+                ? "使用当前上传论文的结构树测试。"
                 : "当前没有可用检查报告，请先上传论文并完成解析。"}
           </p>
         </div>

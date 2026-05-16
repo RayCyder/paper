@@ -527,8 +527,8 @@ function contentReviewItemFromNode(nodeReviewItem: StructureReviewItem, item: Pa
 
 function contentReviewItem(item: PaperContentItem, targetType: "table" | "figure" | "references"): StructureReviewItem {
   return {
-    review_id: `content_map:${item.path}`,
-    source: "content_map",
+    review_id: `paper_structure_tree:${item.path}`,
+    source: "paper_structure_tree",
     path: item.path,
     index: item.block_index,
     object_type: targetType,

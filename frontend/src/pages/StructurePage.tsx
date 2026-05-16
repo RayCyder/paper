@@ -305,8 +305,8 @@ export function StructurePage({
           </div>
           <div className="structureBlockerList">
             {structureBlockerCards.map(({ issue, reviewItem }) => {
-              const adjustment = asRecord(issue.structure_review_adjustment);
-              const compareProfile = asRecord(adjustment.compare_change_profile);
+              const adjustment = asRecord(issue.structure_review_adjustment) ?? {};
+              const compareProfile = asRecord(adjustment.compare_change_profile) ?? {};
               const meta = [
                 issue.location,
                 issue.structure_review_hint || "",
@@ -632,7 +632,7 @@ function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload):
   const path = String(target.path || reviewId);
   const title = firstText(target.title);
   const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));
-  const visibleText = [visibleNumber, title].filter(Boolean).join(" ").trim() || path;
+  const visibleText = mergeVisibleNumberAndTitle(visibleNumber, title) || path;
   return {
     review_id: reviewId,
     source: "paper_structure_tree",
@@ -643,19 +643,28 @@ function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload):
   };
 }
 
-function structureIssueToReviewItem(issue: ReturnType<typeof extractRuleIssues>[number]): StructureReviewItem | null {
-  const rawTarget = asRecord(issue.raw.target);
-  const nestedTarget = asRecord(rawTarget.target);
-  const detailTarget = issue.failure_details
-    .map((detail) => asRecord(detail.target))
+function structureIssueToReviewItem(issue: ReturnType<typeof extractRuleIssues>[number] | null | undefined): StructureReviewItem | null {
+  if (!issue) return null;
+  const rawIssue = asRecord(issue.raw) ?? {};
+  const rawTarget = asRecord(rawIssue.target) ?? {};
+  const nestedTarget = asRecord(rawTarget.target) ?? {};
+  const failureDetails = Array.isArray(issue.failure_details) ? issue.failure_details : [];
+  const detailTarget = failureDetails
+    .map((detail) => {
+      const detailRecord = asRecord(detail) ?? {};
+      return asRecord(detailRecord.target) ?? {};
+    })
     .find((target) => Object.keys(target).length > 0) ?? {};
   const target = Object.keys(rawTarget).length > 0 ? rawTarget : detailTarget;
-  const reviewId = firstText(target.review_id, nestedTarget.review_id) || issue.issue_id.replace(/^structure-ai-review:/, "");
+  const reviewId = firstText(target.review_id, nestedTarget.review_id) || String(issue.issue_id ?? "").replace(/^structure-ai-review:/, "");
   const path = firstText(target.path, nestedTarget.path, issue.node_id);
   if (!reviewId || !path) return null;
-  const title = firstText(target.title) || issue.original_excerpt || issue.title.replace(/^结构复核需确认：/, "");
+  const title = firstText(target.title) || issue.original_excerpt || String(issue.title ?? "").replace(/^结构复核需确认：/, "");
+  const visibleNumber = humanReadableTargetNumber(path, firstText(target.number, nestedTarget.number));
   const objectType = firstText(target.target_type, nestedTarget.target_type) || targetTypeFromLocation(issue.location);
-  const blockIndexes = issue.block_indexes.length > 0 ? issue.block_indexes : uniqueNumbers([target.block_index]);
+  const blockIndexes = Array.isArray(issue.block_indexes) && issue.block_indexes.length > 0
+    ? issue.block_indexes
+    : uniqueNumbers([target.block_index]);
   return {
     review_id: reviewId,
     source: "paper_structure_tree",
@@ -665,7 +674,7 @@ function structureIssueToReviewItem(issue: ReturnType<typeof extractRuleIssues>[
     confidence: numericValue(target.confidence),
     needs_review: true,
     reason: issue.reason || issue.actual,
-    text: title,
+    text: mergeVisibleNumberAndTitle(visibleNumber, title) || title,
     evidence: {
       source: "rule_report_structure_blocker",
       issue_id: issue.issue_id,
@@ -675,7 +684,9 @@ function structureIssueToReviewItem(issue: ReturnType<typeof extractRuleIssues>[
       actual: issue.actual,
       reason: issue.reason,
       block_indexes: issue.block_indexes,
-      raw_target: target
+      failure_details: failureDetails,
+      raw_target: target,
+      raw_issue: rawIssue
     }
   };
 }
@@ -689,6 +700,15 @@ function humanReadableTargetNumber(path: string, explicitNumber: string) {
   const explicitParts = normalizedExplicit.split(".");
   if (explicitParts.length >= pathParts.length) return normalizedExplicit;
   return [...pathParts.slice(0, pathParts.length - explicitParts.length), ...explicitParts].join(".");
+}
+
+function mergeVisibleNumberAndTitle(visibleNumber: string, title: string) {
+  const trimmedTitle = title.trim();
+  if (!visibleNumber) return trimmedTitle;
+  if (!trimmedTitle) return visibleNumber;
+  if (trimmedTitle === visibleNumber) return visibleNumber;
+  if (trimmedTitle.startsWith(`${visibleNumber} `)) return trimmedTitle;
+  return `${visibleNumber} ${trimmedTitle}`.trim();
 }
 
 function buildDiffLines(diffs: Array<Record<string, unknown>>) {
@@ -820,7 +840,10 @@ function summarizeStructureTree(
   }
   const role = firstText(tree.type, tree.role, tree.kind) || "node";
   const range = asRecord(tree.range);
-  const rangeLabel = formatBlockRange([range?.start_block ?? null, range?.end_block ?? null]);
+  const explicitBlockRange = Array.isArray(tree.block_range) ? tree.block_range : undefined;
+  const rangeStart = numericValue(tree.start_block) ?? numericValue(range?.start_block) ?? numericValue(explicitBlockRange?.[0]);
+  const rangeEnd = numericValue(tree.end_block) ?? numericValue(range?.end_block) ?? numericValue(explicitBlockRange?.[1]);
+  const rangeLabel = formatBlockRange([rangeStart ?? null, rangeEnd ?? null]);
   const title = firstText(tree.title) || "—";
   const headingNumber = displayStructureHeadingNumber(tree, depth, siblingIndex, parentNumber, rootPath);
   const lines = [{
@@ -840,16 +863,16 @@ function displayStructureHeadingNumber(
   parentNumber: string,
   rootPath: string
 ) {
-  if (depth === 0) {
-    const fromRootPath = ordinalFromStructurePath(rootPath || firstText(tree.id, tree.path));
-    if (fromRootPath) return fromRootPath;
-  }
   const explicit = normalizeHeadingNumber(firstText(tree.number, tree.label));
   if (explicit) {
     if (depth > 0 && parentNumber && !explicit.includes(".")) {
       return `${parentNumber}.${explicit}`;
     }
     return explicit;
+  }
+  if (depth === 0) {
+    const fromRootPath = ordinalFromStructurePath(rootPath || firstText(tree.id, tree.path));
+    if (fromRootPath) return fromRootPath;
   }
   const fromPath = ordinalFromStructurePath(firstText(tree.id, tree.path));
   if (fromPath) {
@@ -907,6 +930,16 @@ function numericValue(value: unknown) {
     if (Number.isFinite(parsed)) return parsed;
   }
   return undefined;
+}
+
+function targetTypeFromLocation(location: string) {
+  const value = location.split("/")[0]?.trim();
+  if (!value || value === "paper_structure_tree") return "";
+  return value;
+}
+
+function uniqueNumbers(values: unknown[]) {
+  return Array.from(new Set(values.map((value) => Number(value)).filter((value) => Number.isInteger(value) && value >= 0)));
 }
 
 function latestTaskByKind(kind: string, lastTask: TaskRecord | null, history: TaskRecord[]): TaskRecord | null {

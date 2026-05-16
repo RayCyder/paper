@@ -1,6 +1,6 @@
 import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload } from "../types/workflow";
 
-export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题" | "源稿未检查" | "生成受阻";
+export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题" | "源稿未检查" | "生成受阻" | "结构未对齐";
 
 export type GeneratedVerificationRow = {
   id: string;
@@ -9,6 +9,7 @@ export type GeneratedVerificationRow = {
   ruleId: string;
   failureCount: string;
   blockIndexes: number[];
+  structureNodeId?: string;
   location: string;
   target: string;
   description: string;
@@ -17,8 +18,13 @@ export type GeneratedVerificationRow = {
 
 export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparisonPayload | null) {
   const rows: GeneratedVerificationRow[] = [];
-  for (const result of comparison?.summary?.results ?? []) {
+  const summary = comparisonSummary(comparison);
+  const results = Array.isArray(summary.results) ? summary.results : [];
+  for (const result of results) {
     const student = String(result.student ?? "论文");
+    for (const item of result.structure_comparison?.issues ?? []) {
+      rows.push(toStructureVerificationRow(student, item));
+    }
     const itemComparison = result.comparison ?? {};
     for (const item of itemComparison.resolved_rules ?? []) {
       rows.push(...toVerificationRows("已自动解决", student, item));
@@ -33,10 +39,36 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
       rows.push(...toVerificationRows("源稿未检查", student, item));
     }
   }
+  if (rows.length > 0) return rows;
+  for (const item of queueItems(summary.remaining_action_queue)) {
+    const student = String(item.student ?? "论文");
+    if (String(item.status ?? "") === "structure_mismatch" || String(item.rule_id ?? "").startsWith("generated_structure.")) {
+      const issueDetails = queueItems(item.failure_details);
+      for (const detail of issueDetails) {
+        rows.push(
+          toStructureVerificationRow(student, {
+            ...detail,
+            issue_type: detail.issue_type ?? structureIssueTypeFromRuleId(String(item.rule_id ?? "")),
+          })
+        );
+      }
+      continue;
+    }
+    const status = queueStatusLabel(String(item.status ?? ""));
+    if (!status) continue;
+    rows.push(...toVerificationRows(status, student, item));
+  }
+  const repairReport = firstRecord(summary.repair_report);
+  for (const item of queueItems(repairReport.items)) {
+    const student = String(item.student ?? "论文");
+    const status = repairStatusLabel(String(item.status ?? ""));
+    if (!status) continue;
+    rows.push(...toVerificationRows(status, student, item));
+  }
   return rows;
 }
 
-export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload | null) {
+export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload | null): GeneratedVerificationRow[] {
   const generation = firstRecord(generated?.generation);
   const status = String(generation.status ?? generated?.status ?? "");
   if (!status.includes("blocked")) return [];
@@ -52,10 +84,11 @@ export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload |
         ruleId: "parse_artifacts_missing",
         failureCount: String(missing.length || 1),
         blockIndexes: [],
+        structureNodeId: undefined,
         location: "结构解析产物缺失",
         target: missing.length
           ? `缺失：${missing.map(labelMissingParseField).join("、")}`
-          : "缺失：content-map / chapter-map",
+          : "缺失：paper-structure-tree.json",
         description: "生成修复版论文前必须先完成论文结构解析。请返回论文上传/解析流程重新解析，再运行规则检查和生成。"
       }
     ];
@@ -70,6 +103,7 @@ export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload |
         ruleId: "structure_ai_review_blocked",
         failureCount: String(issueCount || 1),
         blockIndexes: [],
+        structureNodeId: undefined,
         location: "结构 AI 复核未通过",
         target: issueCount > 0 ? `待处理结构问题：${issueCount} 项` : "存在未处理结构问题",
         description: "生成修复版论文前必须先处理结构复核问题。请回到论文检查报告中的结构阻断问题，采用 AI 建议或保留原解析。"
@@ -84,6 +118,7 @@ export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload |
       ruleId: status || "generation_blocked",
       failureCount: "1",
       blockIndexes: [],
+      structureNodeId: undefined,
       location: "生成流程受阻",
       target: "需要查看生成诊断 JSON",
       description: "生成任务被后端前置门禁阻断，请根据诊断 JSON 处理后重新生成。"
@@ -93,6 +128,8 @@ export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload |
 
 export function labelComparisonStatus(status: string, blockingRiskCount: number) {
   if (!status || status === "未验证") return "未验证";
+  if (status.includes("structure_blocked")) return "结构对比受阻";
+  if (status.includes("structure_mismatch")) return "结构未对齐";
   if (status.includes("blocked")) return "对比受阻";
   if (blockingRiskCount > 0) return "有待处理";
   if (status.includes("new")) return "有新增问题";
@@ -102,9 +139,43 @@ export function labelComparisonStatus(status: string, blockingRiskCount: number)
 }
 
 export function hasSourceReportMissing(comparison: GeneratedRuleComparisonPayload | null) {
+  const summary = comparisonSummary(comparison);
   return Boolean(
-    comparison?.summary?.results?.some((result) => result.skipped && result.reason === "source_format_report_missing")
+    Array.isArray(summary.results) &&
+      summary.results.some((result) => result.skipped && result.reason === "source_format_report_missing")
   );
+}
+
+function comparisonSummary(comparison: GeneratedRuleComparisonPayload | null) {
+  const summary = firstRecord(comparison?.summary);
+  if (Object.keys(summary).length > 0) return summary;
+  return firstRecord(comparison);
+}
+
+function queueItems(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
+    : [];
+}
+
+function queueStatusLabel(value: string): GeneratedVerificationStatus | null {
+  if (value === "new_failed") return "新增问题";
+  if (value === "unresolved") return "仍未解决";
+  if (value === "source_unchecked") return "源稿未检查";
+  return null;
+}
+
+function structureIssueTypeFromRuleId(ruleId: string) {
+  const prefix = "generated_structure.";
+  return ruleId.startsWith(prefix) ? ruleId.slice(prefix.length) : "structure_mismatch";
+}
+
+function repairStatusLabel(value: string): GeneratedVerificationStatus | null {
+  if (value === "resolved_by_template_generation" || value === "resolved_by_generated_format") return "已自动解决";
+  if (value === "unresolved") return "仍未解决";
+  if (value === "new_failed") return "新增问题";
+  if (value === "source_unchecked") return "源稿未检查";
+  return null;
 }
 
 function firstRecord(...values: unknown[]): Record<string, unknown> {
@@ -113,8 +184,7 @@ function firstRecord(...values: unknown[]): Record<string, unknown> {
 
 function labelMissingParseField(value: string) {
   const labels: Record<string, string> = {
-    content_map_path: "content-map.json",
-    chapter_map_path: "chapter-map.json"
+    paper_structure_tree_path: "paper-structure-tree.json"
   };
   return labels[value] ?? value;
 }
@@ -169,11 +239,193 @@ function toVerificationRow(status: GeneratedVerificationStatus, student: string,
     ruleId,
     failureCount,
     blockIndexes,
+    structureNodeId: undefined,
     location,
     target,
     description,
     aiEvidence: buildAiEvidence(item)
   };
+}
+
+function toStructureVerificationRow(student: string, item: Record<string, unknown>): GeneratedVerificationRow {
+  const issueType = String(item.issue_type ?? "structure_mismatch");
+  const sourceUnit = firstRecord(item.source_unit);
+  const generatedUnit = firstRecord(item.generated_unit);
+  const sourceBinding = firstRecord(item.source_binding);
+  const generatedBinding = firstRecord(item.generated_binding);
+  const blockIndexes = uniqueNumbers([
+    sourceUnit.start_block,
+    generatedUnit.start_block,
+    sourceBinding.caption_block_index,
+    sourceBinding.object_block_index,
+    generatedBinding.caption_block_index,
+    generatedBinding.object_block_index,
+  ]);
+  const location =
+    structureIssueLocation(student, item, sourceUnit, generatedUnit, sourceBinding, generatedBinding);
+  const target = structureIssueTarget(item, sourceUnit, generatedUnit, sourceBinding, generatedBinding);
+  const description = structureIssueDescription(item, sourceUnit, generatedUnit, sourceBinding, generatedBinding);
+  return {
+    id: `结构未对齐:${student}:${issueType}:${location}:${target}`,
+    status: "结构未对齐",
+    source: student,
+    ruleId: `generated_structure.${issueType}`,
+    failureCount: "1",
+    blockIndexes,
+    structureNodeId: structureIssueNodeId(item, sourceUnit, generatedUnit),
+    location,
+    target,
+    description,
+  };
+}
+
+function structureIssueNodeId(
+  item: Record<string, unknown>,
+  sourceUnit: Record<string, unknown>,
+  generatedUnit: Record<string, unknown>
+) {
+  const sourcePath = String(sourceUnit.path ?? item.source_path ?? "");
+  if (sourcePath) return sourcePath;
+  const parentPath = String(item.parent_path ?? "");
+  if (parentPath.startsWith("chapters[") || parentPath.includes(".sections[") || parentPath.includes(".subsections[")) {
+    return parentPath;
+  }
+  const generatedPath = String(generatedUnit.path ?? item.generated_path ?? "");
+  return generatedPath;
+}
+
+function structureIssueLocation(
+  student: string,
+  item: Record<string, unknown>,
+  sourceUnit: Record<string, unknown>,
+  generatedUnit: Record<string, unknown>,
+  sourceBinding: Record<string, unknown>,
+  generatedBinding: Record<string, unknown>
+) {
+  const issueType = String(item.issue_type ?? "");
+  if (issueType === "caption_binding_mismatch") {
+    const binding = Object.keys(sourceBinding).length ? sourceBinding : generatedBinding;
+    const block = firstString(binding, ["caption_block_index"]);
+    const captionText = firstString(binding, ["caption_text"]);
+    const kind = firstString(binding, ["caption_kind"]);
+    const parts = [
+      block ? `位置：块 ${block}` : "",
+      kind ? `类型：${kind === "figure" ? "图题" : kind === "table" ? "表题" : kind}` : "",
+      captionText ? `题注：${captionText}` : "",
+    ].filter(Boolean);
+    return parts.join(" / ") || "结构路径未提供";
+  }
+  const sourcePath = String(sourceUnit.path ?? item.source_path ?? "");
+  const generatedPath = String(generatedUnit.path ?? item.generated_path ?? "");
+  const sourceLocation = structureUnitLocationLabel(sourceUnit, sourcePath);
+  const generatedLocation = structureUnitLocationLabel(generatedUnit, generatedPath);
+  const parts = [
+    sourceLocation && generatedLocation && sourceLocation === generatedLocation && sourcePath === generatedPath
+      ? `位置：${sourceLocation}`
+      : "",
+    sourceLocation && !(sourceLocation === generatedLocation && sourcePath === generatedPath) ? `源位置：${sourceLocation}` : "",
+    generatedLocation && !(sourceLocation === generatedLocation && sourcePath === generatedPath) ? `生成位置：${generatedLocation}` : "",
+  ].filter(Boolean);
+  return unique(parts).join(" / ") || "结构路径未提供";
+}
+
+function structureUnitLocationLabel(unit: Record<string, unknown>, fallbackPath: string) {
+  const number = String(unit.number ?? "").trim();
+  const title = String(unit.title ?? "").trim();
+  if (number && title) return `${number} ${title}`;
+  if (number) return number;
+  if (title) return title;
+  return fallbackPath;
+}
+
+function structureIssueTarget(
+  item: Record<string, unknown>,
+  sourceUnit: Record<string, unknown>,
+  generatedUnit: Record<string, unknown>,
+  sourceBinding: Record<string, unknown>,
+  generatedBinding: Record<string, unknown>
+) {
+  const issueType = String(item.issue_type ?? "");
+  if (issueType === "caption_binding_mismatch") {
+    const binding = Object.keys(sourceBinding).length ? sourceBinding : generatedBinding;
+    const changeKind = String(item.change_kind ?? "");
+    const captionRole = firstString(binding, ["caption_role"]);
+    const captionText = firstString(binding, ["caption_text"]);
+    const objectBlock = firstString(binding, ["object_block_index"]);
+    const classification = firstString(binding, ["classification"]);
+    const parts = [
+      `结构类型：${captionRole || "unknown"}`,
+      captionText ? `标题：${captionText}` : "",
+      changeKind ? `变化：${changeKind}` : "",
+      classification ? `判定：${classification}` : "",
+      objectBlock ? `对象块：${objectBlock}` : "对象块：未找到",
+    ].filter(Boolean);
+    return parts.join("；");
+  }
+  const preferred = Object.keys(sourceUnit).length ? sourceUnit : generatedUnit;
+  const title = String(preferred.title ?? "-");
+  const number = String(preferred.number ?? "");
+  const unitType = String(preferred.type ?? "");
+  const parts = [
+    `结构类型：${unitType || "unknown"}`,
+    number ? `编号：${number}` : "",
+    title ? `标题：${title}` : "",
+    issueType === "content_children_mismatch" ? `源子项数：${String(item.source_child_count ?? "-")}` : "",
+    issueType === "content_children_mismatch" ? `生成子项数：${String(item.generated_child_count ?? "-")}` : "",
+    issueType === "caption_binding_mismatch" ? `源绑定：${String((item.source_binding as Record<string, unknown> | undefined)?.bound ?? "-")}` : "",
+    issueType === "caption_binding_mismatch" ? `生成绑定：${String((item.generated_binding as Record<string, unknown> | undefined)?.bound ?? "-")}` : "",
+    issueType === "parent_mismatch" ? `源父级：${String(item.source_parent_identity_key ?? "-")}` : "",
+    issueType === "parent_mismatch" ? `生成父级：${String(item.generated_parent_identity_key ?? "-")}` : "",
+  ].filter(Boolean);
+  return parts.join("；");
+}
+
+function structureIssueDescription(
+  item: Record<string, unknown>,
+  sourceUnit: Record<string, unknown>,
+  generatedUnit: Record<string, unknown>,
+  sourceBinding: Record<string, unknown>,
+  generatedBinding: Record<string, unknown>
+) {
+  const issueType = String(item.issue_type ?? "");
+  if (issueType === "missing_unit") {
+    return `生成稿缺少源论文中的结构单元：${String(sourceUnit.path ?? "-")}。`;
+  }
+  if (issueType === "unexpected_unit") {
+    return `生成稿出现源论文中不存在的结构单元：${String(generatedUnit.path ?? "-")}。`;
+  }
+  if (issueType === "parent_mismatch") {
+    return `结构单元仍存在，但父子归属发生漂移，可能导致正文挂到错误章节下。`;
+  }
+  if (issueType === "order_mismatch") {
+    return `同级结构顺序与源论文不一致，生成稿目录或正文展开顺序可能错位。`;
+  }
+  if (issueType === "field_mismatch") {
+    const changed = Array.isArray(item.changed_fields) ? item.changed_fields.map((value) => String(value)).join("、") : "";
+    return `结构字段与源论文不一致：${changed || "字段变化"}。`;
+  }
+  if (issueType === "content_children_mismatch") {
+    return `结构单元下的内容子项序列与源论文不一致，常见于参考文献、列表或正文条目被重复、丢失或错序。`;
+  }
+  if (issueType === "caption_binding_mismatch") {
+    const binding = Object.keys(sourceBinding).length ? sourceBinding : generatedBinding;
+    const changeKind = String(item.change_kind ?? "");
+    const captionText = firstString(binding, ["caption_text"]);
+    const reason = firstString(binding, ["reason"]);
+    const sourceOrGenerated = Object.keys(sourceBinding).length ? "源论文" : "生成稿";
+    const prefix =
+      changeKind === "missing_generated_binding"
+        ? `源论文中的题注${captionText ? `「${captionText}」` : ""}在生成稿里没有找到对应绑定`
+        : changeKind === "unexpected_generated_binding"
+          ? `生成稿新增了题注${captionText ? `「${captionText}」` : ""}，但源论文里没有对应绑定`
+          : `图表题注与对象的绑定关系与源论文不一致`;
+    const reasonText =
+      reason === "nearby_object_not_found_in_structure_tree"
+        ? `${sourceOrGenerated}结构树里没有找到相邻对象`
+        : reason || "";
+    return [prefix, reasonText].filter(Boolean).join("，") + "。";
+  }
+  return "生成稿结构与源论文不对齐。";
 }
 
 function readFailures(item: Record<string, unknown>) {
@@ -185,13 +437,15 @@ function buildIssueLocation(student: string, item: Record<string, unknown>, fail
   const firstDetail = details[0] ?? {};
   const chapterPath = buildIssueChapterPath(item, details, failures);
   const ruleId = firstString(item, ["rule_id"]);
+  const blockIndexes = buildIssueBlockIndexes(item, failures);
+  const explicitBlockLocation = blockIndexes.length > 0 ? `位置：块 ${blockIndexes.join("、")}` : "";
   const parts = [
-    student !== "论文" ? `论文：${student}` : "",
     ruleId === "reference_entries.content.cited_in_body" ? "参考文献" : "",
     firstString(firstDetail, ["region_label"]),
     chapterPath,
     firstStringFromRecords(details, ["caption_text"]) ? `题注：${firstStringFromRecords(details, ["caption_text"])}` : "",
-    readableLocationFromFailures(failures)
+    readableLocationFromFailures(failures),
+    !chapterPath ? explicitBlockLocation : ""
   ].filter(Boolean);
   return unique(parts).join(" / ") || "未提供章节定位";
 }
@@ -212,7 +466,12 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   ]) || firstStringFromRecords(details, ["caption_text"]);
   const role = humanRole(firstString(item, ["role", "content_role", "caption_role"]) || firstStringFromRecords(details, ["role"]));
   const text = firstStringFromRecords(details, ["text"]) || textFromFailures(failures);
-  const fallbackChapter = ruleId === "reference_entries.content.cited_in_body" ? "" : "章节：未定位（需回到结构解析确认）";
+  const blockIndexes = buildIssueBlockIndexes(item, failures);
+  const fallbackChapter = ruleId === "reference_entries.content.cited_in_body"
+    ? ""
+    : blockIndexes.length > 0
+      ? `章节：未落到章节树（可先按块 ${blockIndexes.join("、")} 回看）`
+      : "章节：未定位（需回到结构解析确认）";
   const objectParts = [
     ruleId === "reference_entries.content.cited_in_body" ? "参考文献引用关系" : "",
     chapterPath || fallbackChapter,
@@ -349,6 +608,40 @@ function failureDiagnosis(item: Record<string, unknown>, failures: string[]) {
   if (ruleId === "reference_entries.content.cited_in_body") {
     return "原因：参考文献表中存在条目编号，但正文未出现对应引用编号";
   }
+  if (ruleId === "figure_caption.binding.nearby_figure") {
+    const outOfWindow = failures
+      .map((failure) => {
+        const text = firstMatch([failure], /(?:^|:)text=([^:]+)/);
+        const block = firstMatch([failure], /(?:^|:)block:(\d+)(?::|$)/);
+        const classification = firstMatch([failure], /classification=([^:]+)/);
+        if (!block) return "";
+        if (classification === "object_distance_exceeds_window") {
+          return `块 ${block} 的图标题${text ? `「${text}」` : ""}在同章 3 块窗口内没有找到对应图片对象，已发现的匹配对象超出允许距离`;
+        }
+        return `块 ${block} 的图标题${text ? `「${text}」` : ""}没有找到可绑定的图片对象`;
+      })
+      .filter(Boolean);
+    return outOfWindow.length > 0 ? `原因：${outOfWindow.join("；")}` : "原因：图标题附近没有找到可绑定的图片对象";
+  }
+  if (ruleId === "table_caption.structure.continued_table_caption") {
+    const parts = failures
+      .map((failure) => {
+        const block = firstMatch([failure], /(?:^|:)block:(\d+)(?::|$)/);
+        const previous = firstMatch([failure], /previous_table_block=(\d+)/);
+        return block
+          ? `块 ${block} 的表格前缺少续表标题${previous ? `（上一段表格块 ${previous}）` : ""}`
+          : "";
+      })
+      .filter(Boolean);
+    return parts.length > 0 ? `原因：${parts.join("；")}` : "原因：跨页续表前缺少规则要求的续表标题";
+  }
+  if (ruleId === "abstract_zh_en.ai.semantic_consistency") {
+    const ratio = firstMatch(failures, /abstract_length_ratio=([0-9.]+)/);
+    const expected = firstMatch(failures, /expected=([0-9.\-]+)/);
+    return ratio && expected
+      ? `原因：中英文摘要长度比例为 ${ratio}，超出规则允许区间 ${expected}`
+      : "原因：中英文摘要在主题或长度比例上被判定为不一致";
+  }
   if (failures.some((failure) => failure.includes("continued_caption_prefix_expected"))) {
     return "原因：续表题注没有使用规则要求的前缀格式";
   }
@@ -436,8 +729,8 @@ function captionFormatLabel(failure: string) {
 
 function continuedCaptionLabel(failure: string) {
   const expected = firstMatch([failure], /continued_caption_prefix_expected=([^:]+)/);
+  if (!expected) return "";
   const text = firstMatch([failure], /(?:^|:)text=([^:]+)/);
-  if (!expected && !text) return "";
   return `当前「${text || "未识别"}」，应以前缀「${expected || "续表表"}」开头`;
 }
 

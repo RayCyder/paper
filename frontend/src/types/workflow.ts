@@ -56,6 +56,7 @@ export type SessionState = {
     };
     issues?: Array<Record<string, unknown>>;
   };
+  structure_confirmation?: StructureConfirmationPayload;
   structure_application?: StructureApplicationPayload;
   structure_ai_reviews?: Record<string, StructureAiReviewPayload>;
   structure_display_override?: Record<string, unknown>;
@@ -565,8 +566,14 @@ export type GeneratedRuleComparisonPayload = {
       student?: string;
       skipped?: boolean;
       reason?: string;
+      paper_structure_tree?: Record<string, unknown> | null;
       source_report_path?: string;
       source_report_candidate_paths?: string[];
+      structure_comparison?: {
+        aligned?: boolean;
+        summary?: Record<string, unknown>;
+        issues?: Array<Record<string, unknown>>;
+      };
       comparison?: {
         resolved_rules?: Array<Record<string, unknown>>;
         unresolved_rules?: Array<Record<string, unknown>>;

@@ -27,6 +27,88 @@ const rows = buildGeneratedVerificationRows({
     results: [
       {
         student: "张三",
+        structure_comparison: {
+          aligned: false,
+          issues: [
+            {
+              issue_type: "parent_mismatch",
+              source_path: "chapters[0].sections[0]",
+              generated_path: "chapters[1].sections[0]",
+              source_parent_identity_key: "chapter|第1章|绪论",
+              generated_parent_identity_key: "chapter|第2章|系统设计",
+              source_unit: {
+                path: "chapters[0].sections[0]",
+                type: "section",
+                number: "1.1",
+                title: "项目背景及意义",
+                start_block: 18
+              },
+              generated_unit: {
+                path: "chapters[1].sections[0]",
+                type: "section",
+                number: "1.1",
+                title: "项目背景及意义",
+                start_block: 72
+              }
+            },
+            {
+              issue_type: "content_children_mismatch",
+              source_path: "back_matter[0]",
+              generated_path: "back_matter[0]",
+              source_child_count: 10,
+              generated_child_count: 20,
+              source_unit: {
+                path: "back_matter[0]",
+                type: "references",
+                title: "参考文献",
+                start_block: 214
+              },
+              generated_unit: {
+                path: "back_matter[0]",
+                type: "references",
+                title: "参考文献",
+                start_block: 214
+              }
+            },
+            {
+              issue_type: "caption_binding_mismatch",
+              source_path: "chapters[3].sections[1]",
+              generated_path: "chapters[3].sections[1]",
+              change_kind: "missing_generated_binding",
+              source_unit: {
+                path: "chapters[3].sections[1]",
+                type: "section",
+                number: "4.2",
+                title: "核心流程实现",
+                start_block: 150
+              },
+              generated_unit: {
+                path: "chapters[3].sections[1]",
+                type: "section",
+                number: "4.2",
+                title: "核心流程实现",
+                start_block: 150
+              },
+              source_binding: {
+                key: "figure_caption|图4.2 排课冲突检测流程图|#1",
+                caption_role: "figure_caption",
+                caption_text: "图4.2 排课冲突检测流程图",
+                caption_kind: "figure",
+                caption_block_index: 201,
+                object_block_index: null,
+                object_role: "figure_body",
+                bound: false,
+                classification: "missing_matching_object",
+                reason: "nearby_object_not_found_in_structure_tree"
+              },
+              generated_binding: {
+                bound: false,
+                caption_role: "figure_caption",
+                object_role: "figure_body"
+              }
+            }
+          ]
+        },
         comparison: {
           unresolved_rules: [
             {
@@ -150,7 +232,88 @@ const rows = buildGeneratedVerificationRows({
   }
 });
 
-assert(rows.length === 6, `expected 6 verification rows, got ${rows.length}`);
+assert(rows.length === 9, `expected 9 verification rows, got ${rows.length}`);
+
+const structureMismatch = rows.find((item) => item.status === "结构未对齐");
+assert(structureMismatch, "missing structure mismatch row");
+assertIncludes(structureMismatch.ruleId, "generated_structure.parent_mismatch");
+assert(structureMismatch.structureNodeId === "chapters[0].sections[0]", "structure mismatch should point to source structure node");
+assertIncludes(structureMismatch.location, "源位置：1.1 项目背景及意义");
+assertIncludes(structureMismatch.location, "生成位置：1.1 项目背景及意义");
+assert(!structureMismatch.location.includes("chapters[0].sections[0]"), "structure mismatch location should not expose raw source path when numbered location exists");
+assertIncludes(structureMismatch.target, "结构类型：section");
+assertIncludes(structureMismatch.target, "标题：项目背景及意义");
+assertIncludes(structureMismatch.description, "父子归属发生漂移");
+assert(structureMismatch.blockIndexes.includes(18), "structure mismatch should keep source block");
+assert(structureMismatch.blockIndexes.includes(72), "structure mismatch should keep generated block");
+
+const referenceDrift = rows.find((item) => item.ruleId === "generated_structure.content_children_mismatch");
+assert(referenceDrift, "missing content children mismatch row");
+assertIncludes(referenceDrift.location, "位置：参考文献");
+assert(!referenceDrift.location.includes("back_matter[0] / back_matter[0]"), "reference drift should collapse identical source/generated locations");
+assertIncludes(referenceDrift.target, "结构类型：references");
+assertIncludes(referenceDrift.target, "源子项数：10");
+assertIncludes(referenceDrift.target, "生成子项数：20");
+assertIncludes(referenceDrift.description, "参考文献、列表或正文条目被重复、丢失或错序");
+assert(referenceDrift.structureNodeId === "back_matter[0]", "reference drift should point to references node");
+
+const captionDrift = rows.find((item) => item.ruleId === "generated_structure.caption_binding_mismatch");
+assert(captionDrift, "missing caption binding mismatch row");
+assertIncludes(captionDrift.location, "位置：块 201");
+assertIncludes(captionDrift.location, "类型：图题");
+assertIncludes(captionDrift.location, "题注：图4.2 排课冲突检测流程图");
+assertIncludes(captionDrift.target, "结构类型：figure_caption");
+assertIncludes(captionDrift.target, "变化：missing_generated_binding");
+assertIncludes(captionDrift.target, "判定：missing_matching_object");
+assertIncludes(captionDrift.target, "对象块：未找到");
+assertIncludes(captionDrift.description, "源论文中的题注「图4.2 排课冲突检测流程图」在生成稿里没有找到对应绑定");
+assertIncludes(captionDrift.description, "结构树里没有找到相邻对象");
+
+const queueCaptionDrift = buildGeneratedVerificationRows({
+  generated_structure_issue_count: 1,
+  new_failed_rule_count: 1,
+  unresolved_rule_count: 0,
+  remaining_action_queue: [
+    {
+      student: "王五",
+      status: "structure_mismatch",
+      rule_id: "generated_structure.caption_binding_mismatch",
+      rule_description: "生成稿结构与源论文不一致",
+      failure_details: [
+        {
+          issue_type: "caption_binding_mismatch",
+          severity: "blocking",
+          binding_key: "figure_caption|5.1 意愿申请测试结果图|#1",
+          change_kind: "missing_generated_binding",
+          source_binding: {
+            key: "figure_caption|5.1 意愿申请测试结果图|#1",
+            caption_role: "figure_caption",
+            caption_text: "5.1 意愿申请测试结果图",
+            owner: "",
+            bound: false,
+            classification: "missing_matching_object",
+            reason: "nearby_object_not_found_in_structure_tree",
+            caption_kind: "figure",
+            caption_block_index: 235,
+            object_block_index: null,
+            object_role: "",
+            object_owner: ""
+          }
+        }
+      ]
+    }
+  ]
+}).find((item) => item.ruleId === "generated_structure.caption_binding_mismatch");
+assert(queueCaptionDrift, "missing queue-backed caption mismatch row");
+assertIncludes(queueCaptionDrift.location, "位置：块 235");
+assertIncludes(queueCaptionDrift.location, "类型：图题");
+assertIncludes(queueCaptionDrift.location, "题注：5.1 意愿申请测试结果图");
+assertIncludes(queueCaptionDrift.target, "结构类型：figure_caption");
+assertIncludes(queueCaptionDrift.target, "变化：missing_generated_binding");
+assertIncludes(queueCaptionDrift.target, "对象块：未找到");
+assertIncludes(queueCaptionDrift.description, "源论文中的题注「5.1 意愿申请测试结果图」在生成稿里没有找到对应绑定");
+assertIncludes(queueCaptionDrift.description, "结构树里没有找到相邻对象");
+assert(!queueCaptionDrift.location.includes("结构路径未提供"), "queue caption mismatch should not fall back to missing path");
 
 const unresolved = rows.find((item) => item.status === "仍未解决");
 assert(unresolved, "missing unresolved row");
@@ -187,11 +350,93 @@ assertIncludes(aiIssue.description, "AI未覆盖关键词：教研室管理");
 assertIncludes(aiIssue.description, "AI结论：摘要缺少教研室管理的直接表述");
 assert(aiIssue.blockIndexes.includes(43), "AI row should keep block index 43");
 
+const abstractSpacingIssue = buildGeneratedVerificationRows({
+  status: "generated_rules_compared",
+  summary: {
+    results: [
+      {
+        student: "李四",
+        comparison: {
+          unresolved_rules: [
+            {
+              rule_id: "abstract_en.spacing.blank_line_before_keywords",
+              generated: {
+                rule_id: "abstract_en.spacing.blank_line_before_keywords",
+                rule_description: "英文关键词前至少隔一个空白段落。",
+                failure_count: 2,
+                failures: [
+                  "block:47:role=abstract_en:text=The system employs the FastAPI asynchron",
+                  "block:48:role=abstract_en:text=Functional testing has confirmed that th"
+                ],
+                failure_details: [
+                  {
+                    block_index: 47,
+                    chapter_title: "英文摘要",
+                    text: "The system employs the FastAPI asynchron",
+                    role: "abstract_en"
+                  },
+                  {
+                    block_index: 48,
+                    chapter_title: "英文摘要",
+                    text: "Functional testing has confirmed that th",
+                    role: "abstract_en"
+                  }
+                ]
+              }
+            }
+          ],
+          resolved_rules: [],
+          new_failed_rules: [],
+          source_unchecked_failed_rules: []
+        }
+      }
+    ]
+  }
+}).find((item) => item.ruleId === "abstract_en.spacing.blank_line_before_keywords");
+assert(abstractSpacingIssue, "missing abstract spacing row");
+assert(!abstractSpacingIssue.description.includes("续表题注格式差异"), "abstract spacing row should not inherit continued table caption diagnosis");
+assert(!abstractSpacingIssue.location.includes("论文："), "location column should not include paper name");
+
 const sourceUnchecked = rows.find((item) => item.status === "源稿未检查");
 assert(sourceUnchecked, "missing source unchecked row");
 assertIncludes(sourceUnchecked.target, "章节：英文摘要");
 assertIncludes(sourceUnchecked.target, "角色：英文关键词");
+assert(!sourceUnchecked.location.includes("论文："), "source unchecked location should not include paper name");
 assert(sourceUnchecked.blockIndexes.includes(31), "source unchecked row should keep block index 31");
+
+const chapterStructureIssue = buildGeneratedVerificationRows({
+  status: "generated_rules_compared",
+  summary: {
+    results: [
+      {
+        student: "王五",
+        comparison: {
+          unresolved_rules: [
+            {
+              generated: {
+                rule_id: "chapter.structure.required_children",
+                rule_description: "每个章节都有标题和至少一个小节。",
+                failure_count: 2,
+                failures: [
+                  "chapter:第1章:missing_child:chapter_title",
+                  "chapter:第1章:missing_child:section"
+                ],
+                failure_details: []
+              }
+            }
+          ],
+          resolved_rules: [],
+          new_failed_rules: [],
+          source_unchecked_failed_rules: []
+        }
+      }
+    ]
+  }
+}).find((item) => item.ruleId === "chapter.structure.required_children");
+assert(chapterStructureIssue, "missing chapter required children row");
+assertIncludes(chapterStructureIssue.location, "章节 第1章");
+assertIncludes(chapterStructureIssue.target, "章节：第1章");
+assert(!chapterStructureIssue.target.includes("未定位"), "chapter required children should not fall back to unresolved target text");
 
 const resolved = rows.find((item) => item.status === "已自动解决");
 assert(resolved, "missing resolved row");
@@ -200,6 +445,8 @@ assertIncludes(resolved.target, "角色：正文段落");
 
 assert(labelComparisonStatus("generated_rules_compared", 0) === "已完成", "expected compared status to be complete");
 assert(labelComparisonStatus("generated_rules_new_failures", 1) === "有待处理", "expected blocking risk to take precedence");
+assert(labelComparisonStatus("generated_structure_mismatch", 0) === "结构未对齐", "expected structure mismatch label");
+assert(labelComparisonStatus("generated_structure_blocked", 0) === "结构对比受阻", "expected structure blocked label");
 
 const blockedRows = buildGenerationBlockedRows({
   status: "generation_blocked_by_missing_parse",
@@ -207,15 +454,89 @@ const blockedRows = buildGenerationBlockedRows({
     status: "generation_blocked_by_missing_parse",
     summary: {
       reason: "parse_artifacts_missing",
-      missing: ["content_map_path", "chapter_map_path"]
+      missing: ["paper_structure_tree_path"]
     }
   }
 });
 assert(blockedRows.length === 1, `expected one blocked generation row, got ${blockedRows.length}`);
 assert(blockedRows[0].status === "生成受阻", "blocked row should be visible as a blocking issue");
-assertIncludes(blockedRows[0].target, "content-map.json");
-assertIncludes(blockedRows[0].target, "chapter-map.json");
+assertIncludes(blockedRows[0].target, "paper-structure-tree.json");
 assertIncludes(blockedRows[0].description, "重新解析");
+
+const queueBackedRows = buildGeneratedVerificationRows({
+  generated_structure_issue_count: 0,
+  new_failed_rule_count: 3,
+  unresolved_rule_count: 0,
+  remaining_action_queue: [
+    {
+      student: "基于Python的教研室教学任务管理系统设计与实现 (1)",
+      status: "new_failed",
+      rule_id: "figure_caption.binding.nearby_figure",
+      rule_description: "图题与同一章节范围内相邻的图对象绑定，且图对象角色与题注文本一致。",
+      node_id: "figure_caption",
+      failure_count: 1,
+      failures: [
+        "figure_caption.binding.nearby_figure:block:201:classification=object_distance_exceeds_window:reason=matching_object_outside_3_blocks:text=图4.2 排课冲突检测流程图"
+      ]
+    },
+    {
+      student: "基于Python的教研室教学任务管理系统设计与实现 (1)",
+      status: "new_failed",
+      rule_id: "table_caption.structure.continued_table_caption",
+      rule_description: "跨页拆分的表格后续片段必须有续表题注。",
+      node_id: "table_caption",
+      failure_count: 2,
+      failures: [
+        "block:239:missing_continued_caption_before_table:previous_table_block=238",
+        "block:245:missing_continued_caption_before_table:previous_table_block=244"
+      ]
+    },
+    {
+      student: "基于Python的教研室教学任务管理系统设计与实现 (1)",
+      status: "new_failed",
+      rule_id: "abstract_zh_en.ai.semantic_consistency",
+      rule_description: "英文摘要与中文摘要主题一致。",
+      node_id: "abstract_en",
+      failure_count: 1,
+      failures: [
+        "block:51:abstract_length_ratio=7.29:expected=2.00-6.50"
+      ]
+    }
+  ],
+  repair_report: {
+    items: [
+      {
+        student: "基于Python的教研室教学任务管理系统设计与实现 (1)",
+        status: "resolved_by_template_generation",
+        rule_id: "abstract_en_body.style.en_abstract_body",
+        rule_description: "英文摘要正文段落使用 `英文摘要内容` 样式。",
+        failure_count: 1,
+        failures: ["block:46:expected=英文摘要内容:actual=none"]
+      }
+    ]
+  }
+});
+assert(queueBackedRows.length === 4, `expected 4 queue-backed rows, got ${queueBackedRows.length}`);
+const queueFigureIssue = queueBackedRows.find((item) => item.ruleId === "figure_caption.binding.nearby_figure");
+assert(queueFigureIssue, "missing queue-backed figure caption issue");
+assert(queueFigureIssue.status === "新增问题", "queue-backed figure issue should be treated as new");
+assertIncludes(queueFigureIssue.location, "位置：块 201");
+assertIncludes(queueFigureIssue.target, "章节：未落到章节树（可先按块 201 回看）");
+assertIncludes(queueFigureIssue.description, "同章 3 块窗口内没有找到对应图片对象");
+
+const queueTableIssue = queueBackedRows.find((item) => item.ruleId === "table_caption.structure.continued_table_caption");
+assert(queueTableIssue, "missing queue-backed continued table issue");
+assertIncludes(queueTableIssue.location, "位置：块 239、245");
+assertIncludes(queueTableIssue.description, "块 239 的表格前缺少续表标题（上一段表格块 238）");
+
+const queueAbstractIssue = queueBackedRows.find((item) => item.ruleId === "abstract_zh_en.ai.semantic_consistency");
+assert(queueAbstractIssue, "missing queue-backed abstract consistency issue");
+assertIncludes(queueAbstractIssue.location, "位置：块 51");
+assertIncludes(queueAbstractIssue.description, "长度比例为 7.29");
+
+const queueResolvedIssue = queueBackedRows.find((item) => item.ruleId === "abstract_en_body.style.en_abstract_body");
+assert(queueResolvedIssue, "missing queue-backed resolved issue");
+assert(queueResolvedIssue.status === "已自动解决", "repair report item should map to resolved");
 
 console.log("generation lib smoke passed");
 

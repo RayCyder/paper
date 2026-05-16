@@ -9,8 +9,8 @@ import {
   hasSourceReportMissing,
   labelComparisonStatus
 } from "../lib/generation";
-import { buildPaperStructureTree } from "../lib/structure";
-import type { GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
+import { buildPaperStructureTree, buildPaperStructureTreeFromArtifactTree } from "../lib/structure";
+import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
 
 type GeneratePageProps = {
   view?: "compare" | "download";
@@ -51,19 +51,46 @@ export function GeneratedWorkflowPanel({
   const comparison = generated?.comparison ?? null;
   const verificationRows = buildGeneratedVerificationRows(comparison);
   const generationBlockedRows = buildGenerationBlockedRows(generated);
+  const structureRows = verificationRows.filter((item) => item.status === "结构未对齐");
+  const structureBuckets = useMemo(() => {
+    const counts = {
+      missing: 0,
+      unexpected: 0,
+      parent: 0,
+      order: 0,
+      field: 0,
+      content: 0,
+      caption: 0,
+    };
+    for (const item of structureRows) {
+      if (item.ruleId.endsWith(".missing_unit")) counts.missing += 1;
+      else if (item.ruleId.endsWith(".unexpected_unit")) counts.unexpected += 1;
+      else if (item.ruleId.endsWith(".parent_mismatch")) counts.parent += 1;
+      else if (item.ruleId.endsWith(".order_mismatch")) counts.order += 1;
+      else if (item.ruleId.endsWith(".field_mismatch")) counts.field += 1;
+      else if (item.ruleId.endsWith(".content_children_mismatch")) counts.content += 1;
+      else if (item.ruleId.endsWith(".caption_binding_mismatch")) counts.caption += 1;
+    }
+    return counts;
+  }, [structureRows]);
   const unresolvedRows = verificationRows.filter((item) => item.status === "仍未解决");
   const newRows = verificationRows.filter((item) => item.status === "新增问题");
   const sourceUncheckedRows = verificationRows.filter((item) => item.status === "源稿未检查");
   const resolvedRows = verificationRows.filter((item) => item.status === "已自动解决");
-  const blockingRows = [...generationBlockedRows, ...unresolvedRows, ...newRows, ...sourceUncheckedRows];
+  const blockingRows = [...generationBlockedRows, ...structureRows, ...unresolvedRows, ...newRows, ...sourceUncheckedRows];
   const [selectedRowId, setSelectedRowId] = useState("");
   const [paperCollapsed, setPaperCollapsed] = useState(() => defaultGeneratedPaperCollapsed(embedded));
   const selectedIssue = blockingRows.find((item) => item.id === selectedRowId) ?? blockingRows[0] ?? null;
-  const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
+  const activeStructureNodeId = selectedIssue?.structureNodeId ?? "";
+  const structureTree = useMemo(() => {
+    const generatedTree = generatedPaperStructureTree(comparison);
+    if (generatedTree) return buildPaperStructureTreeFromArtifactTree(generatedTree);
+    return buildPaperStructureTree(structure);
+  }, [comparison, structure]);
   const activeBlockIndexes = useMemo(() => new Set(selectedIssue?.blockIndexes ?? []), [selectedIssue]);
   const paperNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
-  const blockingRiskCount = generationBlockedRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
+  const blockingRiskCount = generationBlockedRows.length + structureRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
@@ -91,7 +118,7 @@ export function GeneratedWorkflowPanel({
     : blockingRiskCount === 0
         ? "生成后规则对比没有发现未解决、新增或源稿未检查问题，可以结合验收结果下载。"
       : blockingRiskCount > 0
-        ? "生成后仍有未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
+        ? "生成后仍有结构错位、未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
       : "生成后对比已完成。";
 
   useEffect(() => {
@@ -105,10 +132,14 @@ export function GeneratedWorkflowPanel({
   }, [blockingRows, selectedRowId]);
 
   useEffect(() => {
+    if (activeStructureNodeId) {
+      paperNodeRefs.current[activeStructureNodeId]?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     const firstBlock = selectedIssue?.blockIndexes[0];
     if (firstBlock === undefined) return;
     paperBlockRefs.current[String(firstBlock)]?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [selectedIssue]);
+  }, [activeStructureNodeId, selectedIssue]);
 
   return (
     <div className={embedded ? "generatedWorkflowPanel" : "panel"}>
@@ -171,6 +202,7 @@ export function GeneratedWorkflowPanel({
           </div>
           <div className="deliveryCounters" aria-label="生成后风险统计">
             <span>未解决 <strong>{unresolvedRows.length}</strong></span>
+            <span>结构错位 <strong>{structureRows.length}</strong></span>
             <span>新增 <strong>{newRows.length}</strong></span>
             <span>源稿未检查 <strong>{sourceUncheckedRows.length}</strong></span>
             <span>生成受阻 <strong>{generationBlockedRows.length}</strong></span>
@@ -209,6 +241,25 @@ export function GeneratedWorkflowPanel({
               {generationBlockedRows.length > 0 ? "生成受阻" : sourceReportMissing ? "源报告缺失" : blockingRiskCount > 0 ? `${blockingRiskCount} 个待处理` : "暂无待处理"}
             </span>
           </div>
+          {structureRows.length > 0 && (
+            <div className="notice warningNotice sourceUncheckedAdvice">
+              <strong>结构未对齐优先于规则问题处理。</strong>
+              <span>这表示生成稿的章节树与源论文不一致。应先回到规则检查/结构证据，处理结构错位，再继续判断格式规则是否真正被解决。</span>
+              <div className="deliveryCounters" aria-label="结构错位分类统计">
+                <span>缺失 <strong>{structureBuckets.missing}</strong></span>
+                <span>多出 <strong>{structureBuckets.unexpected}</strong></span>
+                <span>父子错位 <strong>{structureBuckets.parent}</strong></span>
+                <span>顺序错位 <strong>{structureBuckets.order}</strong></span>
+                <span>字段变化 <strong>{structureBuckets.field}</strong></span>
+                <span>内容漂移 <strong>{structureBuckets.content}</strong></span>
+              </div>
+              {onOpenRules && (
+                <button type="button" onClick={onOpenRules}>
+                  回到规则检查
+                </button>
+              )}
+            </div>
+          )}
           {sourceUncheckedRows.length > 0 && (
             <div className="notice warningNotice sourceUncheckedAdvice">
               <strong>源稿未检查不是生成稿新增问题。</strong>
@@ -235,7 +286,7 @@ export function GeneratedWorkflowPanel({
               <GeneratedPaperLocator>
                 <PaperMarkdownPreview
                   nodes={structureTree}
-                  activeNodeId=""
+                  activeNodeId={activeStructureNodeId}
                   activeBlockIndexes={activeBlockIndexes}
                   nodeRefs={paperNodeRefs}
                   blockRefs={paperBlockRefs}
@@ -268,13 +319,6 @@ export function GeneratedWorkflowPanel({
             </div>
           </div>
         </section>
-      )}
-      {embedded && (
-        <DownloadReadinessPanel
-          downloadReady={downloadReady}
-          generationStatus={generationStatus}
-          comparisonLabel={comparisonLabel}
-        />
       )}
       {resolvedRows.length > 0 && (
         <section className="subpanel">
@@ -338,6 +382,14 @@ function DownloadReadinessPanel({
 function defaultGeneratedPaperCollapsed(embedded = false) {
   if (embedded) return true;
   return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
+}
+
+function generatedPaperStructureTree(comparison: GeneratedRuleComparisonPayload | null): Record<string, unknown> | null {
+  for (const result of comparison?.summary?.results ?? []) {
+    const tree = result.paper_structure_tree;
+    if (tree && typeof tree === "object" && !Array.isArray(tree)) return tree;
+  }
+  return null;
 }
 
 function GeneratedPaperLocator({

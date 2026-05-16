@@ -196,6 +196,11 @@ function isMissingTaskError(error: unknown): boolean {
     || /artifact not found:\s*[0-9a-f-]+\.json/i.test(message);
 }
 
+function isInvalidShareTokenError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("invalid or missing document share token");
+}
+
 function sessionTimeValue(item: SessionHistoryItem): number {
   const value = item.updated_at || item.created_at || "";
   const parsed = Date.parse(value);
@@ -273,148 +278,11 @@ function shouldRestorePreviewSurface(session: SessionState | null, state: Workfl
   return Boolean(session.generation || session.validation || session.generated_rule_comparison);
 }
 
-function synthesizeMainWorkflowStageState(params: {
-  session: SessionState | null;
-  structure: StructurePayload | null;
-  ruleReport: RuleReportPayload | null;
-  fixQueue: FixQueuePayload | null;
-  fixPreview: FixPreviewPayload | null;
-  generated: GeneratedWorkflowPayload | null;
-  preview: PreviewPayload | null;
-  repairRerun: RepairRerunPayload | null;
-  isParseTaskRunning: boolean;
-  isStructureAiReviewTaskRunning: boolean;
-  isRulesTaskRunning: boolean;
-  isGenerateTaskRunning: boolean;
-  isReviewGeneratedTaskRunning: boolean;
-  isValidateTaskRunning: boolean;
-  isApplyPreviewRerunTaskRunning: boolean;
-}): WorkflowStageState | null {
-  const { session } = params;
-  if (!session?.session_id) return null;
-  const status = String(session.status ?? "");
-  const hasStructureBlockers = Number(params.ruleReport?.issue_view?.workflow_counts?.["结构阻断"] ?? 0) > 0;
-  const hasUsableRuleReport = hasUsableRuleReportPayload(params.ruleReport);
-  const hasFixesWorkspace = Boolean(
-    params.fixQueue
-    || params.fixPreview
-    || params.generated
-    || params.preview
-    || params.repairRerun
-    || session.generation
-    || session.validation
-    || session.generated_rule_comparison
-  );
-  const applicationStatus = String(session.structure_application?.gate_status ?? "");
-  const structureConfirmationReady = false;
-  const chapterPhaseReady = params.structure?.chapter_structure_phase?.ready;
-  const structureGateStatus = String(session.structure_ai_review_gate?.gate_status ?? "");
-  const structureReady = Boolean(
-    !params.isParseTaskRunning
-    && !params.isStructureAiReviewTaskRunning
-    && !hasStructureBlockers
-    && (
-      applicationStatus === "ready"
-      || applicationStatus === "applied"
-      || structureConfirmationReady
-      || hasUsableRuleReport
-      || hasFixesWorkspace
-      || status.startsWith("generated_rules_")
-      || (chapterPhaseReady === true && structureGateStatus === "ready")
-    )
-  );
-  const rulesReady = Boolean(
-    structureReady
-    && (
-      hasUsableRuleReport
-      || hasFixesWorkspace
-      || params.isRulesTaskRunning
-      || isRulesOrLaterStatus(status)
-    )
-  );
-  const fixesReady = Boolean(
-    !params.isParseTaskRunning
-    && !params.isStructureAiReviewTaskRunning
-    && !hasStructureBlockers
-    && (
-      hasFixesWorkspace
-      || params.isGenerateTaskRunning
-      || params.isReviewGeneratedTaskRunning
-      || params.isValidateTaskRunning
-      || params.isApplyPreviewRerunTaskRunning
-      || isFixesOrLaterStatus(status)
-    )
-  );
-  const allowedStages: Array<"structure" | "rules" | "fixes"> = ["structure"];
-  if (rulesReady || params.isRulesTaskRunning) allowedStages.push("rules");
-  if (fixesReady) allowedStages.push("fixes");
-  const currentStage: "structure" | "rules" | "fixes" =
-    fixesReady ? "fixes" : (rulesReady || params.isRulesTaskRunning ? "rules" : "structure");
-  return {
-    current_stage: currentStage,
-    recommended_stage: currentStage,
-    allowed_stages: allowedStages,
-    aliases: {
-      generate: "fixes",
-      download: "fixes",
-    },
-    blockers: {
-      rules: structureReady ? [] : ["structure_pending"],
-      fixes: rulesReady ? [] : ["rules_pending"],
-    },
-    facts: {
-      status,
-      parse_ready: Boolean(session.session_id),
-      structure_ready: structureReady,
-      rules_ready: rulesReady,
-      fixes_ready: fixesReady,
-      structure_issue_count: Number(params.structure?.chapter_structure_phase?.issue_count ?? 0),
-    },
-  };
-}
-
 function normalizeMainWorkflowStage(stage: string | undefined, state: WorkflowStageState | null): Stage | "" {
   if (!stage) return "";
   if (stage === "generate" || stage === "download") return "fixes";
   const alias = state?.aliases?.[stage as Stage];
   return (alias as Stage | undefined) ?? (stage as Stage);
-}
-
-function hasUsableRuleReportPayload(report: RuleReportPayload | null): boolean {
-  if (!report) return false;
-  const batchStatus = String(report.batch?.status ?? "");
-  if (batchStatus === "missing_format_check_batch") return false;
-  if (batchStatus.includes("blocked_by_structure_ai_review")) return false;
-  if (Array.isArray(report.reports) && report.reports.length > 0) return true;
-  return Boolean(report.issue_view?.issue_count || Object.keys(report.issue_view?.workflow_counts ?? {}).length > 0);
-}
-
-function isRulesOrLaterStatus(status: string): boolean {
-  if (status.startsWith("generated_rules_")) return true;
-  return [
-    "rules_running",
-    "rules_completed",
-    "fixes_ready",
-    "generation_running",
-    "generated",
-    "generation_failed",
-    "validation_running",
-    "validated",
-    "validation_failed",
-  ].includes(status);
-}
-
-function isFixesOrLaterStatus(status: string): boolean {
-  if (status.startsWith("generated_rules_")) return true;
-  return [
-    "fixes_ready",
-    "generation_running",
-    "generated",
-    "generation_failed",
-    "validation_running",
-    "validated",
-    "validation_failed",
-  ].includes(status);
 }
 
 export function useWorkflowController() {
@@ -671,7 +539,7 @@ export function useWorkflowController() {
     autoGenerateRuleTasks.current.add(lastTask.task_id);
     void (async () => {
       await loadRuleReport(targetSessionId, { silent: true });
-      setWorkflowStage("fixes");
+      setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
       await generate(targetSessionId);
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
@@ -826,35 +694,22 @@ export function useWorkflowController() {
   const isValidateTaskRunning = hasActiveTaskKind("validate_document");
   const isApplyPreviewRerunTaskRunning = hasActiveTaskKind("apply_preview_fixes_and_rerun");
 
-  const workflowStageState = mainWorkflowStageState(session, structure) ?? synthesizeMainWorkflowStageState({
-    session,
-    structure,
-    ruleReport,
-    fixQueue,
-    fixPreview,
-    generated,
-    preview,
-    repairRerun,
-    isParseTaskRunning,
-    isStructureAiReviewTaskRunning,
-    isRulesTaskRunning,
-    isGenerateTaskRunning,
-    isReviewGeneratedTaskRunning,
-    isValidateTaskRunning,
-    isApplyPreviewRerunTaskRunning,
-  });
+  const workflowStageState = mainWorkflowStageState(session, structure);
 
   useEffect(() => {
     const sessionId = session?.session_id || "";
     if (!sessionId) return;
     if (stage === "upload") return;
     if (stages.find((item) => item.id === stage)?.group !== "main") return;
+    if (sharedWorkflow.stage && !isTaskPolling) return;
     if (manualStageSelection.current?.sessionId === sessionId) return;
     const recommended = normalizeMainWorkflowStage(workflowStageState?.recommended_stage, workflowStageState);
     if (!recommended || recommended === stage) return;
     setWorkflowStage(recommended);
   }, [
+    isTaskPolling,
     stage,
+    sharedWorkflow.stage,
     session?.session_id,
     workflowStageState,
   ]);
@@ -963,6 +818,15 @@ export function useWorkflowController() {
         }
       }
     } catch (err) {
+      if (isInvalidShareTokenError(err)) {
+        clearWorkflowCache();
+        writeSharedWorkflowLocation();
+        setDocumentRecord(null);
+        setSession(null);
+        setWorkflowStage("upload", { manual: true });
+        setError("");
+        return;
+      }
       clearWorkflowCache();
       setDocumentRecord(null);
       setSession(null);
@@ -1772,7 +1636,7 @@ export function useWorkflowController() {
       await rememberTask(proposed.task_id);
       const loadedQueue = await loadFixQueue(session.session_id);
       if (loadedQueue) {
-        setWorkflowStage("fixes");
+        setWorkflowStage("fixes", { manual: true, sessionId: session.session_id });
       }
     }
   }
@@ -1922,7 +1786,7 @@ export function useWorkflowController() {
           setGenerated(rerun);
           await loadPreview();
         }
-    setWorkflowStage("fixes");
+    setWorkflowStage("fixes", { manual: true, sessionId: session.session_id });
       }
     } finally {
       runningActions.current.delete("apply_preview_fixes_and_rerun");
@@ -1949,7 +1813,7 @@ export function useWorkflowController() {
         setGenerated(null);
         setPreview(null);
         await rememberTask(result.task_id, targetSessionId);
-        setWorkflowStage("fixes");
+        setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
       }
     } finally {
       runningActions.current.delete("generate_document");
@@ -1970,7 +1834,7 @@ export function useWorkflowController() {
     try {
       if (validation) {
         await rememberTask(validation.task_id);
-        setWorkflowStage("fixes");
+        setWorkflowStage("fixes", { manual: true, sessionId: session.session_id });
       }
     } finally {
       runningActions.current.delete("validate_document");

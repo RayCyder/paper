@@ -1,5 +1,17 @@
 # web frontend
 
+## 2026-05-15 workflow stage contract 收口（frontend 第一轮）
+
+- `useWorkflowController.ts`
+  - 删除前端本地 `synthesizeMainWorkflowStageState(...)`。
+  - 主流程自动跳转只再消费 backend 返回的 `workflow_stage_state`。
+- `App.tsx`
+  - `rules/fixes` 的可进入、可停留和 fallback 不再用本地 report/session/task 状态推断放行。
+  - 没有 backend stage contract 时，主流程最多停留或回退到 `structure/upload`，不再自行放行 `rules/fixes`。
+  - 禁用提示同步改为“等待后端同步 workflow 阶段状态”或“先回结构解析页处理前置门禁”。
+- 目的：
+  - 让前端不再和 `paper-formater` 并行维护一套阶段状态机。
+
 ## 2026-05-15
 
 - 结构阻断从规则检查报告页迁回结构解析页：
