@@ -8081,3 +8081,13 @@ cd /Volumes/Apple/code/tools/paper/frontend
 node test/workflow-ui-smoke.mjs
 npm run build
 ```
+
+## 2026-05-18 generated review issue count alignment
+1. `src/lib/generation.ts`
+   - 生成后复核的 resolved/unresolved/new/source-unchecked 行，改为优先按真实 `failures` / `failure_details` 明细展开。
+   - 不再把一条“规则组合聚合项”直接当成一条“问题行”，避免规则检查页按失败对象计数、生成后复核页按规则组合计数，导致数量不一致。
+   - 展开严格依赖真实明细数组，不把只有聚合 `failure_count`、但没有逐条证据的项强行拆成多条，避免制造幽灵问题。
+2. `test/generation-lib-smoke.mjs`
+   - 固定多失败对象规则在生成后复核页必须拆成多行，例如英文摘要空行问题、续表题注问题。
+3. 结果
+   - 生成后“已自动解决 / 仍未解决 / 新增问题 / 源稿未检查”的数量口径，和规则检查页的失败对象口径对齐。

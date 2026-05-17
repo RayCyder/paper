@@ -392,10 +392,12 @@ const abstractSpacingIssue = buildGeneratedVerificationRows({
       }
     ]
   }
-}).find((item) => item.ruleId === "abstract_en.spacing.blank_line_before_keywords");
-assert(abstractSpacingIssue, "missing abstract spacing row");
-assert(!abstractSpacingIssue.description.includes("续表题注格式差异"), "abstract spacing row should not inherit continued table caption diagnosis");
-assert(!abstractSpacingIssue.location.includes("论文："), "location column should not include paper name");
+}).filter((item) => item.ruleId === "abstract_en.spacing.blank_line_before_keywords");
+assert(abstractSpacingIssue.length === 2, `expected 2 abstract spacing rows, got ${abstractSpacingIssue.length}`);
+assert(!abstractSpacingIssue[0].description.includes("续表题注格式差异"), "abstract spacing row should not inherit continued table caption diagnosis");
+assert(!abstractSpacingIssue[0].location.includes("论文："), "location column should not include paper name");
+assert(abstractSpacingIssue[0].blockIndexes.includes(47), "first abstract spacing row should keep block index 47");
+assert(abstractSpacingIssue[1].blockIndexes.includes(48), "second abstract spacing row should keep block index 48");
 
 const sourceUnchecked = rows.find((item) => item.status === "源稿未检查");
 assert(sourceUnchecked, "missing source unchecked row");
@@ -404,7 +406,7 @@ assertIncludes(sourceUnchecked.target, "角色：英文关键词");
 assert(!sourceUnchecked.location.includes("论文："), "source unchecked location should not include paper name");
 assert(sourceUnchecked.blockIndexes.includes(31), "source unchecked row should keep block index 31");
 
-const chapterStructureIssue = buildGeneratedVerificationRows({
+const chapterStructureIssues = buildGeneratedVerificationRows({
   status: "generated_rules_compared",
   summary: {
     results: [
@@ -432,11 +434,125 @@ const chapterStructureIssue = buildGeneratedVerificationRows({
       }
     ]
   }
-}).find((item) => item.ruleId === "chapter.structure.required_children");
-assert(chapterStructureIssue, "missing chapter required children row");
-assertIncludes(chapterStructureIssue.location, "章节 第1章");
-assertIncludes(chapterStructureIssue.target, "章节：第1章");
-assert(!chapterStructureIssue.target.includes("未定位"), "chapter required children should not fall back to unresolved target text");
+}).filter((item) => item.ruleId === "chapter.structure.required_children");
+assert(chapterStructureIssues.length === 2, `expected 2 chapter required children rows, got ${chapterStructureIssues.length}`);
+assertIncludes(chapterStructureIssues[0].location, "章节 第1章");
+assertIncludes(chapterStructureIssues[0].target, "章节：第1章");
+assert(!chapterStructureIssues[0].target.includes("未定位"), "chapter required children should not fall back to unresolved target text");
+assertIncludes(chapterStructureIssues[0].target, "缺失节点：章节标题");
+assertIncludes(chapterStructureIssues[0].description, "章节 第1章缺少规则要求的子节点 章节标题");
+assertIncludes(chapterStructureIssues[1].target, "缺失节点：二级标题");
+assertIncludes(chapterStructureIssues[1].description, "章节 第1章缺少规则要求的子节点 二级标题");
+
+const backMatterStructureIssue = buildGeneratedVerificationRows({
+  status: "generated_rules_compared",
+  summary: {
+    results: [
+      {
+        student: "赵六",
+        comparison: {
+          unresolved_rules: [
+            {
+              generated: {
+                rule_id: "back_matter.structure.required_children",
+                rule_description: "后置部分包含参考文献和致谢。",
+                node_id: "back_matter",
+                failure_count: 1,
+                failures: [
+                  "missing_child:acknowledgements"
+                ],
+                failure_details: []
+              }
+            }
+          ],
+          resolved_rules: [],
+          new_failed_rules: [],
+          source_unchecked_failed_rules: []
+        }
+      }
+    ]
+  }
+}).find((item) => item.ruleId === "back_matter.structure.required_children");
+assert(backMatterStructureIssue, "missing back matter required children row");
+assertIncludes(backMatterStructureIssue.location, "位置：后置部分");
+assertIncludes(backMatterStructureIssue.target, "结构范围：后置部分");
+assertIncludes(backMatterStructureIssue.target, "缺失节点：致谢");
+assertIncludes(backMatterStructureIssue.description, "后置部分缺少规则要求的子节点 致谢");
+assert(!backMatterStructureIssue.target.includes("块 0"), "back matter required children should not degrade to block 0");
+assert(!backMatterStructureIssue.target.includes("未落到章节树"), "back matter required children should not use unresolved chapter fallback");
+
+const acknowledgementsStructureIssues = buildGeneratedVerificationRows({
+  status: "generated_rules_compared",
+  summary: {
+    results: [
+      {
+        student: "郑七",
+        comparison: {
+          unresolved_rules: [
+            {
+              generated: {
+                rule_id: "acknowledgements.structure.required_children",
+                rule_description: "致谢标题和正文均存在。",
+                node_id: "acknowledgements",
+                failure_count: 2,
+                failures: [
+                  "missing_child:acknowledgements_title",
+                  "missing_child:acknowledgements_body"
+                ],
+                failure_details: []
+              }
+            }
+          ],
+          resolved_rules: [],
+          new_failed_rules: [],
+          source_unchecked_failed_rules: []
+        }
+      }
+    ]
+  }
+}).filter((item) => item.ruleId === "acknowledgements.structure.required_children");
+assert(acknowledgementsStructureIssues.length === 2, `expected 2 acknowledgements rows, got ${acknowledgementsStructureIssues.length}`);
+assertIncludes(acknowledgementsStructureIssues[0].location, "位置：致谢部分");
+assertIncludes(acknowledgementsStructureIssues[0].target, "结构范围：致谢部分");
+assertIncludes(acknowledgementsStructureIssues[0].target, "缺失节点：致谢标题");
+assertIncludes(acknowledgementsStructureIssues[0].description, "致谢部分缺少规则要求的子节点 致谢标题");
+assertIncludes(acknowledgementsStructureIssues[1].target, "缺失节点：致谢正文");
+assertIncludes(acknowledgementsStructureIssues[1].description, "致谢部分缺少规则要求的子节点 致谢正文");
+
+const referencesStructureIssue = buildGeneratedVerificationRows({
+  status: "generated_rules_compared",
+  summary: {
+    results: [
+      {
+        student: "孙八",
+        comparison: {
+          unresolved_rules: [
+            {
+              generated: {
+                rule_id: "references.structure.required_children",
+                rule_description: "参考文献标题和条目均存在。",
+                node_id: "references",
+                failure_count: 1,
+                failures: [
+                  "missing_child:reference_entries"
+                ],
+                failure_details: []
+              }
+            }
+          ],
+          resolved_rules: [],
+          new_failed_rules: [],
+          source_unchecked_failed_rules: []
+        }
+      }
+    ]
+  }
+}).find((item) => item.ruleId === "references.structure.required_children");
+assert(referencesStructureIssue, "missing references required children row");
+assertIncludes(referencesStructureIssue.location, "位置：参考文献部分");
+assertIncludes(referencesStructureIssue.target, "结构范围：参考文献部分");
+assertIncludes(referencesStructureIssue.target, "缺失节点：参考文献条目");
+assertIncludes(referencesStructureIssue.description, "参考文献部分缺少规则要求的子节点 参考文献条目");
 
 const resolved = rows.find((item) => item.status === "已自动解决");
 assert(resolved, "missing resolved row");
@@ -516,7 +632,7 @@ const queueBackedRows = buildGeneratedVerificationRows({
     ]
   }
 });
-assert(queueBackedRows.length === 4, `expected 4 queue-backed rows, got ${queueBackedRows.length}`);
+assert(queueBackedRows.length === 5, `expected 5 queue-backed rows, got ${queueBackedRows.length}`);
 const queueFigureIssue = queueBackedRows.find((item) => item.ruleId === "figure_caption.binding.nearby_figure");
 assert(queueFigureIssue, "missing queue-backed figure caption issue");
 assert(queueFigureIssue.status === "新增问题", "queue-backed figure issue should be treated as new");
@@ -524,10 +640,12 @@ assertIncludes(queueFigureIssue.location, "位置：块 201");
 assertIncludes(queueFigureIssue.target, "章节：未落到章节树（可先按块 201 回看）");
 assertIncludes(queueFigureIssue.description, "同章 3 块窗口内没有找到对应图片对象");
 
-const queueTableIssue = queueBackedRows.find((item) => item.ruleId === "table_caption.structure.continued_table_caption");
-assert(queueTableIssue, "missing queue-backed continued table issue");
-assertIncludes(queueTableIssue.location, "位置：块 239、245");
-assertIncludes(queueTableIssue.description, "块 239 的表格前缺少续表标题（上一段表格块 238）");
+const queueTableIssues = queueBackedRows.filter((item) => item.ruleId === "table_caption.structure.continued_table_caption");
+assert(queueTableIssues.length === 2, `expected 2 queue-backed continued table rows, got ${queueTableIssues.length}`);
+assertIncludes(queueTableIssues[0].location, "位置：块 239");
+assertIncludes(queueTableIssues[0].description, "块 239 的表格前缺少续表标题（上一段表格块 238）");
+assertIncludes(queueTableIssues[1].location, "位置：块 245");
+assertIncludes(queueTableIssues[1].description, "块 245 的表格前缺少续表标题（上一段表格块 244）");
 
 const queueAbstractIssue = queueBackedRows.find((item) => item.ruleId === "abstract_zh_en.ai.semantic_consistency");
 assert(queueAbstractIssue, "missing queue-backed abstract consistency issue");

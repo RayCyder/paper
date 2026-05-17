@@ -191,15 +191,18 @@ function labelMissingParseField(value: string) {
 
 function toVerificationRows(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {
   const displayItem = displayRecordForComparisonItem(item);
-  if (displayItem.rule_id === "figure_asset.preservation.source_image_present" && Array.isArray(displayItem.failure_details)) {
-    const failures = readFailures(displayItem);
-    return displayItem.failure_details.map((detail, index) => {
-      const singleDetail = detail && typeof detail === "object" && !Array.isArray(detail) ? detail as Record<string, unknown> : {};
+  const failures = readFailures(displayItem);
+  const failureDetails = readFailureDetails(displayItem);
+  const expandedCount = Math.max(failures.length, failureDetails.length);
+  if (expandedCount > 1) {
+    return Array.from({ length: expandedCount }, (_, index) => {
+      const singleDetail = failureDetails[index] ?? {};
+      const singleFailure = failures[index];
       return toVerificationRow(status, student, {
         ...displayItem,
         failure_count: 1,
-        failures: failures[index] ? [failures[index]] : [],
-        failure_details: [singleDetail],
+        failures: singleFailure ? [singleFailure] : [],
+        failure_details: Object.keys(singleDetail).length > 0 ? [singleDetail] : [],
         caption_text: singleDetail.caption_text ?? displayItem.caption_text
       });
     });
@@ -437,15 +440,18 @@ function buildIssueLocation(student: string, item: Record<string, unknown>, fail
   const firstDetail = details[0] ?? {};
   const chapterPath = buildIssueChapterPath(item, details, failures);
   const ruleId = firstString(item, ["rule_id"]);
+  const nodeId = firstString(item, ["node_id"]);
   const blockIndexes = buildIssueBlockIndexes(item, failures);
   const explicitBlockLocation = blockIndexes.length > 0 ? `位置：块 ${blockIndexes.join("、")}` : "";
+  const structuralScope = structuralScopeLabel(ruleId, nodeId, failures);
   const parts = [
     ruleId === "reference_entries.content.cited_in_body" ? "参考文献" : "",
+    structuralScope,
     firstString(firstDetail, ["region_label"]),
     chapterPath,
     firstStringFromRecords(details, ["caption_text"]) ? `题注：${firstStringFromRecords(details, ["caption_text"])}` : "",
     readableLocationFromFailures(failures),
-    !chapterPath ? explicitBlockLocation : ""
+    !chapterPath && !structuralScope ? explicitBlockLocation : ""
   ].filter(Boolean);
   return unique(parts).join(" / ") || "未提供章节定位";
 }
@@ -454,6 +460,7 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   const details = readFailureDetails(item);
   const chapterPath = buildIssueChapterPath(item, details, failures);
   const ruleId = firstString(item, ["rule_id"]);
+  const nodeId = firstString(item, ["node_id"]);
   const caption = firstString(item, [
     "caption_text",
     "caption",
@@ -467,14 +474,18 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   const role = humanRole(firstString(item, ["role", "content_role", "caption_role"]) || firstStringFromRecords(details, ["role"]));
   const text = firstStringFromRecords(details, ["text"]) || textFromFailures(failures);
   const blockIndexes = buildIssueBlockIndexes(item, failures);
+  const missingChildren = failures.map(missingStructureChildLabel).filter(Boolean);
   const fallbackChapter = ruleId === "reference_entries.content.cited_in_body"
     ? ""
-    : blockIndexes.length > 0
+    : missingChildren.length > 0
+      ? `结构范围：${structuralNodeLabel(nodeId) || "全局结构节点"}`
+      : blockIndexes.length > 0
       ? `章节：未落到章节树（可先按块 ${blockIndexes.join("、")} 回看）`
       : "章节：未定位（需回到结构解析确认）";
   const objectParts = [
     ruleId === "reference_entries.content.cited_in_body" ? "参考文献引用关系" : "",
     chapterPath || fallbackChapter,
+    missingChildren.length > 0 ? `缺失节点：${missingChildren.join("、")}` : "",
     caption ? `题注：${caption}` : "",
     text && text !== caption ? `片段：${text}` : "",
     role ? `角色：${role}` : "",
@@ -578,6 +589,8 @@ function textFromFailures(failures: string[]) {
 }
 
 function failureEvidence(failures: string[]) {
+  const missingChildren = failures.map(missingStructureChildLabel).filter(Boolean);
+  if (missingChildren.length > 0) return `缺失结构节点：${missingChildren.join("、")}`;
   const missingCitations = failures.map(missingBodyCitationLabel).filter(Boolean);
   if (missingCitations.length > 0) return `未引用序号：${missingCitations.join("、")}`;
   const outOfRangeCitations = failures.map(citationWithoutReferenceLabel).filter(Boolean);
@@ -596,6 +609,22 @@ function failureEvidence(failures: string[]) {
 
 function failureDiagnosis(item: Record<string, unknown>, failures: string[]) {
   const ruleId = firstString(item, ["rule_id"]);
+  if (
+    ruleId === "back_matter.structure.required_children"
+    || ruleId === "acknowledgements.structure.required_children"
+    || ruleId === "references.structure.required_children"
+    || ruleId === "chapter.structure.required_children"
+  ) {
+    const nodeId = firstString(item, ["node_id"]);
+    const missingChildren = failures.map(missingStructureChildLabel).filter(Boolean);
+    const chapterName = firstMatch(failures, /(?:^|:)chapter:([^:]+)/);
+    const scope = ruleId === "chapter.structure.required_children"
+      ? (chapterName ? `章节 ${chapterName}` : "章节")
+      : (structuralNodeLabel(nodeId) || "当前结构节点");
+    return missingChildren.length > 0
+      ? `原因：${scope}缺少规则要求的子节点 ${missingChildren.join("、")}`
+      : `原因：${scope}缺少规则要求的后置结构节点`;
+  }
   if (ruleId.includes("keywords_in_abstract")) {
     return "原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑";
   }
@@ -735,6 +764,8 @@ function continuedCaptionLabel(failure: string) {
 }
 
 function humanizeFailure(failure: string) {
+  const missingChild = missingStructureChildLabel(failure);
+  if (missingChild) return `缺少结构节点「${missingChild}」`;
   const missingCitation = missingBodyCitationLabel(failure);
   if (missingCitation) return `${missingCitation} 未在正文引用`;
   const outOfRangeCitation = citationWithoutReferenceLabel(failure);
@@ -760,6 +791,44 @@ function firstMatch(values: string[], pattern: RegExp) {
     if (match?.[1]) return match[1].trim().slice(0, 120);
   }
   return "";
+}
+
+function structuralNodeLabel(nodeId: string) {
+  const labels: Record<string, string> = {
+    back_matter: "后置部分",
+    acknowledgements: "致谢部分",
+    references: "参考文献部分",
+    chapter: "章节",
+    abstract_zh: "中文摘要",
+    abstract_en: "英文摘要",
+  };
+  return labels[nodeId] ?? nodeId;
+}
+
+function structuralScopeLabel(ruleId: string, nodeId: string, failures: string[]) {
+  const label = structuralNodeLabel(nodeId);
+  if (!label) return "";
+  if (ruleId.endsWith(".structure.required_children") || failures.some((failure) => failure.includes("missing_child:"))) {
+    return `位置：${label}`;
+  }
+  return "";
+}
+
+function missingStructureChildLabel(failure: string) {
+  const child = firstMatch([failure], /missing_child:([^:]+)/);
+  if (!child) return "";
+  const labels: Record<string, string> = {
+    acknowledgements: "致谢",
+    acknowledgements_title: "致谢标题",
+    acknowledgements_body: "致谢正文",
+    references: "参考文献",
+    references_title: "参考文献标题",
+    reference_entries: "参考文献条目",
+    section: "二级标题",
+    subsection: "三级标题",
+    chapter_title: "章节标题",
+  };
+  return labels[child] ?? child;
 }
 
 function unique(values: string[]) {
