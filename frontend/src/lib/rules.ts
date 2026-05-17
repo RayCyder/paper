@@ -726,7 +726,11 @@ function workflowForIssue(
   failure: string,
   fixability: RuleIssue["fixability"]
 ): Pick<RuleIssue, "workflow_group" | "workflow_rank"> {
-  if (status.startsWith("blocked") || fixability === "先处理结构") return { workflow_group: "结构阻断", workflow_rank: 0 };
+  if (isStructureBlockedStatus(status) || fixability === "先处理结构") return { workflow_group: "结构阻断", workflow_rank: 0 };
+  if (status === "blocked_by_template") return { workflow_group: "格式问题", workflow_rank: 2 };
+  if (status === "blocked_by_ai_required" || status === "blocked_by_ai_unavailable") {
+    return { workflow_group: "AI/人工确认", workflow_rank: 3 };
+  }
   if (failure.includes("ai_") || failure.includes("ai_provider")) {
     return { workflow_group: "AI/人工确认", workflow_rank: 3 };
   }
@@ -741,7 +745,10 @@ function workflowForIssue(
 function fixabilityForFailure(failure: string, result: Record<string, unknown>): RuleIssue["fixability"] {
   const status = String(result.status ?? "");
   const category = String(result.category ?? "");
-  if (status.startsWith("blocked")) return "先处理结构";
+  if (isStructureBlockedStatus(status)) return "先处理结构";
+  if (status === "blocked_by_template") return "规则修复";
+  if (status === "blocked_by_ai_required" || status === "blocked_by_ai_unavailable") return "AI辅助";
+  if (status.startsWith("blocked")) return "暂不处理";
   if (failure.includes("ai_") || failure.includes("ai_provider") || failure.includes("abstract_inconsistent")) return "AI辅助";
   if (failure.includes("signature_image") || failure.includes("missing_signature")) return "人工确认";
   if (category === "layout" || category === "citation" || failure.includes("expected=") || failure.includes("caption")) {
@@ -755,6 +762,10 @@ function locatorQuality(blockIndexes: number[], details: Array<Record<string, un
   if (blockIndexes.length === 1) return "精确定位";
   if (blockIndexes.length > 1 || details.length > 1) return "范围定位";
   return "全局问题";
+}
+
+function isStructureBlockedStatus(status: string) {
+  return status === "blocked_by_parse_gate" || status === "blocked_by_structure_ai_review";
 }
 
 function failureBlockIndex(failure: string) {
