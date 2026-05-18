@@ -103,9 +103,28 @@ const checks = [
       assertIncludes(files.workflow, 'label: "下载论文"');
       assertIncludes(files.workflow, 'id: "download"');
       assertIncludes(files.workflow, "已合并到修复论文页");
-      assertIncludes(files.structurePage, "结构解析页负责承接结构阻断、章节骨架复核和局部结构确认");
+      assertIncludes(files.structurePage, "结构解析页负责承接结构阻断、章节骨架复核和局部结构处理");
       assertIncludes(files.styles, ".primaryFlowButtons");
       assertNotIncludes(files.styles, ".returnUploadButton");
+    }
+  },
+  {
+    name: "structure helpers prefer tree review overlay over legacy confirmation payloads",
+    run: () => {
+      assertIncludes(files.structureLib, "structureReviewOverlay(structure)");
+      assertIncludes(files.structureLib, "overlay?.content_review_items");
+      assertIncludes(files.structureLib, "overlay?.chapter_review_items");
+      assertIncludes(files.structureLib, "paper_structure_tree.review_overlay");
+      assertIncludes(files.structureLib, "const overlayItems = dedupeReviewItems([");
+      assertIncludes(files.structureLib, "extractResolvedStructureReviewItems");
+      assertIncludes(files.structureLib, "overlayReviewItemToStructureReviewItem");
+      assertIncludes(files.structureLib, 'review_kind: reviewKind');
+      assertIncludes(files.structureLib, 'source: "paper_structure_tree.review_overlay"');
+      assertIncludes(files.structurePage, "规则结构");
+      assertIncludes(files.structurePage, "推荐 {workspaceItem.preferredCandidateLabel}");
+      assertIncludes(files.structurePage, "共识 {workspaceItem.consensusLabel}");
+      assertIncludes(files.structurePage, "规则侧没有返回候选子结构");
+      assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
     }
   },
   {
@@ -541,7 +560,7 @@ const checks = [
       assertIncludes(files.generationLib, "figure_asset.preservation.source_image_present");
       assertIncludes(files.generationLib, "failure_details: [singleDetail]");
       assertIncludes(files.controller, "structureDecisionsByReviewId");
-      assertIncludes(files.controller, "submitStructureConfirmationDecisions");
+      assertIncludes(files.controller, "submitStructureAcceptanceDecisions");
       assertIncludes(files.controller, "await applyStructureAiReview(item);");
       assertNotIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
       assertIncludes(files.structurePage, "结构阻断");
@@ -607,7 +626,7 @@ const checks = [
       assertIncludes(files.structureReviewPage, "章节结构复核");
       assertIncludes(files.structureReviewPage, "正文结构复核");
       assertIncludes(files.structureReviewPage, "当前正文");
-      assertIncludes(files.structureReviewPage, "AI 结果");
+      assertIncludes(files.structureReviewPage, "推荐候选");
       assertIncludes(files.structureReviewPage, "AI 基线");
       assertIncludes(files.structureReviewPage, "StackedStructureDiffPreview");
       assertIncludes(files.structureReviewPage, "StructureCompareSummary");
@@ -639,7 +658,7 @@ const checks = [
       assertNotIncludes(files.structureReviewPage, "review?.task?.artifact ||");
       assertNotIncludes(files.structureReviewPage, "current_navigation_subtree");
       assertIncludes(files.structureReviewPage, 'onSaveDecision("accepted", adoptedNotes, true)');
-      assertIncludes(files.structureReviewPage, "确认当前证据后，直接在这里决定是否采用 AI 结果。");
+      assertIncludes(files.structureReviewPage, "看完当前证据后，直接在这里决定是否接受候选结构。");
       assertNotIncludes(files.structureReviewPage, "reviewStatusFromSuggestion");
       assertIncludes(files.app, "{ applyAiSuggestion }");
       assertIncludes(files.structureLib, "buildPaperStructureTreeFromArtifact");
@@ -647,7 +666,7 @@ const checks = [
       assertIncludes(files.structureLib, "extractChapterStructureGateItems");
       assertIncludes(files.structureLib, "extractStructureReviewItems");
       assertIncludes(files.structureLib, "allStructureConfirmableItems");
-      assertIncludes(files.structureLib, "normalizeServiceReviewItem");
+      assertNotIncludes(files.structureLib, "normalizeServiceReviewItem");
       assertIncludes(files.structurePage, 'const [reviewListMode, setReviewListMode] = useState<"attention" | "all">("attention")');
       assertIncludes(files.structurePage, '() => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same")');
       assertIncludes(files.structurePage, 'if (reviewListMode === "all") return structureWorkspaceCandidates;');
@@ -680,9 +699,9 @@ const checks = [
       assertIncludes(files.styles, ".aiAppliedSegmentText");
       assertIncludes(files.styles, ".reviewAdvancedStack");
       assertIncludes(files.styles, ".structureRecordCard");
-      assertIncludes(files.structureReviewPage, "采用 AI");
-      assertIncludes(files.structureReviewPage, "采用 AI 结果会提交后端合并");
-      assertIncludes(files.structureReviewPage, "采用 AI 结果会提交后端合并");
+      assertIncludes(files.structureReviewPage, "接受候选结构");
+      assertIncludes(files.structureReviewPage, "保留当前解析");
+      assertIncludes(files.structureReviewPage, "接受当前候选后会提交后端应用");
       assertNotIncludes(files.structureReviewPage, "标记为需修改");
       assertNotIncludes(files.structureReviewPage, "根据 AI 复核标记为需修改");
       assertIncludes(files.structureReviewPage, "高级信息");

@@ -326,35 +326,26 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     _hydrate_structure_ai_review_tasks(session)
     parse_artifacts = parse_artifacts_status(session)
-    parse = session.get("parse") or {}
     selected_tree = current_structure_tree_path(session)
     tree_path = selected_tree[0] if selected_tree else ""
     tree_source = selected_tree[1] if selected_tree else ""
     if not tree_path and parse_artifacts.get("ready") is not True:
         raise HTTPException(status_code=409, detail="parse task has not completed")
-    try:
-        confirmation = formatter_service.read_structure_confirmation(results_dir=Path(session["artifacts_dir"]))
-    except FileNotFoundError:
-        confirmation = session.get("structure_confirmation") if isinstance(session.get("structure_confirmation"), dict) else None
     if tree_path:
         structure_tree, structure_source = _read_structure_tree(tree_path)
         structure_source["source"] = tree_source
-        structure_confirmation = {
-            "structure_tree": structure_tree,
-            "structure_tree_source": structure_source,
-        }
     else:
         raise HTTPException(status_code=409, detail="paper structure tree is not available")
     stage_state = workflow_stage_state(session)
     return {
         "session": {**session, "workflow_stage_state": stage_state},
-        "structure_tree": structure_confirmation.get("structure_tree") if tree_path else None,
+        "structure_tree": structure_tree if tree_path else None,
         "chapter_structure_phase": _chapter_structure_phase(session),
         "structure_sources": {
-            "structure_tree": structure_confirmation.get("structure_tree_source", {}),
+            "structure_tree": structure_source,
             "parse_source": "paper_structure_tree",
+            "review_overlay_source": "paper_structure_tree.review_overlay",
         },
-        "structure_confirmation": confirmation,
         "workflow_stage_state": stage_state,
     }
 

@@ -71,9 +71,9 @@ import type {
   SessionRestorePayload,
   SessionState,
   Stage,
+  StructureAcceptancePayload,
   StructureAiReviewPayload,
   StructureApplicationPayload,
-  StructureConfirmationPayload,
   StructureDecision,
   StructurePayload,
   StructureRevisionMarksPayload,
@@ -128,14 +128,6 @@ function mergeGeneratedWorkflowFromRestoredTask(
   };
 }
 
-function normalizeStructureConfirmation(
-  value: StructurePayload["structure_confirmation"]
-): StructureConfirmationPayload | null {
-  if (!value) return null;
-  if ("result" in value) return value.result ?? null;
-  return value as StructureConfirmationPayload;
-}
-
 function autoRulesTaskIdFromParseTask(task: TaskRecord): string {
   if (!task.result || typeof task.result !== "object" || Array.isArray(task.result)) return "";
   return autoRulesTaskIdFromResult(task.result);
@@ -167,10 +159,10 @@ function autoRulesTaskIdFromAppliedResult(result: unknown): string {
 }
 
 function structureDecisionsByReviewId(
-  confirmation: StructureConfirmationPayload | null | undefined
+  acceptance: StructureAcceptancePayload | null | undefined
 ): Record<string, StructureDecision> {
   const decisions: Record<string, StructureDecision> = {};
-  for (const decision of confirmation?.decisions ?? []) {
+  for (const decision of acceptance?.decisions ?? []) {
     const reviewId = String(decision.target?.review_id ?? "");
     if (reviewId) decisions[reviewId] = decision;
   }
@@ -308,7 +300,7 @@ export function useWorkflowController() {
   const [structure, setStructure] = useState<StructurePayload | null>(null);
   const [structureDecisions, setStructureDecisions] = useState<Record<string, StructureDecision>>({});
   const [selectedStructureReviewItem, setSelectedStructureReviewItem] = useState<StructureReviewItem | null>(null);
-  const [structureConfirmation, setStructureConfirmation] = useState<StructureConfirmationPayload | null>(null);
+  const [structureAcceptance, setStructureAcceptance] = useState<StructureAcceptancePayload | null>(null);
   const [structureApplication, setStructureApplication] = useState<StructureApplicationPayload | null>(null);
   const [structureRevisionMarks, setStructureRevisionMarks] = useState<StructureRevisionMarksPayload | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReportPayload | null>(null);
@@ -601,14 +593,14 @@ export function useWorkflowController() {
     }
     autoAdvanceStructureSessions.current.add(sessionId);
     void (async () => {
-      const confirmed = structureConfirmation?.gate_status === "ready"
-        ? structureConfirmation
-        : await confirmStructure(allStructureConfirmableItems(structure));
-      if (!confirmed || confirmed.gate_status !== "ready") {
+      const accepted = structureAcceptance?.gate_status === "ready"
+        ? structureAcceptance
+        : await acceptStructureItems(allStructureConfirmableItems(structure));
+      if (!accepted || accepted.gate_status !== "ready") {
         autoAdvanceStructureSessions.current.delete(sessionId);
         return;
       }
-      const applied = await applyStructureConfirmation();
+      const applied = await applyAcceptedStructureItems();
       if (!applied || (applied.gate_status !== "ready" && applied.gate_status !== "applied")) {
         autoAdvanceStructureSessions.current.delete(sessionId);
       }
@@ -617,7 +609,7 @@ export function useWorkflowController() {
     stage,
     structure,
     structureApplication?.gate_status,
-    structureConfirmation?.gate_status,
+    structureAcceptance?.gate_status,
     session?.session_id,
     session?.structure_ai_review_gate?.gate_status,
     session?.structure_ai_reviews,
@@ -862,7 +854,7 @@ export function useWorkflowController() {
     setStructure(null);
     setStructureDecisions({});
     setSelectedStructureReviewItem(null);
-    setStructureConfirmation(null);
+    setStructureAcceptance(null);
     setStructureApplication(null);
     setStructureRevisionMarks(null);
     setRuleReport(null);
@@ -1249,13 +1241,32 @@ export function useWorkflowController() {
           ? { ...loaded.session, workflow_stage_state: loaded.workflow_stage_state }
           : loaded.session
       );
-      const normalizedConfirmation = normalizeStructureConfirmation(loaded.structure_confirmation);
-      setStructureConfirmation(normalizedConfirmation);
-      setStructureDecisions(structureDecisionsByReviewId(normalizedConfirmation));
+      const sessionAcceptance = loaded.session.structure_confirmation ?? null;
+      setStructureAcceptance(sessionAcceptance);
+      setStructureDecisions(structureDecisionsByReviewId(sessionAcceptance));
       setStructureApplication(loaded.session.structure_application ?? null);
+      reconcileSelectedStructureReviewItem(loaded, sessionId);
       await loadTaskHistory(sessionId, options);
     }
     return loaded ?? null;
+  }
+
+  function reconcileSelectedStructureReviewItem(structurePayload: StructurePayload, sessionId: string) {
+    if (!selectedStructureReviewItem) return;
+    const items = extractStructureReviewItems(structurePayload);
+    const matched = items.find((item) => item.review_id === selectedStructureReviewItem.review_id);
+    if (matched) {
+      setSelectedStructureReviewItem(matched);
+      return;
+    }
+    setSelectedStructureReviewItem(null);
+    writeSharedWorkflowLocation(
+      documentRecord?.document_id || structurePayload.session.document_id,
+      sessionId,
+      documentRecord?.share_token,
+      stage,
+      ""
+    );
   }
 
   async function resumeParse(sessionId = session?.session_id) {
@@ -1291,10 +1302,10 @@ export function useWorkflowController() {
     }
   }
 
-  async function submitStructureConfirmationDecisions(
+  async function submitStructureAcceptanceDecisions(
     decisions: Record<string, StructureDecision>,
     options: { actionId?: string; label?: string } = {}
-  ): Promise<StructureConfirmationPayload | null> {
+  ): Promise<StructureAcceptancePayload | null> {
     if (!session) return null;
     const confirmed = await run(
       () =>
@@ -1307,18 +1318,18 @@ export function useWorkflowController() {
         ),
       {
         actionId: options.actionId ?? "structure.confirm",
-        label: options.label ?? "正在生成结构确认记录"
+        label: options.label ?? "正在生成结构接受记录"
       }
     );
     if (!confirmed) return null;
     await rememberTask(confirmed.task_id);
-    const result = confirmed.result as StructureConfirmationPayload;
-    setStructureConfirmation(result);
+    const result = confirmed.result as StructureAcceptancePayload;
+    setStructureAcceptance(result);
     setSession((current) => current ? { ...current, status: String((confirmed.result as Record<string, unknown>).status ?? current.status) } : current);
     return result;
   }
 
-  async function confirmStructure(itemsToAccept: StructureReviewItem[] = []) {
+  async function acceptStructureItems(itemsToAccept: StructureReviewItem[] = []) {
     if (!session) return null;
     const mergedDecisions = { ...structureDecisions };
     for (const item of itemsToAccept) {
@@ -1327,10 +1338,10 @@ export function useWorkflowController() {
       }
     }
     setStructureDecisions(mergedDecisions);
-    return submitStructureConfirmationDecisions(mergedDecisions);
+    return submitStructureAcceptanceDecisions(mergedDecisions);
   }
 
-  async function applyStructureConfirmation(options: { reloadStructure?: boolean } = {}) {
+  async function applyAcceptedStructureItems(options: { reloadStructure?: boolean } = {}) {
     if (!session) return null;
     const applied = await run(
       () =>
@@ -1506,17 +1517,16 @@ export function useWorkflowController() {
       }
     }
     const nextDecisions = {
-      ...structureDecisionsByReviewId(structureConfirmation),
+      ...structureDecisionsByReviewId(structureAcceptance),
       ...structureDecisions,
       [item.review_id]: decision
     };
     setStructureDecisions(nextDecisions);
-    setSelectedStructureReviewItem(null);
     if (options.applyAiSuggestion) {
       await applyStructureAiReview(item);
     } else if (reviewStatus === "accepted") {
       const sessionId = session?.session_id;
-      const confirmed = await submitStructureConfirmationDecisions(nextDecisions, {
+      const confirmed = await submitStructureAcceptanceDecisions(nextDecisions, {
         actionId: "structure.aiReview.keepOriginal",
         label: "正在保存保留原解析"
       });
@@ -2060,7 +2070,7 @@ export function useWorkflowController() {
     aiLaneAudit,
     aiRuleReadiness,
     applyPreviewFixes,
-    applyStructureConfirmation,
+    applyAcceptedStructureItems,
     auditAiEvidence,
     auditAiLanes,
     auditAiRuleReadiness,
@@ -2075,7 +2085,7 @@ export function useWorkflowController() {
     candidatePatchPreview,
     candidatePromotionPlan,
     candidateReviewPackage,
-    confirmStructure,
+    acceptStructureItems,
     createUserMark,
     documentRecord,
     documentSessions,
@@ -2157,7 +2167,7 @@ export function useWorkflowController() {
     stage,
     structure,
     structureApplication,
-    structureConfirmation,
+    structureAcceptance,
     structureDecisions,
     structureRevisionMarks,
     togglePreview,

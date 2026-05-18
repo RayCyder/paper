@@ -39,7 +39,6 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
       rows.push(...toVerificationRows("源稿未检查", student, item));
     }
   }
-  if (rows.length > 0) return rows;
   for (const item of queueItems(summary.remaining_action_queue)) {
     const student = String(item.student ?? "论文");
     if (String(item.status ?? "") === "structure_mismatch" || String(item.rule_id ?? "").startsWith("generated_structure.")) {
@@ -65,7 +64,7 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
     if (!status) continue;
     rows.push(...toVerificationRows(status, student, item));
   }
-  return rows;
+  return dedupeVerificationRows(rows);
 }
 
 export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload | null): GeneratedVerificationRow[] {
@@ -161,7 +160,7 @@ function queueItems(value: unknown) {
 function queueStatusLabel(value: string): GeneratedVerificationStatus | null {
   if (value === "new_failed") return "新增问题";
   if (value === "unresolved") return "仍未解决";
-  if (value === "source_unchecked") return "源稿未检查";
+  if (value === "source_unchecked" || value === "source_unchecked_failed") return "源稿未检查";
   return null;
 }
 
@@ -174,8 +173,28 @@ function repairStatusLabel(value: string): GeneratedVerificationStatus | null {
   if (value === "resolved_by_template_generation" || value === "resolved_by_generated_format") return "已自动解决";
   if (value === "unresolved") return "仍未解决";
   if (value === "new_failed") return "新增问题";
-  if (value === "source_unchecked") return "源稿未检查";
+  if (value === "source_unchecked" || value === "source_unchecked_failed") return "源稿未检查";
   return null;
+}
+
+function dedupeVerificationRows(rows: GeneratedVerificationRow[]) {
+  const seen = new Set<string>();
+  const deduped: GeneratedVerificationRow[] = [];
+  for (const row of rows) {
+    const key = [
+      row.status,
+      row.source,
+      row.ruleId,
+      row.location,
+      row.target,
+      row.description,
+      row.blockIndexes.join(",")
+    ].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(row);
+  }
+  return deduped;
 }
 
 function firstRecord(...values: unknown[]): Record<string, unknown> {
@@ -191,6 +210,19 @@ function labelMissingParseField(value: string) {
 
 function toVerificationRows(status: GeneratedVerificationStatus, student: string, item: Record<string, unknown>) {
   const displayItem = displayRecordForComparisonItem(item);
+  if (displayItem.rule_id === "figure_asset.preservation.source_image_present" && Array.isArray(displayItem.failure_details)) {
+    const failures = readFailures(displayItem);
+    return displayItem.failure_details.map((detail, index) => {
+      const singleDetail = detail && typeof detail === "object" && !Array.isArray(detail) ? detail as Record<string, unknown> : {};
+      return toVerificationRow(status, student, {
+        ...displayItem,
+        failure_count: 1,
+        failures: failures[index] ? [failures[index]] : [],
+        failure_details: [singleDetail],
+        caption_text: singleDetail.caption_text ?? displayItem.caption_text
+      });
+    });
+  }
   const failures = readFailures(displayItem);
   const failureDetails = readFailureDetails(displayItem);
   const expandedCount = Math.max(failures.length, failureDetails.length);

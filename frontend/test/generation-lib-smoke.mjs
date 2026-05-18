@@ -338,6 +338,63 @@ assert(!citationIssue.description.includes("missing body citation"), "reference 
 const created = rows.find((item) => item.status === "新增问题");
 assert(created, "missing new failure row");
 assertIncludes(created.target, "章节：第四章 系统实现");
+
+const summaryAndQueueRows = buildGeneratedVerificationRows({
+  summary: {
+    results: [
+      {
+        student: "赵六",
+        comparison: {
+          resolved_rules: [
+            {
+              rule_id: "table.caption.font",
+              generated: {
+                rule_id: "table.caption.font",
+                failure_count: 0,
+                failures: []
+              }
+            }
+          ]
+        }
+      }
+    ],
+    remaining_action_queue: [
+      {
+        student: "赵六",
+        status: "unresolved",
+        rule_id: "figure_caption.numbering.figure_prefix",
+        rule_description: "图标题文本必须使用 `图章号.本章图序号 标题` 格式，不能写成小节编号样式。",
+        failure_count: 1,
+        failures: [
+          "block:251:figure_caption_number_format_invalid:expected=图5.1 系统测试结果图:actual=5.1 系统测试结果图"
+        ],
+        failure_details: [
+          {
+            block_index: 251,
+            chapter_title: "第5章 系统测试",
+            section_title: "5.5 教材选用与审核子系统测试",
+            caption_text: "5.1 系统测试结果图",
+            text: "5.1 系统测试结果图",
+            role: "figure_caption"
+          }
+        ]
+      },
+      {
+        student: "赵六",
+        status: "source_unchecked_failed",
+        rule_id: "abstract_en.content.keywords_in_abstract",
+        rule_description: "英文摘要关键词应在摘要正文中有支撑。",
+        failure_count: 1,
+        failures: ["missing_keyword_support:Online payment"]
+      }
+    ]
+  }
+});
+const summaryQueueUnresolved = summaryAndQueueRows.find((item) => item.ruleId === "figure_caption.numbering.figure_prefix");
+assert(summaryQueueUnresolved, "queue-backed unresolved row should survive when summary.results exists");
+assertIncludes(summaryQueueUnresolved.target, "题注：5.1 系统测试结果图");
+const summaryQueueUnchecked = summaryAndQueueRows.find((item) => item.status === "源稿未检查");
+assert(summaryQueueUnchecked, "source_unchecked_failed should map to 源稿未检查");
 assertIncludes(created.target, "小节：4.1 登录实现");
 assertIncludes(created.target, "题注：图4-1 登录流程图");
 assertIncludes(created.target, "角色：图标题");

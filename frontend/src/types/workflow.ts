@@ -56,7 +56,7 @@ export type SessionState = {
     };
     issues?: Array<Record<string, unknown>>;
   };
-  structure_confirmation?: StructureConfirmationPayload;
+  structure_confirmation?: StructureAcceptancePayload;
   structure_application?: StructureApplicationPayload;
   structure_ai_reviews?: Record<string, StructureAiReviewPayload>;
   structure_display_override?: Record<string, unknown>;
@@ -143,9 +143,6 @@ export type StructurePayload = {
     gate?: Record<string, unknown>;
   };
   structure_sources?: Record<string, Record<string, unknown>>;
-  structure_confirmation?: StructureConfirmationPayload | {
-    result?: StructureConfirmationPayload;
-  };
 };
 
 export type RuleReportPayload = {
@@ -869,6 +866,8 @@ export type StructureConfirmationPayload = {
   uncovered_review_items?: Array<StructureReviewItem>;
   decisions?: Array<StructureDecision>;
 };
+
+export type StructureAcceptancePayload = StructureConfirmationPayload;
 
 export type StructureApplicationPayload = {
   status?: string;

@@ -1,7 +1,6 @@
 import type {
   PaperContentItem,
   PaperStructureNode,
-  StructureConfirmationPayload,
   StructureDecision,
   StructureAiReviewPayload,
   StructurePayload,
@@ -334,6 +333,8 @@ export function canAiReviewStructureItem(item: StructureReviewItem): boolean {
 
 export function extractChapterStructureGateItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
+  const overlayItems = overlayChapterReviewItems(structure);
+  if (overlayItems.length > 0) return overlayItems;
   const gate = structure.chapter_structure_phase?.gate;
   const issues = Array.isArray(gate?.issues) ? gate.issues : [];
   const treeByPath = new Map<string, PaperStructureNode>();
@@ -414,26 +415,106 @@ function pairNumberRange(value: unknown): [number, number] | undefined {
 
 export function extractStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
-  const direct = directStructureConfirmation(structure.structure_confirmation);
-  const nested = nestedStructureConfirmation(structure.structure_confirmation);
-  const directItems = Array.isArray(direct?.review_items) ? direct.review_items : undefined;
-  const nestedItems = Array.isArray(nested?.review_items) ? nested.review_items : undefined;
-  const serviceItems = directItems ?? nestedItems;
-  return serviceItems?.length ? dedupeReviewItems(serviceItems.map(normalizeServiceReviewItem)) : [];
+  const overlayItems = dedupeReviewItems([
+    ...overlayChapterReviewItems(structure),
+    ...overlayContentReviewItems(structure),
+  ]);
+  return overlayItems;
 }
 
-function directStructureConfirmation(value: StructurePayload["structure_confirmation"]): StructureConfirmationPayload | undefined {
-  if (value && "gate_status" in value) return value;
-  return undefined;
-}
-
-function nestedStructureConfirmation(value: StructurePayload["structure_confirmation"]): StructureConfirmationPayload | undefined {
-  if (value && "result" in value) return value.result;
-  return undefined;
+export function extractResolvedStructureReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  if (!structure) return [];
+  return dedupeReviewItems([
+    ...resolvedOverlayChapterReviewItems(structure),
+    ...resolvedOverlayContentReviewItems(structure),
+  ]);
 }
 
 export function allStructureConfirmableItems(structure: StructurePayload | null): StructureReviewItem[] {
   return dedupeReviewItems(extractStructureReviewItems(structure));
+}
+
+function structureReviewOverlay(structure: StructurePayload | null) {
+  if (!structure) return undefined;
+  const tree = isRecord(structure.structure_tree) ? structure.structure_tree : undefined;
+  return isRecord(tree?.review_overlay) ? tree.review_overlay : undefined;
+}
+
+function overlayContentReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  const overlay = structureReviewOverlay(structure);
+  return arrayValue(overlay?.content_review_items)
+    .filter(isRecord)
+    .map((item) => overlayReviewItemToStructureReviewItem(item, "content"))
+    .filter((item): item is StructureReviewItem => Boolean(item))
+    .filter((item) => item.needs_review !== false);
+}
+
+function resolvedOverlayContentReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  const overlay = structureReviewOverlay(structure);
+  return arrayValue(overlay?.content_review_items)
+    .filter(isRecord)
+    .map((item) => overlayReviewItemToStructureReviewItem(item, "content"))
+    .filter((item): item is StructureReviewItem => Boolean(item))
+    .filter((item) => item.needs_review === false);
+}
+
+function overlayChapterReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  const overlay = structureReviewOverlay(structure);
+  return arrayValue(overlay?.chapter_review_items)
+    .filter(isRecord)
+    .map((item) => overlayReviewItemToStructureReviewItem(item, "chapter"))
+    .filter((item): item is StructureReviewItem => Boolean(item))
+    .filter((item) => item.needs_review !== false);
+}
+
+function resolvedOverlayChapterReviewItems(structure: StructurePayload | null): StructureReviewItem[] {
+  const overlay = structureReviewOverlay(structure);
+  return arrayValue(overlay?.chapter_review_items)
+    .filter(isRecord)
+    .map((item) => overlayReviewItemToStructureReviewItem(item, "chapter"))
+    .filter((item): item is StructureReviewItem => Boolean(item))
+    .filter((item) => item.needs_review === false);
+}
+
+function overlayReviewItemToStructureReviewItem(
+  item: Record<string, unknown>,
+  reviewKind: "content" | "chapter"
+): StructureReviewItem | null {
+  const target = isRecord(item.target) ? item.target : {};
+  const reviewId = firstText(item.review_id);
+  const path = firstText(target.path);
+  if (!reviewId || !path) return null;
+  const blockRange = pairNumberRange(target.block_range);
+  const requiresUserConfirmation = booleanValue(item.requires_user_confirmation);
+  const reviewStatus = firstText(item.review_status, item.status).toLowerCase();
+  const needsReview = requiresUserConfirmation ?? (reviewStatus !== "accepted");
+  const title = firstText(target.title);
+  const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));
+  return {
+    review_id: reviewId,
+    source: "paper_structure_tree",
+    path,
+    index: blockRange?.[0],
+    object_type: firstText(target.target_type) || reviewKind,
+    confidence: numericValue(item.confidence),
+    needs_review: needsReview,
+    reason: firstText(item.reason, item.verdict) || (reviewKind === "chapter" ? "章节结构待确认。" : "正文结构待确认。"),
+    text: mergeVisibleNumberAndTitle(visibleNumber, title) || path,
+    evidence: {
+      source: "paper_structure_tree.review_overlay",
+      review_kind: reviewKind,
+      target,
+      review_status: firstText(item.review_status),
+      status: firstText(item.status),
+      verdict: firstText(item.verdict),
+      consensus: isRecord(item.consensus) ? item.consensus : {},
+      preferred_candidate: firstText(item.preferred_candidate),
+      current_subtree: isRecord(item.current_subtree) ? item.current_subtree : undefined,
+      rule_subtree: isRecord(item.rule_subtree) ? item.rule_subtree : undefined,
+      ai_subtree: isRecord(item.ai_subtree) ? item.ai_subtree : undefined,
+      raw: item,
+    }
+  };
 }
 
 function collectTreeNodes(node: PaperStructureNode, items: Map<string, PaperStructureNode>) {
@@ -441,16 +522,6 @@ function collectTreeNodes(node: PaperStructureNode, items: Map<string, PaperStru
   for (const child of node.children) {
     collectTreeNodes(child, items);
   }
-}
-
-function normalizeServiceReviewItem(item: StructureReviewItem): StructureReviewItem {
-  return {
-    ...item,
-    review_id: String(item.review_id),
-    source: "paper_structure_tree",
-    path: String(item.path ?? ""),
-    evidence: item.evidence ?? {}
-  };
 }
 
 function dedupeReviewItems(items: StructureReviewItem[]) {
@@ -461,6 +532,41 @@ function dedupeReviewItems(items: StructureReviewItem[]) {
     seen.add(key);
     return true;
   });
+}
+
+function booleanValue(value: unknown) {
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function humanReadableTargetNumber(path: string, explicitNumber: string) {
+  const normalizedExplicit = normalizeHeadingNumber(explicitNumber);
+  const fromPath = ordinalFromStructurePath(path);
+  if (!fromPath) return normalizedExplicit;
+  if (!normalizedExplicit) return fromPath;
+  const pathParts = fromPath.split(".");
+  const explicitParts = normalizedExplicit.split(".");
+  if (explicitParts.length >= pathParts.length) return normalizedExplicit;
+  return [...pathParts.slice(0, pathParts.length - explicitParts.length), ...explicitParts].join(".");
+}
+
+function mergeVisibleNumberAndTitle(visibleNumber: string, title: string) {
+  const trimmedTitle = title.trim();
+  if (!visibleNumber) return trimmedTitle;
+  if (!trimmedTitle) return visibleNumber;
+  if (trimmedTitle === visibleNumber) return visibleNumber;
+  if (trimmedTitle.startsWith(`${visibleNumber} `)) return trimmedTitle;
+  return `${visibleNumber} ${trimmedTitle}`.trim();
+}
+
+function normalizeHeadingNumber(value: string) {
+  return value.trim().replace(/[．。]/g, ".").replace(/\s+/g, "");
+}
+
+function ordinalFromStructurePath(path: string) {
+  const segments = Array.from(path.matchAll(/\[(\d+)\]/g))
+    .map((match) => Number(match[1]) + 1)
+    .filter((value) => Number.isFinite(value));
+  return segments.length > 0 ? segments.join(".") : "";
 }
 
 export function summarizeStructureText(value: Record<string, unknown>) {

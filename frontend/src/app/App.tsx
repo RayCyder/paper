@@ -40,7 +40,7 @@ export default function App() {
     workflow.session?.status,
     workflow.session?.structure_application?.gate_status,
     workflow.structureApplication?.gate_status,
-    workflow.structureConfirmation?.gate_status,
+    workflow.structureAcceptance?.gate_status,
     workflow.ruleReport,
     workflow.generated,
     workflow.preview,
@@ -152,14 +152,14 @@ export default function App() {
             canConfirm={workflow.canUseSession}
             onReload={() => workflow.loadStructure()}
             onResumeParse={workflow.resumeParse}
-            onConfirm={workflow.confirmStructure}
-            onApplyConfirmation={workflow.applyStructureConfirmation}
+            onAcceptItems={workflow.acceptStructureItems}
+            onApplyAcceptedItems={workflow.applyAcceptedStructureItems}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}
             onDraftMark={workflow.draftRuleUserMark}
             onAiReview={workflow.openStructureReviewItem}
             decisions={workflow.structureDecisions}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
-            confirmation={workflow.structureConfirmation}
+            acceptance={workflow.structureAcceptance}
             application={workflow.structureApplication}
             revisionMarks={workflow.structureRevisionMarks}
             lastTask={workflow.lastTask}

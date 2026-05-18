@@ -5,14 +5,15 @@ import {
   allStructureConfirmableItems,
   buildPaperStructureTree,
   extractChapterStructureGateItems,
+  extractResolvedStructureReviewItems,
   extractStructureReviewItems
 } from "../lib/structure";
 import type {
   PaperStructureNode,
   RuleReportPayload,
+  StructureAcceptancePayload,
   StructureApplicationPayload,
   StructureAiReviewPayload,
-  StructureConfirmationPayload,
   StructureDecision,
   StructurePayload,
   StructureReviewItem,
@@ -27,14 +28,14 @@ export function StructurePage({
   canConfirm,
   onReload,
   onResumeParse,
-  onConfirm,
-  onApplyConfirmation,
+  onAcceptItems,
+  onApplyAcceptedItems,
   onExportRevisionMarks,
   onDraftMark,
   onAiReview,
   decisions,
   aiReviews,
-  confirmation,
+  acceptance,
   application,
   revisionMarks,
   lastTask,
@@ -48,14 +49,14 @@ export function StructurePage({
   canConfirm: boolean;
   onReload: () => void;
   onResumeParse: () => void;
-  onConfirm: (items: StructureReviewItem[]) => void;
-  onApplyConfirmation: () => void;
+  onAcceptItems: (items: StructureReviewItem[]) => void;
+  onApplyAcceptedItems: () => void;
   onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   onAiReview: (item: StructureReviewItem) => void;
   decisions: Record<string, StructureDecision>;
   aiReviews: Record<string, StructureAiReviewPayload>;
-  confirmation: StructureConfirmationPayload | null;
+  acceptance: StructureAcceptancePayload | null;
   application: StructureApplicationPayload | null;
   revisionMarks: StructureRevisionMarksPayload | null;
   lastTask: TaskRecord | null;
@@ -85,6 +86,10 @@ export function StructurePage({
       return extracted.length > 0 ? extracted : fallbackDetailedReviewItems;
     },
     [chapterGateItems, chapterGateReady, fallbackDetailedReviewItems, structure]
+  );
+  const resolvedReviewItems = useMemo(
+    () => chapterGateReady ? extractResolvedStructureReviewItems(structure) : [],
+    [chapterGateReady, structure]
   );
   const allConfirmableItems = useMemo(
     () => {
@@ -128,8 +133,8 @@ export function StructurePage({
     [structureBlockerIssues]
   );
   const structureWorkspaceCandidates = useMemo(
-    () => buildStructureWorkspaceItems(chapterGateReady ? reviewItems : chapterGateItems, workspaceAiReviews, decisions),
-    [chapterGateItems, chapterGateReady, decisions, reviewItems, workspaceAiReviews]
+    () => buildStructureWorkspaceItems(chapterGateReady ? [...reviewItems, ...resolvedReviewItems] : chapterGateItems, workspaceAiReviews, decisions),
+    [chapterGateItems, chapterGateReady, decisions, resolvedReviewItems, reviewItems, workspaceAiReviews]
   );
   const structureWorkspaceItems = useMemo(
     () => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same"),
@@ -159,7 +164,7 @@ export function StructurePage({
   });
   const autoPassingStructure = chapterGateReady
     && allAiReviewsSame
-    && confirmation?.gate_status !== "ready"
+    && acceptance?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
   const totalReviewCount = displayedWorkspaceItems.length;
@@ -174,12 +179,12 @@ export function StructurePage({
     && chapterGateReady
     && aiReviewCount > 0
     && allConfirmableItems.length > 0
-    && confirmation?.gate_status !== "ready"
+    && acceptance?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
-  const canApplyConfirmation = canConfirm && chapterGateReady && confirmation?.gate_status === "ready";
-  const confirmationReady = confirmation?.gate_status === "ready";
-  const canExportRevisionMarks = canConfirm && Boolean(confirmation) && needsRevisionCount > 0;
+  const canApplyAcceptedItems = canConfirm && chapterGateReady && acceptance?.gate_status === "ready";
+  const acceptanceReady = acceptance?.gate_status === "ready";
+  const canExportRevisionMarks = canConfirm && Boolean(acceptance) && needsRevisionCount > 0;
   const statusText = structureStatusText({
     structure,
     parseTaskStatus,
@@ -188,7 +193,7 @@ export function StructurePage({
     reviewItemsCount: displayedWorkspaceItems.length,
     scopeMismatchCount,
     needsRevisionCount,
-    gateStatus: String(confirmation?.gate_status ?? ""),
+    gateStatus: String(acceptance?.gate_status ?? ""),
     applicationStatus: String(application?.gate_status ?? "")
   });
 
@@ -201,8 +206,8 @@ export function StructurePage({
             {!hasStructurePayload
               ? "正在加载结构结果。"
               : chapterGateReady
-              ? "结构解析页负责承接结构阻断、章节骨架复核和局部结构确认；规则报告页只保留真正的规则问题。"
-              : "先确认章节骨架，再进入局部结构复核；这里只有结构问题，不再和规则报告混放。"}
+              ? "结构解析页负责承接结构阻断、章节骨架复核和局部结构处理；规则报告页只保留真正的规则问题。"
+              : "先处理章节骨架，再进入局部结构复核；这里只有结构问题，不再和规则报告混放。"}
           </p>
           {unsupportedAiReviewCount > 0 ? (
             <p className="panelLead">
@@ -212,24 +217,24 @@ export function StructurePage({
         </div>
         <div className="actions structureActions">
           <LoadingButton
-            className={canApplyConfirmation ? undefined : "selectedAction"}
+            className={canApplyAcceptedItems ? undefined : "selectedAction"}
             type="button"
-            onClick={() => onConfirm(allConfirmableItems)}
+            onClick={() => onAcceptItems(allConfirmableItems)}
             disabled={!canSubmitConfirmation}
             loading={loadingActions["structure.confirm"]}
             loadingLabel="提交中"
           >
-            {confirmationReady ? "确认记录已生成" : "一键确认结构"}
+            {acceptanceReady ? "已生成接受记录" : "接受当前结构项"}
           </LoadingButton>
           <LoadingButton
-            className={canApplyConfirmation ? "selectedAction" : undefined}
+            className={canApplyAcceptedItems ? "selectedAction" : undefined}
             type="button"
-            onClick={onApplyConfirmation}
-            disabled={!canApplyConfirmation}
+            onClick={onApplyAcceptedItems}
+            disabled={!canApplyAcceptedItems}
             loading={loadingActions["structure.apply"]}
             loadingLabel="应用中"
           >
-            确认后进入规则检查
+            应用已接受项并进入规则检查
           </LoadingButton>
         </div>
       </div>
@@ -241,7 +246,7 @@ export function StructurePage({
             <strong>{statusText}</strong>
           </div>
           <div className="structureHeroBadge">
-              {!hasStructurePayload ? "加载中" : chapterGateReady ? "结构确认入口" : "chaptermap 复核"}
+              {!hasStructurePayload ? "加载中" : chapterGateReady ? "结构接受入口" : "chaptermap 复核"}
           </div>
           </div>
           <p>
@@ -252,14 +257,14 @@ export function StructurePage({
                 ? `当前没有成立的结构树差异；有 ${scopeMismatchCount} 条复核结果属于正文范围不一致，需要先修正基线。`
                 : `当前有 ${chapterGateIssueCount} 个 chaptermap 结构阻断项，需要先完成整体结构复核。`
               : autoPassingStructure
-              ? "本轮结构 AI 复核没有发现差异，系统正在自动确认并进入规则检查。"
+              ? "本轮结构 AI 复核没有发现差异，系统正在自动接受并进入规则检查。"
               : structureWorkspaceItems.length === 0 && aiReviewCount > 0
               ? `已完成 ${aiReviewCount} 条 AI 结构复核，当前全部通过，默认隐藏通过项；需要时可切换查看完整复核列表。`
               : aiReviewCount > 0
               ? `已完成 ${aiReviewCount} 条 AI 结构复核，当前只展示需要你处理的结构差异和阻断项。`
-              : "等待 AI 结构复核完成后，再进入局部结构确认。"}
+              : "等待 AI 结构复核完成后，再进入局部结构处理。"}
           </p>
-          <div className="progressTrack" aria-label={`结构确认进度 ${confirmProgress}%`}>
+          <div className="progressTrack" aria-label={`结构接受进度 ${confirmProgress}%`}>
             <span style={{ width: `${confirmProgress}%` }} />
           </div>
           <div className="structureHeroActions">
@@ -402,6 +407,8 @@ export function StructurePage({
                     <span>模式 {workspaceItem.compareMode}</span>
                     <span>差异 {workspaceItem.diffCount}</span>
                     <span>块 {workspaceItem.changedBlocksLabel}</span>
+                    <span>推荐 {workspaceItem.preferredCandidateLabel}</span>
+                    <span>共识 {workspaceItem.consensusLabel}</span>
                     <span>状态 {workspaceItem.decisionLabel}</span>
                   </div>
                 </header>
@@ -419,6 +426,21 @@ export function StructurePage({
                         </div>
                       )) : (
                         <div className="structureIssueSummaryEmpty">当前结构没有可展示的摘要。</div>
+                      )}
+                    </div>
+                  </section>
+                  <section className="structureIssueSummaryPane">
+                    <header className="structureIssueSummaryHeader">
+                      <strong>规则结构</strong>
+                    </header>
+                    <div className="structureIssueSummaryBody">
+                      {workspaceItem.ruleStructureSummary.length > 0 ? workspaceItem.ruleStructureSummary.map((line) => (
+                        <div key={`${workspaceItem.reviewId}:rule:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                          <strong>{line.meta}</strong>
+                          <span>{line.text}</span>
+                        </div>
+                      )) : (
+                        <div className="structureIssueSummaryEmpty">规则侧没有返回候选子结构。</div>
                       )}
                     </div>
                   </section>
@@ -509,7 +531,10 @@ type StructureWorkspaceItem = {
   decisionLabel: string;
   diffLines: Array<{ title: string; detail: string }>;
   currentStructureSummary: Array<{ meta: string; text: string }>;
+  ruleStructureSummary: Array<{ meta: string; text: string }>;
   aiStructureSummary: Array<{ meta: string; text: string }>;
+  preferredCandidateLabel: string;
+  consensusLabel: string;
   sharedSourceRange: unknown;
   currentScopeRange: unknown;
   aiScopeRange: unknown;
@@ -523,12 +548,22 @@ function buildStructureWorkspaceItems(
   decisions: Record<string, StructureDecision>
 ): StructureWorkspaceItem[] {
   const reviewItemById = new Map(reviewItems.map((item) => [item.review_id, item]));
-  return Object.entries(aiReviews)
-    .map(([reviewId, review]) => {
+  const reviewIds = Array.from(new Set([
+    ...reviewItems.map((item) => item.review_id),
+    ...Object.keys(aiReviews),
+  ]));
+  return reviewIds
+    .map((reviewId) => {
+      const review = aiReviews[reviewId];
       const suggestion = review?.suggestion ?? {};
       const compare = suggestion.structure_tree_compare ?? {};
       const diffs = Array.isArray(compare.diffs) ? compare.diffs : [];
       const item = reviewItemById.get(reviewId) ?? fallbackReviewItem(reviewId, review);
+      const overlayEvidence = overlayStructureEvidence(item);
+      if (overlayEvidence) {
+        const decision = decisions[reviewId];
+        return workspaceItemFromOverlayEvidence(reviewId, item, overlayEvidence, decision);
+      }
       const changedBlocks = Array.from(
         new Set(
           diffs
@@ -575,7 +610,10 @@ function buildStructureWorkspaceItems(
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
         currentStructureSummary: summarizeStructureTree(currentTree, "当前结构", 0, 0, "", item.path),
+        ruleStructureSummary: [],
         aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
+        preferredCandidateLabel: "AI 建议",
+        consensusLabel: compareStatus === "same" ? "当前与 AI 一致" : "当前与 AI 存在差异",
         sharedSourceRange: compare.shared_source_content?.block_range,
         currentScopeRange: compare.before?.block_range,
         aiScopeRange: compare.after?.block_range,
@@ -585,6 +623,122 @@ function buildStructureWorkspaceItems(
     })
     .filter((item) => item.compareStatus !== "same")
     .sort((left, right) => workspaceItemRank(left) - workspaceItemRank(right) || left.title.localeCompare(right.title, "zh-CN"));
+}
+
+function workspaceItemFromOverlayEvidence(
+  reviewId: string,
+  item: StructureReviewItem,
+  overlayEvidence: ReturnType<typeof overlayStructureEvidence>,
+  decision: StructureDecision | undefined
+): StructureWorkspaceItem {
+  const currentTree = overlayEvidence?.currentTree;
+  const ruleTree = overlayEvidence?.ruleTree;
+  const aiTree = overlayEvidence?.aiTree;
+  const preferredCandidate = overlayEvidence?.preferredCandidate;
+  const compareStatus = overlayEvidence?.compareStatus || "pending";
+  const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed"
+    ? "attention"
+    : compareStatus === "same"
+    ? "confirmed"
+    : "neutral";
+  return {
+    reviewId,
+    item,
+    title: item.text || reviewId,
+    summary: overlayEvidence?.summary || "当前结构与候选子结构存在差异，需要确认采用哪一侧。",
+    previewText: currentReviewPreviewText(item),
+    previewMeta: "论文局部",
+    tone,
+    statusLabel: structureWorkspaceStatusLabel(compareStatus),
+    compareStatus,
+    compareMode: overlayEvidence?.compareMode || "review_overlay",
+    riskLabel: "review_overlay",
+    diffCount: overlayEvidence?.diffCount ?? 0,
+    changedBlocks: [],
+    changedBlocksLabel: "-",
+    localSegmentCount: 0,
+    aiSegmentCount: 0,
+    decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
+    diffLines: overlayEvidence?.diffLines ?? [],
+    currentStructureSummary: summarizeStructureTree(currentTree, "当前结构", 0, 0, "", item.path),
+    ruleStructureSummary: summarizeStructureTree(ruleTree, "规则结构", 0, 0, "", item.path),
+    aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
+    preferredCandidateLabel: preferredCandidate === "rule" ? "规则建议" : preferredCandidate === "ai" ? "AI 建议" : "待确认",
+    consensusLabel: overlayEvidence?.consensusLabel || "缺少一致性摘要",
+    sharedSourceRange: undefined,
+    currentScopeRange: undefined,
+    aiScopeRange: undefined,
+    currentScopeWithinSharedSource: undefined,
+    aiScopeWithinSharedSource: undefined,
+  };
+}
+
+function overlayStructureEvidence(item: StructureReviewItem) {
+  const evidence = asRecord(item.evidence);
+  if (firstText(evidence?.source) !== "paper_structure_tree.review_overlay") return null;
+  const currentTree = readCompareTree(evidence?.current_subtree);
+  const ruleTree = readCompareTree(evidence?.rule_subtree);
+  const aiTree = readCompareTree(evidence?.ai_subtree);
+  const consensus = asRecord(evidence?.consensus);
+  const preferredCandidate = firstText(evidence?.preferred_candidate).toLowerCase();
+  const agreementPattern = firstText(consensus?.agreement_pattern);
+  const diffCount =
+    (currentTree && ruleTree ? 1 : 0)
+    + (currentTree && aiTree ? 1 : 0)
+    + (ruleTree && aiTree ? 1 : 0);
+  return {
+    currentTree,
+    ruleTree,
+    aiTree,
+    preferredCandidate,
+    compareMode: "review_overlay",
+    compareStatus: item.needs_review === false ? "same" : "changed",
+    summary: overlaySummaryText(preferredCandidate, agreementPattern, Boolean(ruleTree), Boolean(aiTree)),
+    diffCount,
+    diffLines: overlayDiffLines(consensus, preferredCandidate),
+    consensusLabel: overlayConsensusLabel(consensus, agreementPattern),
+  };
+}
+
+function overlaySummaryText(preferredCandidate: string, agreementPattern: string, hasRuleTree: boolean, hasAiTree: boolean) {
+  if (agreementPattern === "regex_matches_ai") return "规则子结构树与 AI 子结构树一致，当前结构待确认是否切换到候选结果。";
+  if (agreementPattern === "all_same") return "当前结构、规则结构和 AI 结构一致。";
+  if (agreementPattern === "regex_only_diff") return "仅规则子结构树与当前结构不同，AI 没有提供同向确认。";
+  if (agreementPattern === "ai_only_diff") return "仅 AI 子结构树与当前结构不同，规则没有提供同向确认。";
+  if (preferredCandidate === "ai" && hasAiTree) return "当前结构与 AI 候选子结构存在差异，默认优先参考 AI。";
+  if (preferredCandidate === "rule" && hasRuleTree) return "当前结构与规则候选子结构存在差异，当前优先参考规则。";
+  return "当前结构与候选子结构存在差异，需要人工确认。";
+}
+
+function overlayDiffLines(consensus: Record<string, unknown> | undefined, preferredCandidate: string) {
+  const lines: Array<{ title: string; detail: string }> = [];
+  const agreementPattern = firstText(consensus?.agreement_pattern);
+  if (agreementPattern) {
+    lines.push({ title: "一致性模式", detail: agreementPattern });
+  }
+  const currentVsAi = firstText(consensus?.current_vs_ai);
+  if (currentVsAi) {
+    lines.push({ title: "当前 vs AI", detail: currentVsAi });
+  }
+  const currentVsRegex = firstText(consensus?.current_vs_regex);
+  if (currentVsRegex) {
+    lines.push({ title: "当前 vs 规则", detail: currentVsRegex });
+  }
+  const regexVsAi = firstText(consensus?.regex_vs_ai);
+  if (regexVsAi) {
+    lines.push({ title: "规则 vs AI", detail: regexVsAi });
+  }
+  if (preferredCandidate) {
+    lines.push({ title: "推荐候选", detail: preferredCandidate === "ai" ? "AI 子结构树" : preferredCandidate === "rule" ? "规则子结构树" : preferredCandidate });
+  }
+  return lines.slice(0, 4);
+}
+
+function overlayConsensusLabel(consensus: Record<string, unknown> | undefined, agreementPattern: string) {
+  if (agreementPattern) return agreementPattern;
+  const currentVsAi = firstText(consensus?.current_vs_ai);
+  const currentVsRegex = firstText(consensus?.current_vs_regex);
+  return [currentVsRegex, currentVsAi].filter(Boolean).join(" / ") || "待确认";
 }
 
 function buildChapterGateAiReviews(reviewItems: StructureReviewItem[]) {
@@ -1163,7 +1317,7 @@ function structureStatusText({
   }
   if (applicationStatus === "ready" || applicationStatus === "applied") return "确认结果已应用";
   if (needsRevisionCount > 0) return `有 ${needsRevisionCount} 个退修项待处理`;
-  if (gateStatus === "ready") return "结构确认可应用";
+  if (gateStatus === "ready") return "结构接受结果可应用";
   if (reviewItemsCount === 0) return "结构树可审阅";
   return `解析结果包含 ${reviewItemsCount} 个需关注信号`;
 }

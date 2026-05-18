@@ -42,6 +42,7 @@ export function StructureReviewPage({
   const reviewKind = String(suggestion?.review_kind || "");
   const isNavigationReview = reviewKind.includes("chapter_navigation_review") || reviewKind.includes("chaptermap_v2_structure_review");
   const hasSupportedReview = supportsTreeFirstReview(review);
+  const overlayPreview = overlayReviewPreview(item);
   const compareAction = deriveStructureCompareAction(structureCompare, suggestion);
   const headerTitle = displayReviewTitle(item);
   const headerMeta = reviewHeaderMeta(item, reviewKind, structureCompare);
@@ -91,6 +92,16 @@ export function StructureReviewPage({
                 adoptedNotes={adoptedNotes}
                 keepOriginalNotes={keepOriginalNotes}
               />
+            ) : overlayPreview ? (
+              <OverlayReviewPreview
+                item={item}
+                overlay={overlayPreview}
+                decision={decision}
+                onSaveDecision={onSaveDecision}
+                canApplyAiSuggestion={overlayPreview.canApplyCandidate}
+                adoptedNotes={adoptedNotes}
+                keepOriginalNotes={keepOriginalNotes}
+              />
             ) : (
               <ReviewContentPreview
                 item={item}
@@ -111,10 +122,79 @@ export function StructureReviewPage({
         </div>
 
         <footer className="structureReviewModalFooter">
-          <span>采用 AI 结果会提交后端合并，成功后刷新结构并继续后续检查。</span>
+          <span>接受当前候选后会提交后端应用，成功后刷新结构并继续后续检查。</span>
         </footer>
       </section>
     </div>
+  );
+}
+
+function OverlayReviewPreview({
+  item,
+  overlay,
+  decision,
+  onSaveDecision,
+  canApplyAiSuggestion,
+  adoptedNotes,
+  keepOriginalNotes,
+}: {
+  item: StructureReviewItem;
+  overlay: ReturnType<typeof overlayReviewPreview>;
+  decision?: StructureDecision;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
+  canApplyAiSuggestion: boolean;
+  adoptedNotes: string;
+  keepOriginalNotes: string;
+}) {
+  if (!overlay) return null;
+  return (
+    <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="结构树复核内容预览">
+      <div className="sectionHeader">
+        <h3>局部子结构复核</h3>
+        <span className="issueMeta">{overlay.headerMeta}</span>
+      </div>
+      <div className="structureCompareSummaryStrip" aria-label="局部子结构摘要">
+        <div>
+          <span>推荐候选</span>
+          <strong>{overlay.preferredLabel}</strong>
+        </div>
+        <div>
+          <span>一致性</span>
+          <strong>{overlay.consensusLabel}</strong>
+        </div>
+      </div>
+      <StackedStructureDiffPreview
+        currentTitle="当前结构"
+        currentLines={overlay.currentLines}
+        aiTitle={overlay.candidateTitle}
+        aiLines={overlay.candidateLines}
+        emptyCurrentText="当前复核对象没有可展示的结构摘要。"
+        emptyAiText="当前没有可展示的候选子结构。"
+        ariaLabel="局部子结构差异详情"
+      />
+      {overlay.secondaryLines.length > 0 ? (
+        <div className="reviewAdvancedStack">
+          <details>
+            <summary>{overlay.secondaryTitle}</summary>
+            <div className="structureIssueSummaryBody">
+              {overlay.secondaryLines.map((line) => (
+                <div key={`${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                  <strong>{line.meta}</strong>
+                  <span>{line.text}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        </div>
+      ) : null}
+      <StructureReviewDecisionBar
+        decision={decision}
+        canApplyAiSuggestion={canApplyAiSuggestion}
+        onSaveDecision={onSaveDecision}
+        adoptedNotes={adoptedNotes}
+        keepOriginalNotes={keepOriginalNotes}
+      />
+    </section>
   );
 }
 
@@ -188,6 +268,31 @@ function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestio
     (suggestion.caption_bindings ?? []).length > 0 ||
     String(suggestion.verdict ?? "") === "suggest_change"
   );
+}
+
+function overlayReviewPreview(item: StructureReviewItem) {
+  const evidence = recordValue(item.evidence);
+  if (firstNonEmptyText(evidence?.source) !== "paper_structure_tree.review_overlay") return null;
+  const currentTree = readCompareTree(evidence?.current_subtree);
+  const ruleTree = readCompareTree(evidence?.rule_subtree);
+  const aiTree = readCompareTree(evidence?.ai_subtree);
+  const preferredCandidate = firstNonEmptyText(evidence?.preferred_candidate).toLowerCase();
+  const consensus = recordValue(evidence?.consensus);
+  const candidateTree = preferredCandidate === "rule" ? ruleTree : aiTree ?? ruleTree;
+  const secondaryTree = preferredCandidate === "rule" ? aiTree : ruleTree;
+  const candidateTitle = preferredCandidate === "rule" ? "规则结构" : aiTree ? "AI 结构" : "候选结构";
+  const secondaryTitle = preferredCandidate === "rule" ? "AI 结构" : "规则结构";
+  return {
+    currentLines: summarizeOverlayTree(currentTree, "当前结构"),
+    candidateLines: summarizeOverlayTree(candidateTree, candidateTitle),
+    secondaryLines: summarizeOverlayTree(secondaryTree, secondaryTitle),
+    candidateTitle,
+    secondaryTitle,
+    preferredLabel: preferredCandidate === "rule" ? "规则候选" : preferredCandidate === "ai" ? "AI 候选" : "待确认",
+    consensusLabel: firstNonEmptyText(consensus?.agreement_pattern, consensus?.current_vs_ai, consensus?.current_vs_regex) || "待确认",
+    headerMeta: firstNonEmptyText(item.reason) || "当前结构与候选局部子结构存在差异。",
+    canApplyCandidate: Boolean(candidateTree),
+  };
 }
 
 function deriveStructureCompareAction(
@@ -396,7 +501,7 @@ function StructureReviewDecisionBar({
   const current = decision?.review_status ?? "pending";
   return (
     <div className="structureReviewDecisionBar">
-      <span>确认当前证据后，直接在这里决定是否采用 AI 结果。</span>
+      <span>看完当前证据后，直接在这里决定是否接受候选结构。</span>
       <div className="actions">
         <button
           type="button"
@@ -404,14 +509,14 @@ function StructureReviewDecisionBar({
           disabled={!canApplyAiSuggestion}
           onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
         >
-          采用 AI
+          接受候选结构
         </button>
         <button
           type="button"
           className={!canApplyAiSuggestion || current === "accepted" ? "selectedAction" : ""}
           onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}
         >
-          保留当前结构
+          保留当前解析
         </button>
       </div>
     </div>
@@ -478,6 +583,30 @@ function reviewHeaderMeta(
     || formatEvidenceRange(item.evidence)
     || "-";
   return `${targetType} · blocks ${blockRange}`;
+}
+
+function summarizeOverlayTree(tree: Record<string, unknown> | undefined, fallbackLabel: string): StructurePreviewLine[] {
+  if (!tree) return [];
+  return flattenOverlayTree(tree, fallbackLabel, 0);
+}
+
+function flattenOverlayTree(
+  tree: Record<string, unknown>,
+  fallbackLabel: string,
+  depth: number
+): StructurePreviewLine[] {
+  const label = [firstNonEmptyText(tree.number), firstNonEmptyText(tree.title, tree.heading, tree.name)].filter(Boolean).join(" ").trim() || fallbackLabel;
+  const role = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
+  const blockRange = formatDetailRange(tree.block_range ?? recordValue(tree.range)?.block_range ?? [tree.start_block, tree.end_block]);
+  const meta = `${"#".repeat(Math.min(depth + 1, 4))} ${label}`.trim();
+  const line: StructurePreviewLine = {
+    meta: blockRange ? `${meta} [${blockRange}]` : meta,
+    text: role,
+  };
+  const children = Array.isArray(tree.children)
+    ? tree.children.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  return [line, ...children.flatMap((child) => flattenOverlayTree(child, "子节点", depth + 1))];
 }
 
 function formatEvidenceRange(evidence: Record<string, unknown> | undefined) {

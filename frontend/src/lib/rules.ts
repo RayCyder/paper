@@ -494,7 +494,7 @@ function normalizeFailure(failure: string, result: Record<string, unknown>, deta
       title: `前置条件阻断：${ruleDescription}`,
       expected: "结构解析、定位证据或 AI 前置审计完成后再运行该规则。",
       actual: parsed.actual || "规则未完成检查。",
-      reason: "规则检查被前置条件阻断，需要先完成结构确认或补齐检查证据。",
+      reason: "规则检查被前置条件阻断，需要先处理结构项或补齐检查证据。",
       suggested_action: "先返回结构解析页处理阻断项，再重新运行规则检查。",
       fixability
     };
