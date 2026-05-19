@@ -115,9 +115,9 @@ export function StructurePage({
     () => (
       chapterGateReady
         ? Object.fromEntries(supportedAiReviewEntries.filter(([reviewId]) => reviewItemIds.has(reviewId)))
-        : chapterGateAiReviews
+        : { ...aiReviews, ...chapterGateAiReviews }
     ),
-    [chapterGateAiReviews, chapterGateReady, reviewItemIds, supportedAiReviewEntries]
+    [aiReviews, chapterGateAiReviews, chapterGateReady, reviewItemIds, supportedAiReviewEntries]
   );
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
@@ -559,14 +559,14 @@ function buildStructureWorkspaceItems(
       const compare = suggestion.structure_tree_compare ?? {};
       const diffs = Array.isArray(compare.diffs) ? compare.diffs : [];
       const item = reviewItemById.get(reviewId) ?? fallbackReviewItem(reviewId, review);
+      const holisticIssue = holisticBlockedWorkspaceItem(reviewId, item, review, decisions[reviewId]);
+      if (holisticIssue) {
+        return holisticIssue;
+      }
       const overlayEvidence = overlayStructureEvidence(item);
       if (overlayEvidence) {
         const decision = decisions[reviewId];
         return workspaceItemFromOverlayEvidence(reviewId, item, overlayEvidence, decision);
-      }
-      const holisticIssue = holisticBlockedWorkspaceItem(reviewId, item, review, decisions[reviewId]);
-      if (holisticIssue) {
-        return holisticIssue;
       }
       const changedBlocks = Array.from(
         new Set(
@@ -762,6 +762,7 @@ function overlayStructureEvidence(item: StructureReviewItem) {
   const currentTree = readCompareTree(evidence?.current_subtree);
   const ruleTree = readCompareTree(evidence?.rule_subtree);
   const aiTree = readCompareTree(evidence?.ai_subtree);
+  if (!currentTree && !ruleTree && !aiTree) return null;
   const consensus = asRecord(evidence?.consensus);
   const preferredCandidate = firstText(evidence?.preferred_candidate).toLowerCase();
   const agreementPattern = firstText(consensus?.agreement_pattern);

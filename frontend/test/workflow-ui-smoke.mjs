@@ -674,7 +674,9 @@ const checks = [
       assertIncludes(files.structurePage, '() => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same")');
       assertIncludes(files.structurePage, 'if (reviewListMode === "all") return structureWorkspaceCandidates;');
       assertIncludes(files.structurePage, "return structureWorkspaceItems;");
+      assertIncludes(files.structurePage, ": { ...aiReviews, ...chapterGateAiReviews }");
       assertIncludes(files.structurePage, "holisticBlockedWorkspaceItem");
+      assertIncludes(files.structurePage, "if (!currentTree && !ruleTree && !aiTree) return null;");
       assertIncludes(files.structurePage, "整体结构复核不使用规则子结构候选。");
       assertIncludes(files.structurePage, "AI 返回未通过校验");
       assertIncludes(files.structurePage, "仅显示需关注项");
