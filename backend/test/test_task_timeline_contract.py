@@ -1024,6 +1024,42 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_dead_pid_worker_task_is_recoverable_without_waiting_for_lease_timeout(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import claim_task_lease, create_task, recover_task_execution_state
+            from app.storage.filesystem import read_json, task_message_path, task_record_path
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        task = create_task(
+            "dead_worker_recovery",
+            context={"session_id": f"dead-worker-session-{uuid4().hex[:8]}"},
+            dispatch={"action": "dead_worker_recovery", "payload": {"session_id": "dead-worker-session"}},
+            phase="dead_worker_recovery",
+            execution_mode="thread",
+            status="queued",
+        )
+        task_id = task["task_id"]
+
+        try:
+            claimed = claim_task_lease(task_id, worker_id="pid:999999999")
+            self.assertIsNotNone(claimed)
+            self.assertEqual(claimed["status"], "running")
+
+            recovered = recover_task_execution_state(read_json(task_record_path(task_id)))
+            self.assertEqual(recovered["status"], "interrupted")
+            self.assertEqual(recovered["error"]["type"], "TaskLeaseExpiredError")
+            self.assertEqual(recovered["progress_events"][-1]["phase"], "task_lease_expired")
+
+            reclaimed = claim_task_lease(task_id, worker_id="worker:reclaimed")
+            self.assertIsNotNone(reclaimed)
+            self.assertEqual(reclaimed["status"], "running")
+            self.assertEqual(reclaimed["execution"]["worker_id"], "worker:reclaimed")
+        finally:
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
     def test_task_lease_covers_worker_timeout_for_long_rule_runs(self) -> None:
         try:
             from app.core.config import TASKS_DIR

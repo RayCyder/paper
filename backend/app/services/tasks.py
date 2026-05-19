@@ -430,9 +430,29 @@ def expire_task_if_timed_out(task: dict[str, Any]) -> dict[str, Any]:
 
 def recover_task_execution_state(task: dict[str, Any]) -> dict[str, Any]:
     task = expire_task_if_timed_out(task)
-    if task.get("status") == "running" and _lease_exceeded(task):
+    if task.get("status") == "running" and (_lease_exceeded(task) or _worker_process_gone(task)):
         return _mark_task_lease_expired(task)
     return task
+
+
+def _worker_process_gone(task: dict[str, Any]) -> bool:
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    worker_id = str(execution.get("worker_id") or "")
+    if not worker_id.startswith("pid:"):
+        return False
+    try:
+        pid = int(worker_id.split(":", 1)[1])
+    except ValueError:
+        return False
+    if pid <= 0 or pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
 
 
 def interrupt_expired_task_leases(*, limit: int | None = None) -> list[dict[str, Any]]:
