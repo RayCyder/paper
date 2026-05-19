@@ -402,11 +402,206 @@ def get_rule_report(session_id: str, token: str | None = None) -> dict[str, Any]
     batch, reports = _combined_rule_batches(session)
     issue_view = formatter_service.build_rule_issue_view(reports)
     issue_view = _prepend_structure_ai_review_issues(issue_view, session)
+    issue_view = _prepend_generated_structure_comparison_issues(issue_view, session)
     return {
         "batch": batch,
         "reports": reports,
         "issue_view": issue_view,
     }
+
+
+def _prepend_generated_structure_comparison_issues(issue_view: dict[str, Any], session: dict[str, Any]) -> dict[str, Any]:
+    generated_comparison = session.get("generated_rule_comparison")
+    if not isinstance(generated_comparison, dict):
+        return issue_view
+    status = str(generated_comparison.get("status") or "")
+    if not status.startswith("generated_structure_"):
+        return issue_view
+    summary = generated_comparison.get("summary") if isinstance(generated_comparison.get("summary"), dict) else {}
+    generated_issues: list[dict[str, Any]] = []
+    for student in summary.get("students") or []:
+        if not isinstance(student, dict):
+            continue
+        if student.get("skipped") and student.get("reason"):
+            generated_issues.append(_generated_skip_issue(student))
+        comparison_path = str(student.get("structure_comparison_path") or "").strip()
+        if not comparison_path:
+            continue
+        path = Path(comparison_path)
+        if not path.exists():
+            continue
+        comparison = read_json(path)
+        for index, issue in enumerate(comparison.get("issues") or []):
+            if not isinstance(issue, dict):
+                continue
+            generated_issues.append(_generated_structure_issue(issue, student, index, comparison_path))
+    if not generated_issues:
+        return {
+            **issue_view,
+            "generated_structure_comparison": {
+                "status": status,
+                "summary": _generated_structure_summary(summary),
+            },
+        }
+
+    existing = [item for item in (issue_view.get("issues") or []) if isinstance(item, dict)]
+    issues = [*generated_issues, *existing]
+    workflow_counts = dict(issue_view.get("workflow_counts") or {})
+    severity_counts = dict(issue_view.get("severity_counts") or {})
+    for issue in generated_issues:
+        workflow = str(issue.get("workflow_group") or "结构阻断")
+        severity = str(issue.get("severity") or "严重")
+        workflow_counts[workflow] = int(workflow_counts.get(workflow) or 0) + 1
+        severity_counts[severity] = int(severity_counts.get(severity) or 0) + 1
+    return {
+        **issue_view,
+        "issue_count": len(issues),
+        "workflow_counts": workflow_counts,
+        "severity_counts": severity_counts,
+        "issues": issues,
+        "generated_structure_comparison": {
+            "status": status,
+            "summary": _generated_structure_summary(summary),
+            "issue_count": len(generated_issues),
+        },
+    }
+
+
+def _generated_structure_summary(summary: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "skipped_count": summary.get("skipped_count"),
+        "generated_structure_blocked_count": summary.get("generated_structure_blocked_count"),
+        "generated_structure_issue_count": summary.get("generated_structure_issue_count"),
+        "generated_structure_aligned_count": summary.get("generated_structure_aligned_count"),
+    }
+
+
+def _generated_skip_issue(student: dict[str, Any]) -> dict[str, Any]:
+    reason = str(student.get("reason") or "generated_structure_blocked")
+    return {
+        "issue_id": f"generated-structure:skip:{student.get('student') or 'student'}:{reason}",
+        "student": student.get("student"),
+        "rule_id": "generated_structure.compare_blocked",
+        "rule_description": "生成后结构对比阻断",
+        "status": "generated_structure_blocked",
+        "severity": "严重",
+        "severity_rank": 1,
+        "workflow_group": "结构阻断",
+        "workflow_rank": 1,
+        "title": "生成后结构对比被阻断",
+        "location": str(student.get("student") or "生成稿"),
+        "block_indexes": [],
+        "original_excerpt": "",
+        "expected": "生成稿应能与源稿结构和源规则报告完成对比。",
+        "actual": _generated_skip_reason_label(reason),
+        "evidence": str(student.get("structure_comparison_path") or student.get("source_report_path") or ""),
+        "fixability": "先处理结构",
+        "locator_quality": "全局问题",
+        "reason": reason,
+        "suggested_action": "先查看生成后结构对比详情；如源规则报告缺失，先重新执行源稿规则检查，再重新生成后复核。",
+        "raw_failure": reason,
+        "failure_details": [],
+        "raw": student,
+    }
+
+
+def _generated_structure_issue(issue: dict[str, Any], student: dict[str, Any], index: int, comparison_path: str) -> dict[str, Any]:
+    issue_type = str(issue.get("issue_type") or "structure_mismatch")
+    source_unit = issue.get("source_unit") if isinstance(issue.get("source_unit"), dict) else {}
+    generated_unit = issue.get("generated_unit") if isinstance(issue.get("generated_unit"), dict) else {}
+    source_binding = issue.get("source_binding") if isinstance(issue.get("source_binding"), dict) else {}
+    generated_binding = issue.get("generated_binding") if isinstance(issue.get("generated_binding"), dict) else {}
+    block_indexes = _generated_structure_block_indexes(source_unit, generated_unit, source_binding, generated_binding)
+    title = _generated_structure_issue_title(issue_type, source_unit, generated_unit, source_binding, generated_binding)
+    return {
+        "issue_id": f"generated-structure:{student.get('student') or 'student'}:{index}:{issue_type}",
+        "student": student.get("student"),
+        "rule_id": f"generated_structure.{issue_type}",
+        "rule_description": "生成稿结构与源稿结构对比",
+        "status": "generated_structure_blocked",
+        "severity": "严重" if str(issue.get("severity") or "") == "blocking" else "较重",
+        "severity_rank": 1 if str(issue.get("severity") or "") == "blocking" else 2,
+        "workflow_group": "结构阻断",
+        "workflow_rank": 1,
+        "title": title,
+        "location": str(issue.get("path") or source_unit.get("path") or generated_unit.get("path") or "生成后结构对比"),
+        "block_indexes": block_indexes,
+        "original_excerpt": _generated_structure_excerpt(issue, source_unit, source_binding),
+        "expected": _generated_structure_expected(issue_type, source_unit, source_binding),
+        "actual": _generated_structure_actual(issue_type, generated_unit, generated_binding),
+        "evidence": comparison_path,
+        "fixability": "先处理结构",
+        "locator_quality": "精确定位" if block_indexes else "范围定位",
+        "reason": issue_type,
+        "suggested_action": "先修正生成稿结构边界、标题层级或图表绑定，再重新执行生成后复核。",
+        "raw_failure": issue_type,
+        "failure_details": [issue],
+        "raw": issue,
+    }
+
+
+def _generated_structure_block_indexes(*records: dict[str, Any]) -> list[int]:
+    values: list[int] = []
+    for record in records:
+        for key in ("start_block", "end_block", "caption_block_index", "object_block_index"):
+            try:
+                value = int(record.get(key))
+            except (TypeError, ValueError):
+                continue
+            values.append(value)
+    return sorted(set(values))
+
+
+def _generated_structure_issue_title(
+    issue_type: str,
+    source_unit: dict[str, Any],
+    generated_unit: dict[str, Any],
+    source_binding: dict[str, Any],
+    generated_binding: dict[str, Any],
+) -> str:
+    if issue_type == "missing_unit":
+        return f"生成稿缺少结构节点：{source_unit.get('number') or ''} {source_unit.get('title') or source_unit.get('role') or ''}".strip()
+    if issue_type == "unexpected_unit":
+        return f"生成稿多出结构节点：{generated_unit.get('number') or ''} {generated_unit.get('title') or generated_unit.get('role') or ''}".strip()
+    if issue_type == "caption_binding_mismatch":
+        caption = source_binding.get("caption_text") or generated_binding.get("caption_text") or "图表题注"
+        return f"生成稿图表绑定不一致：{caption}"
+    if issue_type == "content_children_mismatch":
+        return f"生成稿章节内容结构不一致：{source_unit.get('number') or generated_unit.get('number') or ''} {source_unit.get('title') or generated_unit.get('title') or ''}".strip()
+    return f"生成稿结构不一致：{issue_type}"
+
+
+def _generated_structure_excerpt(issue: dict[str, Any], source_unit: dict[str, Any], source_binding: dict[str, Any]) -> str:
+    previews = issue.get("source_child_preview") if isinstance(issue.get("source_child_preview"), list) else []
+    if previews:
+        return " / ".join(str(item) for item in previews[:3])
+    return str(source_unit.get("title") or source_binding.get("caption_text") or "")
+
+
+def _generated_structure_expected(issue_type: str, source_unit: dict[str, Any], source_binding: dict[str, Any]) -> str:
+    if issue_type == "caption_binding_mismatch":
+        return f"源稿题注应绑定到对应图片或表格：{source_binding.get('caption_text') or ''}".strip()
+    return f"保留源稿结构：{source_unit.get('number') or ''} {source_unit.get('title') or source_unit.get('role') or ''}".strip()
+
+
+def _generated_structure_actual(issue_type: str, generated_unit: dict[str, Any], generated_binding: dict[str, Any]) -> str:
+    if issue_type == "missing_unit":
+        return "生成稿缺少该结构节点。"
+    if issue_type == "caption_binding_mismatch":
+        if generated_binding:
+            return f"生成稿绑定为：{generated_binding.get('caption_text') or generated_binding.get('caption_block_index') or ''}".strip()
+        return "生成稿缺少对应图表绑定。"
+    if generated_unit:
+        return f"生成稿结构：{generated_unit.get('number') or ''} {generated_unit.get('title') or generated_unit.get('role') or ''}".strip()
+    return "生成稿存在结构差异。"
+
+
+def _generated_skip_reason_label(reason: str) -> str:
+    labels = {
+        "source_format_report_missing": "源稿规则报告缺失，无法继续做生成前后规则差异对比。",
+        "generated_format_report_missing": "生成稿规则报告缺失，无法继续做生成后规则差异对比。",
+    }
+    return labels.get(reason, reason)
 
 
 def _prepend_structure_ai_review_issues(issue_view: dict[str, Any], session: dict[str, Any]) -> dict[str, Any]:

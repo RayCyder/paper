@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "smoke:generation": "node test/generation-lib-smoke.mjs",
     "smoke:mobile-layout": "node test/mobile-layout-smoke.mjs",
+    "smoke:structure": "node test/structure-lib-smoke.mjs",
     "smoke:workflow": "node test/workflow-ui-smoke.mjs"
   },
   "dependencies": {

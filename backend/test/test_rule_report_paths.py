@@ -168,6 +168,75 @@ class RuleReportPathContractTests(unittest.TestCase):
         self.assertEqual(merged["workflow_counts"]["结构阻断"], 1)
         self.assertEqual(merged["structure_ai_review"]["gate_status"], "blocked")
 
+    def test_generated_structure_comparison_issues_are_prepended_to_issue_view(self) -> None:
+        try:
+            from app.api.rules import _prepend_generated_structure_comparison_issues
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            comparison_path = Path(tmp) / "generated-structure-comparison.json"
+            comparison_path.write_text(
+                json.dumps(
+                    {
+                        "summary": {"issue_count": 1},
+                        "issues": [
+                            {
+                                "issue_type": "missing_unit",
+                                "severity": "blocking",
+                                "path": "chapters[3].sections[1]",
+                                "source_unit": {
+                                    "path": "chapters[3].sections[1]",
+                                    "type": "section",
+                                    "role": "section_heading",
+                                    "number": "4.3",
+                                    "title": "用户功能实现",
+                                    "start_block": 358,
+                                    "end_block": 358,
+                                },
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            merged = _prepend_generated_structure_comparison_issues(
+                {
+                    "schema": "paper_formater.rule_issue_view.v1",
+                    "issue_count": 0,
+                    "workflow_counts": {},
+                    "severity_counts": {},
+                    "issues": [],
+                },
+                {
+                    "generated_rule_comparison": {
+                        "status": "generated_structure_blocked",
+                        "summary": {
+                            "skipped_count": 1,
+                            "generated_structure_blocked_count": 1,
+                            "students": [
+                                {
+                                    "student": "student-a",
+                                    "skipped": True,
+                                    "reason": "source_format_report_missing",
+                                    "structure_comparison_path": str(comparison_path),
+                                }
+                            ],
+                        },
+                    }
+                },
+            )
+
+        self.assertEqual(merged["issue_count"], 2)
+        self.assertEqual(merged["workflow_counts"]["结构阻断"], 2)
+        self.assertEqual(merged["severity_counts"]["严重"], 2)
+        self.assertEqual(merged["issues"][0]["rule_id"], "generated_structure.compare_blocked")
+        self.assertEqual(merged["issues"][1]["rule_id"], "generated_structure.missing_unit")
+        self.assertIn("用户功能实现", merged["issues"][1]["title"])
+        self.assertEqual(merged["generated_structure_comparison"]["issue_count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

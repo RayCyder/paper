@@ -40,6 +40,7 @@ export function StructureReviewPage({
   const suggestion = review?.suggestion;
   const structureCompare = suggestion?.structure_tree_compare;
   const reviewKind = String(suggestion?.review_kind || "");
+  const isHolisticReview = reviewKind.includes("holistic");
   const isNavigationReview = reviewKind.includes("chapter_navigation_review") || reviewKind.includes("chaptermap_v2_structure_review");
   const hasSupportedReview = supportsTreeFirstReview(review);
   const overlayPreview = overlayReviewPreview(item);
@@ -82,6 +83,14 @@ export function StructureReviewPage({
           <main className="structureReviewMain">
             {review && !hasSupportedReview ? (
               <ReviewRerunNotice onRunReview={onRunReview} loading={loadingActions[`structure.aiReview.${item.review_id}`]} />
+            ) : isHolisticReview ? (
+              <HolisticReviewPreview
+                review={review}
+                item={item}
+                decision={decision}
+                onSaveDecision={onSaveDecision}
+                keepOriginalNotes={keepOriginalNotes}
+              />
             ) : isNavigationReview ? (
               <NavigationReviewWorkspace
                 review={review}
@@ -261,6 +270,7 @@ function ReviewAdvancedInfo({
 
 function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestion"] | undefined) {
   if (!suggestion || suggestion.status === "ai_unavailable") return false;
+  if (String(suggestion.review_kind || "").includes("holistic")) return false;
   if (!supportsTreeFirstSuggestion(suggestion)) return false;
   return (
     String(suggestion.structure_tree_compare?.status || "") === "changed" ||
@@ -427,6 +437,63 @@ function ReviewRerunNotice({
   );
 }
 
+function HolisticReviewPreview({
+  review,
+  item,
+  decision,
+  onSaveDecision,
+  keepOriginalNotes,
+}: {
+  review?: StructureAiReviewPayload;
+  item: StructureReviewItem;
+  decision?: StructureDecision;
+  onSaveDecision: (status: StructureDecision["review_status"], notes?: string, applyAiSuggestion?: boolean) => void;
+  keepOriginalNotes: string;
+}) {
+  const suggestion = review?.suggestion;
+  const modification = recordValue(recordValue(suggestion)?.holistic_modification);
+  const compare = suggestion?.structure_tree_compare;
+  const currentLines = sharedBaselineParagraphs(compare, "当前自然段", item.path);
+  const afterRole = firstNonEmptyText(modification?.new_role) || "待确认";
+  const afterTitle = firstNonEmptyText(modification?.new_title) || firstNonEmptyText(item.text) || "-";
+  const aiLines: StructurePreviewLine[] = [
+    {
+      meta: `${afterRole}${modification?.new_level !== undefined && modification?.new_level !== null ? ` · level ${String(modification.new_level)}` : ""}`,
+      text: afterTitle,
+    },
+  ];
+  return (
+    <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="整体结构复核修改建议">
+      <div className="sectionHeader">
+        <h3>整体结构复核建议</h3>
+        <span className="issueMeta">一次整体 AI 复核拆分出的单条修改</span>
+      </div>
+      <div className="structureCompareWarning">
+        <strong>{firstNonEmptyText(suggestion?.reason) || "AI 建议人工确认该自然段结构角色。"}</strong>
+        <span>目标 ID：{firstNonEmptyText(modification?.target_id) || item.review_id}</span>
+        <span>自然段 ID：{firstNonEmptyText(modification?.paragraph_id) || "-"}</span>
+        <span>操作：{firstNonEmptyText(modification?.operation) || "-"}</span>
+      </div>
+      <StackedStructureDiffPreview
+        currentTitle="当前自然段"
+        currentLines={currentLines.length > 0 ? currentLines : detailCurrentParagraphs(item)}
+        aiTitle="AI 建议结构角色"
+        aiLines={aiLines}
+        emptyCurrentText="当前复核对象没有可展示的自然段。"
+        emptyAiText="AI 没有返回可展示的修改建议。"
+        ariaLabel="整体结构复核修改详情"
+      />
+      <StructureReviewDecisionBar
+        decision={decision}
+        canApplyAiSuggestion={false}
+        onSaveDecision={onSaveDecision}
+        adoptedNotes=""
+        keepOriginalNotes={keepOriginalNotes}
+      />
+    </section>
+  );
+}
+
 function NavigationReviewPreview({
   review,
   item,
@@ -449,9 +516,21 @@ function NavigationReviewPreview({
   const compare = suggestion?.structure_tree_compare;
   const compareStatus = String(compare?.status || "");
   const scopeMismatch = compareStatus === "source_scope_mismatch";
+  const isFullTreeCompare = String(compare?.compare_mode || "") === "chaptermap_v2_full_tree"
+    || Boolean(recordValue(compare?.summary)?.full_tree_candidate);
   const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
-  const currentLines = baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item);
-  const aiLines = baselineLines.length > 0 ? baselineLines : navigationCompareParagraphs(compare);
+  const currentTree = readCompareTree(compare?.before?.structure_tree);
+  const aiTree = readCompareTree(compare?.after?.structure_tree);
+  const currentLines = isFullTreeCompare
+    ? summarizeOverlayTree(currentTree, "当前完整结构")
+    : baselineLines.length > 0
+    ? baselineLines
+    : detailCurrentParagraphs(item);
+  const aiLines = isFullTreeCompare
+    ? summarizeOverlayTree(aiTree, "AI 完整候选结构")
+    : baselineLines.length > 0
+    ? baselineLines
+    : navigationCompareParagraphs(compare);
   const compareAction = deriveStructureCompareAction(compare, suggestion);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
@@ -461,14 +540,12 @@ function NavigationReviewPreview({
       </div>
       <StructureCompareSummary compare={compare} />
       {scopeMismatch ? (
-        <div className="structureCompareWarning">
-          当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内，先修正复核范围，再决定是否采用。
-        </div>
+        <ScopeMismatchNotice compare={compare} />
       ) : null}
       <StackedStructureDiffPreview
-        currentTitle="当前正文"
+        currentTitle={isFullTreeCompare ? "当前完整结构" : "当前正文"}
         currentLines={currentLines}
-        aiTitle="AI 基线"
+        aiTitle={isFullTreeCompare ? "AI 完整候选结构" : "AI 基线"}
         aiLines={aiLines}
         emptyCurrentText="当前复核对象没有可展示的正文片段。"
         emptyAiText="AI 没有返回可展示的对比基线。"
@@ -482,6 +559,34 @@ function NavigationReviewPreview({
         keepOriginalNotes={keepOriginalNotes}
       />
     </section>
+  );
+}
+
+function ScopeMismatchNotice({
+  compare,
+}: {
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined;
+}) {
+  const scope = recordValue(recordValue(compare)?.scope);
+  const sharedRange = formatDetailRange(scope?.source_block_range)
+    || formatDetailRange(compare?.shared_source_content?.block_range)
+    || "-";
+  const currentRange = formatDetailRange(scope?.current_tree_block_range)
+    || formatDetailRange(compare?.before?.block_range)
+    || "-";
+  const aiRange = formatDetailRange(scope?.ai_tree_block_range)
+    || formatDetailRange(compare?.after?.block_range)
+    || "-";
+  return (
+    <div className="structureCompareWarning">
+      <strong>正文范围不一致，不能直接合并 chaptermap。</strong>
+      <span>AI 输入范围：{sharedRange}</span>
+      <span>当前树范围：{currentRange}</span>
+      <span>AI 候选范围：{aiRange}</span>
+      <span>处理方式：保留当前解析，或重新按正确范围运行复核；只有范围一致后才允许生成/应用 chaptermap 合并。</span>
+    </div>
   );
 }
 
@@ -501,7 +606,7 @@ function StructureReviewDecisionBar({
   const current = decision?.review_status ?? "pending";
   return (
     <div className="structureReviewDecisionBar">
-      <span>看完当前证据后，直接在这里决定是否接受候选结构。</span>
+      <span>{canApplyAiSuggestion ? "看完当前证据后，直接在这里决定是否接受候选结构。" : "当前候选结构不可直接应用；可以保留当前解析，或重新运行复核后再处理。"}</span>
       <div className="actions">
         <button
           type="button"
@@ -784,11 +889,14 @@ function supportsTreeFirstReview(review: StructureAiReviewPayload | undefined) {
 function supportsTreeFirstSuggestion(suggestion: StructureAiReviewPayload["suggestion"] | undefined) {
   if (!suggestion) return false;
   const reviewKind = String(suggestion.review_kind || "").trim();
+  if (reviewKind.includes("holistic") && recordValue(recordValue(suggestion)?.holistic_modification)) return true;
   const compare = suggestion.structure_tree_compare;
   const hasBeforeTree = Boolean(readCompareTree(compare?.before?.structure_tree));
   const hasAfterTree = Boolean(readCompareTree(compare?.after?.structure_tree) || readCompareTree(suggestion.structure_tree));
   const hasSharedSource = typeof compare?.shared_source_content?.shared_text === "string";
-  return Boolean(reviewKind) && Boolean(compare?.status) && hasBeforeTree && hasAfterTree && hasSharedSource;
+  const isFullTreeCandidate = Boolean(recordValue(compare?.summary)?.full_tree_candidate)
+    || String(compare?.compare_mode || "") === "chaptermap_v2_full_tree";
+  return Boolean(reviewKind) && Boolean(compare?.status) && hasBeforeTree && hasAfterTree && (hasSharedSource || isFullTreeCandidate);
 }
 
 function readCompareTree(tree: unknown) {

@@ -223,6 +223,8 @@ function treeArtifactContentItem(value: Record<string, unknown>, path: string): 
 function treeArtifactContentText(value: Record<string, unknown>) {
   const projected = firstText(value.text_projection, value.text, value.normalized_text, value.caption, value.heading, value.name);
   if (projected) return projected;
+  const listLines = treeArtifactListItemLines(value);
+  if (listLines.length) return listLines.join("\n");
   const sequence = arrayValue(value.content_sequence).filter(isRecord);
   if (!sequence.length) return "";
   return sequence
@@ -242,8 +244,21 @@ function treeArtifactParagraphTexts(value: Record<string, unknown>, text: string
     .map((item) => (typeof item === "string" ? item.trim() : ""))
     .filter(Boolean);
   if (explicit.length) return explicit;
+  const listLines = treeArtifactListItemLines(value);
+  if (listLines.length) return listLines;
   if (!text.includes("\n")) return [];
   return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function treeArtifactListItemLines(value: Record<string, unknown>) {
+  return arrayValue(value.items)
+    .filter(isRecord)
+    .map((item) => {
+      const label = firstText(item.label).trim();
+      const text = firstText(item.text, item.text_projection, item.normalized_text).trim();
+      return [label, text].filter(Boolean).join(label && text ? " " : "").trim();
+    })
+    .filter(Boolean);
 }
 
 
