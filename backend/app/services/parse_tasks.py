@@ -188,6 +188,7 @@ def _submit_structure_ai_review_task(session_id: str, *, trigger: str = "auto_af
 
 
 def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    should_submit_rules = False
     with session_task_lock(
         session_id,
         SESSION_WORKSPACE_RUNTIME_LOCK,
@@ -225,8 +226,15 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
         current_session["structure_ai_review_gate"] = result
         _persist_structure_ai_reviews(current_session, result)
         current_session["status"] = "structure_ai_review_blocked" if _structure_ai_review_has_open_issues(current_session) else "structure_ai_review_passed"
+        should_submit_rules = current_session["status"] == "structure_ai_review_passed"
         current_session["updated_at"] = now_iso()
         save_session(current_session)
+    if should_submit_rules:
+        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_ai_review_passed")
+        if auto_rules_task:
+            result = dict(result)
+            result["auto_rules_task"] = auto_rules_task
+            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return result
 
 

@@ -6,6 +6,7 @@ from uuid import uuid4
 
 def _write_ready_structure_tree(write_json, output_dir, student: str, *, title: str = "解析树") -> str:
     tree_path = output_dir / student / "paper-structure-tree.json"
+    chapter_id = f"{student}-chapter"
     write_json(
         tree_path,
         {
@@ -14,7 +15,7 @@ def _write_ready_structure_tree(write_json, output_dir, student: str, *, title: 
                 "type": "document",
                 "children": [
                     {
-                        "id": f"{student}-chapter",
+                        "id": chapter_id,
                         "type": "chapter",
                         "number": "1",
                         "title": title,
@@ -23,9 +24,39 @@ def _write_ready_structure_tree(write_json, output_dir, student: str, *, title: 
                     }
                 ],
             },
+            "indexes": {
+                "node_count": 2,
+                "content_node_count": 0,
+            },
+        },
+    )
+    write_json(
+        output_dir / student / "chaptermap.v2.json",
+        {
+            "student": student,
+            "chapters": [
+                {
+                    "id": chapter_id,
+                    "number": "1",
+                    "title": title,
+                    "range": {"start_block": 1, "end_block": 1},
+                }
+            ],
+            "summary": {"chapter_count": 1},
         },
     )
     return str(tree_path)
+
+
+def _passed_structure_review_result(review_path: str) -> dict:
+    return {
+        "status": "structure_ai_review_passed",
+        "gate_status": "ready",
+        "review_path": review_path,
+        "summary": {"issue_count": 0, "target_count": 1},
+        "issues": [],
+        "reviews": [],
+    }
 
 
 class BackendParseProgressContractTests(unittest.TestCase):
@@ -44,6 +75,11 @@ class BackendParseProgressContractTests(unittest.TestCase):
         token = uuid4().hex
         document_dir = DOCUMENTS_DIR / document_id
         docx_path = document_dir / "progress.docx"
+        rules_result = {
+            "status": "rules_ready",
+            "format_check_batch_path": str(document_dir / "format-check-batch.json"),
+            "summary": {"failed": 0},
+        }
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
             self.assertFalse(ai_options.use_ai)
@@ -100,6 +136,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
             with (
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
                 patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(
+                    parse_tasks.formatter_service,
+                    "review_chapter_structure_batch",
+                    return_value=_passed_structure_review_result(str(document_dir / "chapter-structure-ai-review.json")),
+                ),
+                patch.object(parse_tasks.formatter_service, "run_rules", return_value=rules_result),
             ):
                 response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
                 self.assertEqual(response.status_code, 200, response.text)
@@ -123,8 +165,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(task["progress"]["non_body_item_count"], 2)
 
             session = read_json(SESSIONS_DIR / session_id / "session.json")
-            self.assertEqual(session["status"], "structure_ai_review_passed")
+            self.assertEqual(session["status"], "rules_ready")
             self.assertEqual(session["parse"]["status"], "parsed")
+            self.assertEqual(session["rules"]["status"], "rules_ready")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -312,10 +355,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 parse_task_id = payload["task_id"]
 
             review_batch.assert_called_once()
-            run_rules.assert_not_called()
+            run_rules.assert_called_once()
+            self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
             session = read_json(SESSIONS_DIR / session_id / "session.json")
-            self.assertEqual(session["status"], "structure_ai_review_passed")
+            self.assertEqual(session["status"], "rules_ready")
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
+            self.assertEqual(session["rules"]["status"], "rules_ready")
             self.assertEqual(
                 session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]["source"],
                 "chapter_structure_ai_review_batch",
@@ -324,7 +369,10 @@ class BackendParseProgressContractTests(unittest.TestCase):
             review_task_id = parse_task["result"]["auto_structure_ai_review_task_id"]
             review_task = read_json(TASKS_DIR / f"{review_task_id}.json")
             self.assertEqual(review_task["kind"], "run_structure_ai_review_batch")
-            self.assertNotIn("auto_rules_task_id", review_task["result"])
+            self.assertTrue(review_task["result"]["auto_rules_task_id"])
+            rules_task = read_json(TASKS_DIR / f"{review_task['result']['auto_rules_task_id']}.json")
+            self.assertEqual(rules_task["kind"], "run_rules")
+            self.assertEqual(rules_task["context"]["trigger"], "auto_after_structure_ai_review_passed")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -359,6 +407,11 @@ class BackendParseProgressContractTests(unittest.TestCase):
         document_dir = DOCUMENTS_DIR / document_id
         session_dir = SESSIONS_DIR / session_id
         docx_path = document_dir / "resume.docx"
+        rules_result = {
+            "status": "rules_ready",
+            "format_check_batch_path": str(document_dir / "format-check-batch.json"),
+            "summary": {"failed": 0},
+        }
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
             self.assertFalse(ai_options.use_ai)
@@ -406,6 +459,12 @@ class BackendParseProgressContractTests(unittest.TestCase):
             with (
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
                 patch.object(sessions.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(
+                    sessions.formatter_service,
+                    "review_chapter_structure_batch",
+                    return_value=_passed_structure_review_result(str(document_dir / "chapter-structure-ai-review.json")),
+                ),
+                patch.object(sessions.formatter_service, "run_rules", return_value=rules_result),
             ):
                 response = client.post(f"/api/sessions/{session_id}/parse/resume", params={"token": token})
                 self.assertEqual(response.status_code, 200, response.text)
@@ -417,8 +476,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertTrue((task["context"] or {}).get("resumed"))
             self.assertEqual(task["progress"]["phase"], "ai_provider_call_skipped")
             session = read_json(session_dir / "session.json")
-            self.assertEqual(session["status"], "structure_ai_review_passed")
+            self.assertEqual(session["status"], "rules_ready")
             self.assertEqual(session["parse"]["status"], "parsed")
+            self.assertEqual(session["rules"]["status"], "rules_ready")
             self.assertFalse((session_dir / ".session-workspace-runtime.lock").exists())
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
@@ -526,6 +586,11 @@ class BackendParseProgressContractTests(unittest.TestCase):
         session_dir = SESSIONS_DIR / session_id
         artifacts_dir = session_dir / "artifacts"
         docx_path = document_dir / "parse-worker.docx"
+        rules_result = {
+            "status": "rules_ready",
+            "format_check_batch_path": str(document_dir / "format-check-batch.json"),
+            "summary": {"failed": 0},
+        }
 
         def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
             self.assertFalse(ai_options.use_ai)
@@ -607,7 +672,16 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertNotIn(str(docx_path), str(queued_message))
             self.assertNotIn(str(artifacts_dir), str(queued_message))
 
-            with patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect):
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(
+                    parse_tasks.formatter_service,
+                    "review_chapter_structure_batch",
+                    return_value=_passed_structure_review_result(str(document_dir / "chapter-structure-ai-review.json")),
+                ),
+                patch.object(parse_tasks.formatter_service, "run_rules", return_value=rules_result),
+            ):
                 worker_result = run_task_worker_once(worker_id="worker:parse-test", limit=10)
 
             processed_ids = {item["task_id"] for item in worker_result["processed"]}
@@ -627,8 +701,9 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(content_event["chapter_heading_reconciliation_restored_heading_count"], 2)
 
             saved_session = read_json(session_dir / "session.json")
-            self.assertEqual(saved_session["status"], "structure_ai_review_passed")
+            self.assertEqual(saved_session["status"], "rules_ready")
             self.assertEqual(saved_session["parse"]["status"], "parsed")
+            self.assertEqual(saved_session["rules"]["status"], "rules_ready")
             completed_message = read_json(task_message_path(task_id))
             self.assertEqual(completed_message["status"], "completed")
             self.assertNotIn("share_token", str(completed_message))
@@ -636,6 +711,13 @@ class BackendParseProgressContractTests(unittest.TestCase):
             if "task_id" in locals():
                 (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
                 task_message_path(task_id).unlink(missing_ok=True)
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 

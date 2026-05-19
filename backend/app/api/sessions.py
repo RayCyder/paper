@@ -205,6 +205,18 @@ def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _structure_confirmation_payload(session: dict[str, Any]) -> dict[str, Any]:
+    confirmation = session.get("structure_confirmation")
+    if isinstance(confirmation, dict) and confirmation:
+        return confirmation
+    artifacts_dir = Path(str(session.get("artifacts_dir") or ""))
+    confirmation_path = artifacts_dir / "structure-confirmation.json"
+    if confirmation_path.exists():
+        payload = read_json(confirmation_path)
+        return payload if isinstance(payload, dict) else {}
+    return {}
+
+
 def _generated_comparison_status(batch: dict[str, Any]) -> str:
     if int(batch.get("skipped_count") or 0) or int(batch.get("generated_structure_blocked_count") or 0):
         return "generated_structure_blocked"
@@ -337,10 +349,12 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     else:
         raise HTTPException(status_code=409, detail="paper structure tree is not available")
     stage_state = workflow_stage_state(session)
+    structure_confirmation = _structure_confirmation_payload(session)
     return {
         "session": {**session, "workflow_stage_state": stage_state},
         "structure_tree": structure_tree if tree_path else None,
         "chapter_structure_phase": _chapter_structure_phase(session),
+        **({"structure_confirmation": structure_confirmation} if structure_confirmation else {}),
         "structure_sources": {
             "structure_tree": structure_source,
             "parse_source": "paper_structure_tree",

@@ -293,6 +293,44 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
     facts = payload.get("facts") if isinstance(payload.get("facts"), dict) else {}
     merged_facts = dict(facts)
     merged_facts.setdefault("status", str(session.get("status") or "").strip())
+    local_structure_gate = structure_ai_review_gate_status(session)
+    if local_structure_gate.get("ready") and bool(merged_facts.get("parse_ready")):
+        merged_facts["structure_ready"] = True
+        gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
+        merged_gates = dict(gates)
+        structure_gate = merged_gates.get("structure") if isinstance(merged_gates.get("structure"), dict) else {}
+        merged_structure_gate = dict(structure_gate)
+        merged_structure_gate.update(
+            {
+                "status": "ready",
+                "ready": True,
+                "blockers": [],
+            }
+        )
+        local_gate = local_structure_gate.get("gate") if isinstance(local_structure_gate.get("gate"), dict) else {}
+        local_summary = local_gate.get("summary") if isinstance(local_gate.get("summary"), dict) else {}
+        if local_summary:
+            merged_summary = merged_structure_gate.get("summary") if isinstance(merged_structure_gate.get("summary"), dict) else {}
+            merged_summary = dict(merged_summary)
+            merged_summary.update(local_summary)
+            merged_structure_gate["summary"] = merged_summary
+        if local_structure_gate.get("review_path"):
+            merged_structure_gate["review_path"] = local_structure_gate.get("review_path")
+        merged_gates["structure"] = merged_structure_gate
+        payload["gates"] = merged_gates
+        blockers = payload.get("blockers") if isinstance(payload.get("blockers"), dict) else {}
+        merged_blockers = dict(blockers)
+        merged_blockers["rules"] = [item for item in (merged_blockers.get("rules") or []) if item != "structure_review_pending"]
+        merged_blockers["fixes"] = [item for item in (merged_blockers.get("fixes") or []) if item != "structure_review_pending"]
+        payload["blockers"] = merged_blockers
+        allowed_stages = [str(item) for item in (payload.get("allowed_stages") or []) if isinstance(item, str)]
+        if "rules" not in allowed_stages:
+            payload["allowed_stages"] = [*allowed_stages, "rules"]
+        status = str(session.get("status") or "").strip()
+        if status in {"rules_queued", "rules_running", "ai_rules_running"}:
+            payload["current_stage"] = "rules"
+        if payload.get("recommended_stage") == "structure":
+            payload["recommended_stage"] = "rules"
     payload["facts"] = merged_facts
     return payload
 
