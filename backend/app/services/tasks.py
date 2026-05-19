@@ -437,7 +437,10 @@ def recover_task_execution_state(task: dict[str, Any]) -> dict[str, Any]:
 
 def _worker_process_gone(task: dict[str, Any]) -> bool:
     execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
-    worker_id = str(execution.get("worker_id") or "")
+    return _worker_id_process_gone(str(execution.get("worker_id") or ""))
+
+
+def _worker_id_process_gone(worker_id: str) -> bool:
     if not worker_id.startswith("pid:"):
         return False
     try:
@@ -650,7 +653,7 @@ def session_task_lock(
                 handle.write(f"{lock_owner}\n{os.getpid()}\n{now_iso()}\n")
             acquired = True
         except FileExistsError:
-            if _is_stale_lock(lock_path, stale_seconds=stale_seconds):
+            if _is_stale_lock(lock_path, stale_seconds=stale_seconds) or _lock_owner_process_gone(lock_path):
                 try:
                     lock_path.unlink()
                 except FileNotFoundError:
@@ -1048,6 +1051,11 @@ def _lock_owner(lock_path: Any) -> str | None:
     except (FileNotFoundError, IndexError, OSError):
         return None
     return first_line.strip() or None
+
+
+def _lock_owner_process_gone(lock_path: Any) -> bool:
+    owner = _lock_owner(lock_path)
+    return _worker_id_process_gone(owner or "")
 
 
 def _is_timeout_failure(task: dict[str, Any]) -> bool:

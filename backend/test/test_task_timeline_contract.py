@@ -1060,6 +1060,30 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_dead_pid_session_lock_is_recoverable_without_waiting_for_stale_age(self) -> None:
+        try:
+            from app.core.config import SESSIONS_DIR
+            from app.services.tasks import session_task_lock
+            from app.storage.filesystem import now_iso
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"dead-lock-session-{uuid4().hex[:8]}"
+        lock_path = SESSIONS_DIR / session_id / ".session-workspace-runtime.lock"
+        try:
+            lock_path.parent.mkdir(parents=True, exist_ok=True)
+            lock_path.write_text(f"pid:999999999\n999999999\n{now_iso()}\n", encoding="utf-8")
+
+            with session_task_lock(session_id, "session-workspace-runtime", wait_seconds=0.1, stale_seconds=3600):
+                self.assertTrue(lock_path.exists())
+                self.assertNotEqual(lock_path.read_text(encoding="utf-8").splitlines()[0], "pid:999999999")
+
+            self.assertFalse(lock_path.exists())
+        finally:
+            if lock_path.exists():
+                lock_path.unlink(missing_ok=True)
+            rmtree(lock_path.parent, ignore_errors=True)
+
     def test_task_lease_covers_worker_timeout_for_long_rule_runs(self) -> None:
         try:
             from app.core.config import TASKS_DIR
