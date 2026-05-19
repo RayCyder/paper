@@ -237,6 +237,81 @@ class RuleReportPathContractTests(unittest.TestCase):
         self.assertIn("用户功能实现", merged["issues"][1]["title"])
         self.assertEqual(merged["generated_structure_comparison"]["issue_count"], 2)
 
+    def test_generated_structure_comparison_issues_are_grouped_by_root_cause(self) -> None:
+        try:
+            from app.api.rules import _prepend_generated_structure_comparison_issues
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            comparison_path = Path(tmp) / "generated-structure-comparison.json"
+            comparison_path.write_text(
+                json.dumps(
+                    {
+                        "summary": {"issue_count": 2},
+                        "issues": [
+                            {
+                                "issue_type": "caption_binding_mismatch",
+                                "severity": "blocking",
+                                "root_cause_key": "missing_media_object:section:2.5:figure",
+                                "source_binding": {
+                                    "caption_text": "图1.1皮尔逊公式图",
+                                    "caption_kind": "figure",
+                                    "caption_block_index": 170,
+                                    "object_block_index": 169,
+                                    "bound": True,
+                                },
+                                "generated_binding": {
+                                    "caption_text": "图1.1皮尔逊公式图",
+                                    "caption_kind": "figure",
+                                    "caption_block_index": 105,
+                                    "bound": False,
+                                },
+                            },
+                            {
+                                "issue_type": "content_children_mismatch",
+                                "severity": "blocking",
+                                "root_cause_key": "missing_media_object:section:2.5:figure",
+                                "path": "chapters[1].sections[4]",
+                                "source_unit": {"path": "chapters[1].sections[4]", "type": "section", "number": "2.5", "title": "协同过滤算法"},
+                                "generated_unit": {"path": "chapters[1].sections[4]", "type": "section", "number": "2.5", "title": "协同过滤算法"},
+                            },
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            merged = _prepend_generated_structure_comparison_issues(
+                {
+                    "schema": "paper_formater.rule_issue_view.v1",
+                    "issue_count": 0,
+                    "workflow_counts": {},
+                    "severity_counts": {},
+                    "issues": [],
+                },
+                {
+                    "generated_rule_comparison": {
+                        "status": "generated_structure_mismatch",
+                        "summary": {
+                            "students": [
+                                {
+                                    "student": "student-a",
+                                    "structure_comparison_path": str(comparison_path),
+                                }
+                            ],
+                        },
+                    }
+                },
+            )
+
+        self.assertEqual(merged["issue_count"], 1)
+        self.assertEqual(merged["generated_structure_comparison"]["issue_count"], 1)
+        self.assertEqual(merged["issues"][0]["root_cause_key"], "missing_media_object:section:2.5:figure")
+        self.assertEqual(merged["issues"][0]["related_issue_count"], 2)
+        self.assertEqual(len(merged["issues"][0]["failure_details"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

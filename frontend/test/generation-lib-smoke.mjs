@@ -315,6 +315,57 @@ assertIncludes(queueCaptionDrift.description, "源论文中的题注「5.1 意�
 assertIncludes(queueCaptionDrift.description, "结构树里没有找到相邻对象");
 assert(!queueCaptionDrift.location.includes("结构路径未提供"), "queue caption mismatch should not fall back to missing path");
 
+const groupedStructureRows = buildGeneratedVerificationRows({
+  summary: {
+    results: [
+      {
+        student: "赵六",
+        structure_comparison: {
+          issues: [
+            {
+              issue_type: "content_children_mismatch",
+              root_cause_key: "missing_media_object:section:2.5:figure",
+              path: "chapters[1].sections[4]",
+              source_child_count: 6,
+              generated_child_count: 5,
+              source_unit: { path: "chapters[1].sections[4]", type: "section", number: "2.5", title: "协同过滤算法", start_block: 166 },
+              generated_unit: { path: "chapters[1].sections[4]", type: "section", number: "2.5", title: "协同过滤算法", start_block: 102 }
+            },
+            {
+              issue_type: "caption_binding_mismatch",
+              root_cause_key: "missing_media_object:section:2.5:figure",
+              change_kind: "missing_generated_binding",
+              source_binding: {
+                caption_role: "figure_caption",
+                caption_text: "图1.1皮尔逊公式图",
+                caption_kind: "figure",
+                caption_block_index: 170,
+                object_block_index: 169,
+                bound: true,
+                classification: "bound_structural_link"
+              },
+              generated_binding: {
+                caption_role: "figure_caption",
+                caption_text: "图1.1皮尔逊公式图",
+                caption_kind: "figure",
+                caption_block_index: 105,
+                object_block_index: null,
+                bound: false,
+                classification: "missing_structural_link",
+                reason: "structural_link_unbound"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+});
+assert(groupedStructureRows.length === 1, `expected grouped structure root cause row, got ${groupedStructureRows.length}`);
+assert(groupedStructureRows[0].failureCount === "2", "grouped structure row should expose related issue count");
+assertIncludes(groupedStructureRows[0].description, "同一根因合并 2 个结构检查项");
+assertIncludes(groupedStructureRows[0].location, "题注：图1.1皮尔逊公式图");
+
 const unresolved = rows.find((item) => item.status === "仍未解决");
 assert(unresolved, "missing unresolved row");
 assertIncludes(unresolved.target, "章节：第三章 系统设计");

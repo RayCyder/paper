@@ -22,7 +22,7 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
   const results = Array.isArray(summary.results) ? summary.results : [];
   for (const result of results) {
     const student = String(result.student ?? "论文");
-    for (const item of result.structure_comparison?.issues ?? []) {
+    for (const item of groupStructureIssues(queueItems(result.structure_comparison?.issues))) {
       rows.push(toStructureVerificationRow(student, item));
     }
     const itemComparison = result.comparison ?? {};
@@ -42,7 +42,7 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
   for (const item of queueItems(summary.remaining_action_queue)) {
     const student = String(item.student ?? "论文");
     if (String(item.status ?? "") === "structure_mismatch" || String(item.rule_id ?? "").startsWith("generated_structure.")) {
-      const issueDetails = queueItems(item.failure_details);
+      const issueDetails = groupStructureIssues(queueItems(item.failure_details));
       for (const detail of issueDetails) {
         rows.push(
           toStructureVerificationRow(student, {
@@ -155,6 +155,41 @@ function queueItems(value: unknown) {
   return Array.isArray(value)
     ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
     : [];
+}
+
+function groupStructureIssues(items: Record<string, unknown>[]) {
+  const grouped: Record<string, unknown>[] = [];
+  const byKey = new Map<string, Record<string, unknown>>();
+  for (const item of items) {
+    const key = String(item.root_cause_key ?? "");
+    if (!key) {
+      grouped.push(item);
+      continue;
+    }
+    const existing = byKey.get(key);
+    if (!existing) {
+      const clone = {
+        ...item,
+        related_issue_count: Number(item.related_issue_count ?? 1),
+        related_issues: [item]
+      };
+      byKey.set(key, clone);
+      grouped.push(clone);
+      continue;
+    }
+    const current = Array.isArray(existing.related_issues) ? existing.related_issues : [];
+    existing.related_issues = [...current, item];
+    existing.related_issue_count = Number(existing.related_issue_count ?? (current.length || 1)) + 1;
+    const existingType = String(existing.issue_type ?? "");
+    const itemType = String(item.issue_type ?? "");
+    if (existingType !== "caption_binding_mismatch" && itemType === "caption_binding_mismatch") {
+      Object.assign(existing, item, {
+        related_issue_count: current.length + 1,
+        related_issues: [...current, item]
+      });
+    }
+  }
+  return grouped;
 }
 
 function queueStatusLabel(value: string): GeneratedVerificationStatus | null {
@@ -299,13 +334,17 @@ function toStructureVerificationRow(student: string, item: Record<string, unknow
   const location =
     structureIssueLocation(student, item, sourceUnit, generatedUnit, sourceBinding, generatedBinding);
   const target = structureIssueTarget(item, sourceUnit, generatedUnit, sourceBinding, generatedBinding);
-  const description = structureIssueDescription(item, sourceUnit, generatedUnit, sourceBinding, generatedBinding);
+  const relatedIssueCount = Number(item.related_issue_count ?? 1);
+  const description = [
+    structureIssueDescription(item, sourceUnit, generatedUnit, sourceBinding, generatedBinding),
+    relatedIssueCount > 1 ? `同一根因合并 ${relatedIssueCount} 个结构检查项。` : ""
+  ].filter(Boolean).join(" ");
   return {
-    id: `结构未对齐:${student}:${issueType}:${location}:${target}`,
+    id: `结构未对齐:${student}:${String(item.root_cause_key ?? issueType)}:${location}:${target}`,
     status: "结构未对齐",
     source: student,
     ruleId: `generated_structure.${issueType}`,
-    failureCount: "1",
+    failureCount: String(relatedIssueCount || 1),
     blockIndexes,
     structureNodeId: structureIssueNodeId(item, sourceUnit, generatedUnit),
     location,

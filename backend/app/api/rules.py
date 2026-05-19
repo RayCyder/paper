@@ -435,6 +435,7 @@ def _prepend_generated_structure_comparison_issues(issue_view: dict[str, Any], s
             if not isinstance(issue, dict):
                 continue
             generated_issues.append(_generated_structure_issue(issue, student, index, comparison_path))
+    generated_issues = _group_generated_structure_root_causes(generated_issues)
     if not generated_issues:
         return {
             **issue_view,
@@ -517,6 +518,7 @@ def _generated_structure_issue(issue: dict[str, Any], student: dict[str, Any], i
         "issue_id": f"generated-structure:{student.get('student') or 'student'}:{index}:{issue_type}",
         "student": student.get("student"),
         "rule_id": f"generated_structure.{issue_type}",
+        "root_cause_key": str(issue.get("root_cause_key") or ""),
         "rule_description": "生成稿结构与源稿结构对比",
         "status": "generated_structure_blocked",
         "severity": "严重" if str(issue.get("severity") or "") == "blocking" else "较重",
@@ -538,6 +540,36 @@ def _generated_structure_issue(issue: dict[str, Any], student: dict[str, Any], i
         "failure_details": [issue],
         "raw": issue,
     }
+
+
+def _group_generated_structure_root_causes(issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: list[dict[str, Any]] = []
+    by_key: dict[str, dict[str, Any]] = {}
+    for issue in issues:
+        key = str(issue.get("root_cause_key") or "")
+        if not key:
+            grouped.append(issue)
+            continue
+        existing = by_key.get(key)
+        if existing is None:
+            clone = dict(issue)
+            clone["issue_id"] = f"generated-structure:root-cause:{key}"
+            clone["related_issue_count"] = 1
+            clone["failure_details"] = list(issue.get("failure_details") or [])
+            clone["related_rule_ids"] = [issue.get("rule_id")]
+            by_key[key] = clone
+            grouped.append(clone)
+            continue
+        existing["related_issue_count"] = int(existing.get("related_issue_count") or 1) + 1
+        existing["failure_details"] = [*(existing.get("failure_details") or []), *(issue.get("failure_details") or [])]
+        related_rule_ids = [str(item) for item in (existing.get("related_rule_ids") or []) if item]
+        rule_id = str(issue.get("rule_id") or "")
+        if rule_id and rule_id not in related_rule_ids:
+            related_rule_ids.append(rule_id)
+        existing["related_rule_ids"] = related_rule_ids
+        existing["title"] = f"{existing.get('title') or '生成稿结构不一致'}（同一根因 {existing['related_issue_count']} 项）"
+        existing["actual"] = f"{existing.get('actual') or '生成稿存在结构差异。'} 同一根因还影响 {existing['related_issue_count']} 个结构检查项。"
+    return grouped
 
 
 def _generated_structure_block_indexes(*records: dict[str, Any]) -> list[int]:
