@@ -386,6 +386,27 @@ assert(!citationIssue.target.includes("章节：未定位"), "reference citation
 assert(!citationIssue.description.includes("。。"), "reference citation row should not duplicate punctuation");
 assert(!citationIssue.description.includes("missing body citation"), "reference citation row should not expose raw failure text");
 
+const groupedCitationIssues = buildGeneratedVerificationRows({
+  remaining_action_queue: [
+    {
+      student: "赵六",
+      status: "unresolved",
+      rule_id: "reference_entries.content.cited_in_body",
+      rule_description: "每条参考文献都必须在正文中有对应引用。",
+      failure_count: 3,
+      failures: [
+        "missing_body_citation:[15]",
+        "missing_body_citation:[16]",
+        "missing_body_citation:[17]"
+      ],
+      failure_details: []
+    }
+  ]
+}).filter((item) => item.ruleId === "reference_entries.content.cited_in_body");
+assert(groupedCitationIssues.length === 1, `expected grouped reference citation row, got ${groupedCitationIssues.length}`);
+assert(groupedCitationIssues[0].failureCount === "3", "grouped reference citation row should keep aggregate failure count");
+assertIncludes(groupedCitationIssues[0].description, "未引用序号：参考文献 [15]、参考文献 [16]、参考文献 [17]");
+
 const created = rows.find((item) => item.status === "新增问题");
 assert(created, "missing new failure row");
 assertIncludes(created.target, "章节：第四章 系统实现");

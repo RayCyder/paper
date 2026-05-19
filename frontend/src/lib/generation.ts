@@ -260,7 +260,10 @@ function toVerificationRows(status: GeneratedVerificationStatus, student: string
   }
   const failures = readFailures(displayItem);
   const failureDetails = readFailureDetails(displayItem);
-  const expandedCount = Math.max(failures.length, failureDetails.length);
+  const expandedCount = Math.max(
+    failuresGroupedAsSingleIssue(displayItem) ? 0 : failures.length,
+    failureDetails.length
+  );
   if (expandedCount > 1) {
     return Array.from({ length: expandedCount }, (_, index) => {
       const singleDetail = failureDetails[index] ?? {};
@@ -275,6 +278,10 @@ function toVerificationRows(status: GeneratedVerificationStatus, student: string
     });
   }
   return [toVerificationRow(status, student, displayItem)];
+}
+
+function failuresGroupedAsSingleIssue(item: Record<string, unknown>) {
+  return firstString(item, ["rule_id"]) === "reference_entries.content.cited_in_body";
 }
 
 function displayRecordForComparisonItem(item: Record<string, unknown>) {
