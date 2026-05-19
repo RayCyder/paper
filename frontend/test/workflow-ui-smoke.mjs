@@ -614,6 +614,9 @@ const checks = [
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
+      assertIncludes(files.structureReviewPage, "整体结构复核被阻断");
+      assertIncludes(files.structureReviewPage, "AI 返回未形成可拆分的结构修改");
+      assertIncludes(files.structureReviewPage, "holisticTaskParagraphSummary");
       assertNotIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertNotIncludes(files.structureReviewPage, "AI 建议划分");
       assertNotIncludes(files.structureReviewPage, "结构分段发现");
@@ -648,7 +651,7 @@ const checks = [
       assertIncludes(files.structureReviewPage, "caption_bindings");
       assertNotIncludes(files.structureReviewPage, "StructureRecordCard");
       assertNotIncludes(files.structureReviewPage, "NavigationScopePreview");
-      assertIncludes(files.structureReviewPage, "当前旧树和 AI 树没有完全落在同一段 AI 输入正文范围内");
+      assertIncludes(files.structureReviewPage, "正文范围不一致，不能直接合并 chaptermap。");
       assertNotIncludes(files.structureReviewPage, "以本次发送给 AI 的正文范围作为唯一对比基线。");
       assertNotIncludes(files.structureReviewPage, "当前树覆盖范围");
       assertNotIncludes(files.structureReviewPage, "AI 树覆盖范围");
@@ -671,10 +674,15 @@ const checks = [
       assertIncludes(files.structurePage, '() => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same")');
       assertIncludes(files.structurePage, 'if (reviewListMode === "all") return structureWorkspaceCandidates;');
       assertIncludes(files.structurePage, "return structureWorkspaceItems;");
+      assertIncludes(files.structurePage, "holisticBlockedWorkspaceItem");
+      assertIncludes(files.structurePage, "整体结构复核不使用规则子结构候选。");
+      assertIncludes(files.structurePage, "AI 返回未通过校验");
       assertIncludes(files.structurePage, "仅显示需关注项");
       assertIncludes(files.structurePage, "显示全部 AI 结构复核（{structureWorkspaceCandidates.length}）");
       assertNotIncludes(files.structurePage, 'filter(([, review]) => String(review?.suggestion?.structure_tree_compare?.status ?? "") === "changed")');
       assertIncludes(files.paperPreview, 'review_id: `paper_structure_tree:${item.path}`');
+      assertIncludes(files.controller, "const storedReview = session?.structure_ai_reviews?.[item.review_id];");
+      assertIncludes(files.controller, "if (!storedReview && !canAiReviewStructureItem(item))");
       assertIncludes(files.generationLib, 'paper_structure_tree_path: "paper-structure-tree.json"');
       assertIncludes(files.ruleDetailPage, "使用当前上传论文的结构树测试。");
       assertNotIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");

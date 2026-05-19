@@ -1426,7 +1426,8 @@ export function useWorkflowController() {
   }
 
   function openStructureReviewItem(item: StructureReviewItem) {
-    if (!canAiReviewStructureItem(item)) {
+    const storedReview = session?.structure_ai_reviews?.[item.review_id];
+    if (!storedReview && !canAiReviewStructureItem(item)) {
       setError(`当前对象类型 ${item.object_type ?? "-"} 暂不支持 AI 单条复核，请选择二级/三级标题正文、表格、图片或中文摘要。`);
       return;
     }

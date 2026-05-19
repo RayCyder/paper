@@ -81,7 +81,7 @@ export function StructureReviewPage({
 
         <div className="structureReviewModalBody">
           <main className="structureReviewMain">
-            {review && !hasSupportedReview ? (
+            {review && !hasSupportedReview && !isHolisticReview ? (
               <ReviewRerunNotice onRunReview={onRunReview} loading={loadingActions[`structure.aiReview.${item.review_id}`]} />
             ) : isHolisticReview ? (
               <HolisticReviewPreview
@@ -453,6 +453,38 @@ function HolisticReviewPreview({
   const suggestion = review?.suggestion;
   const modification = recordValue(recordValue(suggestion)?.holistic_modification);
   const compare = suggestion?.structure_tree_compare;
+  if (!modification) {
+    return (
+      <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="整体结构复核阻断详情">
+        <div className="sectionHeader">
+          <h3>整体结构复核被阻断</h3>
+          <span className="issueMeta">AI 返回未形成可拆分的结构修改</span>
+        </div>
+        <div className="structureCompareWarning">
+          <strong>{firstNonEmptyText(suggestion?.reason, item.reason) || "AI 整体结构复核结果未通过结构化校验。"}</strong>
+          <span>目标 ID：{item.path || item.review_id}</span>
+          <span>复核 ID：{item.review_id}</span>
+          <span>处理：可查看高级信息中的 AI 输入/输出，必要时重新运行整体结构复核。</span>
+        </div>
+        <StackedStructureDiffPreview
+          currentTitle="整体复核输入"
+          currentLines={holisticTaskParagraphSummary(review, item)}
+          aiTitle="AI 返回状态"
+          aiLines={holisticBlockedAiLines(review, item)}
+          emptyCurrentText="整体复核没有返回自然段摘要。"
+          emptyAiText="AI 没有返回可展示的结构化修改。"
+          ariaLabel="整体结构复核阻断详情"
+        />
+        <StructureReviewDecisionBar
+          decision={decision}
+          canApplyAiSuggestion={false}
+          onSaveDecision={onSaveDecision}
+          adoptedNotes=""
+          keepOriginalNotes={keepOriginalNotes}
+        />
+      </section>
+    );
+  }
   const currentLines = sharedBaselineParagraphs(compare, "当前自然段", item.path);
   const afterRole = firstNonEmptyText(modification?.new_role) || "待确认";
   const afterTitle = firstNonEmptyText(modification?.new_title) || firstNonEmptyText(item.text) || "-";
@@ -492,6 +524,49 @@ function HolisticReviewPreview({
       />
     </section>
   );
+}
+
+function holisticTaskParagraphSummary(review: StructureAiReviewPayload | undefined, item: StructureReviewItem): StructurePreviewLine[] {
+  const task = recordValue(review?.task);
+  const sourceParagraphs = Array.isArray(task?.source_paragraphs)
+    ? task.source_paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  const sample = sourceParagraphs
+    .map((paragraph) => firstNonEmptyText(paragraph.text))
+    .filter(Boolean)
+    .slice(0, 3);
+  if (sample.length === 0) {
+    return detailCurrentParagraphs(item);
+  }
+  return [
+    {
+      meta: `整体输入 · ${sourceParagraphs.length} 个自然段`,
+      text: sample.join(" / "),
+    },
+  ];
+}
+
+function holisticBlockedAiLines(review: StructureAiReviewPayload | undefined, item: StructureReviewItem): StructurePreviewLine[] {
+  const suggestion = review?.suggestion;
+  const providerResults = Array.isArray(suggestion?.provider_results) ? suggestion.provider_results : [];
+  const providerText = providerResults
+    .map((provider) => {
+      const record = recordValue(provider) ?? {};
+      const name = firstNonEmptyText(record.provider) || "provider";
+      const ok = record.ok === true ? "已返回" : "未返回";
+      return `${name} ${ok}`;
+    })
+    .join("；");
+  return [
+    {
+      meta: "阻断原因",
+      text: firstNonEmptyText(suggestion?.reason, item.reason) || "AI 返回未通过结构化校验。",
+    },
+    {
+      meta: "AI 提供方",
+      text: providerText || "没有可展示的 provider 摘要。",
+    },
+  ];
 }
 
 function NavigationReviewPreview({

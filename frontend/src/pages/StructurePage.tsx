@@ -564,6 +564,10 @@ function buildStructureWorkspaceItems(
         const decision = decisions[reviewId];
         return workspaceItemFromOverlayEvidence(reviewId, item, overlayEvidence, decision);
       }
+      const holisticIssue = holisticBlockedWorkspaceItem(reviewId, item, review, decisions[reviewId]);
+      if (holisticIssue) {
+        return holisticIssue;
+      }
       const changedBlocks = Array.from(
         new Set(
           diffs
@@ -623,6 +627,85 @@ function buildStructureWorkspaceItems(
     })
     .filter((item) => item.compareStatus !== "same")
     .sort((left, right) => workspaceItemRank(left) - workspaceItemRank(right) || left.title.localeCompare(right.title, "zh-CN"));
+}
+
+function holisticBlockedWorkspaceItem(
+  reviewId: string,
+  item: StructureReviewItem,
+  review: StructureAiReviewPayload | undefined,
+  decision: StructureDecision | undefined
+): StructureWorkspaceItem | null {
+  const suggestion = review?.suggestion;
+  const reviewKind = String(suggestion?.review_kind || "").trim();
+  if (!reviewKind.includes("holistic")) return null;
+  const task = asRecord(review?.task) ?? {};
+  const sourceParagraphs = Array.isArray(task.source_paragraphs)
+    ? task.source_paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  const paragraphCount = sourceParagraphs.length;
+  const firstTexts = sourceParagraphs
+    .map((paragraph) => firstText(paragraph.text))
+    .filter(Boolean)
+    .slice(0, 2);
+  const reason = firstText(suggestion?.reason, item.reason) || "AI 整体结构复核结果未通过结构化校验。";
+  const providerResults = Array.isArray(suggestion?.provider_results) ? suggestion.provider_results : [];
+  const providerSummary = providerResults
+    .map((provider) => {
+      const record = asRecord(provider) ?? {};
+      const name = firstText(record.provider) || "provider";
+      const ok = record.ok === true ? "已返回" : "未返回";
+      return `${name} ${ok}`;
+    })
+    .join("；");
+  return {
+    reviewId,
+    item,
+    title: item.text || "整体结构复核",
+    summary: `整体结构复核被阻断：${reason}`,
+    previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
+    previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
+    tone: "attention",
+    statusLabel: "对比阻断",
+    compareStatus: "blocked",
+    compareMode: "holistic_markdown",
+    riskLabel: "holistic_parse_blocked",
+    diffCount: 1,
+    changedBlocks: [],
+    changedBlocksLabel: "-",
+    localSegmentCount: paragraphCount,
+    aiSegmentCount: 0,
+    decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
+    diffLines: [
+      { title: "阻断原因", detail: reason },
+      { title: "AI 返回", detail: providerSummary || "AI 未返回可应用的结构化修改。" },
+      { title: "处理建议", detail: "查看详情中的原始输入/输出，必要时重新运行整体结构复核。" },
+    ],
+    currentStructureSummary: [
+      {
+        meta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
+        text: firstTexts.join(" / ") || "未返回自然段摘要",
+      },
+    ],
+    ruleStructureSummary: [
+      {
+        meta: "规则结构",
+        text: "整体结构复核不使用规则子结构候选。",
+      },
+    ],
+    aiStructureSummary: [
+      {
+        meta: "AI 返回被阻断",
+        text: reason,
+      },
+    ],
+    preferredCandidateLabel: "需人工查看",
+    consensusLabel: "AI 返回未通过校验",
+    sharedSourceRange: undefined,
+    currentScopeRange: undefined,
+    aiScopeRange: undefined,
+    currentScopeWithinSharedSource: undefined,
+    aiScopeWithinSharedSource: undefined,
+  };
 }
 
 function workspaceItemFromOverlayEvidence(
@@ -746,13 +829,15 @@ function buildChapterGateAiReviews(reviewItems: StructureReviewItem[]) {
   for (const item of reviewItems) {
     const rawIssue = asRecord(item.evidence?.raw);
     const rawTarget = asRecord(rawIssue?.target);
+    const rawTask = asRecord(rawIssue?.task);
     const rawSuggestion = asRecord(rawIssue?.suggestion);
     if (!rawSuggestion) continue;
     const review = {
-      task: rawTarget ?? undefined,
+      task: rawTask ?? rawTarget ?? undefined,
       suggestion: rawSuggestion as StructureAiReviewPayload["suggestion"],
     } satisfies StructureAiReviewPayload;
-    if (supportsTreeFirstAiReview(review)) {
+    const reviewKind = String(rawSuggestion.review_kind || "").trim();
+    if (supportsTreeFirstAiReview(review) || reviewKind.includes("holistic")) {
       result[item.review_id] = review;
     }
   }
