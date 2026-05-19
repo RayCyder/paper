@@ -679,6 +679,8 @@ const checks = [
       assertIncludes(files.structurePage, "if (!currentTree && !ruleTree && !aiTree) return null;");
       assertIncludes(files.structurePage, "整体结构复核不使用规则子结构候选。");
       assertIncludes(files.structurePage, "AI 返回未通过校验");
+      assertIncludes(files.structurePage, 'displayKind: "review_error"');
+      assertIncludes(files.structurePage, "这不是结构差异，而是 AI 复核结果格式错误。");
       assertIncludes(files.structurePage, "仅显示需关注项");
       assertIncludes(files.structurePage, "显示全部 AI 结构复核（{structureWorkspaceCandidates.length}）");
       assertNotIncludes(files.structurePage, 'filter(([, review]) => String(review?.suggestion?.structure_tree_compare?.status ?? "") === "changed")');
@@ -775,6 +777,7 @@ const checks = [
       assertIncludes(files.styles, ".structureIssueSummaryGrid");
       assertIncludes(files.styles, ".structureIssueSummaryLine");
       assertIncludes(files.styles, ".structureIssueActions");
+      assertIncludes(files.styles, ".structureReviewErrorPanel");
       assertIncludes(files.styles, ".paperHeadingRow");
       assertIncludes(files.styles, ".ruleCreateGrid");
       assertIncludes(files.styles, ".ruleManagementFlow");

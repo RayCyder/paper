@@ -405,61 +405,80 @@ export function StructurePage({
                   <div className="structureIssueHeaderMeta">
                     <span className={`structureDiffStatus tone-${workspaceItem.tone}`}>{workspaceItem.statusLabel}</span>
                     <span>模式 {workspaceItem.compareMode}</span>
-                    <span>差异 {workspaceItem.diffCount}</span>
-                    <span>块 {workspaceItem.changedBlocksLabel}</span>
-                    <span>推荐 {workspaceItem.preferredCandidateLabel}</span>
-                    <span>共识 {workspaceItem.consensusLabel}</span>
+                    {workspaceItem.displayKind !== "review_error" && (
+                      <>
+                        <span>差异 {workspaceItem.diffCount}</span>
+                        <span>块 {workspaceItem.changedBlocksLabel}</span>
+                        <span>推荐 {workspaceItem.preferredCandidateLabel}</span>
+                        <span>共识 {workspaceItem.consensusLabel}</span>
+                      </>
+                    )}
                     <span>状态 {workspaceItem.decisionLabel}</span>
                   </div>
                 </header>
 
-                <div className="structureIssueSummaryGrid" aria-label={`问题 ${index + 1} 的结构摘要对比`}>
-                  <section className="structureIssueSummaryPane">
-                    <header className="structureIssueSummaryHeader">
-                      <strong>当前结构</strong>
-                    </header>
-                    <div className="structureIssueSummaryBody">
-                      {workspaceItem.currentStructureSummary.length > 0 ? workspaceItem.currentStructureSummary.map((line) => (
-                        <div key={`${workspaceItem.reviewId}:current:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
-                          <strong>{line.meta}</strong>
-                          <span>{line.text}</span>
+                {workspaceItem.displayKind === "review_error" ? (
+                  <div className="structureReviewErrorPanel" aria-label={`问题 ${index + 1} 的复核运行错误`}>
+                    <strong>这不是结构差异，而是 AI 复核结果格式错误。</strong>
+                    <p>{workspaceItem.summary}</p>
+                    <div className="structureIssueDiffFacts">
+                      {workspaceItem.diffLines.map((line) => (
+                        <div key={`${workspaceItem.reviewId}:error:${line.title}`} className="structureIssueFact">
+                          <strong>{line.title}</strong>
+                          <span>{line.detail}</span>
                         </div>
-                      )) : (
-                        <div className="structureIssueSummaryEmpty">当前结构没有可展示的摘要。</div>
-                      )}
+                      ))}
                     </div>
-                  </section>
-                  <section className="structureIssueSummaryPane">
-                    <header className="structureIssueSummaryHeader">
-                      <strong>规则结构</strong>
-                    </header>
-                    <div className="structureIssueSummaryBody">
-                      {workspaceItem.ruleStructureSummary.length > 0 ? workspaceItem.ruleStructureSummary.map((line) => (
-                        <div key={`${workspaceItem.reviewId}:rule:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
-                          <strong>{line.meta}</strong>
-                          <span>{line.text}</span>
-                        </div>
-                      )) : (
-                        <div className="structureIssueSummaryEmpty">规则侧没有返回候选子结构。</div>
-                      )}
-                    </div>
-                  </section>
-                  <section className="structureIssueSummaryPane">
-                    <header className="structureIssueSummaryHeader">
-                      <strong>AI 结构</strong>
-                    </header>
-                    <div className="structureIssueSummaryBody">
-                      {workspaceItem.aiStructureSummary.length > 0 ? workspaceItem.aiStructureSummary.map((line) => (
-                        <div key={`${workspaceItem.reviewId}:ai:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
-                          <strong>{line.meta}</strong>
-                          <span>{line.text}</span>
-                        </div>
-                      )) : (
-                        <div className="structureIssueSummaryEmpty">AI 结果没有可展示的摘要。</div>
-                      )}
-                    </div>
-                  </section>
-                </div>
+                  </div>
+                ) : (
+                  <div className="structureIssueSummaryGrid" aria-label={`问题 ${index + 1} 的结构摘要对比`}>
+                    <section className="structureIssueSummaryPane">
+                      <header className="structureIssueSummaryHeader">
+                        <strong>当前结构</strong>
+                      </header>
+                      <div className="structureIssueSummaryBody">
+                        {workspaceItem.currentStructureSummary.length > 0 ? workspaceItem.currentStructureSummary.map((line) => (
+                          <div key={`${workspaceItem.reviewId}:current:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                            <strong>{line.meta}</strong>
+                            <span>{line.text}</span>
+                          </div>
+                        )) : (
+                          <div className="structureIssueSummaryEmpty">当前结构没有可展示的摘要。</div>
+                        )}
+                      </div>
+                    </section>
+                    <section className="structureIssueSummaryPane">
+                      <header className="structureIssueSummaryHeader">
+                        <strong>规则结构</strong>
+                      </header>
+                      <div className="structureIssueSummaryBody">
+                        {workspaceItem.ruleStructureSummary.length > 0 ? workspaceItem.ruleStructureSummary.map((line) => (
+                          <div key={`${workspaceItem.reviewId}:rule:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                            <strong>{line.meta}</strong>
+                            <span>{line.text}</span>
+                          </div>
+                        )) : (
+                          <div className="structureIssueSummaryEmpty">规则侧没有返回候选子结构。</div>
+                        )}
+                      </div>
+                    </section>
+                    <section className="structureIssueSummaryPane">
+                      <header className="structureIssueSummaryHeader">
+                        <strong>AI 结构</strong>
+                      </header>
+                      <div className="structureIssueSummaryBody">
+                        {workspaceItem.aiStructureSummary.length > 0 ? workspaceItem.aiStructureSummary.map((line) => (
+                          <div key={`${workspaceItem.reviewId}:ai:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
+                            <strong>{line.meta}</strong>
+                            <span>{line.text}</span>
+                          </div>
+                        )) : (
+                          <div className="structureIssueSummaryEmpty">AI 结果没有可展示的摘要。</div>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                )}
 
                 <footer className="structureIssueFooter">
                   <div className="structureIssueDiffFacts">
@@ -535,6 +554,7 @@ type StructureWorkspaceItem = {
   aiStructureSummary: Array<{ meta: string; text: string }>;
   preferredCandidateLabel: string;
   consensusLabel: string;
+  displayKind?: "structure_diff" | "review_error";
   sharedSourceRange: unknown;
   currentScopeRange: unknown;
   aiScopeRange: unknown;
@@ -661,7 +681,7 @@ function holisticBlockedWorkspaceItem(
     reviewId,
     item,
     title: item.text || "整体结构复核",
-    summary: `整体结构复核被阻断：${reason}`,
+    summary: `AI 返回字段不符合约定：${reason}`,
     previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
     previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
     tone: "attention",
@@ -700,6 +720,7 @@ function holisticBlockedWorkspaceItem(
     ],
     preferredCandidateLabel: "需人工查看",
     consensusLabel: "AI 返回未通过校验",
+    displayKind: "review_error",
     sharedSourceRange: undefined,
     currentScopeRange: undefined,
     aiScopeRange: undefined,

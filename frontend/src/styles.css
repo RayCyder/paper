@@ -2436,6 +2436,26 @@ button.selectedAction {
   line-height: 1.5;
 }
 
+.structureReviewErrorPanel {
+  border: 1px solid rgba(194, 83, 0, 0.24);
+  border-radius: 16px;
+  background: #fff8ed;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.structureReviewErrorPanel > strong {
+  color: #8a3b00;
+  font-size: 15px;
+}
+
+.structureReviewErrorPanel > p {
+  margin: 0;
+  color: #67451d;
+  line-height: 1.6;
+}
+
 .structureIssueActions {
   display: flex;
   gap: 8px;
