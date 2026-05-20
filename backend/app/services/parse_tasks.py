@@ -79,7 +79,7 @@ def _submit_auto_rules_task(session_id: str, *, trigger: str = "auto_after_parse
     save_session(current_session)
     submitted = submit_tracked_task(
         RUN_RULES_ACTION,
-        lambda task_id: _run_rules_for_session(session_id, task_id),
+        lambda task_id: _run_rules_for_session(session_id, task_id, trigger=trigger),
         context={
             "document_id": current_session.get("document_id"),
             "paper_id": current_session.get("document_id"),

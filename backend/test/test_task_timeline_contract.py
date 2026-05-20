@@ -8,9 +8,18 @@ from uuid import uuid4
 def _write_ready_parse_artifacts(write_json, artifacts_dir, student: str = "student") -> None:
     student_dir = artifacts_dir / student
     write_json(
+        student_dir / "chaptermap.v2.json",
+        {
+            "schema_version": "chaptermap.v2",
+            "summary": {"chapter_count": 1},
+            "chapters": [{"number": "1", "title": {"text": "第1章 测试"}, "children": []}],
+        },
+    )
+    write_json(
         student_dir / "paper-structure-tree.json",
         {
             "student": student,
+            "indexes": {"node_count": 2, "content_node_count": 1},
             "root": {
                 "type": "document",
                 "children": [
@@ -318,7 +327,10 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertNotIn("private prompt", str(queued_message))
             self.assertNotIn(str(artifacts_dir), str(queued_message))
 
-            with patch.object(rules.formatter_service, "run_rules", return_value=result_payload) as run_rules:
+            with (
+                patch.object(rules.formatter_service, "run_rules", return_value=result_payload) as run_rules,
+                patch.object(rules, "workflow_stage_facts", return_value={"parse_ready": True, "structure_ready": True}),
+            ):
                 worker_result = run_task_worker_once(worker_id="worker:run-rules-test", limit=10)
 
             processed_ids = {item["task_id"] for item in worker_result["processed"]}
@@ -420,6 +432,99 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             if "task_id" in locals():
                 (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
                 task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_auto_run_rules_submits_generate_task_after_rules_ready(self) -> None:
+        try:
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import create_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"rules-auto-generate-doc-{uuid4().hex[:8]}"
+        session_id = f"rules-auto-generate-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        result_payload = {
+            "status": "rules_ready",
+            "format_check_batch_path": str(artifacts_dir / "format-check-batch.json"),
+            "summary": {"issue_count": 0},
+        }
+        auto_generate_payload = {
+            "status": "completed",
+            "task_id": f"generate-task-{uuid4().hex[:8]}",
+            "poll_required": False,
+        }
+
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "rules-auto-generate")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "rules-auto-generate.docx",
+                    "sha256": "a" * 64,
+                    "path": str(document_dir / "rules-auto-generate.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_passed",
+                    "student": "rules-auto-generate",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "paper_structure_tree_path": str(
+                            artifacts_dir / "rules-auto-generate" / "paper-structure-tree.json"
+                        )
+                    },
+                    "structure_ai_review_gate": {"gate_status": "ready", "status": "structure_ai_review_passed"},
+                },
+            )
+            task = create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={
+                    "action": rules.RUN_RULES_ACTION,
+                    "payload": {
+                        "session_id": session_id,
+                        "trigger": "auto_after_structure_ai_review_passed",
+                    },
+                },
+                phase=rules.RUN_RULES_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+
+            with (
+                patch.object(rules.formatter_service, "run_rules", return_value=result_payload),
+                patch.object(rules, "workflow_stage_facts", return_value={"parse_ready": True, "structure_ready": True}),
+                patch.object(rules, "_submit_auto_generate_task", return_value=auto_generate_payload) as submit_generate,
+            ):
+                worker_result = run_task_worker_once(worker_id="worker:auto-generate-test", limit=10)
+
+            self.assertIn(task["task_id"], {item["task_id"] for item in worker_result["processed"]})
+            submit_generate.assert_called_once_with(session_id, trigger="auto_after_rules_ready")
+            task_payload = read_json(TASKS_DIR / f"{task['task_id']}.json")
+            self.assertEqual(task_payload["result"]["status"], "rules_ready")
+            self.assertEqual(task_payload["result"]["auto_generate_task_id"], auto_generate_payload["task_id"])
+            phases = [event["phase"] for event in task_payload["progress_events"]]
+            self.assertIn("rules_auto_generate_submitting", phases)
+            self.assertIn("rules_auto_generate_submitted", phases)
+        finally:
+            if "task" in locals():
+                (TASKS_DIR / f"{task['task_id']}.json").unlink(missing_ok=True)
+                task_message_path(task["task_id"]).unlink(missing_ok=True)
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 

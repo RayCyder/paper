@@ -39,6 +39,11 @@ router = APIRouter(prefix="/api", tags=["rules"])
 AUDIT_AI_RULE_READINESS_ACTION = "audit_ai_rule_readiness"
 RUN_RULES_ACTION = "run_rules"
 RUN_AI_RULES_ACTION = "run_ai_rules"
+AUTO_RULE_TRIGGERS = {
+    "auto_after_parse",
+    "auto_after_structure_ai_review_passed",
+    "auto_after_structure_confirmation_apply",
+}
 
 
 def _phase(task_id: str, phase: str, **facts: Any) -> None:
@@ -79,6 +84,38 @@ def handle_ai_rule_readiness_dispatch(dispatch: dict[str, Any], task_id: str) ->
     return _run_ai_rule_readiness_audit(task_id)
 
 
+def _submit_auto_generate_task(session_id: str, *, trigger: str = "auto_after_rules_ready") -> dict[str, Any] | None:
+    from app.api.sessions import GENERATE_DOCUMENT_ACTION, _generate_document_for_session
+
+    if find_active_session_task(session_id, GENERATE_DOCUMENT_ACTION):
+        return None
+    current_session = get_session(session_id)
+    rules_result = current_session.get("rules") if isinstance(current_session.get("rules"), dict) else {}
+    if rules_result.get("status") != "rules_ready":
+        return None
+    current_session["status"] = "generate_queued"
+    save_session(current_session)
+    submitted = submit_tracked_task(
+        GENERATE_DOCUMENT_ACTION,
+        lambda task_id: _generate_document_for_session(session_id, task_id),
+        context={
+            "document_id": current_session.get("document_id"),
+            "paper_id": current_session.get("document_id"),
+            "session_id": session_id,
+            "trigger": trigger,
+        },
+        dispatch={
+            "action": GENERATE_DOCUMENT_ACTION,
+            "payload": {
+                "session_id": session_id,
+                "trigger": trigger,
+            },
+        },
+        phase=GENERATE_DOCUMENT_ACTION,
+    )
+    return submitted.accepted
+
+
 def _run_rules_for_session(
     session_id: str,
     task_id: str,
@@ -86,7 +123,10 @@ def _run_rules_for_session(
     rule_scope: str = "all",
     use_ai: bool = True,
     session_field: str = "rules",
+    trigger: str = "manual",
 ) -> dict[str, Any]:
+    should_submit_generate = False
+    result: dict[str, Any] = {}
     with session_task_lock(
         session_id,
         SESSION_WORKSPACE_RUNTIME_LOCK,
@@ -157,12 +197,26 @@ def _run_rules_for_session(
             current_session[session_field] = result
             save_session(current_session)
             update_task_progress(task_id, {"phase": "rules_report_ready", "status": result.get("status")})
-            return result
+            should_submit_generate = (
+                session_field == "rules"
+                and rule_scope == "all"
+                and result.get("status") == "rules_ready"
+                and trigger in AUTO_RULE_TRIGGERS
+            )
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "rules_failed"
             save_session(failed_session)
             raise
+    if should_submit_generate:
+        update_task_progress(task_id, {"phase": "rules_auto_generate_submitting"})
+        auto_generate_task = _submit_auto_generate_task(session_id, trigger="auto_after_rules_ready")
+        if auto_generate_task:
+            result = dict(result)
+            result["auto_generate_task"] = auto_generate_task
+            result["auto_generate_task_id"] = auto_generate_task.get("task_id")
+        update_task_progress(task_id, {"phase": "rules_auto_generate_submitted"})
+    return result
 
 
 def handle_run_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
@@ -170,7 +224,7 @@ def handle_run_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[st
     session_id = str(payload.get("session_id") or "").strip()
     if not session_id:
         raise ValueError("run_rules dispatch requires session_id")
-    return _run_rules_for_session(session_id, task_id)
+    return _run_rules_for_session(session_id, task_id, trigger=str(payload.get("trigger") or "worker_dispatch"))
 
 
 def handle_run_ai_rules_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:

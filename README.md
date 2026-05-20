@@ -8473,3 +8473,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：本轮仍保持语义边界：Web 只做提示和流程闭环；AI 判定与规则再跑仍通过 `paper-formater` + FastAPI 编排执行。下一步建议聚焦 `structure_tree_compare` 字段契约（`same/changed` 语义与规则建议动作映射）与对应 smoke 断言常量化。
+
+### 2026-05-20 自动规则检查后的生成编排下沉
+
+针对 session `f4f8352a-3b61-407c-9d70-db46a69a273c` 停在规则报告页的问题，定位到主流程推进依赖前端 `useEffect`：自动结构复核触发的 `run_rules` 完成后，前端会提交生成任务；但直接打开分享链接或刷新恢复时，最新完成任务会被标记为 restored，副作用被抑制，导致流程停在 `rules_ready`。
+
+已完成：
+
+1. 后端 `run_rules` 增加自动触发来源识别，仅对 `auto_after_parse`、`auto_after_structure_ai_review_passed`、`auto_after_structure_confirmation_apply` 这类自动规则任务继续提交 `generate_document`。
+2. 手动运行规则保持原行为，不在后端强制生成，避免改变人工复跑规则的语义。
+3. `parse_tasks._submit_auto_rules_task()` 将 trigger 传递给规则任务，保证文件队列/worker 重放也能恢复完整自动流程。
+4. 增加后端任务契约测试，固定自动规则任务完成后会提交生成任务，并记录 `rules_auto_generate_submitting/submitted` 进度事件。
+
+验证：
+
+```bash
+conda run -n base python -m unittest backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_auto_run_rules_submits_generate_task_after_rules_ready backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_confirmation_auto_submits_rules_when_gate_ready
+python -m py_compile backend/app/api/rules.py backend/app/services/parse_tasks.py backend/test/test_task_timeline_contract.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+二次分析：关键流程推进不能依赖前端恢复时的副作用。前端可以继续展示和补偿，但自动工作流的下一步任务提交必须由后端任务编排持久化，才能保证分享链接、刷新、worker 重放和无前端在线时行为一致。

@@ -407,6 +407,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
                 patch.object(parse_tasks.formatter_service, "review_chapter_structure_batch", return_value=structure_result) as review_batch,
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
+                patch.object(rules, "_submit_auto_generate_task", return_value={"status": "completed", "task_id": "generate-task"}),
             ):
                 response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
                 self.assertEqual(response.status_code, 200, response.text)
@@ -1412,6 +1413,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
                 patch.object(sessions.formatter_service, "apply_structure_ai_review", return_value=application_result),
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
+                patch.object(rules, "_submit_auto_generate_task", return_value={"status": "completed", "task_id": "generate-task"}),
             ):
                 response = client.post(
                     f"/api/sessions/{session_id}/structure/ai-review/apply",
@@ -1516,6 +1518,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
                 patch.object(sessions.formatter_service, "apply_structure_confirmation", return_value=application_result),
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
+                patch.object(rules, "_submit_auto_generate_task", return_value={"status": "completed", "task_id": "generate-task"}),
             ):
                 response = client.post(
                     f"/api/sessions/{session_id}/structure-confirmations/apply",
