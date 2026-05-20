@@ -5180,3 +5180,24 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：结构 AI 复核失败会在 session 中形成可见 gate issue；目标契约测试和后端 preflight 通过。
+
+### Workflow 状态覆盖修正
+
+继续检查同一链接时发现，session 已有本地 `structure_ai_review_gate=blocked` 后，engine workflow snapshot 仍可能报告 `structure_ready=true`。这会造成前端一边看到结构失败，一边又认为可进入规则阶段。
+
+处理结果：
+
+1. `workflow_stage_state()` 合并 engine 状态时，如果本地结构 AI gate 存在且未 ready，则本地 gate 优先。
+2. 结构失败时强制 `current_stage/recommended_stage=structure`，`allowed_stages=["structure"]`。
+3. rules/fixes blockers 补入 `structure_review_pending`，避免规则阶段误开放。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-workflow-failed-gate-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/api/session_utils.py backend/test/test_workflow_stage_state_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-workflow-failed-gate-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_blocks_rules_until_structure_ready backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_local_structure_review_failure_overrides_engine_ready_state backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_failed_content_structure_review_marks_session_failed_with_visible_gate_issue
+backend/scripts/setup_backend.sh --check
+```
+
+结果：本地结构 gate 失败会覆盖 engine ready 快照，工作流停留在结构页。

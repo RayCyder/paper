@@ -297,6 +297,36 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
     merged_facts = dict(facts)
     merged_facts.setdefault("status", str(session.get("status") or "").strip())
     local_structure_gate = structure_ai_review_gate_status(session)
+    if bool(merged_facts.get("parse_ready")) and local_structure_gate.get("gate") and not local_structure_gate.get("ready"):
+        merged_facts["structure_ready"] = False
+        gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
+        merged_gates = dict(gates)
+        structure_gate = merged_gates.get("structure") if isinstance(merged_gates.get("structure"), dict) else {}
+        merged_structure_gate = dict(structure_gate)
+        local_gate = local_structure_gate.get("gate") if isinstance(local_structure_gate.get("gate"), dict) else {}
+        local_summary = local_gate.get("summary") if isinstance(local_gate.get("summary"), dict) else {}
+        merged_structure_gate.update(
+            {
+                "status": local_structure_gate.get("gate_status") or "blocked",
+                "ready": False,
+                "blockers": ["structure_review_pending"],
+            }
+        )
+        if local_summary:
+            merged_summary = merged_structure_gate.get("summary") if isinstance(merged_structure_gate.get("summary"), dict) else {}
+            merged_summary = dict(merged_summary)
+            merged_summary.update(local_summary)
+            merged_structure_gate["summary"] = merged_summary
+        merged_gates["structure"] = merged_structure_gate
+        payload["gates"] = merged_gates
+        blockers = payload.get("blockers") if isinstance(payload.get("blockers"), dict) else {}
+        merged_blockers = dict(blockers)
+        merged_blockers["rules"] = sorted({*merged_blockers.get("rules", []), "structure_review_pending"})
+        merged_blockers["fixes"] = sorted({*merged_blockers.get("fixes", []), "structure_review_pending"})
+        payload["blockers"] = merged_blockers
+        payload["allowed_stages"] = [item for item in (payload.get("allowed_stages") or ["structure"]) if item == "structure"]
+        payload["current_stage"] = "structure"
+        payload["recommended_stage"] = "structure"
     if local_structure_gate.get("ready") and bool(merged_facts.get("parse_ready")):
         merged_facts["structure_ready"] = True
         gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}

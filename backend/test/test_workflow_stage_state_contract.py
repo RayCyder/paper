@@ -42,6 +42,48 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertIn("artifacts", state)
         self.assertEqual(state["source"]["kind"], "backend_fallback")
 
+    def test_local_structure_review_failure_overrides_engine_ready_state(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            tree_path = Path(temp_dir) / "paper-structure-tree.json"
+            tree_path.write_text("{}", encoding="utf-8")
+            session = {
+                "session_id": "s-local-structure-failed",
+                "status": "structure_ai_review_failed",
+                "artifacts_dir": str(temp_dir),
+                "parse": {"paper_structure_tree_path": str(tree_path)},
+                "structure_ai_review_gate": {
+                    "gate_status": "blocked",
+                    "summary": {"issue_count": 1},
+                    "issues": [{"rule_id": "structure.ai.review_failed"}],
+                },
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state") as get_workflow_state:
+                get_workflow_state.return_value = {
+                    "artifact": "paper-workflow-state",
+                    "version": "v1",
+                    "current_stage": "rules",
+                    "recommended_stage": "rules",
+                    "allowed_stages": ["structure", "rules"],
+                    "gates": {
+                        "structure": {"status": "ready", "ready": True, "blockers": [], "summary": {}},
+                        "rules": {"status": "pending", "ready": False, "blockers": []},
+                        "fixes": {"status": "pending", "ready": False, "blockers": []},
+                    },
+                    "blockers": {"structure": [], "rules": [], "fixes": []},
+                    "facts": {"parse_ready": True, "structure_ready": True, "rules_ready": False, "fixes_ready": False},
+                }
+
+                state = workflow_stage_state(session)
+
+        self.assertEqual(state["current_stage"], "structure")
+        self.assertEqual(state["recommended_stage"], "structure")
+        self.assertEqual(state["allowed_stages"], ["structure"])
+        self.assertFalse(state["facts"]["structure_ready"])
+        self.assertFalse(state["gates"]["structure"]["ready"])
+        self.assertIn("structure_review_pending", state["blockers"]["rules"])
+
     def test_allows_rules_after_structure_application_ready(self) -> None:
         from app.api.session_utils import workflow_stage_state
 
