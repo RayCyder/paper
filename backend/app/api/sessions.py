@@ -639,9 +639,19 @@ def _mark_structure_ai_review_gate_resolved(session: dict[str, Any], review_id: 
     if not isinstance(gate, dict):
         return
     issues = [item for item in (gate.get("issues") or []) if isinstance(item, dict)]
-    remaining = [item for item in issues if not str(item.get("issue_id") or "").endswith(review_id)]
+    normalized_review_id = review_id.removeprefix("content:")
+    remaining = [
+        item
+        for item in issues
+        if not str(item.get("issue_id") or "").endswith(review_id)
+        and not str(item.get("issue_id") or "").endswith(normalized_review_id)
+    ]
     if len(remaining) == len(issues):
-        remaining = [item for item in issues if _structure_issue_review_id(item) != review_id]
+        remaining = [
+            item
+            for item in issues
+            if _structure_issue_review_id(item) not in {review_id, normalized_review_id}
+        ]
     gate["issues"] = remaining
     summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
     summary["issue_count"] = len(remaining)

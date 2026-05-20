@@ -181,6 +181,42 @@ def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any
         if verdict not in {"suggest_change", "needs_human_review"}:
             continue
         issues.append(_content_review_issue(review, index))
+    if issues:
+        return issues
+    if _review_result_has_open_issues(content_result):
+        summary = content_result.get("summary") if isinstance(content_result.get("summary"), dict) else {}
+        reason = "章节内容复核未完成或被阻断，但没有返回可直接确认的局部 review 项。"
+        issues.append(
+            {
+                "issue_id": "structure-content-ai-review:batch",
+                "student": None,
+                "rule_id": "structure.ai.content_review",
+                "rule_description": "章节内容结构 AI 复核",
+                "status": "blocked_by_structure_ai_review",
+                "category": "structure",
+                "level": "blocking",
+                "node_id": "chapter-content-ai-review",
+                "checked_target_count": int(summary.get("target_count") or 0),
+                "severity": "严重",
+                "severity_rank": 0,
+                "workflow_group": "结构阻断",
+                "workflow_rank": 0,
+                "title": "章节内容复核未完成",
+                "location": "chapter-content-ai-review",
+                "block_indexes": [],
+                "original_excerpt": "chapter-content-ai-review",
+                "expected": "章节内容局部结构复核必须完成，或返回可人工确认的局部结构差异项。",
+                "actual": f"内容复核 gate_status={content_result.get('gate_status')}; summary={summary}",
+                "evidence": str(content_result.get("report_path") or content_result.get("report_markdown_path") or ""),
+                "fixability": "先处理结构",
+                "locator_quality": "全局问题",
+                "reason": reason,
+                "suggested_action": "重新运行章节内容复核；如仍无局部 review 项，检查 chapter-content-ai-review.json。",
+                "raw_failure": "content_review_incomplete_without_review_items",
+                "failure_details": [],
+                "raw": {"summary": summary, "content_review": content_result},
+            }
+        )
     return issues
 
 
@@ -216,7 +252,11 @@ def _merge_structure_review_results(chapter_result: dict[str, Any], content_resu
         "issues": [*chapter_issues, *content_issues],
         "reviews": [
             *[review for review in (chapter_result.get("reviews") or []) if isinstance(review, dict)],
-            *[review for review in (content_result.get("reviews") or []) if isinstance(review, dict)],
+            *[
+                {**review, "review_source": "chapter_content_ai_review_batch"}
+                for review in (content_result.get("reviews") or [])
+                if isinstance(review, dict)
+            ],
         ],
         "chapter_review": chapter_result,
         "content_review": content_result,
@@ -236,18 +276,23 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
         review_id = str(target.get("review_id") or suggestion.get("review_id") or task.get("review_id") or "").strip()
         if not review_id:
             continue
+        source = str(review.get("review_source") or "").strip()
+        if not source:
+            source = "chapter_content_ai_review_batch" if str(suggestion.get("review_kind") or "").startswith("chapter_content") else "chapter_structure_ai_review_batch"
+        storage_id = f"content:{review_id}" if source == "chapter_content_ai_review_batch" else review_id
         compare = suggestion.get("structure_tree_compare") if isinstance(suggestion.get("structure_tree_compare"), dict) else {}
         compare_summary = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
         changed_segment_count = int(compare_summary.get("changed") or 0)
-        reviews[review_id] = {
+        reviews[storage_id] = {
             "status": suggestion.get("status") or result.get("status"),
             "target": target.get("target") or suggestion.get("target") or task.get("target") or {},
             "task": task,
             "suggestion": suggestion,
             "updated_at": now_iso(),
-            "source": "chapter_content_ai_review_batch" if str(suggestion.get("review_kind") or "").startswith("chapter_content") else "chapter_structure_ai_review_batch",
+            "source": source,
             "structure_review_adjustment": {
-                "review_id": review_id,
+                "review_id": storage_id,
+                "original_review_id": review_id,
                 "compare_status": str(compare.get("status") or "unknown"),
                 "compare_mode": compare.get("compare_mode") or "unknown",
                 "risk": compare.get("risk") or "unknown",

@@ -5143,3 +5143,21 @@ PYTHONPYCACHEPREFIX=/tmp/paper-content-review-pycache PYTHONPATH=backend:../pape
 ```
 
 结果：章节内容复核通过时自动进入规则检查；内容复核存在差异时停留在结构识别 gate，规则任务不会启动。
+
+### Review 修正
+
+补齐内容复核门禁的两个边界：
+
+1. 内容复核 batch 被阻断但没有返回局部 review 项时，后端生成 `structure-content-ai-review:batch` synthetic issue，避免再次出现“结构阻断但问题列表为空”。
+2. 内容复核 review 以 `content:<review_id>` 存入 `session.structure_ai_reviews`，避免覆盖同一路径下的章节结构复核记录；应用时会同时识别 `content:` 前缀并解除对应 gate issue。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-content-review-fix-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/services/parse_tasks.py backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-content-review-fix-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_content_structure_ai_review_blocks_auto_rules backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_incomplete_content_structure_review_creates_visible_gate_issue
+backend/scripts/setup_backend.sh --check
+```
+
+结果：目标契约测试通过，后端 preflight 通过。

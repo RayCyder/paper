@@ -451,6 +451,10 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(session["rules"]["status"], "rules_ready")
             self.assertEqual(
                 session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]["source"],
+                "chapter_structure_ai_review_batch",
+            )
+            self.assertEqual(
+                session["structure_ai_reviews"]["content:paper_structure_tree:chapters[0].sections[0]"]["source"],
                 "chapter_content_ai_review_batch",
             )
             parse_task = read_json(TASKS_DIR / f"{parse_task_id}.json")
@@ -673,11 +677,107 @@ class BackendParseProgressContractTests(unittest.TestCase):
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "blocked")
             self.assertEqual(session["structure_ai_review_gate"]["summary"]["content_issue_count"], 1)
             self.assertEqual(session["structure_ai_review_gate"]["issues"][0]["rule_id"], "structure.ai.content_review")
-            self.assertIn("paper_structure_tree:chapters[0].sections[0]", session["structure_ai_reviews"])
+            self.assertNotIn("paper_structure_tree:chapters[0].sections[0]", session["structure_ai_reviews"])
             self.assertEqual(
-                session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]["source"],
+                session["structure_ai_reviews"]["content:paper_structure_tree:chapters[0].sections[0]"]["source"],
                 "chapter_content_ai_review_batch",
             )
+            self.assertNotIn("rules", session)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            for session_path in SESSIONS_DIR.glob("*/session.json"):
+                try:
+                    payload = read_json(session_path)
+                except Exception:
+                    continue
+                if payload.get("document_id") == document_id:
+                    rmtree(session_path.parent, ignore_errors=True)
+
+    def test_incomplete_content_structure_review_creates_visible_gate_issue(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.services import parse_tasks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"parse-content-review-empty-doc-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        docx_path = document_dir / "content-review-empty.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            tree_path = _write_ready_structure_tree(write_json, results_dir, student)
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "paper_structure_tree_path": tree_path,
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        structure_result = {
+            "status": "structure_ai_review_passed",
+            "gate_status": "ready",
+            "summary": {"issue_count": 0, "target_count": 1, "review_count": 1},
+            "issues": [],
+            "reviews": [],
+        }
+        content_result = {
+            "status": "structure_content_ai_review_ready",
+            "gate_status": "blocked",
+            "report_path": str(document_dir / "chapter-content-ai-review.json"),
+            "summary": {"issue_count": 0, "target_count": 2, "review_count": 1},
+            "reviews": [],
+        }
+
+        try:
+            docx_path.parent.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "7" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", True),
+                patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(parse_tasks.formatter_service, "review_chapter_structure_batch", return_value=structure_result),
+                patch.object(parse_tasks.formatter_service, "review_structure_content_batch", return_value=content_result),
+                patch.object(rules.formatter_service, "run_rules") as run_rules,
+            ):
+                response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                session_id = response.json()["session_id"]
+
+            run_rules.assert_not_called()
+            session = read_json(SESSIONS_DIR / session_id / "session.json")
+            self.assertEqual(session["status"], "structure_ai_review_blocked")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["content_issue_count"], 1)
+            issue = session["structure_ai_review_gate"]["issues"][0]
+            self.assertEqual(issue["issue_id"], "structure-content-ai-review:batch")
+            self.assertEqual(issue["rule_id"], "structure.ai.content_review")
+            self.assertIn("chapter-content-ai-review", issue["evidence"])
             self.assertNotIn("rules", session)
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
