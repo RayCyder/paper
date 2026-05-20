@@ -1159,6 +1159,48 @@ export function useWorkflowController() {
     return [];
   }
 
+  async function startParseForDocument(document: DocumentRecord, actionId: string, label: string) {
+    const parsed = await run(
+      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${document.document_id}/parse`),
+      {
+        actionId,
+        label
+      }
+    );
+    if (parsed?.session_id) {
+      setSession({ session_id: parsed.session_id, document_id: document.document_id });
+      writeSharedWorkflowLocation(document.document_id, parsed.session_id, document.share_token);
+      setWorkflowStage("structure");
+      const task = await rememberTask(parsed.task_id, parsed.session_id);
+      await loadDocumentSessions(document.document_id, { silent: true });
+      if (!isTaskActive(task) && task?.status === "completed") {
+        await loadStructure(parsed.session_id);
+      }
+    }
+    return parsed;
+  }
+
+  async function adoptAutoReport(document: DocumentRecord, payload: unknown) {
+    const topLevel = payload as { session_id?: unknown; task_id?: unknown };
+    const nested = (payload as { auto_report?: { session_id?: unknown; task_id?: unknown } }).auto_report;
+    const sessionId = typeof topLevel.session_id === "string" ? topLevel.session_id : typeof nested?.session_id === "string" ? nested.session_id : "";
+    const taskId = typeof topLevel.task_id === "string" ? topLevel.task_id : typeof nested?.task_id === "string" ? nested.task_id : "";
+    if (!sessionId) return false;
+    setSession({ session_id: sessionId, document_id: document.document_id });
+    writeSharedWorkflowLocation(document.document_id, sessionId, document.share_token);
+    setWorkflowStage("structure");
+    if (taskId) {
+      const task = await rememberTask(taskId, sessionId);
+      await loadDocumentSessions(document.document_id, { silent: true });
+      if (!isTaskActive(task) && task?.status === "completed") {
+        await loadStructure(sessionId);
+      }
+    } else {
+      await loadDocumentSessions(document.document_id, { silent: true });
+    }
+    return true;
+  }
+
   async function upload(file: File) {
     setUploadNotice("");
     const uploadResult = await run(async () => {
@@ -1166,12 +1208,12 @@ export function useWorkflowController() {
       const documentId = digest.slice(0, 16);
       const existing = await findExistingDocument(documentId, digest);
       if (existing) {
-        return { document: existing, duplicate: true };
+        return { document: existing, duplicate: true, autoReport: null };
       }
       const body = new FormData();
       body.append("file", file);
       const document = await apiPost<DocumentRecord>("/api/documents", body);
-      return { document, duplicate: false };
+      return { document, duplicate: false, autoReport: document };
     }, {
       actionId: "upload.file",
       label: "正在上传论文"
@@ -1181,18 +1223,14 @@ export function useWorkflowController() {
       setDocumentRecord(uploaded);
       writeSharedWorkflowLocation(uploaded.document_id, undefined, uploaded.share_token);
       clearSessionArtifacts();
-      const sessions = await loadDocumentSessions(uploaded.document_id);
-      const hasHistory = sessions.length > 0;
-      setUploadNotice(
-        hasHistory
-          ? uploadResult.duplicate
-            ? "检测到重复文件，已保留在上传页，请从历史检查报告中选择或新建检查报告。"
-            : "该论文已有历史检查报告，请从历史检查报告中选择或新建检查报告。"
-          : uploadResult.duplicate
-            ? "检测到重复文件，暂无历史报告，可新建检查报告。"
-            : ""
-      );
-      setWorkflowStage("upload");
+      const adopted = uploadResult.autoReport ? await adoptAutoReport(uploaded, uploadResult.autoReport) : false;
+      if (!adopted) {
+        await startParseForDocument(
+          uploaded,
+          uploadResult.duplicate ? "upload.duplicate.auto_parse" : "upload.auto_parse",
+          uploadResult.duplicate ? "检测到重复文件，正在新建检查报告" : "正在新建检查报告"
+        );
+      }
     }
   }
 
@@ -1200,22 +1238,7 @@ export function useWorkflowController() {
     if (!documentRecord?.document_id) return;
     setUploadNotice("");
     clearSessionArtifacts();
-    const parsed = await run(
-      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${documentRecord.document_id}/parse`),
-      {
-        actionId: "upload.parse",
-        label: "正在发起解析"
-      }
-    );
-    if (parsed?.session_id) {
-      setSession({ session_id: parsed.session_id, document_id: documentRecord.document_id });
-      setWorkflowStage("structure");
-      const task = await rememberTask(parsed.task_id, parsed.session_id);
-      await loadDocumentSessions(documentRecord.document_id, { silent: true });
-      if (!isTaskActive(task) && task?.status === "completed") {
-        await loadStructure(parsed.session_id);
-      }
-    }
+    await startParseForDocument(documentRecord, "upload.parse", "正在发起解析");
   }
 
   async function selectSession(sessionId: string) {

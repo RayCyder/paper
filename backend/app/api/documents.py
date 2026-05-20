@@ -26,61 +26,7 @@ from app.storage.filesystem import (
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
-@router.post("")
-def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
-    filename = file.filename or "uploaded.docx"
-    if not filename.lower().endswith(".docx"):
-        raise HTTPException(status_code=400, detail="only .docx uploads are supported")
-
-    temp_id = str(uuid4())
-    temp_dir = DOCUMENTS_DIR / temp_id
-    temp_dir.mkdir(parents=True, exist_ok=True)
-    uploaded_path = temp_dir / filename
-    with uploaded_path.open("wb") as handle:
-        shutil.copyfileobj(file.file, handle)
-
-    digest = hash_file(uploaded_path)
-    document_id = digest[:16]
-    document_dir = DOCUMENTS_DIR / document_id
-    document_dir.mkdir(parents=True, exist_ok=True)
-    final_path = document_dir / filename
-    existing_record = read_json(document_record_path(document_id)) if document_record_path(document_id).exists() else None
-    if not final_path.exists():
-        uploaded_path.replace(final_path)
-    else:
-        uploaded_path.unlink(missing_ok=True)
-    temp_dir.rmdir()
-
-    record = {
-        "document_id": document_id,
-        "filename": filename,
-        "sha256": digest,
-        "path": str(final_path),
-        "created_at": now_iso(),
-        "share_token": (existing_record or {}).get("share_token"),
-    }
-    ensure_document_share_token(record)
-    write_json(document_record_path(document_id), record)
-    return record
-
-
-@router.get("/{document_id}")
-def get_document(document_id: str, token: str | None = None) -> dict[str, Any]:
-    return read_document_record(document_id, token=token)
-
-
-@router.get("/{document_id}/sessions")
-def get_document_sessions(document_id: str, token: str | None = None) -> dict[str, Any]:
-    document = read_document_record(document_id, token=token)
-    return {
-        "document": document,
-        "sessions": list_document_sessions(document_id),
-    }
-
-
-@router.post("/{document_id}/parse")
-def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]:
-    document = read_document_record(document_id, token=token)
+def _create_check_report_session(document_id: str, document: dict[str, Any]) -> dict[str, Any]:
     session_id = str(uuid4())
     session_dir = SESSIONS_DIR / session_id
     artifacts_dir = session_dir / "artifacts"
@@ -116,3 +62,66 @@ def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]
         "task_id": submitted.task["task_id"],
         "result": submitted.accepted,
     }
+
+
+@router.post("")
+def upload_document(file: UploadFile = File(...)) -> dict[str, Any]:
+    filename = file.filename or "uploaded.docx"
+    if not filename.lower().endswith(".docx"):
+        raise HTTPException(status_code=400, detail="only .docx uploads are supported")
+
+    temp_id = str(uuid4())
+    temp_dir = DOCUMENTS_DIR / temp_id
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    uploaded_path = temp_dir / filename
+    with uploaded_path.open("wb") as handle:
+        shutil.copyfileobj(file.file, handle)
+
+    digest = hash_file(uploaded_path)
+    document_id = digest[:16]
+    document_dir = DOCUMENTS_DIR / document_id
+    document_dir.mkdir(parents=True, exist_ok=True)
+    final_path = document_dir / filename
+    existing_record = read_json(document_record_path(document_id)) if document_record_path(document_id).exists() else None
+    if not final_path.exists():
+        uploaded_path.replace(final_path)
+    else:
+        uploaded_path.unlink(missing_ok=True)
+    temp_dir.rmdir()
+
+    record = {
+        "document_id": document_id,
+        "filename": filename,
+        "sha256": digest,
+        "path": str(final_path),
+        "created_at": now_iso(),
+        "share_token": (existing_record or {}).get("share_token"),
+    }
+    ensure_document_share_token(record)
+    write_json(document_record_path(document_id), record)
+    auto_report = _create_check_report_session(document_id, record)
+    record["auto_report"] = auto_report
+    record["session_id"] = auto_report["session_id"]
+    record["parse_run_id"] = auto_report["parse_run_id"]
+    record["task_id"] = auto_report["task_id"]
+    return record
+
+
+@router.get("/{document_id}")
+def get_document(document_id: str, token: str | None = None) -> dict[str, Any]:
+    return read_document_record(document_id, token=token)
+
+
+@router.get("/{document_id}/sessions")
+def get_document_sessions(document_id: str, token: str | None = None) -> dict[str, Any]:
+    document = read_document_record(document_id, token=token)
+    return {
+        "document": document,
+        "sessions": list_document_sessions(document_id),
+    }
+
+
+@router.post("/{document_id}/parse")
+def parse_document(document_id: str, token: str | None = None) -> dict[str, Any]:
+    document = read_document_record(document_id, token=token)
+    return _create_check_report_session(document_id, document)

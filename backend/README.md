@@ -5061,3 +5061,22 @@ backend/scripts/setup_backend.sh --check
 1. 新增 `backend/test/fixtures/generated_structure_mismatch_summary.json`，把真实错乱样本抽成可复用 artifact fixture。
 2. `test_workflow_atomicity_contract.py` 和 `test_workflow_stage_state_contract.py` 现在都复用这份 fixture，固定 `content_children_mismatch` 与 `caption_binding_mismatch` 必须通过 session 恢复和 `/api/sessions/{id}` 透传到 Web。
 3. 验证：`PYTHONPYCACHEPREFIX=/tmp/paper-backend-contracts-pycache PYTHONPATH=/Volumes/Apple/code/tools/paper/backend conda run -n base python -m unittest -v backend.test.test_workflow_atomicity_contract backend.test.test_workflow_stage_state_contract`。
+
+## 2026-05-20 上传后自动新建检查报告
+
+用户上传论文后，不再停留在上传页等待手动点击“新建检查报告”。`POST /api/documents` 保存文档记录后会立即创建新的 session，并提交 `parse_document` 任务；返回 payload 兼容原 document 字段，同时新增 `auto_report`、`session_id`、`task_id`，前端据此自动进入结构页跟踪解析任务。
+
+重复文件路径仍保留浏览器端 hash 预检；如果命中既有文档，前端会直接调用 `/api/documents/{document_id}/parse` 创建新的检查报告，避免只展示历史报告列表。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+conda run -n base python -m pytest backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_upload_document_auto_starts_check_report_parse_task -q
+conda run -n base backend/scripts/setup_backend.sh --check
+
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+```
+
+结果：上传自动提交解析任务的契约测试通过，后端 engine contract 通过，前端生产构建通过。

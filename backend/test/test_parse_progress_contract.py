@@ -1,5 +1,6 @@
 import unittest
 from shutil import rmtree
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -60,6 +61,55 @@ def _passed_structure_review_result(review_path: str) -> dict:
 
 
 class BackendParseProgressContractTests(unittest.TestCase):
+    def test_upload_document_auto_starts_check_report_parse_task(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import documents
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import read_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        try:
+            task_id = f"upload-auto-parse-task-{uuid4().hex[:8]}"
+            accepted = {"accepted": True, "task_id": task_id, "status": "queued"}
+
+            with patch.object(
+                documents,
+                "submit_tracked_task",
+                return_value=SimpleNamespace(task={"task_id": task_id}, accepted=accepted),
+            ) as submit_task:
+                response = TestClient(app).post(
+                    "/api/documents",
+                    files={
+                        "file": (
+                            f"upload-auto-{uuid4().hex[:8]}.docx",
+                            b"fake docx bytes",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        )
+                    },
+                )
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload["task_id"], task_id)
+            self.assertEqual(payload["auto_report"]["task_id"], task_id)
+            self.assertEqual(payload["auto_report"]["session_id"], payload["session_id"])
+            self.assertTrue(payload["share_token"])
+            session = read_json(SESSIONS_DIR / payload["session_id"] / "session.json")
+            self.assertEqual(session["status"], "parse_queued")
+            self.assertEqual(session["document_id"], payload["document_id"])
+            submit_task.assert_called_once()
+            self.assertEqual(submit_task.call_args.args[0], "parse_document")
+            self.assertEqual(submit_task.call_args.kwargs["context"]["session_id"], payload["session_id"])
+            self.assertEqual(submit_task.call_args.kwargs["dispatch"]["payload"]["session_id"], payload["session_id"])
+        finally:
+            if "payload" in locals():
+                rmtree(DOCUMENTS_DIR / payload["document_id"], ignore_errors=True)
+                rmtree(SESSIONS_DIR / payload["session_id"], ignore_errors=True)
+
     def test_parse_document_persists_stage_and_ai_provider_progress(self) -> None:
         try:
             from fastapi.testclient import TestClient
