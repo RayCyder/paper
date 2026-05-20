@@ -5161,3 +5161,22 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：目标契约测试通过，后端 preflight 通过。
+
+### 结构复核失败状态落盘
+
+针对结构页仍显示 `structure_ai_review_running`，但后台任务实际已失败的问题，补齐结构 AI 复核失败落盘：
+
+1. 章节结构复核或章节内容复核抛异常时，session 状态写为 `structure_ai_review_failed`。
+2. `session.structure_ai_review_gate` 写入可见的 `structure.ai.review_failed` 阻断 issue，前端问题列表不再为空或一直显示运行中。
+3. 内容复核 synthetic issue 逻辑优先保留引擎/失败流程已生成的 `issues`，避免把真实失败原因覆盖成“未返回局部 review 项”。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-backend-failed-review-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/services/parse_tasks.py backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-backend-failed-review-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_incomplete_content_structure_review_creates_visible_gate_issue backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_failed_content_structure_review_marks_session_failed_with_visible_gate_issue backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled
+backend/scripts/setup_backend.sh --check
+```
+
+结果：结构 AI 复核失败会在 session 中形成可见 gate issue；目标契约测试和后端 preflight 通过。

@@ -172,6 +172,9 @@ def _content_review_issue(review: dict[str, Any], index: int) -> dict[str, Any]:
 
 
 def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any]]:
+    existing_issues = [item for item in (content_result.get("issues") or []) if isinstance(item, dict)]
+    if existing_issues:
+        return existing_issues
     issues: list[dict[str, Any]] = []
     for index, review in enumerate(content_result.get("reviews") or [], start=1):
         if not isinstance(review, dict):
@@ -262,6 +265,52 @@ def _merge_structure_review_results(chapter_result: dict[str, Any], content_resu
         "content_review": content_result,
         "content_review_path": content_result.get("report_path"),
         "content_review_markdown_path": content_result.get("report_markdown_path"),
+    }
+
+
+def _structure_ai_review_failure_gate(error: Exception, *, phase: str) -> dict[str, Any]:
+    message = str(error) or error.__class__.__name__
+    return {
+        "status": "structure_ai_review_failed",
+        "gate_status": "blocked",
+        "summary": {
+            "issue_count": 1,
+            "chapter_issue_count": 0,
+            "content_issue_count": 1 if "content" in phase else 0,
+            "failure_count": 1,
+        },
+        "issues": [
+            {
+                "issue_id": f"structure-ai-review-failed:{phase}",
+                "student": None,
+                "rule_id": "structure.ai.review_failed",
+                "rule_description": "结构 AI 复核任务失败",
+                "status": "blocked_by_structure_ai_review",
+                "category": "structure",
+                "level": "blocking",
+                "node_id": phase,
+                "severity": "严重",
+                "severity_rank": 0,
+                "workflow_group": "结构阻断",
+                "workflow_rank": 0,
+                "title": "结构 AI 复核执行失败",
+                "location": phase,
+                "block_indexes": [],
+                "original_excerpt": phase,
+                "expected": "结构 AI 复核任务应完成，或返回可人工处理的复核问题。",
+                "actual": message,
+                "evidence": phase,
+                "fixability": "需重新运行",
+                "locator_quality": "全局问题",
+                "reason": message,
+                "suggested_action": "修复后重新运行结构 AI 复核。",
+                "raw_failure": error.__class__.__name__,
+                "failure_details": [],
+                "raw": {"phase": phase, "error_type": error.__class__.__name__, "message": message},
+            }
+        ],
+        "reviews": [],
+        "error": {"type": error.__class__.__name__, "message": message, "phase": phase},
     }
 
 
@@ -374,10 +423,21 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
                 "timeout": ai_options.timeout,
             },
         )
-        result = formatter_service.review_chapter_structure_batch(
-            results_dir=Path(current_session["artifacts_dir"]),
-            ai_options=ai_options,
-        )
+        try:
+            result = formatter_service.review_chapter_structure_batch(
+                results_dir=Path(current_session["artifacts_dir"]),
+                ai_options=ai_options,
+            )
+        except Exception as error:
+            failed_session = get_session(session_id)
+            failed_session["structure_ai_review_gate"] = _structure_ai_review_failure_gate(
+                error,
+                phase="structure_ai_review",
+            )
+            failed_session["status"] = "structure_ai_review_failed"
+            failed_session["updated_at"] = now_iso()
+            save_session(failed_session)
+            raise
         chapter_result = result
         if not _review_result_has_open_issues(chapter_result):
             update_task_progress(
@@ -389,10 +449,22 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
                     "timeout": ai_options.timeout,
                 },
             )
-            content_result = formatter_service.review_structure_content_batch(
-                results_dir=Path(current_session["artifacts_dir"]),
-                ai_options=ai_options,
-            )
+            try:
+                content_result = formatter_service.review_structure_content_batch(
+                    results_dir=Path(current_session["artifacts_dir"]),
+                    ai_options=ai_options,
+                )
+            except Exception as error:
+                failed_session = get_session(session_id)
+                failed_result = _merge_structure_review_results(
+                    chapter_result,
+                    _structure_ai_review_failure_gate(error, phase="structure_content_ai_review"),
+                )
+                failed_session["structure_ai_review_gate"] = failed_result
+                failed_session["status"] = "structure_ai_review_failed"
+                failed_session["updated_at"] = now_iso()
+                save_session(failed_session)
+                raise
             result = _merge_structure_review_results(chapter_result, content_result)
         update_task_progress(
             task_id,
