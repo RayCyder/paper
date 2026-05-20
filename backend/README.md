@@ -5080,3 +5080,25 @@ npm run build
 ```
 
 结果：上传自动提交解析任务的契约测试通过，后端 engine contract 通过，前端生产构建通过。
+
+## 2026-05-20 生成完成后保持在论文生成页
+
+定位 session `48668844-f0fc-4485-a567-46283e4a6524` 的页面跳回结构解析问题：分享链接里带有 `stage=structure`，前端从该链接恢复后，`generate_document` / `review_generated_document` / `validate_document` 等异步任务完成时只刷新生成结果和预览，没有重新固定主 tab。结果是用户在生成后仍会留在或回到结构页。
+
+处理结果：
+
+1. 生成任务完成后强制把主阶段设为 `fixes`，并绑定当前 session。
+2. 生成后复核、生成稿校验、修复后重跑完成时同样固定到 `fixes`。
+3. 后端 workflow state 保持不变；这是前端任务完成后的展示阶段归位问题。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+
+cd /Volumes/Apple/code/tools/paper
+conda run -n base backend/scripts/setup_backend.sh --check
+```
+
+结果：前端生产构建通过，后端 engine contract 通过。

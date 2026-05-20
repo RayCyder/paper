@@ -618,6 +618,8 @@ export function useWorkflowController() {
   useEffect(() => {
     if (lastTask?.kind !== "generate_document" || lastTask.status !== "completed") return;
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    const targetSessionId = contextSessionId || session?.session_id || "";
     let reviewTaskId = "";
     if (lastTask.result && typeof lastTask.result === "object") {
       const generatedResult = lastTask.result as GeneratedWorkflowPayload;
@@ -630,15 +632,17 @@ export function useWorkflowController() {
       reviewTaskId = generatedResult.review_task_id ?? "";
     }
     void loadPreview(undefined, { silent: true });
+    if (targetSessionId) setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
     if (reviewTaskId) {
-      const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : undefined;
-      void rememberTask(reviewTaskId, contextSessionId || session?.session_id);
+      void rememberTask(reviewTaskId, targetSessionId || undefined);
     }
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
     if (lastTask?.kind !== "review_generated_document" || lastTask.status !== "completed") return;
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    const targetSessionId = contextSessionId || session?.session_id || "";
     if (lastTask.result && typeof lastTask.result === "object") {
       const generatedResult = lastTask.result as GeneratedWorkflowPayload;
       if (restoredGeneratedTaskIds.current.has(lastTask.task_id)) {
@@ -649,17 +653,23 @@ export function useWorkflowController() {
       }
     }
     void loadPreview(undefined, { silent: true });
-  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
+    if (targetSessionId) setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
     if (lastTask?.kind !== "validate_document" || lastTask.status !== "completed") return;
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    const targetSessionId = contextSessionId || session?.session_id || "";
     void loadPreview(undefined, { silent: true });
-  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
+    if (targetSessionId) setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
     if (lastTask?.kind !== "apply_preview_fixes_and_rerun" || lastTask.status !== "completed") return;
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    const targetSessionId = contextSessionId || session?.session_id || "";
     if (lastTask.result && typeof lastTask.result === "object") {
       const result = lastTask.result as RepairRerunPayload;
       setRepairRerun(result);
@@ -671,7 +681,8 @@ export function useWorkflowController() {
       }
     }
     void loadPreview(undefined, { silent: true });
-  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status]);
+    if (targetSessionId) setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   const isTaskPolling = Boolean(pollingTaskId);
   const hasActiveTaskKind = (kind: string) =>
