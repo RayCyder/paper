@@ -135,6 +135,24 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
         self.assertTrue(status["pending"])
         self.assertEqual(status["gate_status"], "pending")
 
+    def test_incomplete_structure_gate_is_not_ready(self) -> None:
+        try:
+            from app.api.session_utils import structure_ai_review_gate_status
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        status = structure_ai_review_gate_status(
+            {
+                "structure_ai_review_gate": {
+                    "gate_status": "ready",
+                    "summary": {"issue_count": 0, "target_count": 1, "review_count": 0},
+                }
+            }
+        )
+
+        self.assertFalse(status["ready"])
+        self.assertEqual(status["gate_status"], "incomplete")
+
     def test_accepted_task_payload_exposes_stable_submission_fields(self) -> None:
         try:
             from app.services.tasks import accepted_task_payload

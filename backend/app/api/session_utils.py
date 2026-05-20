@@ -63,14 +63,17 @@ def structure_ai_review_gate_status(session: dict[str, Any]) -> dict[str, Any]:
     gate_present = bool(gate)
     issue_count = int(summary.get("issue_count") or 0) if gate_present else 0
     gate_status = str(gate.get("gate_status") or "").strip() if gate_present else ""
-    ready = gate_status == "ready"
+    target_count = int(summary.get("target_count") or 0) if gate_present else 0
+    review_count = int(summary.get("reviewed_count") or summary.get("review_count") or 0) if gate_present else 0
+    incomplete_review = bool(target_count and review_count < target_count)
+    ready = gate_status == "ready" and issue_count == 0 and not incomplete_review
     pending = not gate_present or gate_status in {"", "pending", "queued", "running"}
     return {
         "ready": ready,
         "pending": pending,
         "gate": gate,
         "issue_count": issue_count,
-        "gate_status": gate_status or ("pending" if pending else None),
+        "gate_status": "incomplete" if incomplete_review else gate_status or ("pending" if pending else None),
         "review_path": gate.get("review_path"),
     }
 

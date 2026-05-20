@@ -102,7 +102,14 @@ def _submit_auto_rules_task(session_id: str, *, trigger: str = "auto_after_parse
 def _structure_ai_review_has_open_issues(session: dict[str, Any]) -> bool:
     gate = session.get("structure_ai_review_gate") if isinstance(session.get("structure_ai_review_gate"), dict) else {}
     summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
-    return int(summary.get("issue_count") or 0) > 0 and gate.get("gate_status") != "ready"
+    target_count = int(summary.get("target_count") or 0)
+    review_count = int(summary.get("reviewed_count") or summary.get("review_count") or 0)
+    incomplete_review = bool(target_count and review_count < target_count)
+    return bool(
+        incomplete_review
+        or int(summary.get("issue_count") or 0) > 0
+        or gate.get("gate_status") in {"blocked", "blocked_by_structure_ai_review"}
+    )
 
 
 def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any]) -> None:

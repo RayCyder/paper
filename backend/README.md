@@ -5102,3 +5102,23 @@ conda run -n base backend/scripts/setup_backend.sh --check
 ```
 
 结果：前端生产构建通过，后端 engine contract 通过。
+
+## 2026-05-20 结构复核未完成禁止自动进入后续流程
+
+定位 session `8dbec2c1-6840-46e4-9df3-5d84d0b30ae8` 的结构页问题：后端拿到的结构复核 gate 中 `target_count=1`、`review_count=0`，但 `gate_status=ready`，因此自动提交了规则任务并继续到了后续生成复核。这个状态不是前端展示问题，而是结构 gate 判定过宽。
+
+处理结果：
+
+1. 后端 `structure_ai_review_gate_status()` 增加 `target_count > review_count` 判定，返回 `gate_status=incomplete` 且 `ready=false`。
+2. 自动结构复核完成后，`run_structure_ai_review_for_session()` 对未完成复核保持 `structure_ai_review_blocked`，不再自动提交 `run_rules`。
+3. 契约测试补齐“结构复核目标未完成不得自动跑规则”的用例。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline conda run -n base python -m unittest -v backend/test/test_workflow_atomicity_contract.py backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-incomplete-structure-gate-pycache PYTHONPATH=backend conda run -n base python -m py_compile backend/app/services/parse_tasks.py backend/app/api/session_utils.py
+```
+
+结果：后端结构 gate 与解析流程契约测试 `31 tests OK`，相关后端文件编译通过。
