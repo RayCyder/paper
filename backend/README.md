@@ -5122,3 +5122,24 @@ PYTHONPYCACHEPREFIX=/tmp/paper-incomplete-structure-gate-pycache PYTHONPATH=back
 ```
 
 结果：后端结构 gate 与解析流程契约测试 `31 tests OK`，相关后端文件编译通过。
+
+## 2026-05-21 恢复章节内容结构复核门禁
+
+结构识别阶段重新串接两层复核：先跑整体章节结构复核，确认章节/三级标题边界；当章节结构复核 ready 后，再跑章节内容结构复核。章节内容复核仍然属于结构识别阶段，它比较“当前局部内容结构树”和“规则局部结构树”，并结合 AI 返回的局部结构树判断是否需要人工复核。
+
+处理结果：
+
+1. `run_structure_ai_review_for_session()` 在章节结构复核无阻断后继续调用 `review_structure_content_batch()`，生成 `chapter-content-ai-review.json/md`。
+2. 两类复核结果合并到同一个 `session.structure_ai_review_gate`，内容复核产生的差异同样以 `结构阻断` 问题展示，不会提前进入规则检查。
+3. 内容复核 review 继续写入 `session.structure_ai_reviews`，前端结构识别页可复用现有人工复核列表展示当前结构、规则结构和 AI 结构 diff。
+4. 若章节结构复核未完成或阻断，则不会启动内容复核，避免在错误章节边界上做局部内容判断。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPYCACHEPREFIX=/tmp/paper-content-review-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m py_compile backend/app/services/parse_tasks.py backend/test/test_parse_progress_contract.py
+PYTHONPYCACHEPREFIX=/tmp/paper-content-review-pycache PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_parse_success_runs_structure_ai_review_before_rules_when_enabled backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_incomplete_structure_ai_review_blocks_auto_rules backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_content_structure_ai_review_blocks_auto_rules
+```
+
+结果：章节内容复核通过时自动进入规则检查；内容复核存在差异时停留在结构识别 gate，规则任务不会启动。

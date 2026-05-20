@@ -379,6 +379,29 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 }
             ],
         }
+        content_result = {
+            "status": "structure_content_ai_review_ready",
+            "gate_status": "ready",
+            "report_path": str(document_dir / "chapter-content-ai-review.json"),
+            "summary": {"issue_count": 0, "target_count": 1, "review_count": 1},
+            "reviews": [
+                {
+                    "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                    "target": {
+                        "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                        "source": "paper_structure_tree",
+                        "path": "chapters[0].sections[0]",
+                        "target_type": "section",
+                    },
+                    "task": {"review_id": "paper_structure_tree:chapters[0].sections[0]", "artifact": "single_structure_review_task"},
+                    "suggestion": {
+                        "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                        "verdict": "keep_current",
+                        "review_kind": "chapter_content_tree_review",
+                    },
+                }
+            ],
+        }
         rules_result = {
             "status": "rules_ready",
             "format_check_batch_path": str(document_dir / "format-check-batch.json"),
@@ -406,6 +429,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", True),
                 patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
                 patch.object(parse_tasks.formatter_service, "review_chapter_structure_batch", return_value=structure_result) as review_batch,
+                patch.object(parse_tasks.formatter_service, "review_structure_content_batch", return_value=content_result) as content_review_batch,
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
                 patch.object(rules, "_submit_auto_generate_task", return_value={"status": "completed", "task_id": "generate-task"}),
             ):
@@ -416,15 +440,18 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 parse_task_id = payload["task_id"]
 
             review_batch.assert_called_once()
+            content_review_batch.assert_called_once()
             run_rules.assert_called_once()
             self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
             session = read_json(SESSIONS_DIR / session_id / "session.json")
             self.assertEqual(session["status"], "rules_ready")
             self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["content_issue_count"], 0)
+            self.assertEqual(session["structure_ai_review_gate"]["content_review_path"], content_result["report_path"])
             self.assertEqual(session["rules"]["status"], "rules_ready")
             self.assertEqual(
                 session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]["source"],
-                "chapter_structure_ai_review_batch",
+                "chapter_content_ai_review_batch",
             )
             parse_task = read_json(TASKS_DIR / f"{parse_task_id}.json")
             review_task_id = parse_task["result"]["auto_structure_ai_review_task_id"]
@@ -508,6 +535,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", True),
                 patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
                 patch.object(parse_tasks.formatter_service, "review_chapter_structure_batch", return_value=structure_result),
+                patch.object(parse_tasks.formatter_service, "review_structure_content_batch") as content_review_batch,
                 patch.object(rules.formatter_service, "run_rules") as run_rules,
             ):
                 response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
@@ -515,9 +543,141 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 session_id = response.json()["session_id"]
 
             run_rules.assert_not_called()
+            content_review_batch.assert_not_called()
             session = read_json(SESSIONS_DIR / session_id / "session.json")
             self.assertEqual(session["status"], "structure_ai_review_blocked")
             self.assertEqual(session["structure_ai_review_gate"]["summary"]["target_count"], 1)
+            self.assertNotIn("rules", session)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            for session_path in SESSIONS_DIR.glob("*/session.json"):
+                try:
+                    payload = read_json(session_path)
+                except Exception:
+                    continue
+                if payload.get("document_id") == document_id:
+                    rmtree(session_path.parent, ignore_errors=True)
+
+    def test_content_structure_ai_review_blocks_auto_rules(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.services import parse_tasks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"parse-content-structure-review-doc-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        docx_path = document_dir / "content-structure-review.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            tree_path = _write_ready_structure_tree(write_json, results_dir, student)
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "paper_structure_tree_path": tree_path,
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        structure_result = {
+            "status": "structure_ai_review_passed",
+            "gate_status": "ready",
+            "review_path": str(document_dir / "chapter-structure-ai-review.json"),
+            "summary": {"issue_count": 0, "target_count": 1, "review_count": 1},
+            "issues": [],
+            "reviews": [],
+        }
+        content_result = {
+            "status": "structure_content_ai_review_ready",
+            "gate_status": "blocked",
+            "report_path": str(document_dir / "chapter-content-ai-review.json"),
+            "summary": {"issue_count": 1, "target_count": 1, "review_count": 1},
+            "reviews": [
+                {
+                    "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                    "target": {
+                        "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                        "source": "paper_structure_tree",
+                        "path": "chapters[0].sections[0]",
+                        "target_type": "section",
+                        "title": "4.1 模块实现",
+                    },
+                    "task": {
+                        "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                        "target": {
+                            "source": "paper_structure_tree",
+                            "path": "chapters[0].sections[0]",
+                            "target_type": "section",
+                            "block_range": [232, 233],
+                            "title": "4.1 模块实现",
+                        },
+                    },
+                    "suggestion": {
+                        "review_id": "paper_structure_tree:chapters[0].sections[0]",
+                        "verdict": "suggest_change",
+                        "status": "suggested",
+                        "review_kind": "chapter_content_tree_review",
+                        "reason": "规则局部结构树提示该 1x1 表格应为 code_table。",
+                        "structure_tree_compare": {"status": "changed", "summary": {"changed": 1}},
+                        "regex_structure_tree_compare": {"status": "changed", "summary": {"changed": 1}},
+                    },
+                }
+            ],
+        }
+
+        try:
+            docx_path.parent.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "7" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", True),
+                patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(parse_tasks.formatter_service, "review_chapter_structure_batch", return_value=structure_result),
+                patch.object(parse_tasks.formatter_service, "review_structure_content_batch", return_value=content_result) as content_review_batch,
+                patch.object(rules.formatter_service, "run_rules") as run_rules,
+            ):
+                response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                session_id = response.json()["session_id"]
+
+            content_review_batch.assert_called_once()
+            run_rules.assert_not_called()
+            session = read_json(SESSIONS_DIR / session_id / "session.json")
+            self.assertEqual(session["status"], "structure_ai_review_blocked")
+            self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "blocked")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["content_issue_count"], 1)
+            self.assertEqual(session["structure_ai_review_gate"]["issues"][0]["rule_id"], "structure.ai.content_review")
+            self.assertIn("paper_structure_tree:chapters[0].sections[0]", session["structure_ai_reviews"])
+            self.assertEqual(
+                session["structure_ai_reviews"]["paper_structure_tree:chapters[0].sections[0]"]["source"],
+                "chapter_content_ai_review_batch",
+            )
             self.assertNotIn("rules", session)
         finally:
             for task_path in TASKS_DIR.glob("*.json"):

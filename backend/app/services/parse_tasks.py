@@ -112,6 +112,119 @@ def _structure_ai_review_has_open_issues(session: dict[str, Any]) -> bool:
     )
 
 
+def _review_result_has_open_issues(result: dict[str, Any]) -> bool:
+    summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    target_count = int(summary.get("target_count") or 0)
+    review_count = int(summary.get("reviewed_count") or summary.get("review_count") or 0)
+    incomplete_review = bool(target_count and review_count < target_count)
+    return bool(
+        incomplete_review
+        or int(summary.get("issue_count") or 0) > 0
+        or result.get("gate_status") in {"blocked", "blocked_by_structure_ai_review"}
+    )
+
+
+def _content_review_issue(review: dict[str, Any], index: int) -> dict[str, Any]:
+    suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
+    target = review.get("target") if isinstance(review.get("target"), dict) else {}
+    task = review.get("task") if isinstance(review.get("task"), dict) else {}
+    task_target = task.get("target") if isinstance(task.get("target"), dict) else {}
+    review_id = str(review.get("review_id") or target.get("review_id") or suggestion.get("review_id") or task.get("review_id") or index).strip()
+    block_range = task_target.get("block_range") if isinstance(task_target.get("block_range"), list) else []
+    block_indexes = [int(item) for item in block_range if isinstance(item, int)]
+    compare = suggestion.get("structure_tree_compare") if isinstance(suggestion.get("structure_tree_compare"), dict) else {}
+    regex_compare = suggestion.get("regex_structure_tree_compare") if isinstance(suggestion.get("regex_structure_tree_compare"), dict) else {}
+    reason = str(suggestion.get("reason") or "章节内容结构复核认为当前局部内容结构需要用户确认。")
+    return {
+        "issue_id": f"structure-content-ai-review:{review_id}",
+        "student": task.get("student"),
+        "rule_id": "structure.ai.content_review",
+        "rule_description": "章节内容结构 AI 复核",
+        "status": "blocked_by_structure_ai_review",
+        "category": "structure",
+        "level": "blocking",
+        "node_id": target.get("path") or task_target.get("path"),
+        "checked_target_count": 1,
+        "severity": "严重",
+        "severity_rank": 0,
+        "workflow_group": "结构阻断",
+        "workflow_rank": 0,
+        "title": f"章节内容复核需确认：{target.get('title') or task_target.get('title') or review_id}",
+        "location": f"{target.get('target_type') or task_target.get('target_type') or 'content'} / {target.get('path') or task_target.get('path') or ''}",
+        "block_indexes": block_indexes,
+        "original_excerpt": str(target.get("title") or task_target.get("title") or review_id),
+        "expected": "当前局部内容结构树应与规则局部结构树和正文语义一致。",
+        "actual": f"AI 复核结论：{suggestion.get('verdict') or review.get('status')}; {reason}",
+        "evidence": "内容复核输入包含当前局部结构树、规则局部结构树、正文内容和 AI 返回结构树。",
+        "fixability": "先处理结构",
+        "locator_quality": "范围定位" if block_indexes else "全局问题",
+        "reason": reason,
+        "suggested_action": "在结构识别页查看当前结构、规则结构与 AI 结构的局部 diff 后确认采用哪一版。",
+        "raw_failure": str(suggestion.get("verdict") or review.get("status") or "needs_human_review"),
+        "failure_details": [],
+        "raw": {
+            "target": task_target or target,
+            "suggestion": suggestion,
+            "structure_tree_compare": compare,
+            "regex_structure_tree_compare": regex_compare,
+        },
+    }
+
+
+def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any]]:
+    issues: list[dict[str, Any]] = []
+    for index, review in enumerate(content_result.get("reviews") or [], start=1):
+        if not isinstance(review, dict):
+            continue
+        suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
+        verdict = str(suggestion.get("verdict") or "")
+        if verdict not in {"suggest_change", "needs_human_review"}:
+            continue
+        issues.append(_content_review_issue(review, index))
+    return issues
+
+
+def _merge_structure_review_results(chapter_result: dict[str, Any], content_result: dict[str, Any] | None) -> dict[str, Any]:
+    if not content_result:
+        return chapter_result
+    chapter_summary = chapter_result.get("summary") if isinstance(chapter_result.get("summary"), dict) else {}
+    content_summary = content_result.get("summary") if isinstance(content_result.get("summary"), dict) else {}
+    content_issues = _content_review_issues(content_result)
+    chapter_issues = [item for item in (chapter_result.get("issues") or []) if isinstance(item, dict)]
+    combined_summary = {
+        **chapter_summary,
+        "chapter_review": chapter_summary,
+        "content_review": content_summary,
+        "target_count": int(chapter_summary.get("target_count") or 0) + int(content_summary.get("target_count") or 0),
+        "review_count": int(chapter_summary.get("reviewed_count") or chapter_summary.get("review_count") or 0)
+        + int(content_summary.get("reviewed_count") or content_summary.get("review_count") or 0),
+        "issue_count": int(chapter_summary.get("issue_count") or 0) + int(content_summary.get("issue_count") or len(content_issues) or 0),
+        "chapter_issue_count": int(chapter_summary.get("issue_count") or 0),
+        "content_issue_count": int(content_summary.get("issue_count") or len(content_issues) or 0),
+    }
+    has_open_issues = bool(
+        chapter_issues
+        or content_issues
+        or _review_result_has_open_issues(chapter_result)
+        or _review_result_has_open_issues(content_result)
+    )
+    return {
+        **chapter_result,
+        "status": "structure_ai_review_blocked" if has_open_issues else "structure_ai_review_passed",
+        "gate_status": "blocked" if has_open_issues else "ready",
+        "summary": combined_summary,
+        "issues": [*chapter_issues, *content_issues],
+        "reviews": [
+            *[review for review in (chapter_result.get("reviews") or []) if isinstance(review, dict)],
+            *[review for review in (content_result.get("reviews") or []) if isinstance(review, dict)],
+        ],
+        "chapter_review": chapter_result,
+        "content_review": content_result,
+        "content_review_path": content_result.get("report_path"),
+        "content_review_markdown_path": content_result.get("report_markdown_path"),
+    }
+
+
 def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any]) -> None:
     reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}
     for review in result.get("reviews") or []:
@@ -132,7 +245,7 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
             "task": task,
             "suggestion": suggestion,
             "updated_at": now_iso(),
-            "source": "chapter_structure_ai_review_batch",
+            "source": "chapter_content_ai_review_batch" if str(suggestion.get("review_kind") or "").startswith("chapter_content") else "chapter_structure_ai_review_batch",
             "structure_review_adjustment": {
                 "review_id": review_id,
                 "compare_status": str(compare.get("status") or "unknown"),
@@ -220,6 +333,22 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
             results_dir=Path(current_session["artifacts_dir"]),
             ai_options=ai_options,
         )
+        chapter_result = result
+        if not _review_result_has_open_issues(chapter_result):
+            update_task_progress(
+                task_id,
+                {
+                    "phase": "structure_content_ai_review_running",
+                    "use_ai": ai_options.use_ai,
+                    "providers": list(ai_options.providers),
+                    "timeout": ai_options.timeout,
+                },
+            )
+            content_result = formatter_service.review_structure_content_batch(
+                results_dir=Path(current_session["artifacts_dir"]),
+                ai_options=ai_options,
+            )
+            result = _merge_structure_review_results(chapter_result, content_result)
         update_task_progress(
             task_id,
             {
