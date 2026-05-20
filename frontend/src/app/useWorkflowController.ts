@@ -200,6 +200,11 @@ function isInvalidShareTokenError(error: unknown): boolean {
   return message.includes("invalid or missing document share token");
 }
 
+function isMissingDocumentError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("404") || message.toLowerCase().includes("not found");
+}
+
 function sessionTimeValue(item: SessionHistoryItem): number {
   const value = item.updated_at || item.created_at || "";
   const parsed = Date.parse(value);
@@ -879,7 +884,11 @@ export function useWorkflowController() {
     const loaded = await run(
       async () => {
         const document = await apiGet<DocumentRecord>(documentPathWithToken(item.document_id, item.share_token));
-        const sessions = await loadDocumentSessions(document.document_id, { silent: true, token: item.share_token });
+        const sessions = await loadDocumentSessions(document.document_id, {
+          silent: true,
+          token: item.share_token,
+          throwOnError: true
+        });
         return { document, sessions };
       },
       {
@@ -887,7 +896,7 @@ export function useWorkflowController() {
         label: "正在恢复历史论文",
         onError: (err) => {
           const message = err instanceof Error ? err.message : String(err);
-          if (isInvalidShareTokenError(err) || message.includes("404") || message.includes("not found")) {
+          if (isInvalidShareTokenError(err) || isMissingDocumentError(err)) {
             setDocumentHistory(markDocumentHistoryUnavailable(item.document_id));
             setError("本地论文记录已失效，请重新上传该论文。");
             return;
@@ -1197,7 +1206,7 @@ export function useWorkflowController() {
 
   async function loadDocumentSessions(
     documentId = documentRecord?.document_id,
-    options: { silent?: boolean; token?: string } = {}
+    options: { silent?: boolean; token?: string; throwOnError?: boolean } = {}
   ) {
     if (!documentId) return [];
     if (options.silent) {
@@ -1212,6 +1221,7 @@ export function useWorkflowController() {
         });
         return payload.sessions ?? [];
       } catch (err) {
+        if (options.throwOnError) throw err;
         setError(err instanceof Error ? err.message : String(err));
         return [];
       }

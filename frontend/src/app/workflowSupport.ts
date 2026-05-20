@@ -228,7 +228,11 @@ export function writeDocumentHistory(items: DocumentHistoryItem[]) {
     .filter((item): item is DocumentHistoryItem => Boolean(item))
     .sort(compareDocumentHistoryItems)
     .slice(0, MAX_DOCUMENT_HISTORY_ITEMS);
-  window.localStorage.setItem(DOCUMENT_HISTORY_CACHE_KEY, JSON.stringify({ documents }));
+  try {
+    window.localStorage.setItem(DOCUMENT_HISTORY_CACHE_KEY, JSON.stringify({ documents }));
+  } catch {
+    // Local history is a convenience cache; storage failures must not block uploads or restores.
+  }
 }
 
 export function upsertDocumentHistoryItem(

@@ -111,9 +111,9 @@ export function UploadPage({
                   <LoadingButton
                     type="button"
                     onClick={() => onSelectDocument(item)}
-                    disabled={busy || item.unavailable}
+                    disabled={busy}
                     loading={restoreLoading}
-                    loadingLabel="恢复中"
+                    loadingLabel={item.unavailable ? "重试中" : "恢复中"}
                   >
                     <strong title={item.filename}>{item.filename}</strong>
                     <span title={item.latest_status || "未生成报告"}>

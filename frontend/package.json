@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "smoke:document-history": "node test/document-history-smoke.mjs",
     "smoke:generation": "node test/generation-lib-smoke.mjs",
     "smoke:mobile-layout": "node test/mobile-layout-smoke.mjs",
     "smoke:structure": "node test/structure-lib-smoke.mjs",

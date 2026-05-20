@@ -8516,3 +8516,27 @@ npm run build
 ```
 
 二次分析：这是前端本地索引能力，不是服务端文档检索能力。后端仍只通过已知 `document_id + share_token` 访问文档，符合当前分享权限模型。
+
+### 2026-05-20 本地论文历史容错修正
+
+针对代码 review 发现的历史缓存脆弱点，本轮把“本地历史”明确收敛为非阻断便利功能：缓存写入失败不能影响上传/恢复，历史论文恢复不能把后端会话加载失败伪装成“没有历史报告”。
+
+已完成：
+
+1. `localStorage` 写入失败时静默降级，避免隐私模式、容量限制等浏览器异常中断主流程。
+2. 从历史论文恢复时，文档记录与 session 列表必须都加载成功；404、not found 或 token 失效才标记该历史项失效。
+3. 已标记失效的历史项仍允许点击重试，避免一次瞬时网络失败导致用户无法恢复论文。
+4. 新增 `smoke:document-history`，固定历史写入、去重、失效标记、移除与写入失败降级行为。
+
+验证：
+
+```bash
+cd frontend
+npm run smoke:document-history
+npm run smoke:workflow
+npm run build
+cd ..
+conda run -n base backend/scripts/setup_backend.sh --check
+```
+
+二次分析：历史列表不是权威数据源，不能参与任务状态判定；它只负责提供最近访问入口，真正的可恢复性仍由后端 `document_id + share_token` 与 session 查询结果决定。
