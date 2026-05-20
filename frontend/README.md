@@ -8091,3 +8091,22 @@ npm run build
    - 固定多失败对象规则在生成后复核页必须拆成多行，例如英文摘要空行问题、续表题注问题。
 3. 结果
    - 生成后“已自动解决 / 仍未解决 / 新增问题 / 源稿未检查”的数量口径，和规则检查页的失败对象口径对齐。
+
+## 2026-05-21 工作流缓存瘦身
+
+修复结构复核页打开大 session 时 localStorage 报错 `QuotaExceededError: paper-web-workflow-v1 exceeded the quota`。
+
+处理结果：
+
+1. `writeWorkflowCache()` 不再写入完整 `session`，尤其不持久化 `structure_ai_reviews`、gate issues 和 AI 原始 payload。
+2. 缓存只保留恢复入口所需的 document/session/stage、workflow state 和关键 artifact path/status。
+3. localStorage 写入超过阈值或触发 QuotaExceeded 时，自动降级为最小缓存；仍失败则清理缓存，不再让 React effect 崩溃。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run build
+```
+
+结果：TypeScript 和 Vite build 通过。

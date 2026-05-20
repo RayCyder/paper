@@ -164,6 +164,7 @@ export const stages: Array<StageDefinition> = [
 const WORKFLOW_CACHE_KEY = "paper-web-workflow-v1";
 const DOCUMENT_HISTORY_CACHE_KEY = "paper-web-document-history-v1";
 const MAX_DOCUMENT_HISTORY_ITEMS = 30;
+const WORKFLOW_CACHE_MAX_CHARS = 120_000;
 
 export type WorkflowCache = {
   stage?: Stage;
@@ -198,8 +199,109 @@ export function readWorkflowCache(): WorkflowCache {
   }
 }
 
+function compactWorkflowCache(cache: WorkflowCache): WorkflowCache {
+  return {
+    stage: cache.stage,
+    documentRecord: compactDocumentRecord(cache.documentRecord),
+    session: compactSession(cache.session),
+    lastTaskId: cache.lastTaskId
+  };
+}
+
+function minimalWorkflowCache(cache: WorkflowCache): WorkflowCache {
+  const session = cache.session;
+  return {
+    stage: cache.stage,
+    documentRecord: compactDocumentRecord(cache.documentRecord),
+    session: session
+      ? {
+          session_id: session.session_id,
+          status: session.status,
+          document_id: session.document_id,
+          workflow_stage_state: session.workflow_stage_state
+        }
+      : null,
+    lastTaskId: cache.lastTaskId
+  };
+}
+
+function compactDocumentRecord(documentRecord: DocumentRecord | null | undefined): DocumentRecord | null {
+  if (!documentRecord) return null;
+  return {
+    document_id: documentRecord.document_id,
+    filename: documentRecord.filename,
+    sha256: documentRecord.sha256,
+    share_token: documentRecord.share_token
+  };
+}
+
+function compactSession(session: SessionState | null | undefined): SessionState | null {
+  if (!session) return null;
+  return {
+    session_id: session.session_id,
+    status: session.status,
+    document_id: session.document_id,
+    workflow_stage_state: session.workflow_stage_state,
+    structure_ai_review_regex_summary: session.structure_ai_review_regex_summary,
+    structure_ai_review_gate: compactStructureAiReviewGate(session.structure_ai_review_gate),
+    structure_confirmation: session.structure_confirmation,
+    structure_application: session.structure_application,
+    parse: compactPathStatusRecord(session.parse),
+    rules: compactPathStatusRecord(session.rules),
+    generation: compactPathStatusRecord(session.generation),
+    validation: compactPathStatusRecord(session.validation)
+  };
+}
+
+function compactStructureAiReviewGate(gate: SessionState["structure_ai_review_gate"]): SessionState["structure_ai_review_gate"] {
+  if (!gate) return undefined;
+  return {
+    status: gate.status,
+    gate_status: gate.gate_status,
+    summary: gate.summary
+  };
+}
+
+function compactPathStatusRecord(value: Record<string, unknown> | null | undefined): Record<string, unknown> | undefined {
+  if (!value) return undefined;
+  const compact: Record<string, unknown> = {};
+  for (const key of [
+    "status",
+    "paper_structure_tree_path",
+    "format_check_batch_path",
+    "generated_docx_batch_path",
+    "validation_batch_path",
+    "comparison_path",
+    "fix_plan_preview_path"
+  ]) {
+    if (value[key] !== undefined) compact[key] = value[key];
+  }
+  return compact;
+}
+
 export function writeWorkflowCache(cache: WorkflowCache) {
-  window.localStorage.setItem(WORKFLOW_CACHE_KEY, JSON.stringify(cache));
+  const compact = compactWorkflowCache(cache);
+  try {
+    const serialized = JSON.stringify(compact);
+    if (serialized.length <= WORKFLOW_CACHE_MAX_CHARS) {
+      window.localStorage.setItem(WORKFLOW_CACHE_KEY, serialized);
+      return;
+    }
+    window.localStorage.setItem(WORKFLOW_CACHE_KEY, JSON.stringify(minimalWorkflowCache(compact)));
+  } catch (error) {
+    try {
+      window.localStorage.setItem(WORKFLOW_CACHE_KEY, JSON.stringify(minimalWorkflowCache(compact)));
+    } catch {
+      try {
+        window.localStorage.removeItem(WORKFLOW_CACHE_KEY);
+      } catch {
+        // Ignore storage failures; workflow can still be restored from the URL.
+      }
+    }
+    if (!(error instanceof DOMException && error.name === "QuotaExceededError")) {
+      console.warn("Failed to write workflow cache", error);
+    }
+  }
 }
 
 export function clearWorkflowCache() {
