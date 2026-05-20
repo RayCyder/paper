@@ -1,5 +1,5 @@
 import { apiGet } from "../api/client";
-import type { DocumentRecord, SessionState, Stage } from "../types/workflow";
+import type { DocumentHistoryItem, DocumentRecord, SessionState, Stage } from "../types/workflow";
 
 export type StageDefinition = {
   id: Stage;
@@ -162,6 +162,8 @@ export const stages: Array<StageDefinition> = [
 ];
 
 const WORKFLOW_CACHE_KEY = "paper-web-workflow-v1";
+const DOCUMENT_HISTORY_CACHE_KEY = "paper-web-document-history-v1";
+const MAX_DOCUMENT_HISTORY_ITEMS = 30;
 
 export type WorkflowCache = {
   stage?: Stage;
@@ -202,6 +204,66 @@ export function writeWorkflowCache(cache: WorkflowCache) {
 
 export function clearWorkflowCache() {
   window.localStorage.removeItem(WORKFLOW_CACHE_KEY);
+}
+
+export function readDocumentHistory(): DocumentHistoryItem[] {
+  try {
+    const raw = window.localStorage.getItem(DOCUMENT_HISTORY_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { documents?: unknown };
+    const documents = Array.isArray(parsed.documents) ? parsed.documents : Array.isArray(parsed) ? parsed : [];
+    return documents
+      .map(normalizeDocumentHistoryItem)
+      .filter((item): item is DocumentHistoryItem => Boolean(item))
+      .sort(compareDocumentHistoryItems)
+      .slice(0, MAX_DOCUMENT_HISTORY_ITEMS);
+  } catch {
+    return [];
+  }
+}
+
+export function writeDocumentHistory(items: DocumentHistoryItem[]) {
+  const documents = items
+    .map(normalizeDocumentHistoryItem)
+    .filter((item): item is DocumentHistoryItem => Boolean(item))
+    .sort(compareDocumentHistoryItems)
+    .slice(0, MAX_DOCUMENT_HISTORY_ITEMS);
+  window.localStorage.setItem(DOCUMENT_HISTORY_CACHE_KEY, JSON.stringify({ documents }));
+}
+
+export function upsertDocumentHistoryItem(
+  document: DocumentRecord,
+  updates: Partial<DocumentHistoryItem> = {}
+): DocumentHistoryItem[] {
+  const now = new Date().toISOString();
+  const current = readDocumentHistory();
+  const existing = current.find((item) => item.document_id === document.document_id);
+  const nextItem: DocumentHistoryItem = {
+    ...existing,
+    ...document,
+    ...updates,
+    uploaded_at: existing?.uploaded_at || updates.uploaded_at || now,
+    last_opened_at: updates.last_opened_at || now,
+    unavailable: updates.unavailable ?? false
+  };
+  const next = [nextItem, ...current.filter((item) => item.document_id !== document.document_id)];
+  writeDocumentHistory(next);
+  return readDocumentHistory();
+}
+
+export function markDocumentHistoryUnavailable(documentId: string): DocumentHistoryItem[] {
+  const now = new Date().toISOString();
+  const next = readDocumentHistory().map((item) =>
+    item.document_id === documentId ? { ...item, unavailable: true, last_opened_at: now } : item
+  );
+  writeDocumentHistory(next);
+  return readDocumentHistory();
+}
+
+export function removeDocumentHistoryItem(documentId: string): DocumentHistoryItem[] {
+  const next = readDocumentHistory().filter((item) => item.document_id !== documentId);
+  writeDocumentHistory(next);
+  return readDocumentHistory();
 }
 
 export function readSharedWorkflowLocation(): SharedWorkflowLocation {
@@ -319,6 +381,51 @@ export async function findExistingDocument(documentId: string, sha256: string): 
   }
 }
 
+export function documentPathWithToken(documentId: string, token?: string): string {
+  const params = new URLSearchParams();
+  if (token) params.set("token", token);
+  const query = params.toString();
+  return `/api/documents/${documentId}${query ? `?${query}` : ""}`;
+}
+
+export function documentSessionsPathWithToken(documentId: string, token?: string): string {
+  const params = new URLSearchParams();
+  if (token) params.set("token", token);
+  const query = params.toString();
+  return `/api/documents/${documentId}/sessions${query ? `?${query}` : ""}`;
+}
+
 function isStage(value: unknown): value is Stage {
   return stages.some((item) => item.id === value);
+}
+
+function normalizeDocumentHistoryItem(value: unknown): DocumentHistoryItem | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Partial<DocumentHistoryItem>;
+  if (!raw.document_id || typeof raw.document_id !== "string") return null;
+  if (!raw.filename || typeof raw.filename !== "string") return null;
+  if (!raw.sha256 || typeof raw.sha256 !== "string") return null;
+  return {
+    document_id: raw.document_id,
+    filename: raw.filename,
+    sha256: raw.sha256,
+    share_token: typeof raw.share_token === "string" ? raw.share_token : undefined,
+    last_session_id: typeof raw.last_session_id === "string" ? raw.last_session_id : undefined,
+    last_stage: isStage(raw.last_stage) ? raw.last_stage : undefined,
+    uploaded_at: typeof raw.uploaded_at === "string" ? raw.uploaded_at : undefined,
+    last_opened_at: typeof raw.last_opened_at === "string" ? raw.last_opened_at : undefined,
+    latest_status: typeof raw.latest_status === "string" ? raw.latest_status : undefined,
+    session_count: typeof raw.session_count === "number" ? raw.session_count : undefined,
+    unavailable: Boolean(raw.unavailable)
+  };
+}
+
+function compareDocumentHistoryItems(left: DocumentHistoryItem, right: DocumentHistoryItem) {
+  return historyTime(right) - historyTime(left);
+}
+
+function historyTime(item: Pick<DocumentHistoryItem, "last_opened_at" | "uploaded_at">) {
+  const value = item.last_opened_at || item.uploaded_at || "";
+  const time = value ? new Date(value).getTime() : 0;
+  return Number.isFinite(time) ? time : 0;
 }

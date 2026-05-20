@@ -2237,6 +2237,74 @@ button.selectedAction {
   font-size: 13px;
 }
 
+.documentHistorySection {
+  border: 1px solid #d8e1ea;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f8fbfd 0%, #ffffff 100%);
+  padding: 14px;
+}
+
+.mutedText {
+  margin: 4px 0 0;
+  color: #607286;
+  font-size: 13px;
+}
+
+.documentHistoryList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documentHistoryList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.documentHistoryList button:first-child {
+  width: 100%;
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  justify-content: stretch;
+  text-align: left;
+}
+
+.documentHistoryList strong,
+.documentHistoryList span,
+.documentHistoryList time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentHistoryList span,
+.documentHistoryList time {
+  color: #607286;
+  font-size: 13px;
+}
+
+.documentHistoryList li.active button:first-child {
+  border-color: #1d4f7a;
+  box-shadow: 0 0 0 2px rgba(29, 79, 122, 0.12);
+}
+
+.documentHistoryList li.unavailable {
+  opacity: 0.72;
+}
+
+.ghostButton {
+  background: #f8fafc;
+  color: #5e7184;
+  border-style: dashed;
+}
+
 .sessionHistory {
   display: grid;
   gap: 8px;
@@ -5408,6 +5476,8 @@ button.selectedAction {
   .fixIssueHeader,
   .fixDiffGrid,
   .fixIssueMeta,
+  .documentHistoryList li,
+  .documentHistoryList button:first-child,
   .sessionHistory button,
   .workflowHandoff {
     grid-template-columns: 1fr;

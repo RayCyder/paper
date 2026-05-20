@@ -35,6 +35,16 @@ export type DocumentRecord = {
   share_token?: string;
 };
 
+export type DocumentHistoryItem = DocumentRecord & {
+  last_session_id?: string;
+  last_stage?: Stage;
+  uploaded_at?: string;
+  last_opened_at?: string;
+  latest_status?: string;
+  session_count?: number;
+  unavailable?: boolean;
+};
+
 export type SessionState = {
   session_id: string;
   status?: string;

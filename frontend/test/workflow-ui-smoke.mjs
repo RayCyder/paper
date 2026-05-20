@@ -131,6 +131,11 @@ const checks = [
     name: "upload page is historical report entry",
     run: () => {
       assertIncludes(files.uploadPage, "历史检查报告");
+      assertIncludes(files.uploadPage, "曾经上传的论文");
+      assertIncludes(files.uploadPage, "documentHistoryList");
+      assertIncludes(files.uploadPage, "仅保存在当前浏览器本地，不缓存 Word 文件本体。");
+      assertIncludes(files.uploadPage, "onSelectDocument(item)");
+      assertIncludes(files.uploadPage, "onForgetDocument(item.document_id)");
       assertIncludes(files.uploadPage, "每个报告对应一次 session_id");
       assertIncludes(files.uploadPage, "新建检查报告");
       assertIncludes(files.uploadPage, "检查报告");
@@ -144,6 +149,19 @@ const checks = [
       assertNotIncludes(files.styles, ".uploadWorkflowConsole");
       assertNotIncludes(files.styles, ".uploadWorkflowStep");
       assertIncludes(files.controller, "cached.documentRecord?.share_token");
+      assertIncludes(files.controller, "readDocumentHistory");
+      assertIncludes(files.controller, "documentHistory");
+      assertIncludes(files.controller, "selectDocumentFromHistory");
+      assertIncludes(files.controller, "rememberDocumentHistory");
+      assertIncludes(files.controller, "removeDocumentHistoryItem");
+      assertIncludes(files.controller, "markDocumentHistoryUnavailable");
+      assertIncludes(files.controller, "documentPathWithToken(item.document_id, item.share_token)");
+      assertIncludes(files.workflow, "paper-web-document-history-v1");
+      assertIncludes(files.workflow, "upsertDocumentHistoryItem");
+      assertIncludes(files.workflow, "readDocumentHistory");
+      assertIncludes(files.workflow, "writeDocumentHistory");
+      assertIncludes(files.workflow, "removeDocumentHistoryItem");
+      assertIncludes(files.workflow, "documentSessionsPathWithToken");
       assertIncludes(files.controller, "function latestSessionId");
       assertIncludes(files.controller, "autoSelectLatestSession");
       assertIncludes(files.controller, "const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);");
@@ -174,9 +192,7 @@ const checks = [
       assertIncludes(files.controller, "if (restoredTaskIds.current.has(lastTask.task_id)) return;");
       assertOrder(files.controller, "writeSharedWorkflowLocation(", "await restoreDocument(documentId");
       assertOrder(files.controller, "await loadDocumentSessions(documentId", "await restoreSession(targetSessionId");
-      assertIncludes(files.controller, "const hasHistory = sessions.length > 0;");
-      assertIncludes(files.controller, "已保留在上传页，请从历史检查报告中选择或新建检查报告。");
-      assertIncludes(files.controller, "该论文已有历史检查报告，请从历史检查报告中选择或新建检查报告。");
+      assertIncludes(files.controller, "已选择历史论文，请从历史检查报告中选择或新建检查报告。");
       assertNotIncludes(files.controller, "已进入最近一次历史报告。");
       assertIncludes(files.controller, "autoRuleParseTasks");
       assertIncludes(files.controller, "autoRulesTaskIdFromParseTask");

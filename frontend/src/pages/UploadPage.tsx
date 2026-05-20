@@ -1,13 +1,16 @@
 import { useState } from "react";
-import type { DocumentRecord, SessionHistoryItem } from "../types/workflow";
+import type { DocumentHistoryItem, DocumentRecord, SessionHistoryItem } from "../types/workflow";
 import { LoadingButton } from "../components/common";
 
 export function UploadPage({
   onUpload,
   onStartParse,
+  onSelectDocument,
+  onForgetDocument,
   onSelectSession,
   busy,
   documentRecord,
+  documentHistory,
   sessions,
   documentShareUrl,
   sessionShareUrl,
@@ -17,9 +20,12 @@ export function UploadPage({
 }: {
   onUpload: (file: File) => void;
   onStartParse: () => void;
+  onSelectDocument: (item: DocumentHistoryItem) => void;
+  onForgetDocument: (documentId: string) => void;
   onSelectSession: (sessionId: string) => void;
   busy: boolean;
   documentRecord: DocumentRecord | null;
+  documentHistory: DocumentHistoryItem[];
   sessions: SessionHistoryItem[];
   documentShareUrl: string;
   sessionShareUrl: string;
@@ -85,6 +91,53 @@ export function UploadPage({
       </div>
       {uploadError && <div className="notice warningNotice">{uploadError}</div>}
       {uploadNotice && <div className="notice">{uploadNotice}</div>}
+      <section className="historySection documentHistorySection">
+        <div className="panelHeader">
+          <div>
+            <h3>曾经上传的论文</h3>
+            <p className="mutedText">仅保存在当前浏览器本地，不缓存 Word 文件本体。</p>
+          </div>
+          <span>{documentHistory.length} 篇</span>
+        </div>
+        {documentHistory.length === 0 ? (
+          <div className="emptyPreview">暂无本地论文历史，上传后会自动记录。</div>
+        ) : (
+          <ul className="documentHistoryList">
+            {documentHistory.map((item) => {
+              const selected = item.document_id === documentRecord?.document_id;
+              const restoreLoading = loadingActions[`upload.document.${item.document_id}`];
+              return (
+                <li key={item.document_id} className={selected ? "active" : item.unavailable ? "unavailable" : ""}>
+                  <LoadingButton
+                    type="button"
+                    onClick={() => onSelectDocument(item)}
+                    disabled={busy || item.unavailable}
+                    loading={restoreLoading}
+                    loadingLabel="恢复中"
+                  >
+                    <strong title={item.filename}>{item.filename}</strong>
+                    <span title={item.latest_status || "未生成报告"}>
+                      {item.unavailable ? "记录失效" : item.latest_status || "本地记录"}
+                    </span>
+                    <time title={formatTime(item.last_opened_at || item.uploaded_at)}>
+                      {formatTime(item.last_opened_at || item.uploaded_at)}
+                    </time>
+                  </LoadingButton>
+                  <button
+                    type="button"
+                    className="ghostButton"
+                    disabled={busy}
+                    onClick={() => onForgetDocument(item.document_id)}
+                    title="只从本地历史移除，不删除服务器文件"
+                  >
+                    移除
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
       {documentRecord && (
         <dl className="meta uploadDocumentMeta">
           <dt>文件</dt>

@@ -134,10 +134,13 @@ export default function App() {
           <UploadPage
             onUpload={workflow.upload}
             onStartParse={workflow.startParse}
+            onSelectDocument={workflow.selectDocumentFromHistory}
+            onForgetDocument={workflow.forgetDocumentHistory}
             onSelectSession={workflow.selectSession}
             busy={workflow.busy}
             loadingActions={workflow.loadingActions}
             documentRecord={workflow.documentRecord}
+            documentHistory={workflow.documentHistory}
             sessions={workflow.documentSessions}
             documentShareUrl={workflow.documentShareUrl}
             sessionShareUrl={workflow.sessionShareUrl}

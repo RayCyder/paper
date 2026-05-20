@@ -31,11 +31,17 @@ import {
 } from "../lib/structure";
 import {
   clearWorkflowCache,
+  documentPathWithToken,
+  documentSessionsPathWithToken,
   findExistingDocument,
+  markDocumentHistoryUnavailable,
+  readDocumentHistory,
   readSharedWorkflowLocation,
   readWorkflowCache,
+  removeDocumentHistoryItem,
   sha256File,
   stages,
+  upsertDocumentHistoryItem,
   workflowShareUrl,
   writeSharedWorkflowLocation,
   writeWorkflowCache
@@ -52,6 +58,7 @@ import type {
   CandidatePatchPreviewPayload,
   CandidatePromotionPlanPayload,
   CandidateReviewPackagePayload,
+  DocumentHistoryItem,
   DocumentRecord,
   DocumentSessionsPayload,
   EngineContractPayload,
@@ -294,6 +301,7 @@ export function useWorkflowController() {
     (initialWorkflow as { documentRecord?: DocumentRecord | null }).documentRecord ?? null
   );
   const [documentSessions, setDocumentSessions] = useState<SessionHistoryItem[]>([]);
+  const [documentHistory, setDocumentHistory] = useState<DocumentHistoryItem[]>(() => readDocumentHistory());
   const [session, setSession] = useState<SessionState | null>(
     (initialWorkflow as { session?: SessionState | null }).session ?? null
   );
@@ -842,11 +850,17 @@ export function useWorkflowController() {
 
   async function restoreDocument(
     documentId: string,
-    options: { autoSelectLatestSession?: boolean; stage?: Stage; reviewId?: string } = {}
+    options: { autoSelectLatestSession?: boolean; stage?: Stage; reviewId?: string; token?: string } = {}
   ) {
-    const restoredDocument = await apiGet<DocumentRecord>(`/api/documents/${documentId}`);
+    const restoredDocument = await apiGet<DocumentRecord>(documentPathWithToken(documentId, options.token));
     setDocumentRecord(restoredDocument);
-    const sessions = await loadDocumentSessions(documentId, { silent: true });
+    const sessions = await loadDocumentSessions(documentId, { silent: true, token: options.token });
+    rememberDocumentHistory(restoredDocument, {
+      last_session_id: latestSessionId(sessions),
+      last_stage: options.stage,
+      latest_status: sessions[0]?.status,
+      session_count: sessions.length
+    });
     if (options.autoSelectLatestSession) {
       const targetSessionId = latestSessionId(sessions);
       if (targetSessionId) {
@@ -859,6 +873,42 @@ export function useWorkflowController() {
       }
     }
     return "";
+  }
+
+  async function selectDocumentFromHistory(item: DocumentHistoryItem) {
+    const loaded = await run(
+      async () => {
+        const document = await apiGet<DocumentRecord>(documentPathWithToken(item.document_id, item.share_token));
+        const sessions = await loadDocumentSessions(document.document_id, { silent: true, token: item.share_token });
+        return { document, sessions };
+      },
+      {
+        actionId: `upload.document.${item.document_id}`,
+        label: "正在恢复历史论文",
+        onError: (err) => {
+          const message = err instanceof Error ? err.message : String(err);
+          if (isInvalidShareTokenError(err) || message.includes("404") || message.includes("not found")) {
+            setDocumentHistory(markDocumentHistoryUnavailable(item.document_id));
+            setError("本地论文记录已失效，请重新上传该论文。");
+            return;
+          }
+          setError(message);
+        }
+      }
+    );
+    if (!loaded) return;
+    clearSessionArtifacts();
+    setDocumentRecord(loaded.document);
+    setDocumentSessions(loaded.sessions);
+    writeSharedWorkflowLocation(loaded.document.document_id, undefined, loaded.document.share_token);
+    rememberDocumentHistory(loaded.document, {
+      last_session_id: latestSessionId(loaded.sessions),
+      last_stage: "upload",
+      latest_status: loaded.sessions[0]?.status,
+      session_count: loaded.sessions.length
+    });
+    setUploadNotice("已选择历史论文，请从历史检查报告中选择或新建检查报告。");
+    setWorkflowStage("upload", { manual: true });
   }
 
   function clearSessionArtifacts() {
@@ -1145,26 +1195,39 @@ export function useWorkflowController() {
     if (audit) setFixExecutionAudit(audit);
   }
 
-  async function loadDocumentSessions(documentId = documentRecord?.document_id, options: { silent?: boolean } = {}) {
+  async function loadDocumentSessions(
+    documentId = documentRecord?.document_id,
+    options: { silent?: boolean; token?: string } = {}
+  ) {
     if (!documentId) return [];
     if (options.silent) {
       try {
-        const payload = await apiGet<DocumentSessionsPayload>(`/api/documents/${documentId}/sessions`);
+        const payload = await apiGet<DocumentSessionsPayload>(documentSessionsPathWithToken(documentId, options.token));
         setDocumentRecord(payload.document);
         setDocumentSessions(payload.sessions ?? []);
+        rememberDocumentHistory(payload.document, {
+          last_session_id: latestSessionId(payload.sessions ?? []),
+          latest_status: payload.sessions?.[0]?.status,
+          session_count: payload.sessions?.length ?? 0
+        });
         return payload.sessions ?? [];
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
         return [];
       }
     }
-    const payload = await run(() => apiGet<DocumentSessionsPayload>(`/api/documents/${documentId}/sessions`), {
+    const payload = await run(() => apiGet<DocumentSessionsPayload>(documentSessionsPathWithToken(documentId, options.token)), {
       actionId: "upload.history.reload",
       label: "正在刷新解析历史"
     });
     if (payload) {
       setDocumentRecord(payload.document);
       setDocumentSessions(payload.sessions ?? []);
+      rememberDocumentHistory(payload.document, {
+        last_session_id: latestSessionId(payload.sessions ?? []),
+        latest_status: payload.sessions?.[0]?.status,
+        session_count: payload.sessions?.length ?? 0
+      });
       return payload.sessions ?? [];
     }
     return [];
@@ -1181,6 +1244,7 @@ export function useWorkflowController() {
     if (parsed?.session_id) {
       setSession({ session_id: parsed.session_id, document_id: document.document_id });
       writeSharedWorkflowLocation(document.document_id, parsed.session_id, document.share_token);
+      rememberDocumentHistory(document, { last_session_id: parsed.session_id, last_stage: "structure", latest_status: "parse_queued" });
       setWorkflowStage("structure");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
       await loadDocumentSessions(document.document_id, { silent: true });
@@ -1199,6 +1263,7 @@ export function useWorkflowController() {
     if (!sessionId) return false;
     setSession({ session_id: sessionId, document_id: document.document_id });
     writeSharedWorkflowLocation(document.document_id, sessionId, document.share_token);
+    rememberDocumentHistory(document, { last_session_id: sessionId, last_stage: "structure", latest_status: "parse_queued" });
     setWorkflowStage("structure");
     if (taskId) {
       const task = await rememberTask(taskId, sessionId);
@@ -1233,6 +1298,7 @@ export function useWorkflowController() {
       const uploaded = uploadResult.document;
       setDocumentRecord(uploaded);
       writeSharedWorkflowLocation(uploaded.document_id, undefined, uploaded.share_token);
+      rememberDocumentHistory(uploaded, { last_stage: "upload", latest_status: uploadResult.duplicate ? "duplicate" : "uploaded" });
       clearSessionArtifacts();
       const adopted = uploadResult.autoReport ? await adoptAutoReport(uploaded, uploadResult.autoReport) : false;
       if (!adopted) {
@@ -1258,6 +1324,17 @@ export function useWorkflowController() {
       actionId: `upload.session.${sessionId}`,
       label: "正在恢复检查报告"
     });
+    if (documentRecord) {
+      rememberDocumentHistory(documentRecord, { last_session_id: sessionId, last_stage: "structure" });
+    }
+  }
+
+  function forgetDocumentHistory(documentId: string) {
+    setDocumentHistory(removeDocumentHistoryItem(documentId));
+  }
+
+  function rememberDocumentHistory(document: DocumentRecord, updates: Partial<DocumentHistoryItem> = {}) {
+    setDocumentHistory(upsertDocumentHistoryItem(document, updates));
   }
 
   async function loadStructure(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
@@ -2123,6 +2200,7 @@ export function useWorkflowController() {
     acceptStructureItems,
     createUserMark,
     documentRecord,
+    documentHistory,
     documentSessions,
     documentShareUrl,
     downloadUrl,
@@ -2195,6 +2273,7 @@ export function useWorkflowController() {
     runRules,
     runAiRules,
     selectedPreviewIds,
+    selectDocumentFromHistory,
     selectSession,
     session,
     sessionShareUrl,
@@ -2209,6 +2288,7 @@ export function useWorkflowController() {
     updateStructureDecision,
     reviewStructureItem,
     upload,
+    forgetDocumentHistory,
     startParse,
     userMarkDraft,
     userMarks,
