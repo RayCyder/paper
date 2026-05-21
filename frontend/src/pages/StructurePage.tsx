@@ -116,7 +116,7 @@ export function StructurePage({
   const workspaceAiReviews = useMemo(
     () => (
       chapterGateReady
-        ? Object.fromEntries(supportedAiReviewEntries.filter(([reviewId]) => reviewItemIds.has(reviewId)))
+        ? Object.fromEntries(supportedAiReviewEntries.filter(([reviewId]) => reviewItemIds.has(reviewId) || reviewItemIds.has(normalizeStructureReviewId(reviewId))))
         : { ...aiReviews, ...chapterGateAiReviews }
     ),
     [aiReviews, chapterGateAiReviews, chapterGateReady, reviewItemIds, supportedAiReviewEntries]
@@ -531,88 +531,137 @@ function buildStructureWorkspaceItems(
   decisions: Record<string, StructureDecision>
 ): StructureWorkspaceItem[] {
   const reviewItemById = new Map(reviewItems.map((item) => [item.review_id, item]));
+  const reviewItemByNormalizedId = new Map(reviewItems.map((item) => [normalizeStructureReviewId(item.review_id), item]));
   const reviewIds = Array.from(new Set([
     ...reviewItems.map((item) => item.review_id),
-    ...Object.keys(aiReviews),
+    ...Object.keys(aiReviews).filter((reviewId) => !reviewItemByNormalizedId.has(normalizeStructureReviewId(reviewId))),
   ]));
   return reviewIds
     .map((reviewId) => {
-      const review = aiReviews[reviewId];
+      const review = aiReviews[reviewId] ?? aiReviews[`content:${reviewId}`] ?? aiReviews[normalizeStructureReviewId(reviewId)];
       const suggestion = review?.suggestion ?? {};
       const compare = suggestion.structure_tree_compare ?? {};
       const diffs = Array.isArray(compare.diffs) ? compare.diffs : [];
-      const item = reviewItemById.get(reviewId) ?? fallbackReviewItem(reviewId, review);
+      const item = reviewItemById.get(reviewId) ?? reviewItemByNormalizedId.get(normalizeStructureReviewId(reviewId)) ?? fallbackReviewItem(reviewId, review);
       const holisticIssue = holisticBlockedWorkspaceItem(reviewId, item, review, decisions[reviewId]);
       if (holisticIssue) {
         return holisticIssue;
+      }
+      if (supportsTreeFirstAiReview(review)) {
+        return workspaceItemFromTreeFirstReview(reviewId, item, suggestion, compare, decisions[item.review_id] ?? decisions[reviewId]);
       }
       const overlayEvidence = overlayStructureEvidence(item);
       if (overlayEvidence) {
         const decision = decisions[reviewId];
         return workspaceItemFromOverlayEvidence(reviewId, item, overlayEvidence, decision);
       }
-      const changedBlocks = Array.from(
-        new Set(
-          diffs
-            .map((diff) => numericValue(diff.block_index))
-            .filter((value): value is number => value !== undefined)
-        )
-      ).sort((left, right) => left - right);
-      const rawCompareStatus = String(compare.status || "pending");
-      const compareStatus = effectiveStructureCompareStatus(suggestion, rawCompareStatus);
-      const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed" || compareStatus === "source_scope_mismatch"
-        ? "attention"
-        : compareStatus === "same"
-        ? "confirmed"
-        : "neutral";
-      const sourceContent = compareSharedSourceContent(compare);
-      const preview = buildWorkspacePreview(item, sourceContent, changedBlocks);
-      const currentTree = readCompareTree(compare.before?.structure_tree);
-      const aiTree = readCompareTree(compare.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
-      const riskLabel = String(compare.risk || "unknown");
-      const summary = compareStatus === "changed"
-        ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
-        : compareStatus === "source_scope_mismatch"
-        ? "当前旧树与 AI 树使用的正文范围不一致，先修正复核范围，再决定是否采用。"
-        : compareStatus === "same"
-        ? rawCompareStatus === "changed"
-          ? "AI 复核结论为保留原结构；当前仅存在序号范围、来源引用等非采用型差异，不需要采用 AI 结构。"
-          : "AI 认为当前局部结构与解析基线一致，可直接确认。"
-        : "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。";
       const decision = decisions[reviewId];
-      return {
+      const fallbackItem: StructureWorkspaceItem = {
         reviewId,
         item,
         title: item.text || reviewId,
-        summary,
-        previewText: preview.text,
-        previewMeta: preview.meta,
-        tone,
-        statusLabel: structureWorkspaceStatusLabel(compareStatus),
-        compareStatus,
+        summary: "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。",
+        previewText: currentReviewPreviewText(item),
+        previewMeta: "论文局部",
+        tone: "neutral",
+        statusLabel: structureWorkspaceStatusLabel("pending"),
+        compareStatus: "pending",
         compareMode: String(compare.compare_mode || "unknown"),
-        riskLabel,
+        riskLabel: String(compare.risk || "unknown"),
         diffCount: diffs.length,
-        changedBlocks,
-        changedBlocksLabel: changedBlocks.length > 0 ? changedBlocks.join(", ") : "-",
-        localSegmentCount: numericValue(compare.summary?.local_segment_count) ?? 0,
-        aiSegmentCount: numericValue(compare.summary?.ai_segment_count) ?? 0,
+        changedBlocks: [],
+        changedBlocksLabel: "-",
+        localSegmentCount: 0,
+        aiSegmentCount: 0,
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
-        currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
+        currentStructureSummary: summarizeStructureTree(undefined, "原结构", 0, 0, "", item.path),
         ruleStructureSummary: [],
-        aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
+        aiStructureSummary: summarizeStructureTree(undefined, "AI 结构", 0, 0, "", item.path),
         preferredCandidateLabel: "AI 建议",
-        consensusLabel: compareStatus === "same" ? "当前与 AI 一致" : "当前与 AI 存在差异",
+        consensusLabel: "当前与 AI 存在差异",
         sharedSourceRange: compare.shared_source_content?.block_range,
         currentScopeRange: compare.before?.block_range,
         aiScopeRange: compare.after?.block_range,
         currentScopeWithinSharedSource: compare.before?.is_within_shared_source,
         aiScopeWithinSharedSource: compare.after?.is_within_shared_source,
       };
+      return fallbackItem;
     })
     .filter((item) => item.compareStatus !== "same")
     .sort((left, right) => workspaceItemRank(left) - workspaceItemRank(right) || left.title.localeCompare(right.title, "zh-CN"));
+}
+
+function normalizeStructureReviewId(reviewId: string) {
+  return reviewId.startsWith("content:") ? reviewId.slice("content:".length) : reviewId;
+}
+
+function workspaceItemFromTreeFirstReview(
+  reviewId: string,
+  item: StructureReviewItem,
+  suggestion: NonNullable<StructureAiReviewPayload["suggestion"]> | Record<string, unknown>,
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"],
+  decision: StructureDecision | undefined
+): StructureWorkspaceItem {
+  const diffs = Array.isArray(compare?.diffs) ? compare.diffs : [];
+  const changedBlocks = Array.from(
+    new Set(
+      diffs
+        .map((diff) => numericValue(diff.block_index))
+        .filter((value): value is number => value !== undefined)
+    )
+  ).sort((left, right) => left - right);
+  const rawCompareStatus = String(compare?.status || "pending");
+  const compareStatus = effectiveStructureCompareStatus(suggestion, rawCompareStatus);
+  const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed" || compareStatus === "source_scope_mismatch"
+    ? "attention"
+    : compareStatus === "same"
+    ? "confirmed"
+    : "neutral";
+  const sourceContent = compareSharedSourceContent(compare);
+  const preview = buildWorkspacePreview(item, sourceContent, changedBlocks);
+  const currentTree = readCompareTree(compare?.before?.structure_tree);
+  const aiTree = readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
+  const riskLabel = String(compare?.risk || "unknown");
+  const summary = compareStatus === "changed"
+    ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
+    : compareStatus === "source_scope_mismatch"
+    ? "当前旧树与 AI 树使用的正文范围不一致，先修正复核范围，再决定是否采用。"
+    : compareStatus === "same"
+    ? rawCompareStatus === "changed"
+      ? "AI 复核结论为保留原结构；当前仅存在序号范围、来源引用等非采用型差异，不需要采用 AI 结构。"
+      : "AI 认为当前局部结构与解析基线一致，可直接确认。"
+    : "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。";
+  return {
+    reviewId,
+    item,
+    title: item.text || reviewId,
+    summary,
+    previewText: preview.text,
+    previewMeta: preview.meta,
+    tone,
+    statusLabel: structureWorkspaceStatusLabel(compareStatus),
+    compareStatus,
+    compareMode: String(compare?.compare_mode || "unknown"),
+    riskLabel,
+    diffCount: diffs.length,
+    changedBlocks,
+    changedBlocksLabel: changedBlocks.length > 0 ? changedBlocks.join(", ") : "-",
+    localSegmentCount: numericValue(compare?.summary?.local_segment_count) ?? 0,
+    aiSegmentCount: numericValue(compare?.summary?.ai_segment_count) ?? 0,
+    decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
+    diffLines: buildDiffLines(diffs),
+    currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
+    ruleStructureSummary: [],
+    aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
+    preferredCandidateLabel: "AI 建议",
+    consensusLabel: compareStatus === "same" ? "当前与 AI 一致" : "当前与 AI 存在差异",
+    sharedSourceRange: compare?.shared_source_content?.block_range,
+    currentScopeRange: compare?.before?.block_range,
+    aiScopeRange: compare?.after?.block_range,
+    currentScopeWithinSharedSource: compare?.before?.is_within_shared_source,
+    aiScopeWithinSharedSource: compare?.after?.is_within_shared_source,
+  };
 }
 
 function holisticBlockedWorkspaceItem(
