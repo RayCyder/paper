@@ -509,6 +509,12 @@ function overlayReviewItemToStructureReviewItem(
   const needsReview = isNoChange ? false : requiresUserConfirmation ?? (reviewStatus !== "accepted");
   const title = firstText(target.title);
   const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));
+  const consensus = isRecord(item.consensus) ? item.consensus : {};
+  const structureTreeCompare = isRecord(item.structure_tree_compare)
+    ? item.structure_tree_compare
+    : isRecord(consensus.regex_vs_ai_compare)
+      ? consensus.regex_vs_ai_compare
+      : undefined;
   return {
     review_id: reviewId,
     source: "paper_structure_tree",
@@ -527,11 +533,13 @@ function overlayReviewItemToStructureReviewItem(
       status: firstText(item.status),
       verdict: firstText(item.verdict),
       result: firstText(item.result),
-      consensus: isRecord(item.consensus) ? item.consensus : {},
+      consensus,
       preferred_candidate: firstText(item.preferred_candidate),
       current_subtree: isRecord(item.current_subtree) ? item.current_subtree : undefined,
       rule_subtree: isRecord(item.rule_subtree) ? item.rule_subtree : undefined,
       ai_subtree: isRecord(item.ai_subtree) ? item.ai_subtree : undefined,
+      review_notes: arrayValue(item.review_notes).map((value) => String(value ?? "")).filter(Boolean),
+      structure_tree_compare: structureTreeCompare,
       raw: item,
     }
   };

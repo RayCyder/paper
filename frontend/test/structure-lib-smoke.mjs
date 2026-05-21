@@ -113,14 +113,44 @@ const overlayPayload = {
           verdict: "suggest_change",
           requires_user_confirmation: true,
           reason: "需要拆出表格结构",
+          review_notes: ["block-20 表格被误标为 paragraph，应改为 table。"],
+          current_subtree: { unit: { type: "section", content: { children: [{ type: "paragraph" }, { type: "paragraph" }] } } },
+          ai_subtree: { unit: { type: "section", content: { children: [{ type: "paragraph" }, { type: "table" }] } } },
+          structure_tree_compare: {
+            status: "changed",
+            diffs: [{ type: "field_changed", field: "type", before: "paragraph", after: "table" }]
+          },
+        },
+        {
+          review_id: "paper_structure_tree:chapters[0].sections[2]",
+          target: { path: "chapters[0].sections[2]", target_type: "section", title: "1.3 旧产物" },
+          status: "needs_confirmation",
+          verdict: "suggest_change",
+          requires_user_confirmation: true,
+          reason: "旧 overlay 缺少 current_subtree，但 consensus 中有可恢复的 compare。",
+          current_subtree: {},
+          ai_subtree: { unit: { type: "section", content: { children: [{ type: "table" }] } } },
+          consensus: {
+            regex_vs_ai_compare: {
+              status: "changed",
+              before: { structure_tree: { unit: { type: "section", content: { children: [{ type: "paragraph" }] } } } },
+              after: { structure_tree: { unit: { type: "section", content: { children: [{ type: "table" }] } } } },
+              diffs: [{ type: "field_changed", field: "type", before: "paragraph", after: "table" }]
+            }
+          },
         },
       ],
     },
   },
 };
 const pendingOverlayItems = extractStructureReviewItems(overlayPayload);
-assertEqual(pendingOverlayItems.length, 1, "expected no-change overlay review to be hidden from pending list");
+assertEqual(pendingOverlayItems.length, 2, "expected no-change overlay review to be hidden from pending list");
 assertIncludes(pendingOverlayItems[0].text, "1.2 问题");
+assertEqual(pendingOverlayItems[0].evidence.review_notes[0], "block-20 表格被误标为 paragraph，应改为 table。", "expected overlay review notes");
+assertEqual(pendingOverlayItems[0].evidence.structure_tree_compare.status, "changed", "expected overlay compare status");
+assertEqual(pendingOverlayItems[0].evidence.current_subtree.unit.content.children[1].type, "paragraph", "expected current subtree");
+assertEqual(pendingOverlayItems[0].evidence.ai_subtree.unit.content.children[1].type, "table", "expected ai subtree");
+assertEqual(pendingOverlayItems[1].evidence.structure_tree_compare.before.structure_tree.unit.content.children[0].type, "paragraph", "expected legacy compare before tree");
 const resolvedOverlayItems = extractResolvedStructureReviewItems(overlayPayload);
 assertEqual(resolvedOverlayItems.length, 1, "expected historical no-change overlay to be resolved");
 assertIncludes(resolvedOverlayItems[0].text, "1.1 背景");

@@ -175,6 +175,17 @@ function OverlayReviewPreview({
           <strong>{overlay.consensusLabel}</strong>
         </div>
       </div>
+      {overlay.reviewNotes.length > 0 || overlay.diffLines.length > 0 ? (
+        <div className="structureCompareWarning">
+          <strong>{overlay.headerMeta}</strong>
+          {overlay.reviewNotes.map((note, index) => (
+            <span key={`note:${index}`}>{note}</span>
+          ))}
+          {overlay.diffLines.map((line, index) => (
+            <span key={`diff:${index}`}>{line}</span>
+          ))}
+        </div>
+      ) : null}
       <StackedStructureDiffPreview
         currentTitle="当前结构"
         currentLines={overlay.currentLines}
@@ -287,19 +298,25 @@ function overlayReviewPreview(item: StructureReviewItem) {
   const evidence = recordValue(item.evidence);
   if (firstNonEmptyText(evidence?.source) !== "paper_structure_tree.review_overlay") return null;
   const reviewKind = firstNonEmptyText(evidence?.review_kind);
-  const currentTree = readCompareTree(evidence?.current_subtree);
+  const compare = recordValue(evidence?.structure_tree_compare);
+  const currentTree = readCompareTree(evidence?.current_subtree) ?? readCompareTree(recordValue(compare?.before)?.structure_tree);
   const ruleTree = readCompareTree(evidence?.rule_subtree);
-  const aiTree = readCompareTree(evidence?.ai_subtree);
+  const aiTree = readCompareTree(evidence?.ai_subtree) ?? readCompareTree(recordValue(compare?.after)?.structure_tree);
   const preferredCandidate = firstNonEmptyText(evidence?.preferred_candidate).toLowerCase();
   const consensus = recordValue(evidence?.consensus);
   const candidateTree = preferredCandidate === "rule" ? ruleTree : aiTree ?? ruleTree;
   const secondaryTree = preferredCandidate === "rule" ? aiTree : ruleTree;
   const candidateTitle = preferredCandidate === "rule" ? "规则结构" : aiTree ? "AI 结构" : "候选结构";
   const secondaryTitle = preferredCandidate === "rule" ? "AI 结构" : "规则结构";
+  const reviewNotes = Array.isArray(evidence?.review_notes)
+    ? evidence.review_notes.map(formatUnknownValue).filter(Boolean)
+    : [];
   return {
     currentLines: summarizeOverlayTree(currentTree, "当前结构"),
     candidateLines: summarizeOverlayTree(candidateTree, candidateTitle),
     secondaryLines: summarizeOverlayTree(secondaryTree, secondaryTitle),
+    reviewNotes,
+    diffLines: summarizeCompareDiffs(compare?.diffs),
     candidateTitle,
     secondaryTitle,
     preferredLabel: preferredCandidate === "rule" ? "规则候选" : preferredCandidate === "ai" ? "AI 候选" : "待确认",
@@ -788,10 +805,31 @@ function flattenOverlayTree(
     meta: blockRange ? `${meta} [${blockRange}]` : meta,
     text: role,
   };
-  const children = Array.isArray(tree.children)
-    ? tree.children.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
-    : [];
+  const content = recordValue(tree.content);
+  const rawChildren = Array.isArray(tree.children)
+    ? tree.children
+    : Array.isArray(content?.children)
+      ? content.children
+      : [];
+  const children = rawChildren.filter(
+    (value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value))
+  );
   return [line, ...children.flatMap((child) => flattenOverlayTree(child, "子节点", depth + 1))];
+}
+
+function summarizeCompareDiffs(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
+    .slice(0, 8)
+    .map((item) => {
+      const field = firstNonEmptyText(item.field, item.changed_fields) || "差异";
+      const path = firstNonEmptyText(item.path, item.blocks);
+      const before = firstNonEmptyText(item.before);
+      const after = firstNonEmptyText(item.after);
+      return [path, field, before || after ? `${before || "-"} -> ${after || "-"}` : ""].filter(Boolean).join(" · ");
+    })
+    .filter(Boolean);
 }
 
 function formatEvidenceRange(evidence: Record<string, unknown> | undefined) {
