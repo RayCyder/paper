@@ -624,6 +624,8 @@ function holisticBlockedWorkspaceItem(
   const suggestion = review?.suggestion;
   const reviewKind = String(suggestion?.review_kind || "").trim();
   if (!reviewKind.includes("holistic")) return null;
+  const suggestionRecord = asRecord(suggestion) ?? {};
+  const verdict = firstText(suggestionRecord.verdict, suggestionRecord.result).toLowerCase();
   const task = asRecord(review?.task) ?? {};
   const sourceParagraphs = Array.isArray(task.source_paragraphs)
     ? task.source_paragraphs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
@@ -643,6 +645,52 @@ function holisticBlockedWorkspaceItem(
       return `${name} ${ok}`;
     })
     .join("；");
+  if (verdict === "keep_current" || verdict === "no_change") {
+    return {
+      reviewId,
+      item,
+      title: item.text || "整体结构复核",
+      summary: `整体结构复核未发现需要调整的问题：${reason}`,
+      previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
+      previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
+      tone: "confirmed",
+      statusLabel: "无变化",
+      compareStatus: "same",
+      compareMode: "holistic_markdown",
+      riskLabel: "holistic_no_change",
+      diffCount: 0,
+      changedBlocks: [],
+      changedBlocksLabel: "-",
+      localSegmentCount: paragraphCount,
+      aiSegmentCount: 0,
+      decisionLabel: decision?.review_status === "accepted" ? "已确认" : "无需确认",
+      diffLines: [
+        { title: "AI 结论", detail: reason },
+        { title: "AI 返回", detail: providerSummary || "AI 已返回 no_change 结论。" },
+      ],
+      currentStructureSummary: [
+        {
+          meta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
+          text: firstTexts.join(" / ") || "未返回自然段摘要",
+        },
+      ],
+      ruleStructureSummary: [],
+      aiStructureSummary: [
+        {
+          meta: "AI 结构",
+          text: "整体复核结论为 no_change，未返回可应用的局部结构修改。",
+        },
+      ],
+      preferredCandidateLabel: "保留原结构",
+      consensusLabel: "整体结构无变化",
+      displayKind: "structure_diff",
+      sharedSourceRange: undefined,
+      currentScopeRange: undefined,
+      aiScopeRange: undefined,
+      currentScopeWithinSharedSource: undefined,
+      aiScopeWithinSharedSource: undefined,
+    };
+  }
   return {
     reviewId,
     item,

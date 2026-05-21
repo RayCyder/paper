@@ -720,6 +720,8 @@ const checks = [
       assertIncludes(files.structurePage, "return structureWorkspaceItems;");
       assertIncludes(files.structurePage, ": { ...aiReviews, ...chapterGateAiReviews }");
       assertIncludes(files.structurePage, "holisticBlockedWorkspaceItem");
+      assertIncludes(files.structurePage, "整体结构复核未发现需要调整的问题");
+      assertIncludes(files.structurePage, "holistic_no_change");
       assertIncludes(files.structurePage, "if (!currentTree && !ruleTree && !aiTree) return null;");
       assertIncludes(files.structurePage, "整体结构复核不使用规则子结构候选。");
       assertIncludes(files.structurePage, "AI 返回未通过校验");
