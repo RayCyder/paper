@@ -327,7 +327,8 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
         payload["allowed_stages"] = [item for item in (payload.get("allowed_stages") or ["structure"]) if item == "structure"]
         payload["current_stage"] = "structure"
         payload["recommended_stage"] = "structure"
-    if local_structure_gate.get("ready") and bool(merged_facts.get("parse_ready")):
+    local_structure_resolution_ready = _has_structure_application_ready(session) or _has_structure_confirmation_ready(session)
+    if local_structure_gate.get("ready") and local_structure_resolution_ready and bool(merged_facts.get("parse_ready")):
         merged_facts["structure_ready"] = True
         gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
         merged_gates = dict(gates)
@@ -391,14 +392,6 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
         session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
     )
     generated_comparison_status = str(generated_rule_comparison.get("status") or "").strip()
-    generated_review_needs_rules = generated_comparison_status in {
-        "generated_structure_blocked",
-        "generated_structure_mismatch",
-        "generated_rules_blocked",
-        "generated_rules_new_failures",
-        "generated_rules_unresolved",
-    }
-
     blockers: dict[str, list[str]] = {
         "structure": [],
         "rules": [],
@@ -419,9 +412,7 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     if rules_ready:
         allowed_stages.append("fixes")
 
-    if generated_review_needs_rules and rules_ready:
-        recommended_stage = "rules"
-    elif fixes_ready:
+    if fixes_ready:
         recommended_stage = "fixes"
     elif rules_ready:
         recommended_stage = "rules"
@@ -435,8 +426,6 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
         current_stage = "rules"
     elif rules_ready and status in {"fixes_proposed", "applying_preview_fixes"}:
         current_stage = "fixes"
-    elif generated_review_needs_rules and rules_ready:
-        current_stage = "rules"
     elif fixes_ready and _is_fixes_or_later_status(status):
         current_stage = "fixes"
 

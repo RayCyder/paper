@@ -136,7 +136,7 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["recommended_stage"], "fixes")
         self.assertEqual(state["allowed_stages"], ["structure", "rules", "fixes"])
 
-    def test_generated_structure_mismatch_keeps_backend_fallback_on_rules_stage(self) -> None:
+    def test_generated_structure_mismatch_stays_in_backend_fixes_workspace(self) -> None:
         from app.api.session_utils import workflow_stage_state
 
         with TemporaryDirectory() as temp_dir:
@@ -159,8 +159,8 @@ class WorkflowStageStateContractTests(unittest.TestCase):
             }
             state = workflow_stage_state(session)
 
-        self.assertEqual(state["recommended_stage"], "rules")
-        self.assertEqual(state["current_stage"], "rules")
+        self.assertEqual(state["recommended_stage"], "fixes")
+        self.assertEqual(state["current_stage"], "fixes")
         self.assertEqual(state["facts"]["generated_comparison_status"], "generated_structure_mismatch")
 
     def test_fallback_state_does_not_unlock_fixes_from_stale_rule_report_when_structure_is_blocked(self) -> None:
