@@ -404,6 +404,7 @@ function ReviewContentPreview({
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
   const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
+  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
@@ -412,10 +413,10 @@ function ReviewContentPreview({
       </div>
       <StructureCompareSummary compare={compare} />
       <StackedStructureDiffPreview
-        currentTitle="当前正文"
-        currentLines={baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item)}
-        aiTitle="AI 正文"
-        aiLines={baselineLines.length > 0 ? baselineLines : detailAiParagraphs(displaySegments, task)}
+        currentTitle={structureDiffPreview.currentTitle}
+        currentLines={structureDiffPreview.currentLines}
+        aiTitle={structureDiffPreview.aiTitle}
+        aiLines={structureDiffPreview.aiLines.length > 0 ? structureDiffPreview.aiLines : detailAiParagraphs(displaySegments, task)}
         emptyCurrentText="当前复核对象没有可展示的正文片段。"
         emptyAiText="AI 尚未返回可展示的正文结果。"
         ariaLabel="结构复核正文差异详情"
@@ -654,17 +655,17 @@ function NavigationReviewPreview({
   const isFullTreeCompare = String(compare?.compare_mode || "") === "chaptermap_v2_full_tree"
     || Boolean(recordValue(compare?.summary)?.full_tree_candidate);
   const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
-  const currentTree = readCompareTree(compare?.before?.structure_tree);
-  const aiTree = readCompareTree(compare?.after?.structure_tree);
-  const currentLines = isFullTreeCompare
-    ? summarizeOverlayTree(currentTree, "当前完整结构")
-    : baselineLines.length > 0
-    ? baselineLines
+  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item, {
+    beforeTitle: isFullTreeCompare ? "当前完整结构" : "当前结构",
+    afterTitle: isFullTreeCompare ? "AI 完整候选结构" : "AI 候选结构",
+    adoptedTitle: isFullTreeCompare ? "默认采用完整结构（AI）" : "默认采用结构（AI）",
+    originalTitle: isFullTreeCompare ? "原完整结构" : "原结构",
+  });
+  const currentLines = structureDiffPreview.currentLines.length > 0
+    ? structureDiffPreview.currentLines
     : detailCurrentParagraphs(item);
-  const aiLines = isFullTreeCompare
-    ? summarizeOverlayTree(aiTree, "AI 完整候选结构")
-    : baselineLines.length > 0
-    ? baselineLines
+  const aiLines = structureDiffPreview.aiLines.length > 0
+    ? structureDiffPreview.aiLines
     : navigationCompareParagraphs(compare);
   const compareAction = deriveStructureCompareAction(compare, suggestion);
   return (
@@ -678,9 +679,9 @@ function NavigationReviewPreview({
         <ScopeMismatchNotice compare={compare} />
       ) : null}
       <StackedStructureDiffPreview
-        currentTitle={isFullTreeCompare ? "当前完整结构" : "当前正文"}
+        currentTitle={structureDiffPreview.currentTitle}
         currentLines={currentLines}
-        aiTitle={isFullTreeCompare ? "AI 完整候选结构" : "AI 基线"}
+        aiTitle={structureDiffPreview.aiTitle}
         aiLines={aiLines}
         emptyCurrentText="当前复核对象没有可展示的正文片段。"
         emptyAiText="AI 没有返回可展示的对比基线。"
@@ -1141,6 +1142,48 @@ function navigationCompareParagraphs(
   if (lines.length > 0) return lines;
 
   return [];
+}
+
+function structureComparePreviewLines(
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined,
+  baselineLines: StructurePreviewLine[],
+  item: StructureReviewItem,
+  labels: {
+    beforeTitle?: string;
+    afterTitle?: string;
+    adoptedTitle?: string;
+    originalTitle?: string;
+  } = {}
+) {
+  const beforeTree = readCompareTree(compare?.before?.structure_tree);
+  const afterTree = readCompareTree(compare?.after?.structure_tree);
+  const compareStatus = String(compare?.status || "");
+  const beforeLines = beforeTree ? summarizeOverlayTree(beforeTree, labels.beforeTitle ?? "当前结构") : [];
+  const afterLines = afterTree ? summarizeOverlayTree(afterTree, labels.afterTitle ?? "AI 候选结构") : [];
+  if (compareStatus === "changed" && afterLines.length > 0) {
+    return {
+      currentTitle: labels.adoptedTitle ?? "默认采用结构（AI）",
+      currentLines: afterLines,
+      aiTitle: labels.originalTitle ?? "原结构",
+      aiLines: beforeLines.length > 0 ? beforeLines : baselineLines,
+    };
+  }
+  if (beforeLines.length > 0 || afterLines.length > 0) {
+    return {
+      currentTitle: labels.beforeTitle ?? "当前结构",
+      currentLines: beforeLines.length > 0 ? beforeLines : baselineLines,
+      aiTitle: labels.afterTitle ?? "AI 候选结构",
+      aiLines: afterLines,
+    };
+  }
+  return {
+    currentTitle: "当前正文",
+    currentLines: baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item),
+    aiTitle: "AI 正文",
+    aiLines: baselineLines,
+  };
 }
 
 function sharedBaselineParagraphs(

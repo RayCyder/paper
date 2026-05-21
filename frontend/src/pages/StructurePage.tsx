@@ -468,13 +468,6 @@ export function StructurePage({
                     <button type="button" onClick={() => onAiReview(workspaceItem.item)}>查看详情</button>
                     <button
                       type="button"
-                      className={decisionStatus === "needs_revision" ? "selectedAction" : ""}
-                      onClick={() => onDecisionChange(workspaceItem.item, "needs_revision")}
-                    >
-                      标记待回退
-                    </button>
-                    <button
-                      type="button"
                       className={decisionStatus === "accepted" ? "selectedAction" : ""}
                       onClick={() => onDecisionChange(workspaceItem.item, "accepted", { notes: "保留原结构" })}
                     >
@@ -591,7 +584,7 @@ function buildStructureWorkspaceItems(
       const aiTree = readCompareTree(compare.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
       const riskLabel = String(compare.risk || "unknown");
       const summary = compareStatus === "changed"
-        ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，默认采用 AI 结果，必要时再回退。`
+        ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
         : compareStatus === "source_scope_mismatch"
         ? "当前旧树与 AI 树使用的正文范围不一致，先修正复核范围，再决定是否采用。"
         : compareStatus === "same"
