@@ -19,7 +19,16 @@ mkdirSync(outDir, { recursive: true });
 const modulePath = join(outDir, "structure.mjs");
 writeFileSync(modulePath, compiled);
 
-const { buildPaperStructureTreeFromArtifactTree, extractResolvedStructureReviewItems, extractStructureReviewItems, listBlockFromContentItem } = await import(`file://${modulePath}?t=${Date.now()}`);
+const {
+  buildPaperStructureTreeFromArtifactTree,
+  canAiReviewStructureTargetType,
+  extractResolvedStructureReviewItems,
+  extractStructureReviewItems,
+  listBlockFromContentItem
+} = await import(`file://${modulePath}?t=${Date.now()}`);
+
+assertEqual(canAiReviewStructureTargetType("abstract_zh"), true, "expected Chinese abstract to support AI review");
+assertEqual(canAiReviewStructureTargetType("abstract_en"), true, "expected English abstract to support AI review");
 
 const [chapter] = buildPaperStructureTreeFromArtifactTree({
   root: {

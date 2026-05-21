@@ -338,7 +338,8 @@ export function canAiReviewStructureTargetType(targetType: string | undefined): 
     "table",
     "figure",
     "image",
-    "abstract_zh"
+    "abstract_zh",
+    "abstract_en"
   ].includes(String(targetType ?? ""));
 }
 
