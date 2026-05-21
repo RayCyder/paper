@@ -108,6 +108,9 @@ def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, An
     compare = suggestion.get("structure_tree_compare") if isinstance(suggestion.get("structure_tree_compare"), dict) else {}
     summary = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
     diffs = compare.get("diffs") if isinstance(compare.get("diffs"), list) else []
+    raw_compare_status = str(compare.get("status") or "unknown")
+    verdict = str(suggestion.get("verdict") or suggestion.get("result") or "").strip()
+    compare_status = "same" if verdict in {"keep_current", "no_change"} else raw_compare_status
 
     changed_blocks = sorted({
         block
@@ -121,7 +124,8 @@ def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, An
 
     return {
         "review_id": review_id,
-        "compare_status": str(compare.get("status") or "unknown"),
+        "compare_status": compare_status,
+        "raw_compare_status": raw_compare_status,
         "compare_mode": compare.get("compare_mode") or "unknown",
         "risk": compare.get("risk") or "unknown",
         "local_segment_count": int(summary.get("local_segment_count") or 0),
@@ -136,7 +140,7 @@ def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, An
             "dominant_field": _derive_dominant_changed_field(diffs),
         },
         "adjustment_scope": (
-            "no_structural_change" if str(compare.get("status") or "") == "same" and not changed_blocks else "structural_change"
+            "no_structural_change" if compare_status == "same" else "structural_change"
         ),
         "target": {
             "source": target.get("source") if isinstance(target, dict) else None,

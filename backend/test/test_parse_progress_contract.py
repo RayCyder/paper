@@ -71,6 +71,26 @@ def _passed_structure_review_result(review_path: str) -> dict:
 
 
 class BackendParseProgressContractTests(unittest.TestCase):
+    def test_keep_current_structure_adjustment_downgrades_changed_compare(self) -> None:
+        from app.api.sessions import _derive_structure_review_adjustment
+
+        adjustment = _derive_structure_review_adjustment(
+            "paper_structure_tree:chapters[0].sections[2]",
+            {
+                "verdict": "keep_current",
+                "structure_tree_compare": {
+                    "status": "changed",
+                    "summary": {"changed": 12, "same": 0},
+                    "diffs": [{"type": "field_changed", "field": "end", "before": 138, "after": 92}],
+                },
+            },
+            {"path": "chapters[0].sections[2]", "target_type": "section"},
+        )
+
+        self.assertEqual(adjustment["raw_compare_status"], "changed")
+        self.assertEqual(adjustment["compare_status"], "same")
+        self.assertEqual(adjustment["adjustment_scope"], "no_structural_change")
+
     def test_upload_document_auto_starts_check_report_parse_task(self) -> None:
         try:
             from fastapi.testclient import TestClient

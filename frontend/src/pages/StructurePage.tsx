@@ -157,10 +157,11 @@ export function StructurePage({
     [structureWorkspaceCandidates]
   );
   const allAiReviewsSame = aiReviewCount > 0 && Object.values(aiReviews).every((review) => {
-    const compareStatus = review?.structure_review_adjustment?.compare_status
+    const rawCompareStatus = review?.structure_review_adjustment?.compare_status
       ?? review?.suggestion?.structure_tree_compare?.status
       ?? "missing";
-    return String(compareStatus) === "same";
+    const compareStatus = effectiveStructureCompareStatus(review?.suggestion ?? {}, String(rawCompareStatus));
+    return compareStatus === "same";
   });
   const autoPassingStructure = chapterGateReady
     && allAiReviewsSame
@@ -557,7 +558,8 @@ function buildStructureWorkspaceItems(
             .filter((value): value is number => value !== undefined)
         )
       ).sort((left, right) => left - right);
-      const compareStatus = String(compare.status || "pending");
+      const rawCompareStatus = String(compare.status || "pending");
+      const compareStatus = effectiveStructureCompareStatus(suggestion, rawCompareStatus);
       const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed" || compareStatus === "source_scope_mismatch"
         ? "attention"
         : compareStatus === "same"
@@ -573,7 +575,9 @@ function buildStructureWorkspaceItems(
         : compareStatus === "source_scope_mismatch"
         ? "当前旧树与 AI 树使用的正文范围不一致，先修正复核范围，再决定是否采用。"
         : compareStatus === "same"
-        ? "AI 认为当前局部结构与解析基线一致，可直接确认。"
+        ? rawCompareStatus === "changed"
+          ? "AI 复核结论为保留原结构；当前仅存在序号范围、来源引用等非采用型差异，不需要采用 AI 结构。"
+          : "AI 认为当前局部结构与解析基线一致，可直接确认。"
         : "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。";
       const decision = decisions[reviewId];
       return {
@@ -840,6 +844,16 @@ function workspaceItemRank(item: StructureWorkspaceItem) {
   if (item.compareStatus === "source_scope_mismatch") return 1;
   if (item.compareStatus === "same") return 2;
   return 3;
+}
+
+function effectiveStructureCompareStatus(
+  suggestion: NonNullable<StructureAiReviewPayload["suggestion"]> | Record<string, unknown>,
+  compareStatus: string
+) {
+  const record = suggestion as Record<string, unknown>;
+  const verdict = firstText(record.verdict, record.result).trim();
+  if (verdict === "keep_current" || verdict === "no_change") return "same";
+  return compareStatus;
 }
 
 function structureWorkspaceStatusLabel(status: string) {

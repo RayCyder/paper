@@ -331,6 +331,9 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
         storage_id = f"content:{review_id}" if source == "chapter_content_ai_review_batch" else review_id
         compare = suggestion.get("structure_tree_compare") if isinstance(suggestion.get("structure_tree_compare"), dict) else {}
         compare_summary = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
+        raw_compare_status = str(compare.get("status") or "unknown")
+        verdict = str(suggestion.get("verdict") or suggestion.get("result") or "").strip()
+        compare_status = "same" if verdict in {"keep_current", "no_change"} else raw_compare_status
         changed_segment_count = int(compare_summary.get("changed") or 0)
         reviews[storage_id] = {
             "status": suggestion.get("status") or result.get("status"),
@@ -342,7 +345,8 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
             "structure_review_adjustment": {
                 "review_id": storage_id,
                 "original_review_id": review_id,
-                "compare_status": str(compare.get("status") or "unknown"),
+                "compare_status": compare_status,
+                "raw_compare_status": raw_compare_status,
                 "compare_mode": compare.get("compare_mode") or "unknown",
                 "risk": compare.get("risk") or "unknown",
                 "same_segment_count": int(compare_summary.get("same") or 0),
@@ -351,7 +355,7 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
                 "ai_segment_count": int(compare_summary.get("ai_segment_count") or 0),
                 "diff_count": len(compare.get("diffs") if isinstance(compare.get("diffs"), list) else []),
                 "compare_change_profile": _summarize_structure_compare(compare),
-                "adjustment_scope": "no_structural_change" if str(compare.get("status") or "") == "same" and changed_segment_count == 0 else "structural_change",
+                "adjustment_scope": "no_structural_change" if compare_status == "same" else "structural_change",
                 "target": {
                     "source": target.get("source") if isinstance(target, dict) else None,
                     "path": target.get("path") if isinstance(target, dict) else None,
