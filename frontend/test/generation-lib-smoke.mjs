@@ -534,6 +534,10 @@ assert(
   `expected comparison/action queue duplicate citation issue to collapse, got ${comparisonAndQueueDuplicateRows.length}`
 );
 assertIncludes(comparisonAndQueueDuplicateRows[0].location, "题注：表5.4 论文指导与修改闭环核心测试结果");
+assert(
+  !comparisonAndQueueDuplicateRows[0].description.includes("对比："),
+  "action-queue row should be the primary display source instead of comparison-derived wording"
+);
 
 const aiIssue = rows.find((item) => item.ruleId === "abstract_zh.content.keywords_in_abstract");
 assert(aiIssue, "missing AI assisted comparison row");

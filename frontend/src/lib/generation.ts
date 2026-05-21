@@ -20,26 +20,48 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
   const rows: GeneratedVerificationRow[] = [];
   const summary = comparisonSummary(comparison);
   const results = Array.isArray(summary.results) ? summary.results : [];
+  const summaryActionQueue = queueItems(summary.remaining_action_queue);
+  const hasSummaryActionQueue = summaryActionQueue.length > 0;
   for (const result of results) {
     const student = String(result.student ?? "论文");
-    for (const item of groupStructureIssues(queueItems(result.structure_comparison?.issues))) {
-      rows.push(toStructureVerificationRow(student, item));
+    const resultActionQueue = queueItems(result.remaining_action_queue);
+    const hasResultActionQueue = resultActionQueue.length > 0;
+    const useResultComparisonFallback = !hasSummaryActionQueue && !hasResultActionQueue;
+    if (useResultComparisonFallback) {
+      for (const item of groupStructureIssues(queueItems(result.structure_comparison?.issues))) {
+        rows.push(toStructureVerificationRow(student, item));
+      }
     }
     const itemComparison = result.comparison ?? {};
     for (const item of itemComparison.resolved_rules ?? []) {
       rows.push(...toVerificationRows("已自动解决", student, item));
     }
-    for (const item of itemComparison.unresolved_rules ?? []) {
-      rows.push(...toVerificationRows("仍未解决", student, item));
+    if (useResultComparisonFallback) {
+      for (const item of itemComparison.unresolved_rules ?? []) {
+        rows.push(...toVerificationRows("仍未解决", student, item));
+      }
+      for (const item of itemComparison.new_failed_rules ?? []) {
+        rows.push(...toVerificationRows("新增问题", student, item));
+      }
+      for (const item of itemComparison.source_unchecked_failed_rules ?? []) {
+        rows.push(...toVerificationRows("源稿未检查", student, item));
+      }
     }
-    for (const item of itemComparison.new_failed_rules ?? []) {
-      rows.push(...toVerificationRows("新增问题", student, item));
-    }
-    for (const item of itemComparison.source_unchecked_failed_rules ?? []) {
-      rows.push(...toVerificationRows("源稿未检查", student, item));
-    }
+    appendActionQueueRows(rows, resultActionQueue);
   }
-  for (const item of queueItems(summary.remaining_action_queue)) {
+  appendActionQueueRows(rows, summaryActionQueue);
+  const repairReport = firstRecord(summary.repair_report);
+  for (const item of queueItems(repairReport.items)) {
+    const student = String(item.student ?? "论文");
+    const status = repairStatusLabel(String(item.status ?? ""));
+    if (!status) continue;
+    rows.push(...toVerificationRows(status, student, item));
+  }
+  return dedupeVerificationRows(rows);
+}
+
+function appendActionQueueRows(rows: GeneratedVerificationRow[], items: Record<string, unknown>[]) {
+  for (const item of items) {
     const student = String(item.student ?? "论文");
     if (String(item.status ?? "") === "structure_mismatch" || String(item.rule_id ?? "").startsWith("generated_structure.")) {
       const issueDetails = groupStructureIssues(queueItems(item.failure_details));
@@ -57,14 +79,6 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
     if (!status) continue;
     rows.push(...toVerificationRows(status, student, item));
   }
-  const repairReport = firstRecord(summary.repair_report);
-  for (const item of queueItems(repairReport.items)) {
-    const student = String(item.student ?? "论文");
-    const status = repairStatusLabel(String(item.status ?? ""));
-    if (!status) continue;
-    rows.push(...toVerificationRows(status, student, item));
-  }
-  return dedupeVerificationRows(rows);
 }
 
 export function buildGenerationBlockedRows(generated: GeneratedWorkflowPayload | null): GeneratedVerificationRow[] {
