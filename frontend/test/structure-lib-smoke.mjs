@@ -19,7 +19,7 @@ mkdirSync(outDir, { recursive: true });
 const modulePath = join(outDir, "structure.mjs");
 writeFileSync(modulePath, compiled);
 
-const { buildPaperStructureTreeFromArtifactTree, listBlockFromContentItem } = await import(`file://${modulePath}?t=${Date.now()}`);
+const { buildPaperStructureTreeFromArtifactTree, extractResolvedStructureReviewItems, extractStructureReviewItems, listBlockFromContentItem } = await import(`file://${modulePath}?t=${Date.now()}`);
 
 const [chapter] = buildPaperStructureTreeFromArtifactTree({
   root: {
@@ -84,6 +84,37 @@ assert(listBlock, "expected rendered list block");
 assertEqual(listBlock.ordered, true, "expected ordered list");
 assertEqual(listBlock.items.length, 4, "expected four rendered list entries");
 assertIncludes(listBlock.items[2], "邻居召回与预测");
+
+const overlayPayload = {
+  structure_tree: {
+    review_overlay: {
+      content_review_items: [
+        {
+          review_id: "paper_structure_tree:chapters[0].sections[0]",
+          target: { path: "chapters[0].sections[0]", target_type: "section", title: "1.1 背景" },
+          status: "needs_confirmation",
+          verdict: "keep_current",
+          requires_user_confirmation: true,
+          reason: "当前结构正确",
+        },
+        {
+          review_id: "paper_structure_tree:chapters[0].sections[1]",
+          target: { path: "chapters[0].sections[1]", target_type: "section", title: "1.2 问题" },
+          status: "needs_confirmation",
+          verdict: "suggest_change",
+          requires_user_confirmation: true,
+          reason: "需要拆出表格结构",
+        },
+      ],
+    },
+  },
+};
+const pendingOverlayItems = extractStructureReviewItems(overlayPayload);
+assertEqual(pendingOverlayItems.length, 1, "expected no-change overlay review to be hidden from pending list");
+assertIncludes(pendingOverlayItems[0].text, "1.2 问题");
+const resolvedOverlayItems = extractResolvedStructureReviewItems(overlayPayload);
+assertEqual(resolvedOverlayItems.length, 1, "expected historical no-change overlay to be resolved");
+assertIncludes(resolvedOverlayItems[0].text, "1.1 背景");
 
 const realTreePath = new URL(
   "../backend/.data/sessions/8c2d37c4-9238-4202-a323-88c71296e7ee/artifacts/协同过滤推荐算法的电影推荐与评论社区平台-202604122124/paper-structure-tree.json",

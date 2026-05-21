@@ -502,7 +502,10 @@ function overlayReviewItemToStructureReviewItem(
   const blockRange = pairNumberRange(target.block_range);
   const requiresUserConfirmation = booleanValue(item.requires_user_confirmation);
   const reviewStatus = firstText(item.review_status, item.status).toLowerCase();
-  const needsReview = requiresUserConfirmation ?? (reviewStatus !== "accepted");
+  const verdict = firstText(item.verdict).toLowerCase();
+  const result = firstText(item.result).toLowerCase();
+  const isNoChange = verdict === "keep_current" || result === "no_change";
+  const needsReview = isNoChange ? false : requiresUserConfirmation ?? (reviewStatus !== "accepted");
   const title = firstText(target.title);
   const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));
   return {
@@ -522,6 +525,7 @@ function overlayReviewItemToStructureReviewItem(
       review_status: firstText(item.review_status),
       status: firstText(item.status),
       verdict: firstText(item.verdict),
+      result: firstText(item.result),
       consensus: isRecord(item.consensus) ? item.consensus : {},
       preferred_candidate: firstText(item.preferred_candidate),
       current_subtree: isRecord(item.current_subtree) ? item.current_subtree : undefined,

@@ -53,7 +53,8 @@ export function StructureReviewPage({
   const keepOriginalNotes = suggestion
     ? `忽略 AI 建议并保留原解析：${suggestion.reason ?? ""}`.trim()
     : "保留当前结构解析。";
-  const canRunReview = canAiReviewStructureItem(item);
+  const isOverlayReview = Boolean(overlayPreview);
+  const canRunReview = !isOverlayReview && canAiReviewStructureItem(item);
   const canApplyAiSuggestion = hasActionableSuggestion(suggestion);
 
   return (
@@ -67,23 +68,23 @@ export function StructureReviewPage({
           </div>
           <div className="actions">
             <button type="button" onClick={onBack}>关闭</button>
-            <LoadingButton
-              type="button"
-              onClick={onRunReview}
-              loading={loadingActions[`structure.aiReview.${item.review_id}`]}
-              disabled={!canRunReview || loadingActions[`structure.aiReview.${item.review_id}`]}
-              loadingLabel="复核中"
-            >
-              运行AI复核
-            </LoadingButton>
+            {!isOverlayReview ? (
+              <LoadingButton
+                type="button"
+                onClick={onRunReview}
+                loading={loadingActions[`structure.aiReview.${item.review_id}`]}
+                disabled={!canRunReview || loadingActions[`structure.aiReview.${item.review_id}`]}
+                loadingLabel="复核中"
+              >
+                运行AI复核
+              </LoadingButton>
+            ) : null}
           </div>
         </header>
 
         <div className="structureReviewModalBody">
           <main className="structureReviewMain">
-            {review && !hasSupportedReview && !isHolisticReview ? (
-              <ReviewRerunNotice onRunReview={onRunReview} loading={loadingActions[`structure.aiReview.${item.review_id}`]} />
-            ) : isHolisticReview ? (
+            {isHolisticReview ? (
               <HolisticReviewPreview
                 review={review}
                 item={item}
@@ -111,6 +112,8 @@ export function StructureReviewPage({
                 adoptedNotes={adoptedNotes}
                 keepOriginalNotes={keepOriginalNotes}
               />
+            ) : review && !hasSupportedReview ? (
+              <ReviewRerunNotice onRunReview={onRunReview} loading={loadingActions[`structure.aiReview.${item.review_id}`]} />
             ) : (
               <ReviewContentPreview
                 item={item}
@@ -283,6 +286,7 @@ function hasActionableSuggestion(suggestion: StructureAiReviewPayload["suggestio
 function overlayReviewPreview(item: StructureReviewItem) {
   const evidence = recordValue(item.evidence);
   if (firstNonEmptyText(evidence?.source) !== "paper_structure_tree.review_overlay") return null;
+  const reviewKind = firstNonEmptyText(evidence?.review_kind);
   const currentTree = readCompareTree(evidence?.current_subtree);
   const ruleTree = readCompareTree(evidence?.rule_subtree);
   const aiTree = readCompareTree(evidence?.ai_subtree);
@@ -301,7 +305,7 @@ function overlayReviewPreview(item: StructureReviewItem) {
     preferredLabel: preferredCandidate === "rule" ? "规则候选" : preferredCandidate === "ai" ? "AI 候选" : "待确认",
     consensusLabel: firstNonEmptyText(consensus?.agreement_pattern, consensus?.current_vs_ai, consensus?.current_vs_regex) || "待确认",
     headerMeta: firstNonEmptyText(item.reason) || "当前结构与候选局部子结构存在差异。",
-    canApplyCandidate: Boolean(candidateTree),
+    canApplyCandidate: reviewKind === "chapter" && Boolean(candidateTree),
   };
 }
 
@@ -681,16 +685,17 @@ function StructureReviewDecisionBar({
   const current = decision?.review_status ?? "pending";
   return (
     <div className="structureReviewDecisionBar">
-      <span>{canApplyAiSuggestion ? "看完当前证据后，直接在这里决定是否接受候选结构。" : "当前候选结构不可直接应用；可以保留当前解析，或重新运行复核后再处理。"}</span>
+      <span>{canApplyAiSuggestion ? "看完当前证据后，直接在这里决定是否接受候选结构。" : "当前候选结构不可直接应用；可以保留当前解析。"}</span>
       <div className="actions">
-        <button
-          type="button"
-          className={canApplyAiSuggestion && current === "accepted" ? "selectedAction" : ""}
-          disabled={!canApplyAiSuggestion}
-          onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
-        >
-          接受候选结构
-        </button>
+        {canApplyAiSuggestion ? (
+          <button
+            type="button"
+            className={current === "accepted" ? "selectedAction" : ""}
+            onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
+          >
+            接受候选结构
+          </button>
+        ) : null}
         <button
           type="button"
           className={!canApplyAiSuggestion || current === "accepted" ? "selectedAction" : ""}

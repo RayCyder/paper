@@ -629,6 +629,9 @@ const checks = [
       assertIncludes(files.styles, "width: calc(100vw - 20px)");
       assertIncludes(files.structureReviewPage, "运行AI复核");
       assertIncludes(files.structureReviewPage, "canAiReviewStructureItem(item)");
+      assertIncludes(files.structureReviewPage, "const isOverlayReview = Boolean(overlayPreview);");
+      assertIncludes(files.structureReviewPage, "const canRunReview = !isOverlayReview && canAiReviewStructureItem(item);");
+      assertIncludes(files.structureReviewPage, "{!isOverlayReview ? (");
       assertIncludes(files.structureReviewPage, "disabled={!canRunReview");
       assertIncludes(files.structureReviewPage, "整体结构复核被阻断");
       assertIncludes(files.structureReviewPage, "AI 返回未形成可拆分的结构修改");
