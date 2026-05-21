@@ -533,6 +533,8 @@ function overlayReviewItemToStructureReviewItem(
       status: firstText(item.status),
       verdict: firstText(item.verdict),
       result: firstText(item.result),
+      default_review_action: firstText(item.default_review_action),
+      non_adopted_ai_structure_reasons: arrayValue(item.non_adopted_ai_structure_reasons).filter(isRecord),
       consensus,
       preferred_candidate: firstText(item.preferred_candidate),
       current_subtree: isRecord(item.current_subtree) ? item.current_subtree : undefined,
