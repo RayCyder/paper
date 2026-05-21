@@ -590,9 +590,11 @@ const checks = [
       assertIncludes(files.controller, "await loadStructure(session.session_id, { silent: true })");
       assertIncludes(files.structurePage, "const visibleNumber = humanReadableTargetNumber(path, firstText(target.number));");
       assertIncludes(files.structurePage, "const visibleText = mergeVisibleNumberAndTitle(visibleNumber, title) || path;");
-      assertIncludes(files.structurePage, "onAcceptAiItems");
-      assertIncludes(files.controller, "acceptStructureAiItems");
-      assertIncludes(files.controller, 'actionId: "structure.confirm.ai"');
+      assertIncludes(files.structurePage, "onSelectAiItems");
+      assertIncludes(files.structurePage, "确认结构并进入规则检查");
+      assertIncludes(files.controller, "selectStructureAiItems");
+      assertIncludes(files.controller, "confirmStructureAndRunRules");
+      assertIncludes(files.controller, 'actionId: "structure.confirm.finalize"');
       assertIncludes(files.controller, "decision.notes = \"一键保留原结构\";");
       assertIncludes(files.controller, "generatedWorkflowFromSession");
       assertIncludes(files.controller, "mergeGeneratedWorkflowFromRestoredTask");

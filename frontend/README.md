@@ -8110,3 +8110,24 @@ npm run build
 ```
 
 结果：TypeScript 和 Vite build 通过。
+
+## 2026-05-21 结构复核确认流程简化
+
+结构复核页不再把“生成接受记录”和“应用已接受项”暴露成两个主按钮。
+
+处理结果：
+
+1. 批量按钮只负责选择：`一键保留原结构` / `一键采用 AI 结构`。
+2. 顶部主按钮统一为 `确认结构并进入规则检查`，内部顺序完成提交结构选择、应用确认结果和触发规则检查。
+3. 不可采纳的 AI 结构候选会禁用单项 `采用 AI 结构`，并提示默认保留原结构。
+4. 任务状态文案从内部 artifact 术语调整为用户语义，例如“确认结构选择”“进入规则检查”。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 和 TypeScript/Vite build 通过。

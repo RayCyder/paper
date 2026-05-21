@@ -25,9 +25,9 @@ export function StructurePage({
   canConfirm,
   onReload,
   onResumeParse,
-  onAcceptItems,
-  onAcceptAiItems,
-  onApplyAcceptedItems,
+  onSelectKeepItems,
+  onSelectAiItems,
+  onConfirmStructure,
   onExportRevisionMarks,
   onDraftMark,
   onAiReview,
@@ -46,9 +46,9 @@ export function StructurePage({
   canConfirm: boolean;
   onReload: () => void;
   onResumeParse: () => void;
-  onAcceptItems: (items: StructureReviewItem[]) => void;
-  onAcceptAiItems: (items: StructureReviewItem[]) => void;
-  onApplyAcceptedItems: () => void;
+  onSelectKeepItems: (items: StructureReviewItem[]) => void;
+  onSelectAiItems: (items: StructureReviewItem[]) => void;
+  onConfirmStructure: (items: StructureReviewItem[]) => void;
   onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   onAiReview: (item: StructureReviewItem) => void;
@@ -136,7 +136,7 @@ export function StructurePage({
   );
   const aiCandidateReviewItems = useMemo(
     () => structureWorkspaceItems
-      .filter((item) => item.displayKind !== "review_error" && item.aiStructureSummary.length > 0)
+      .filter((item) => item.canAdoptAi)
       .map((item) => item.item),
     [structureWorkspaceItems]
   );
@@ -176,18 +176,18 @@ export function StructurePage({
   const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
   const canResumeParse = Boolean(parseTask && parseTask.kind === "parse_document" && parseTask.status === "failed" && !structure);
   const showParseMaintenance = !structure || canResumeParse || parseTask?.status === "failed";
-  const canSubmitConfirmation = canConfirm
+  const canFinalizeStructure = canConfirm
     && chapterGateReady
     && aiReviewCount > 0
     && allConfirmableItems.length > 0
-    && acceptance?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
-  const canApplyAcceptedItems = canConfirm && chapterGateReady && acceptance?.gate_status === "ready";
-  const acceptanceReady = acceptance?.gate_status === "ready";
   const canExportRevisionMarks = canConfirm && Boolean(acceptance) && needsRevisionCount > 0;
   const canBulkKeepCurrent = canConfirm && blockingReviewItems.length > 0;
   const canBulkAdoptAi = canConfirm && aiCandidateReviewItems.length > 0;
+  const selectedReviewCount = allConfirmableItems.filter((item) => decisions[item.review_id]?.review_status === "accepted").length;
+  const pendingReviewCount = Math.max(0, allConfirmableItems.length - selectedReviewCount);
+  const nonAdoptableAiCount = structureWorkspaceItems.filter((item) => !item.canAdoptAi && item.aiStructureSummary.length > 0).length;
   const statusText = structureStatusText({
     structure,
     parseTaskStatus,
@@ -220,24 +220,13 @@ export function StructurePage({
         </div>
         <div className="actions structureActions">
           <LoadingButton
-            className={canApplyAcceptedItems ? undefined : "selectedAction"}
             type="button"
-            onClick={() => onAcceptItems(allConfirmableItems)}
-            disabled={!canSubmitConfirmation}
-            loading={loadingActions["structure.confirm"]}
-            loadingLabel="提交中"
+            onClick={() => onConfirmStructure(allConfirmableItems)}
+            disabled={!canFinalizeStructure}
+            loading={loadingActions["structure.confirm.finalize"] || loadingActions["structure.apply"]}
+            loadingLabel={loadingActions["structure.apply"] ? "进入规则检查中" : "确认中"}
           >
-            {acceptanceReady ? "已生成接受记录" : "接受当前结构项"}
-          </LoadingButton>
-          <LoadingButton
-            className={canApplyAcceptedItems ? "selectedAction" : undefined}
-            type="button"
-            onClick={onApplyAcceptedItems}
-            disabled={!canApplyAcceptedItems}
-            loading={loadingActions["structure.apply"]}
-            loadingLabel="应用中"
-          >
-            应用已接受项并进入规则检查
+            确认结构并进入规则检查
           </LoadingButton>
         </div>
       </div>
@@ -339,17 +328,21 @@ export function StructurePage({
             <button
               type="button"
               disabled={!canBulkKeepCurrent}
-              onClick={() => onAcceptItems(blockingReviewItems)}
+              onClick={() => onSelectKeepItems(blockingReviewItems)}
             >
               一键保留原结构
             </button>
             <button
               type="button"
               disabled={!canBulkAdoptAi}
-              onClick={() => onAcceptAiItems(aiCandidateReviewItems)}
+              onClick={() => onSelectAiItems(aiCandidateReviewItems)}
             >
               一键采用 AI 结构
             </button>
+            <span className="issueMeta">
+              已选择 {selectedReviewCount} 项；未选择 {pendingReviewCount} 项将默认保留原结构
+              {nonAdoptableAiCount > 0 ? `；${nonAdoptableAiCount} 项 AI 结构不可采纳` : ""}
+            </span>
           </div>
         </section>
       )}
@@ -463,6 +456,8 @@ export function StructurePage({
                       <button
                         type="button"
                         className={currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
+                        disabled={!workspaceItem.canAdoptAi}
+                        title={workspaceItem.canAdoptAi ? undefined : "AI 结构不满足可采纳约束，默认保留原结构"}
                         onClick={() => onDecisionChange(workspaceItem.item, "accepted", { applyAiSuggestion: true, notes: "采用 AI 结构" })}
                       >
                         采用 AI 结构
@@ -515,6 +510,7 @@ type StructureWorkspaceItem = {
   currentStructureSummary: Array<{ meta: string; text: string }>;
   ruleStructureSummary: Array<{ meta: string; text: string }>;
   aiStructureSummary: Array<{ meta: string; text: string }>;
+  canAdoptAi: boolean;
   preferredCandidateLabel: string;
   consensusLabel: string;
   displayKind?: "structure_diff" | "review_error";
@@ -578,6 +574,7 @@ function buildStructureWorkspaceItems(
         currentStructureSummary: summarizeStructureTree(undefined, "原结构", 0, 0, "", item.path),
         ruleStructureSummary: [],
         aiStructureSummary: summarizeStructureTree(undefined, "AI 结构", 0, 0, "", item.path),
+        canAdoptAi: false,
         preferredCandidateLabel: "AI 建议",
         consensusLabel: "当前与 AI 存在差异",
         sharedSourceRange: compare.shared_source_content?.block_range,
@@ -594,6 +591,19 @@ function buildStructureWorkspaceItems(
 
 function normalizeStructureReviewId(reviewId: string) {
   return reviewId.startsWith("content:") ? reviewId.slice("content:".length) : reviewId;
+}
+
+function hasNonAdoptableAiStructureReason(suggestion: NonNullable<StructureAiReviewPayload["suggestion"]> | Record<string, unknown>): boolean {
+  const suggestionRecord = asRecord(suggestion) ?? {};
+  const reasons = Array.isArray(suggestionRecord.non_adopted_ai_structure_reasons)
+    ? suggestionRecord.non_adopted_ai_structure_reasons
+    : [];
+  return reasons.some((reason: unknown) => {
+    const record = asRecord(reason);
+    const type = firstText(record?.type);
+    const action = firstText(record?.action);
+    return type === "list_item_not_natural_paragraph" || action === "reject_ai_structure_keep_current";
+  });
 }
 
 function workspaceItemFromTreeFirstReview(
@@ -622,6 +632,7 @@ function workspaceItemFromTreeFirstReview(
   const preview = buildWorkspacePreview(item, sourceContent, changedBlocks);
   const currentTree = readCompareTree(compare?.before?.structure_tree);
   const aiTree = readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
+  const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path);
   const riskLabel = String(compare?.risk || "unknown");
   const summary = compareStatus === "changed"
     ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
@@ -653,7 +664,8 @@ function workspaceItemFromTreeFirstReview(
     diffLines: buildDiffLines(diffs),
     currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
     ruleStructureSummary: [],
-    aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
+    aiStructureSummary,
+    canAdoptAi: compareStatus === "changed" && aiStructureSummary.length > 0 && !hasNonAdoptableAiStructureReason(suggestion),
     preferredCandidateLabel: "AI 建议",
     consensusLabel: compareStatus === "same" ? "当前与 AI 一致" : "当前与 AI 存在差异",
     sharedSourceRange: compare?.shared_source_content?.block_range,
@@ -730,6 +742,7 @@ function holisticBlockedWorkspaceItem(
           text: "整体复核结论为 no_change，未返回可应用的局部结构修改。",
         },
       ],
+      canAdoptAi: false,
       preferredCandidateLabel: "保留原结构",
       consensusLabel: "整体结构无变化",
       displayKind: "structure_diff",
@@ -781,6 +794,7 @@ function holisticBlockedWorkspaceItem(
         text: reason,
       },
     ],
+    canAdoptAi: false,
     preferredCandidateLabel: "需人工查看",
     consensusLabel: "AI 返回未通过校验",
     displayKind: "review_error",
@@ -803,6 +817,7 @@ function workspaceItemFromOverlayEvidence(
   const aiTree = overlayEvidence?.aiTree;
   const preferredCandidate = overlayEvidence?.preferredCandidate;
   const compareStatus = overlayEvidence?.compareStatus || "pending";
+  const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path);
   const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed"
     ? "attention"
     : compareStatus === "same"
@@ -829,7 +844,8 @@ function workspaceItemFromOverlayEvidence(
     diffLines: overlayEvidence?.diffLines ?? [],
     currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
     ruleStructureSummary: summarizeStructureTree(ruleTree, "规则结构", 0, 0, "", item.path),
-    aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
+    aiStructureSummary,
+    canAdoptAi: compareStatus === "changed" && aiStructureSummary.length > 0,
     preferredCandidateLabel: preferredCandidate === "rule" ? "规则建议" : preferredCandidate === "ai" ? "AI 建议" : "待确认",
     consensusLabel: overlayEvidence?.consensusLabel || "缺少一致性摘要",
     sharedSourceRange: undefined,

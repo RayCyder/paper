@@ -1501,7 +1501,7 @@ export function useWorkflowController() {
         ),
       {
         actionId: options.actionId ?? "structure.confirm",
-        label: options.label ?? "正在生成结构接受记录"
+        label: options.label ?? "正在确认结构选择"
       }
     );
     if (!confirmed) return null;
@@ -1524,6 +1524,16 @@ export function useWorkflowController() {
     return submitStructureAcceptanceDecisions(mergedDecisions);
   }
 
+  function selectStructureItems(itemsToAccept: StructureReviewItem[] = []) {
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToAccept) {
+      const decision = buildStructureDecision(item, "accepted");
+      decision.notes = "一键保留原结构";
+      mergedDecisions[item.review_id] = decision;
+    }
+    setStructureDecisions(mergedDecisions);
+  }
+
   async function acceptStructureAiItems(itemsToAccept: StructureReviewItem[] = []) {
     if (!session) return null;
     const mergedDecisions = { ...structureDecisions };
@@ -1541,6 +1551,39 @@ export function useWorkflowController() {
       actionId: "structure.confirm.ai",
       label: "正在一键采用 AI 结构"
     });
+  }
+
+  function selectStructureAiItems(itemsToAccept: StructureReviewItem[] = []) {
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToAccept) {
+      const decision = buildStructureDecision(item, "accepted");
+      const review = structureAiReviewForItem(session?.structure_ai_reviews, item);
+      if (review?.suggestion) {
+        decision.ai_review_suggestion = review.suggestion;
+        decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
+      }
+      mergedDecisions[item.review_id] = decision;
+    }
+    setStructureDecisions(mergedDecisions);
+  }
+
+  async function confirmStructureAndRunRules(itemsToConfirm: StructureReviewItem[] = []) {
+    if (!session) return null;
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToConfirm) {
+      if (!mergedDecisions[item.review_id]) {
+        const decision = buildStructureDecision(item, "accepted");
+        decision.notes = "未单独选择，默认保留原结构";
+        mergedDecisions[item.review_id] = decision;
+      }
+    }
+    setStructureDecisions(mergedDecisions);
+    const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
+      actionId: "structure.confirm.finalize",
+      label: "正在确认结构选择"
+    });
+    if (!accepted || accepted.gate_status !== "ready") return accepted;
+    return applyAcceptedStructureItems();
   }
 
   async function applyAcceptedStructureItems(options: { reloadStructure?: boolean } = {}) {
@@ -2310,6 +2353,7 @@ export function useWorkflowController() {
     candidateReviewPackage,
     acceptStructureItems,
     acceptStructureAiItems,
+    confirmStructureAndRunRules,
     createUserMark,
     documentRecord,
     documentHistory,
@@ -2351,6 +2395,8 @@ export function useWorkflowController() {
     loadingActions,
     uploadNotice,
     loadStructure,
+    selectStructureAiItems,
+    selectStructureItems,
     loadDocumentSessions,
     loadEngineContract,
     loadFormatRuleCatalog,
