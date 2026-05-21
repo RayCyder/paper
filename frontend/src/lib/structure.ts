@@ -450,6 +450,30 @@ export function allStructureConfirmableItems(structure: StructurePayload | null)
   return dedupeReviewItems(extractStructureReviewItems(structure));
 }
 
+export function structureAiReviewLookupKeys(reviewId: string): string[] {
+  const normalized = reviewId.startsWith("content:") ? reviewId.slice("content:".length) : reviewId;
+  return Array.from(new Set([reviewId, normalized, `content:${normalized}`].filter(Boolean)));
+}
+
+export function structureAiReviewForReviewId(
+  reviews: Record<string, StructureAiReviewPayload> | null | undefined,
+  reviewId: string
+): StructureAiReviewPayload | undefined {
+  if (!reviews || typeof reviews !== "object") return undefined;
+  for (const key of structureAiReviewLookupKeys(reviewId)) {
+    const review = reviews[key];
+    if (review) return review;
+  }
+  return undefined;
+}
+
+export function structureAiReviewForItem(
+  reviews: Record<string, StructureAiReviewPayload> | null | undefined,
+  item: StructureReviewItem
+): StructureAiReviewPayload | undefined {
+  return structureAiReviewForReviewId(reviews, item.review_id);
+}
+
 function structureReviewOverlay(structure: StructurePayload | null) {
   if (!structure) return undefined;
   const tree = isRecord(structure.structure_tree) ? structure.structure_tree : undefined;

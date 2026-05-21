@@ -24,11 +24,30 @@ const {
   canAiReviewStructureTargetType,
   extractResolvedStructureReviewItems,
   extractStructureReviewItems,
-  listBlockFromContentItem
+  listBlockFromContentItem,
+  structureAiReviewForReviewId,
+  structureAiReviewLookupKeys
 } = await import(`file://${modulePath}?t=${Date.now()}`);
 
 assertEqual(canAiReviewStructureTargetType("abstract_zh"), true, "expected Chinese abstract to support AI review");
 assertEqual(canAiReviewStructureTargetType("abstract_en"), true, "expected English abstract to support AI review");
+assertEqual(
+  JSON.stringify(structureAiReviewLookupKeys("paper_structure_tree:chapters[4].sections[1].subsections[1]")),
+  JSON.stringify([
+    "paper_structure_tree:chapters[4].sections[1].subsections[1]",
+    "content:paper_structure_tree:chapters[4].sections[1].subsections[1]"
+  ]),
+  "expected content review lookup keys"
+);
+const prefixedReview = { suggestion: { verdict: "suggest_change", reason: "列表结构应采用 AI 结果。" } };
+assertEqual(
+  structureAiReviewForReviewId(
+    { "content:paper_structure_tree:chapters[4].sections[1].subsections[1]": prefixedReview },
+    "paper_structure_tree:chapters[4].sections[1].subsections[1]"
+  ),
+  prefixedReview,
+  "expected unprefixed overlay review id to resolve stored content review"
+);
 
 const [chapter] = buildPaperStructureTreeFromArtifactTree({
   root: {

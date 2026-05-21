@@ -183,6 +183,21 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
         self.assertFalse(phase["ready"])
         self.assertEqual(phase["stage"], "chaptermap_review")
 
+    def test_structure_ai_review_lookup_accepts_content_prefixed_storage(self) -> None:
+        try:
+            from app.api import sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        stored_key = "content:paper_structure_tree:chapters[4].sections[1].subsections[1]"
+        lookup_key = "paper_structure_tree:chapters[4].sections[1].subsections[1]"
+        review = {"suggestion": {"verdict": "suggest_change"}}
+
+        resolved_key, resolved_review = sessions._get_structure_ai_review({stored_key: review}, lookup_key)
+
+        self.assertEqual(resolved_key, stored_key)
+        self.assertIs(resolved_review, review)
+
     def test_missing_structure_gate_is_pending_not_ready(self) -> None:
         try:
             from app.api.session_utils import structure_ai_review_gate_status

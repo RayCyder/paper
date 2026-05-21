@@ -27,7 +27,8 @@ import {
   allStructureConfirmableItems,
   buildStructureDecision,
   canAiReviewStructureItem,
-  extractStructureReviewItems
+  extractStructureReviewItems,
+  structureAiReviewForItem
 } from "../lib/structure";
 import {
   clearWorkflowCache,
@@ -1503,7 +1504,7 @@ export function useWorkflowController() {
     const mergedDecisions = { ...structureDecisions };
     for (const item of itemsToAccept) {
       const decision = buildStructureDecision(item, "accepted");
-      const review = session.structure_ai_reviews?.[item.review_id];
+      const review = structureAiReviewForItem(session.structure_ai_reviews, item);
       if (review?.suggestion) {
         decision.ai_review_suggestion = review.suggestion;
         decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
@@ -1602,7 +1603,7 @@ export function useWorkflowController() {
   }
 
   function openStructureReviewItem(item: StructureReviewItem) {
-    const storedReview = session?.structure_ai_reviews?.[item.review_id];
+    const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);
     if (!storedReview && !canAiReviewStructureItem(item)) {
       setError(`当前对象类型 ${item.object_type ?? "-"} 暂不支持 AI 单条复核，请选择二级/三级标题正文、表格、图片、中文摘要或英文摘要。`);
       return;
@@ -1683,7 +1684,7 @@ export function useWorkflowController() {
         decision.notes = options.notes;
       }
       if (options.applyAiSuggestion) {
-        const review = session?.structure_ai_reviews?.[item.review_id];
+        const review = structureAiReviewForItem(session?.structure_ai_reviews, item);
         if (review?.suggestion) {
           decision.ai_review_suggestion = review.suggestion;
           decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
@@ -1703,7 +1704,7 @@ export function useWorkflowController() {
     const decision = buildStructureDecision(item, reviewStatus);
     if (notes) decision.notes = notes;
     if (options.applyAiSuggestion) {
-      const review = session?.structure_ai_reviews?.[item.review_id];
+      const review = structureAiReviewForItem(session?.structure_ai_reviews, item);
       if (review?.suggestion) {
         decision.ai_review_suggestion = review.suggestion;
       }

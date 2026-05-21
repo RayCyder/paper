@@ -682,6 +682,21 @@ def _structure_issue_review_id(issue: dict[str, Any]) -> str:
     return str(target.get("review_id") or "")
 
 
+def _structure_ai_review_lookup_keys(review_id: str) -> list[str]:
+    normalized_review_id = review_id.removeprefix("content:")
+    return list(dict.fromkeys([review_id, normalized_review_id, f"content:{normalized_review_id}"]))
+
+
+def _get_structure_ai_review(reviews: Any, review_id: str) -> tuple[str, dict[str, Any] | None]:
+    if not isinstance(reviews, dict):
+        return review_id, None
+    for key in _structure_ai_review_lookup_keys(review_id):
+        review = reviews.get(key)
+        if isinstance(review, dict):
+            return key, review
+    return review_id, None
+
+
 @router.post("/{session_id}/structure/ai-review/apply")
 def apply_structure_ai_review(
     session_id: str,
@@ -697,17 +712,17 @@ def apply_structure_ai_review(
         with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
             current_session = get_session(session_id)
             reviews = current_session.get("structure_ai_reviews") if isinstance(current_session.get("structure_ai_reviews"), dict) else {}
-            review = reviews.get(review_id) if isinstance(reviews, dict) else None
+            stored_review_id, review = _get_structure_ai_review(reviews, review_id)
             if not isinstance(review, dict):
                 raise HTTPException(status_code=404, detail="structure ai review result not found")
             suggestion = review.get("suggestion")
             if not isinstance(suggestion, dict) or not suggestion:
                 raise HTTPException(status_code=400, detail="structure ai review has no suggestion to apply")
             target = payload.target or review.get("target") or suggestion.get("target") or {}
-            review_adjustment = _derive_structure_review_adjustment(review_id, suggestion, target if isinstance(target, dict) else None)
+            review_adjustment = _derive_structure_review_adjustment(stored_review_id, suggestion, target if isinstance(target, dict) else None)
             result = formatter_service.apply_structure_ai_review(
                 results_dir=Path(current_session["artifacts_dir"]),
-                review_id=review_id,
+                review_id=stored_review_id,
                 suggestion=suggestion,
                 target=target if isinstance(target, dict) else {},
             )
@@ -716,16 +731,16 @@ def apply_structure_ai_review(
             review["application_markdown_path"] = result.get("application_markdown_path")
             review["application_status"] = result.get("status")
             review["structure_review_adjustment"] = review_adjustment
-            reviews[review_id] = review
+            reviews[stored_review_id] = review
             existing_adjustments = current_session.get("structure_review_adjustments")
             if not isinstance(existing_adjustments, dict):
                 existing_adjustments = {}
-            existing_adjustments[review_id] = review_adjustment
+            existing_adjustments[stored_review_id] = review_adjustment
             current_session["structure_review_adjustments"] = existing_adjustments
             current_session["structure_review_last_adjustment"] = review_adjustment
             current_session["structure_ai_reviews"] = reviews
             current_session["structure_application"] = _merge_structure_application(current_session.get("structure_application"), result)
-            _mark_structure_ai_review_gate_resolved(current_session, review_id)
+            _mark_structure_ai_review_gate_resolved(current_session, stored_review_id)
             current_session["status"] = result["status"]
             save_session(current_session)
             return result
