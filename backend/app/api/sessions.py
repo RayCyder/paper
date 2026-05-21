@@ -595,6 +595,10 @@ def review_structure_item(
             }
             session["structure_ai_reviews"] = reviews
             _refresh_structure_ai_review_regex_summary(session)
+            suggestion = result.get("suggestion") if isinstance(result.get("suggestion"), dict) else {}
+            requires_confirmation = bool(result.get("requires_user_confirmation") or suggestion.get("requires_user_confirmation"))
+            if not requires_confirmation:
+                _mark_structure_ai_review_gate_resolved(session, review_id)
         session["status"] = "structure_ai_reviewed"
         save_session(session)
         return result

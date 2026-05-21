@@ -8540,3 +8540,22 @@ conda run -n base backend/scripts/setup_backend.sh --check
 ```
 
 二次分析：历史列表不是权威数据源，不能参与任务状态判定；它只负责提供最近访问入口，真正的可恢复性仍由后端 `document_id + share_token` 与 session 查询结果决定。
+
+### 2026-05-22 单条结构复核通过后同步清理阻断 gate
+
+排查 session `6701a864-1598-4c8b-9c3d-954e8fdff30e` 的结构复核列表后确认，5.4.1 与 5.5.1 单条复核重跑后已返回 `diffs=[]` 且 `requires_user_confirmation=false`，但后端只保存新的单条复核结果，没有同步从 `structure_ai_review_gate.issues` 移除旧阻断项，导致前端列表继续展示陈旧问题。
+
+已完成：
+
+1. 单条结构复核结果保存时，如果结果不再需要人工确认，立即按 `review_id` 清理结构复核 gate 中对应 issue。
+2. 保留仍需人工确认的复核项，不改变需要人工处理的结构阻断语义。
+3. 新增后端契约测试，固定“旧 gate 阻断项经过单条复核转为无需确认后自动变为 ready”的状态流。
+
+验证：
+
+```bash
+conda run -n base python -m pytest backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_single_structure_ai_review_persists_on_session backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_single_structure_ai_review_resolves_gate_when_confirmation_no_longer_required backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_ai_review_persists_backend_overrides -q
+backend/scripts/setup_backend.sh --check
+```
+
+结果：相关 3 个后端契约测试通过，后端 setup/engine contract 检查通过。
