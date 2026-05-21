@@ -192,6 +192,9 @@ const checks = [
       assertIncludes(files.controller, "session?.session_id ? stage : undefined");
       assertIncludes(files.controller, "stage: shared.stage || \"structure\"");
       assertIncludes(files.controller, "stage: options.stage ?? \"structure\"");
+      assertIncludes(files.controller, "const initialStage = sharedWorkflow.stage ||");
+      assertIncludes(files.controller, "sharedStage: sharedWorkflow.stage");
+      assertIncludes(files.app, "workflow.sharedStage && workflow.stage === workflow.sharedStage && !backendStageState(workflow)");
       assertIncludes(files.controller, "cachedMatchesUrl && !shared.stage");
       assertIncludes(files.controller, "function isInvalidShareTokenError");
       assertIncludes(files.controller, "invalid or missing document share token");

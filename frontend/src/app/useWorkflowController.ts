@@ -314,7 +314,8 @@ export function useWorkflowController() {
     return true;
   }, [cachedWorkflow.documentRecord?.document_id, cachedWorkflow.session?.session_id, sharedWorkflow.documentId, sharedWorkflow.sessionId]);
   const initialWorkflow = shouldHydrateFromCacheInitially ? cachedWorkflow : {};
-  const [stage, setStageState] = useState<Stage>((initialWorkflow as { stage?: Stage }).stage ?? "upload");
+  const initialStage = sharedWorkflow.stage || (initialWorkflow as { stage?: Stage }).stage || "upload";
+  const [stage, setStageState] = useState<Stage>(initialStage);
   const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(
     (initialWorkflow as { documentRecord?: DocumentRecord | null }).documentRecord ?? null
   );
@@ -2360,6 +2361,7 @@ export function useWorkflowController() {
     session,
     sessionShareUrl,
     setStage,
+    sharedStage: sharedWorkflow.stage,
     stage,
     structure,
     structureApplication,

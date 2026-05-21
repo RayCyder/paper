@@ -30,11 +30,13 @@ export default function App() {
 
   useEffect(() => {
     if (currentStage.group !== "main") return;
+    if (workflow.sharedStage && workflow.stage === workflow.sharedStage && !backendStageState(workflow)) return;
     if (canStayOnMainStage(workflow.stage, workflow)) return;
     const fallback = fallbackMainStage(workflow.stage, workflow);
     if (workflow.stage !== fallback) workflow.setStage(fallback);
   }, [
     currentStage.group,
+    workflow.sharedStage,
     workflow.stage,
     workflow.session?.session_id,
     workflow.session?.status,
