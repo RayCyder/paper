@@ -389,6 +389,22 @@ export function useWorkflowController() {
     setWorkflowStage(nextStage, { manual: true });
   }
 
+  function sessionRequestToken(sessionId = session?.session_id, explicitToken?: string): string {
+    if (explicitToken) return explicitToken;
+    const documentId =
+      documentRecord?.document_id
+      || (sessionId && session?.session_id === sessionId ? session.document_id ?? "" : "")
+      || sharedWorkflow.documentId
+      || "";
+    if (documentRecord?.share_token && (!documentId || documentRecord.document_id === documentId)) {
+      return documentRecord.share_token;
+    }
+    if (sharedWorkflow.token && (!sessionId || sharedWorkflow.sessionId === sessionId || sharedWorkflow.documentId === documentId)) {
+      return sharedWorkflow.token;
+    }
+    return documentHistoryShareToken(documentId);
+  }
+
   const canUseSession = Boolean(session?.session_id);
   const downloadUrl = useMemo(
     () => (session ? withShareToken(`/api/sessions/${session.session_id}/download`) : ""),
@@ -440,16 +456,18 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadTask(taskId = lastTaskId, options: { silent?: boolean } = {}): Promise<TaskRecord | null> {
+  async function loadTask(taskId = lastTaskId, options: { silent?: boolean; token?: string } = {}): Promise<TaskRecord | null> {
     if (!taskId) return null;
+    const token = sessionRequestToken(undefined, options.token);
+    const taskPath = apiPathWithToken(`/api/tasks/${taskId}`, token);
     if (options.silent) {
       try {
-        const task = await apiGet<TaskRecord>(`/api/tasks/${taskId}`);
+        const task = await apiGet<TaskRecord>(taskPath);
         setLastTask(task);
         if (taskId !== lastTaskId) setLastTaskId(taskId);
         const contextSessionId = taskContextSessionId(task) || session?.session_id || "";
         if (contextSessionId) {
-          await restoreOptional(() => loadSessionSummary(contextSessionId, { silent: true }));
+          await restoreOptional(() => loadSessionSummary(contextSessionId, { silent: true, token }));
         }
         return task;
       } catch (err) {
@@ -462,7 +480,7 @@ export function useWorkflowController() {
         return null;
       }
     }
-    const task = await run(() => apiGet<TaskRecord>(`/api/tasks/${taskId}`), {
+    const task = await run(() => apiGet<TaskRecord>(taskPath), {
       onError: (err) => {
         if (isMissingTaskError(err)) {
           setLastTask((current) => (current?.task_id === taskId ? null : current));
@@ -477,17 +495,19 @@ export function useWorkflowController() {
       if (taskId !== lastTaskId) setLastTaskId(taskId);
       const contextSessionId = taskContextSessionId(task) || session?.session_id || "";
       if (contextSessionId) {
-        await restoreOptional(() => loadSessionSummary(contextSessionId, { silent: true }));
+        await restoreOptional(() => loadSessionSummary(contextSessionId, { silent: true, token }));
       }
     }
     return task;
   }
 
-  async function loadTaskHistory(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadTaskHistory(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return [];
+    const token = sessionRequestToken(sessionId, options.token);
+    const historyPath = apiPathWithToken(`/api/sessions/${sessionId}/tasks?limit=12`, token);
     if (options.silent) {
       try {
-        const history = await apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks?limit=12`);
+        const history = await apiGet<TaskHistoryPayload>(historyPath);
         setTaskHistory(history.tasks ?? []);
         return history.tasks ?? [];
       } catch (err) {
@@ -495,7 +515,7 @@ export function useWorkflowController() {
         return [];
       }
     }
-    const history = await run(() => apiGet<TaskHistoryPayload>(`/api/sessions/${sessionId}/tasks?limit=12`));
+    const history = await run(() => apiGet<TaskHistoryPayload>(historyPath));
     if (history) {
       setTaskHistory(history.tasks ?? []);
       return history.tasks ?? [];
@@ -512,18 +532,19 @@ export function useWorkflowController() {
     return task;
   }
 
-  async function loadSessionSummary(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadSessionSummary(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return null;
+    const summaryPath = apiPathWithToken(`/api/sessions/${sessionId}`, sessionRequestToken(sessionId, options.token));
     if (options.silent) {
       try {
-        const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`));
+        const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(summaryPath));
         setSession(restored.session);
         return restored;
       } catch {
         return null;
       }
     }
-    const restored = await run(() => apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`), {
+    const restored = await run(() => apiGet<SessionRestorePayload>(summaryPath), {
       actionId: "session.summary.reload",
       label: "正在刷新会话状态"
     });
@@ -542,7 +563,8 @@ export function useWorkflowController() {
       void (async () => {
         const task = await loadTask(pollingTaskId, { silent: true });
         const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
-        await loadTaskHistory(session?.session_id || contextSessionId, { silent: true });
+        const pollingSessionId = session?.session_id || contextSessionId;
+        await loadTaskHistory(pollingSessionId, { silent: true, token: sessionRequestToken(pollingSessionId) });
       })();
     }, 2500);
 
@@ -995,28 +1017,28 @@ export function useWorkflowController() {
     if (documentId && !options.skipDocumentRestore) {
       await restoreDocument(documentId, { token: restoreToken });
     }
-    const history = await loadTaskHistory(sessionId, { silent: true });
+    const history = await loadTaskHistory(sessionId, { silent: true, token: restoreToken });
     const latestTaskId = history?.[0]?.task_id || "";
     if (latestTaskId) {
       restoredTaskIds.current.add(latestTaskId);
       if (restoredGenerated) restoredGeneratedTaskIds.current.add(latestTaskId);
       setLastTaskId(latestTaskId);
-      await loadTask(latestTaskId, { silent: true });
+      await loadTask(latestTaskId, { silent: true, token: restoreToken });
     }
     if (restoredGenerated) setGenerated(restoredGenerated);
     if (shouldRestoreStructureSurface(restoredSession, restoredStageState)) {
-      await restoreOptional(() => loadStructure(sessionId, { silent: true }));
+      await restoreOptional(() => loadStructure(sessionId, { silent: true, token: restoreToken }));
     }
     if (shouldRestoreRuleSurface(restoredSession, restoredStageState)) {
-      await restoreOptional(() => loadRuleReport(sessionId, { silent: true }));
+      await restoreOptional(() => loadRuleReport(sessionId, { silent: true, token: restoreToken }));
     }
     if (shouldRestoreFixesSurface(restoredSession, restoredStageState)) {
-      await restoreOptional(() => loadFixQueue(sessionId, { silent: true }));
+      await restoreOptional(() => loadFixQueue(sessionId, { silent: true, token: restoreToken }));
     }
-    await restoreOptional(() => loadAiAudits(sessionId, { silent: true }));
-    await restoreOptional(() => loadUserMarks(sessionId, { silent: true }));
+    await restoreOptional(() => loadAiAudits(sessionId, { silent: true, token: restoreToken }));
+    await restoreOptional(() => loadUserMarks(sessionId, { silent: true, token: restoreToken }));
     if (shouldRestorePreviewSurface(restoredSession, restoredStageState)) {
-      await restoreOptional(() => loadPreview(sessionId, { silent: true }));
+      await restoreOptional(() => loadPreview(sessionId, { silent: true, token: restoreToken }));
     }
     setWorkflowStage(options.stage ?? stage, { manual: true, sessionId });
     const reviewId = typeof options.reviewId === "string" ? options.reviewId : "";
@@ -1027,7 +1049,7 @@ export function useWorkflowController() {
 
   async function reopenStructureReviewItem(sessionId: string, reviewId: string) {
     if (!reviewId) return;
-    const structurePayload = structure ?? await loadStructure(sessionId, { silent: true });
+    const structurePayload = structure ?? await loadStructure(sessionId, { silent: true, token: sessionRequestToken(sessionId) });
     const items = structurePayload ? extractStructureReviewItems(structurePayload) : [];
     const matched = items.find((item) => item.review_id === reviewId);
     if (matched) setSelectedStructureReviewItem(matched);
@@ -1282,8 +1304,9 @@ export function useWorkflowController() {
   }
 
   async function startParseForDocument(document: DocumentRecord, actionId: string, label: string) {
+    const token = document.share_token || documentHistoryShareToken(document.document_id);
     const parsed = await run(
-      () => apiPost<ApiResult<Record<string, unknown>>>(`/api/documents/${document.document_id}/parse`),
+      () => apiPost<ApiResult<Record<string, unknown>>>(apiPathWithToken(`/api/documents/${document.document_id}/parse`, token)),
       {
         actionId,
         label
@@ -1295,9 +1318,9 @@ export function useWorkflowController() {
       rememberDocumentHistory(document, { last_session_id: parsed.session_id, last_stage: "structure", latest_status: "parse_queued" });
       setWorkflowStage("structure");
       const task = await rememberTask(parsed.task_id, parsed.session_id);
-      await loadDocumentSessions(document.document_id, { silent: true });
+      await loadDocumentSessions(document.document_id, { silent: true, token });
       if (!isTaskActive(task) && task?.status === "completed") {
-        await loadStructure(parsed.session_id);
+        await loadStructure(parsed.session_id, { token });
       }
     }
     return parsed;
@@ -1315,12 +1338,12 @@ export function useWorkflowController() {
     setWorkflowStage("structure");
     if (taskId) {
       const task = await rememberTask(taskId, sessionId);
-      await loadDocumentSessions(document.document_id, { silent: true });
+      await loadDocumentSessions(document.document_id, { silent: true, token: document.share_token });
       if (!isTaskActive(task) && task?.status === "completed") {
-        await loadStructure(sessionId);
+        await loadStructure(sessionId, { token: document.share_token });
       }
     } else {
-      await loadDocumentSessions(document.document_id, { silent: true });
+      await loadDocumentSessions(document.document_id, { silent: true, token: document.share_token });
     }
     return true;
   }
@@ -1385,11 +1408,12 @@ export function useWorkflowController() {
     setDocumentHistory(upsertDocumentHistoryItem(document, updates));
   }
 
-  async function loadStructure(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadStructure(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return;
+    const structurePath = apiPathWithToken(`/api/sessions/${sessionId}/structure`, sessionRequestToken(sessionId, options.token));
     const loaded = options.silent
-      ? await apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`)
-      : await run(() => apiGet<StructurePayload>(`/api/sessions/${sessionId}/structure`), {
+      ? await apiGet<StructurePayload>(structurePath)
+      : await run(() => apiGet<StructurePayload>(structurePath), {
           actionId: "structure.reload",
           label: "正在刷新解析"
         });
@@ -1797,18 +1821,19 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadRuleReport(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadRuleReport(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return;
+    const reportPath = apiPathWithToken(`/api/sessions/${sessionId}/rule-report`, sessionRequestToken(sessionId, options.token));
     if (options.silent) {
       try {
-        const report = await apiGet<RuleReportPayload>(`/api/sessions/${sessionId}/rule-report`);
+        const report = await apiGet<RuleReportPayload>(reportPath);
         setRuleReport(report);
       } catch {
         // Rule reports are optional while restoring an early-stage session.
       }
       return;
     }
-    const report = await run(() => apiGet<RuleReportPayload>(`/api/sessions/${sessionId}/rule-report`), {
+    const report = await run(() => apiGet<RuleReportPayload>(reportPath), {
       actionId: "rules.report.reload",
       label: "正在刷新规则报告"
     });
@@ -1845,18 +1870,19 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadFixQueue(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadFixQueue(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return null;
+    const queuePath = apiPathWithToken(`/api/sessions/${sessionId}/fixes`, sessionRequestToken(sessionId, options.token));
     if (options.silent) {
       try {
-        const queue = await apiGet<FixQueuePayload>(`/api/sessions/${sessionId}/fixes`);
+        const queue = await apiGet<FixQueuePayload>(queuePath);
         setFixQueue(queue);
         return queue;
       } catch {
         return null;
       }
     }
-    const queue = await run(() => apiGet<FixQueuePayload>(`/api/sessions/${sessionId}/fixes`), {
+    const queue = await run(() => apiGet<FixQueuePayload>(queuePath), {
       actionId: "fixes.queue.reload",
       label: "正在刷新修复队列"
     });
@@ -1922,11 +1948,12 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadAiAudits(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadAiAudits(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return;
+    const auditsPath = apiPathWithToken(`/api/sessions/${sessionId}/ai-audits`, sessionRequestToken(sessionId, options.token));
     if (options.silent) {
       try {
-        const audits = await apiGet<AiAuditRestorePayload>(`/api/sessions/${sessionId}/ai-audits`);
+        const audits = await apiGet<AiAuditRestorePayload>(auditsPath);
         setAiEvidenceAudit(audits.ai_evidence_audit ?? null);
         setAiLaneAudit(audits.ai_lane_audit ?? null);
       } catch {
@@ -1934,7 +1961,7 @@ export function useWorkflowController() {
       }
       return;
     }
-    const audits = await run(() => apiGet<AiAuditRestorePayload>(`/api/sessions/${sessionId}/ai-audits`), {
+    const audits = await run(() => apiGet<AiAuditRestorePayload>(auditsPath), {
       actionId: "ai.audits.reload",
       label: "正在恢复 AI 审计"
     });
@@ -2045,11 +2072,12 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadPreview(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadPreview(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return;
+    const previewPath = apiPathWithToken(`/api/sessions/${sessionId}/preview`, sessionRequestToken(sessionId, options.token));
     const loaded = options.silent
-      ? await apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`)
-      : await run(() => apiGet<ApiResult<PreviewPayload>>(`/api/sessions/${sessionId}/preview`), {
+      ? await apiGet<ApiResult<PreviewPayload>>(previewPath)
+      : await run(() => apiGet<ApiResult<PreviewPayload>>(previewPath), {
           actionId: "generate.preview.reload",
           label: "正在刷新预览"
         });
@@ -2076,11 +2104,12 @@ export function useWorkflowController() {
     }
   }
 
-  async function loadUserMarks(sessionId = session?.session_id, options: { silent?: boolean } = {}) {
+  async function loadUserMarks(sessionId = session?.session_id, options: { silent?: boolean; token?: string } = {}) {
     if (!sessionId) return;
+    const userMarksPath = apiPathWithToken(`/api/sessions/${sessionId}/user-marks`, sessionRequestToken(sessionId, options.token));
     const loaded = options.silent
-      ? await apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`)
-      : await run(() => apiGet<UserMarkCandidatesPayload>(`/api/sessions/${sessionId}/user-marks`), {
+      ? await apiGet<UserMarkCandidatesPayload>(userMarksPath)
+      : await run(() => apiGet<UserMarkCandidatesPayload>(userMarksPath), {
           actionId: "marks.reload",
           label: "正在刷新标记"
         });

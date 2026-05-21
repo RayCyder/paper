@@ -152,6 +152,13 @@ const checks = [
       assertNotIncludes(files.styles, ".uploadWorkflowConsole");
       assertNotIncludes(files.styles, ".uploadWorkflowStep");
       assertIncludes(files.controller, "documentHistoryShareToken");
+      assertIncludes(files.controller, "function sessionRequestToken");
+      assertIncludes(files.controller, "apiPathWithToken(`/api/sessions/${sessionId}/tasks?limit=12`, token)");
+      assertIncludes(files.controller, "apiPathWithToken(`/api/tasks/${taskId}`, token)");
+      assertIncludes(files.controller, "loadTaskHistory(sessionId, { silent: true, token: restoreToken })");
+      assertIncludes(files.controller, "loadStructure(sessionId, { silent: true, token: restoreToken })");
+      assertIncludes(files.controller, "apiPathWithToken(`/api/documents/${document.document_id}/parse`, token)");
+      assertIncludes(files.controller, "loadDocumentSessions(document.document_id, { silent: true, token");
       assertIncludes(files.controller, "const restoreToken =");
       assertIncludes(files.controller, "token: restoreToken");
       assertIncludes(files.controller, "apiPathWithToken(`/api/sessions/${sessionId}`, options.token)");
