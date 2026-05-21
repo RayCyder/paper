@@ -5,6 +5,7 @@ import json
 import unittest
 from pathlib import Path
 from shutil import rmtree
+from unittest.mock import patch
 from uuid import uuid4
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -123,6 +124,64 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
             with self.subTest(action=action.__name__):
                 source = inspect.getsource(action)
                 self.assertIn("workflow_structure_gate_status", source)
+
+    def test_chapter_structure_phase_enters_detailed_review_when_only_content_is_blocked(self) -> None:
+        try:
+            from app.api import sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with (
+            patch.object(sessions, "workflow_stage_facts", return_value={"structure_ready": False}),
+            patch.object(
+                sessions,
+                "workflow_structure_gate_status",
+                return_value={
+                    "gate_status": "blocked",
+                    "gate": {
+                        "summary": {
+                            "issue_count": 2,
+                            "chapter_issue_count": 0,
+                            "content_issue_count": 2,
+                        }
+                    },
+                },
+            ),
+        ):
+            phase = sessions._chapter_structure_phase({})
+
+        self.assertTrue(phase["ready"])
+        self.assertEqual(phase["stage"], "detailed_structure_review")
+        self.assertEqual(phase["chapter_issue_count"], 0)
+        self.assertEqual(phase["content_issue_count"], 2)
+
+    def test_chapter_structure_phase_stays_in_chapter_review_when_chapter_is_blocked(self) -> None:
+        try:
+            from app.api import sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with (
+            patch.object(sessions, "workflow_stage_facts", return_value={"structure_ready": False}),
+            patch.object(
+                sessions,
+                "workflow_structure_gate_status",
+                return_value={
+                    "gate_status": "blocked",
+                    "gate": {
+                        "summary": {
+                            "issue_count": 1,
+                            "chapter_issue_count": 1,
+                            "content_issue_count": 0,
+                        }
+                    },
+                },
+            ),
+        ):
+            phase = sessions._chapter_structure_phase({})
+
+        self.assertFalse(phase["ready"])
+        self.assertEqual(phase["stage"], "chaptermap_review")
 
     def test_missing_structure_gate_is_pending_not_ready(self) -> None:
         try:

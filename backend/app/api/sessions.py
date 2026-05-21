@@ -197,14 +197,23 @@ def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
     stage_facts = workflow_stage_facts(session)
     gate_status = workflow_structure_gate_status(session)
     gate = gate_status.get("gate") if isinstance(gate_status.get("gate"), dict) else {}
-    ready = bool(stage_facts.get("structure_ready"))
     summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+    chapter_issue_count = int(summary.get("chapter_issue_count") or 0)
+    content_issue_count = int(summary.get("content_issue_count") or 0)
     issue_count = int(summary.get("issue_count") or 0)
+    has_split_review_summary = "chapter_issue_count" in summary or "content_issue_count" in summary
+    ready = bool(stage_facts.get("structure_ready")) or (
+        has_split_review_summary
+        and chapter_issue_count == 0
+        and content_issue_count > 0
+    )
     return {
         "stage": "detailed_structure_review" if ready else "chaptermap_review",
         "gate_status": gate_status.get("gate_status") or ("ready" if ready else "blocked"),
         "ready": ready,
         "issue_count": issue_count,
+        "chapter_issue_count": chapter_issue_count,
+        "content_issue_count": content_issue_count,
         "gate": gate,
     }
 
