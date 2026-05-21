@@ -472,6 +472,69 @@ assertIncludes(created.target, "题注：图4-1 登录流程图");
 assertIncludes(created.target, "角色：图标题");
 assert(created.blockIndexes.includes(27), "new failure row should keep block index 27");
 
+const comparisonAndQueueDuplicateRows = buildGeneratedVerificationRows({
+  summary: {
+    results: [
+      {
+        student: "陈浩扬",
+        comparison: {
+          unresolved_rules: [
+            {
+              rule_id: "reference_entries.content.body_citation_format",
+              source: {
+                rule_id: "reference_entries.content.body_citation_format",
+                failure_count: 1,
+                failures: ["block:315:nonstandard_citation_context=参考文献[5]"]
+              },
+              generated: {
+                rule_id: "reference_entries.content.body_citation_format",
+                rule_description: "正文引用使用标准 `[n]` 上标引用标记。",
+                failure_count: 1,
+                failure_details: [
+                  {
+                    block_index: 269,
+                    chapter_title: "第5章 系统测试",
+                    section_title: "5.4.2 论文指导与修改闭环子系统测试",
+                    caption_text: "表5.4 论文指导与修改闭环核心测试结果",
+                    text: "body",
+                    role: "表5.4 论文指导与修改闭环核心测试结果 body"
+                  }
+                ],
+                failures: ["block:269:nonstandard_citation_context=参考文献[5]"]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    remaining_action_queue: [
+      {
+        student: "陈浩扬",
+        status: "unresolved",
+        rule_id: "reference_entries.content.body_citation_format",
+        rule_description: "正文引用使用标准 `[n]` 上标引用标记。",
+        failure_count: 1,
+        failure_details: [
+          {
+            block_index: 269,
+            chapter_title: "第5章 系统测试",
+            section_title: "5.4.2 论文指导与修改闭环子系统测试",
+            caption_text: "表5.4 论文指导与修改闭环核心测试结果",
+            text: "body",
+            role: "表5.4 论文指导与修改闭环核心测试结果 body"
+          }
+        ],
+        failures: ["block:269:nonstandard_citation_context=参考文献[5]"]
+      }
+    ]
+  }
+}).filter((item) => item.ruleId === "reference_entries.content.body_citation_format");
+assert(
+  comparisonAndQueueDuplicateRows.length === 1,
+  `expected comparison/action queue duplicate citation issue to collapse, got ${comparisonAndQueueDuplicateRows.length}`
+);
+assertIncludes(comparisonAndQueueDuplicateRows[0].location, "题注：表5.4 论文指导与修改闭环核心测试结果");
+
 const aiIssue = rows.find((item) => item.ruleId === "abstract_zh.content.keywords_in_abstract");
 assert(aiIssue, "missing AI assisted comparison row");
 assertIncludes(aiIssue.description, "AI复核：deepseek-api");

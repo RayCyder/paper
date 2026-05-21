@@ -222,7 +222,6 @@ function dedupeVerificationRows(rows: GeneratedVerificationRow[]) {
       row.ruleId,
       row.location,
       row.target,
-      row.description,
       row.blockIndexes.join(",")
     ].join("|");
     if (seen.has(key)) continue;
