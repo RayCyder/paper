@@ -424,21 +424,6 @@ export function StructurePage({
                     </section>
                     <section className="structureIssueSummaryPane">
                       <header className="structureIssueSummaryHeader">
-                        <strong>规则结构</strong>
-                      </header>
-                      <div className="structureIssueSummaryBody">
-                        {workspaceItem.ruleStructureSummary.length > 0 ? workspaceItem.ruleStructureSummary.map((line) => (
-                          <div key={`${workspaceItem.reviewId}:rule:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
-                            <strong>{line.meta}</strong>
-                            <span>{line.text}</span>
-                          </div>
-                        )) : (
-                          <div className="structureIssueSummaryEmpty">规则侧没有返回候选子结构。</div>
-                        )}
-                      </div>
-                    </section>
-                    <section className="structureIssueSummaryPane">
-                      <header className="structureIssueSummaryHeader">
                         <strong>AI 结构</strong>
                       </header>
                       <div className="structureIssueSummaryBody">

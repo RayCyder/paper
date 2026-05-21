@@ -120,10 +120,10 @@ const checks = [
       assertIncludes(files.structureLib, "overlayReviewItemToStructureReviewItem");
       assertIncludes(files.structureLib, 'review_kind: reviewKind');
       assertIncludes(files.structureLib, 'source: "paper_structure_tree.review_overlay"');
-      assertIncludes(files.structurePage, "规则结构");
+      assertNotIncludes(files.structurePage, "<strong>规则结构</strong>");
       assertIncludes(files.structurePage, "推荐 {workspaceItem.preferredCandidateLabel}");
       assertIncludes(files.structurePage, "共识 {workspaceItem.consensusLabel}");
-      assertIncludes(files.structurePage, "规则侧没有返回候选子结构");
+      assertNotIncludes(files.structurePage, "规则侧没有返回候选子结构");
       assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
     }
   },
