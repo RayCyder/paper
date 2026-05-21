@@ -265,6 +265,92 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 if payload.get("document_id") == document_id:
                     rmtree(session_path.parent, ignore_errors=True)
 
+    def test_parse_success_survives_auto_structure_review_submission_artifact_404(self) -> None:
+        try:
+            from fastapi import HTTPException
+            from fastapi.testclient import TestClient
+
+            from app.services import parse_tasks
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"parse-auto-review-artifact-404-doc-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        docx_path = document_dir / "artifact-404.docx"
+
+        def parse_side_effect(*, docx_path, results_dir, student, ai_options, progress_callback):
+            progress_callback({"phase": "parse_artifacts_ready"})
+            return {
+                "status": "parsed",
+                "student": student,
+                "results_dir": str(results_dir),
+                "paper_structure_tree_path": _write_ready_structure_tree(write_json, results_dir, student),
+                "summary": {"content": {}, "chapter": {}, "needs_review_count": 0},
+            }
+
+        try:
+            docx_path.parent.mkdir(parents=True, exist_ok=True)
+            docx_path.write_bytes(b"fake docx; formatter is mocked")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": docx_path.name,
+                    "sha256": "a" * 64,
+                    "path": str(docx_path),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", True),
+                patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
+                patch.object(
+                    parse_tasks,
+                    "_submit_structure_ai_review_task",
+                    side_effect=HTTPException(status_code=404, detail="artifact not found: e3137203-a6b8-4562-91ec-2b746edbb2c6.json"),
+                ),
+            ):
+                response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+                task_id = payload["task_id"]
+                session_id = payload["session_id"]
+
+            task = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task["status"], "completed")
+            self.assertEqual(task["result"]["status"], "parsed")
+            self.assertEqual(task["result"]["auto_structure_ai_review_error"]["status_code"], 404)
+            self.assertIn("e3137203-a6b8-4562-91ec-2b746edbb2c6.json", task["result"]["auto_structure_ai_review_error"]["message"])
+
+            session = read_json(SESSIONS_DIR / session_id / "session.json")
+            self.assertEqual(session["status"], "parsed")
+            self.assertEqual(session["parse"]["status"], "parsed")
+            self.assertEqual(session["auto_structure_ai_review_error"]["status_code"], 404)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("document_id") == document_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            for session_path in SESSIONS_DIR.glob("*/session.json"):
+                try:
+                    payload = read_json(session_path)
+                except Exception:
+                    continue
+                if payload.get("document_id") == document_id:
+                    rmtree(session_path.parent, ignore_errors=True)
+
     def test_parse_success_stops_at_structure_stage_when_structure_ai_review_disabled(self) -> None:
         try:
             from fastapi.testclient import TestClient

@@ -552,10 +552,23 @@ def run_parse_for_session(session_id: str, task_id: str, *, resume: bool = False
             save_session(failed_session)
             raise
     if STRUCTURE_AI_REVIEW_ENABLED:
-        structure_task = _submit_structure_ai_review_task(session_id)
-        if structure_task:
-            parse_result["auto_structure_ai_review_task"] = structure_task
-            parse_result["auto_structure_ai_review_task_id"] = structure_task.get("task_id")
+        try:
+            structure_task = _submit_structure_ai_review_task(session_id)
+        except Exception as error:
+            current_session = get_session(session_id)
+            current_session["status"] = parse_result.get("status") or current_session.get("status") or "parsed"
+            current_session["auto_structure_ai_review_error"] = {
+                "type": error.__class__.__name__,
+                "message": str(getattr(error, "detail", error)),
+                "status_code": getattr(error, "status_code", None),
+            }
+            current_session["updated_at"] = now_iso()
+            save_session(current_session)
+            parse_result["auto_structure_ai_review_error"] = current_session["auto_structure_ai_review_error"]
+        else:
+            if structure_task:
+                parse_result["auto_structure_ai_review_task"] = structure_task
+                parse_result["auto_structure_ai_review_task_id"] = structure_task.get("task_id")
     return parse_result
 
 
