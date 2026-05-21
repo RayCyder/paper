@@ -1,5 +1,118 @@
 # web backend
 
+## 2026-05-22 Web 化主流程分层与 API 切片（本轮文档交付）
+
+本轮补齐后端执行边界与接口清单，强调“paper-formater 是事实源，FastAPI 只做编排”。
+
+三段职责（固定）
+
+1. 上传与会话
+`POST /api/documents`、`POST /api/documents/{document_id}/parse` 建立任务、创建 session、记录上传会话和文件指纹。
+1. 分析与校验
+`POST /api/sessions/{session_id}/parse/{task_id}?`、`POST /api/sessions/{session_id}/structure/confirm`、`POST /api/sessions/{session_id}/rules/run` 控制解析确认、规则触发与阻断逻辑。
+1. 修复与生成
+`POST /api/sessions/{session_id}/fixes/propose`、`POST /api/sessions/{session_id}/fixes/apply`、`POST /api/sessions/{session_id}/generate`、`POST /api/sessions/{session_id}/preview` 形成修复建议、确认应用、生成稿、验证与下载。
+
+三大主线到后端任务映射
+
+1. 结构解析主线
+解析结果只从 `paper-formater` workflow state 与 artifacts 透传给前端，包括 `parse_ready`、`structure_ready`、`workflow_stage_state`。
+1. 规则与修复主线
+规则检查、AI 辅助、修复建议全部由 `paper-formater` 产出，后端只记录 `task_id`、`artifact_path`、`summary` 与 `decision`。
+1. 模板生成主线
+生成与复检不在后端实现文法判定，后端只存储 `generation_task_id`、`generated_files`、`review_id` 并返回可下载链接。
+
+后端执行清单（第一层）
+
+1. 统一 `/api/engine-contract` 返回值到前端共享页面层，避免页面自行解释规则语义。
+1. `workflow_stage_state` 缺失时仍返回可恢复结构，避免恢复环节因后端过渡态导致前端跳变。
+1. `fixes/propose` 增加记录类型：`ai_fix`、`rule_fix`、`user_marked_fix`，并落库在 `fix-plan-preview` 与 `fix-plan-application` 里。
+1. 统一下载文件命名与 token 保护方式，确保 `/api/download/{document_id}/{session_id}/{file}` 对外只发一次性引用。
+
+本轮提交要求（继续沿用）
+
+1. 每次代码改动后运行 `backend/scripts/setup_backend.sh --check`。
+1. 回归测试固定放在 `paper/backend/test`，不改语义到前端目录。
+1. README 每次改动补一条“本轮执行日志 + 验证命令 + 结果”。
+
+本轮执行结果（计划稿）
+
+1. 已明确接口分层与职责边界，下一步进入后端 `rules/fixes/generate` API 切片改造前的实现准备。
+
+## 2026-05-22 web 化执行计划与边界（阶段1）
+
+### 目标
+
+在不改变语义的前提下，把 `paper-formater` 作为论文处理内核，FastAPI 只做服务编排、会话恢复、权限隔离和文件分发。
+
+### 关键职责（固定）
+
+1. 论文处理
+   - 端口：`8000`
+   - 接口层只做：接收上传、触发 `paper-formater` 任务、返回进度、汇总结果、暴露下载链接。
+   - 核心解析、规则判定、修复执行、模板生成全部由 `paper-formater` 完成。
+
+2. 任务状态与回放
+   - 单会话级状态优先依赖 `paper-formater` 的 workflow stage contract。
+   - Web 恢复逻辑仅消费已持久化的会话事实与引擎产物。
+   - 任务失败可记录错误码与可重试建议，不在后端实现规则判断细节。
+
+3. 规则与修复（AI + 规则）
+   - 仅提供任务触发入口与确认结果记录：
+     - 规则检查触发
+     - AI 辅助建议生成（仅返回建议，不替代用户决策）
+     - 用户确认后应用修复
+     - 修复后复跑验证
+
+4. 用户主动标记（标记即规则）
+   - 接收用户问题标记并生成候选修复任务
+   - 调度 `paper-formater` 进行规则/修复方案候选生成
+   - 将 AI 修复方案和规则修复方案分别入库存证（用于审计）
+
+5. 静态资源与下载
+   - 生成文件落盘为可下载 artifact
+   - 输出包括原稿解析产物、修复报告、生成 docx 与可复现元数据
+
+### 分层实现顺序（阶段执行）
+
+1. 阶段A：接口闭环
+   - 文件上传 -> 分析任务 -> 结构确认 API -> 规则报告 API -> 修复与生成 API
+2. 阶段B：会话恢复与错误恢复
+   - 支持短期掉线恢复、任务续跑、报告页可见性
+3. 阶段C：用户标记与 AI 方案上链
+   - 标记提交 -> AI 分析 -> 规则提案 -> 人工确认 -> 写入规则库草稿
+4. 阶段D：前端联调与体验收敛
+   - 跟 `paper/frontend` 流程页进行 API 对账
+   - 保证前端默认展示问题主线，预览可折叠
+
+### 运行与验证
+
+- 本地运行地址：`http://127.0.0.1:8000`
+- 每轮改动后执行：`backend/scripts/setup_backend.sh --check`
+
+### 本轮执行日志（阶段1）
+
+- 时间：2026-05-22
+- 完成：
+  - 明确后端职责边界为“FastAPI 编排 + 会话 + 交付产物”
+  - 明确 `paper-formater` 作为语义真源，后端不承载规则匹配/修复决策逻辑
+  - 约定三类能力：规则报告、修复执行、模板生成均有专用任务入口与验证链路
+- 待续：
+  - 对齐 `paper/backend/test` 下的端到端回归清单
+- 复盘：
+  - 复验命令：`backend/scripts/setup_backend.sh --check`
+  - 结果：`backend setup ok`，`engine contract: ok`
+  - 风险：当前无代码变更，需在下一步补齐端到端接口任务并持续复跑该脚本
+
+### 2026-05-22 结果复盘
+
+- 本轮定位：文档边界冻结，不涉及新路由实现
+- 后端校验可复用为每轮切片完成线
+- 下一步建议：新建接口任务清单并按切片逐条落盘验证（上传/结构/规则/修复/生成）
+- 二次复核记录（2026-05-22）：
+  - 复跑 `backend/scripts/setup_backend.sh --check`
+  - 结果与上次一致：`backend setup ok`，`engine contract: ok`
+
 ## 2026-05-15 workflow gate contract 收口（backend 第一轮）
 
 本轮先处理“任务状态变化以 `paper-formater` 为准”这一条里的 backend 适配层问题。
