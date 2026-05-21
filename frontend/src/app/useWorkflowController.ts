@@ -215,6 +215,18 @@ function latestSessionId(sessions: SessionHistoryItem[]): string {
   return [...sessions].sort((left, right) => sessionTimeValue(right) - sessionTimeValue(left))[0]?.session_id ?? "";
 }
 
+function documentHistoryShareToken(documentId: string): string {
+  if (!documentId) return "";
+  return readDocumentHistory().find((item) => item.document_id === documentId)?.share_token ?? "";
+}
+
+function apiPathWithToken(path: string, token?: string): string {
+  if (!token) return path;
+  const url = new URL(path, window.location.origin);
+  if (!url.searchParams.has("token")) url.searchParams.set("token", token);
+  return `${url.pathname}${url.search}`;
+}
+
 function allStructureAiReviewsSame(session: SessionState | null): boolean {
   const reviews = session?.structure_ai_reviews;
   if (!reviews || typeof reviews !== "object") return false;
@@ -773,14 +785,23 @@ export function useWorkflowController() {
   async function restoreCachedWorkflow() {
     const shared = readSharedWorkflowLocation();
     const cached = readWorkflowCache();
+    const sharedDocumentId =
+      shared.documentId
+      || (shared.sessionId && cached.session?.session_id === shared.sessionId ? cached.session.document_id ?? "" : "")
+      || cached.documentRecord?.document_id
+      || "";
+    const restoreToken =
+      shared.token
+      || (sharedDocumentId && cached.documentRecord?.document_id === sharedDocumentId ? cached.documentRecord.share_token ?? "" : "")
+      || documentHistoryShareToken(sharedDocumentId);
     const cachedMatchesUrl =
       (!shared.documentId || cached.documentRecord?.document_id === shared.documentId) &&
       (!shared.sessionId || cached.session?.session_id === shared.sessionId);
-    if (!shared.token && cachedMatchesUrl && cached.documentRecord?.share_token) {
+    if (!shared.token && cachedMatchesUrl && restoreToken) {
       writeSharedWorkflowLocation(
-        shared.documentId || cached.documentRecord.document_id,
+        shared.documentId || cached.documentRecord?.document_id,
         shared.sessionId || cached.session?.session_id,
-        cached.documentRecord.share_token,
+        restoreToken,
         shared.stage || cached.stage,
         shared.reviewId
       );
@@ -798,7 +819,7 @@ export function useWorkflowController() {
     }
     try {
       if (shared.sessionId) {
-        await restoreSession(shared.sessionId, { stage: shared.stage || "structure", reviewId: shared.reviewId });
+        await restoreSession(shared.sessionId, { stage: shared.stage || "structure", reviewId: shared.reviewId, token: restoreToken });
         return;
       }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
@@ -807,7 +828,8 @@ export function useWorkflowController() {
         const restoredSessionId = await restoreDocument(documentId, {
           autoSelectLatestSession,
           stage: shared.stage || "structure",
-          reviewId: shared.reviewId
+          reviewId: shared.reviewId,
+          token: restoreToken
         });
         if (restoredSessionId) return;
         if (shared.documentId) setWorkflowStage(shared.stage || "upload", { manual: true });
@@ -857,9 +879,10 @@ export function useWorkflowController() {
     documentId: string,
     options: { autoSelectLatestSession?: boolean; stage?: Stage; reviewId?: string; token?: string } = {}
   ) {
-    const restoredDocument = await apiGet<DocumentRecord>(documentPathWithToken(documentId, options.token));
+    const restoreToken = options.token || documentHistoryShareToken(documentId);
+    const restoredDocument = await apiGet<DocumentRecord>(documentPathWithToken(documentId, restoreToken));
     setDocumentRecord(restoredDocument);
-    const sessions = await loadDocumentSessions(documentId, { silent: true, token: options.token });
+    const sessions = await loadDocumentSessions(documentId, { silent: true, token: restoreToken });
     rememberDocumentHistory(restoredDocument, {
       last_session_id: latestSessionId(sessions),
       last_stage: options.stage,
@@ -872,7 +895,8 @@ export function useWorkflowController() {
         await restoreSession(targetSessionId, {
           stage: options.stage ?? "structure",
           skipDocumentRestore: true,
-          reviewId: options.reviewId
+          reviewId: options.reviewId,
+          token: restoredDocument.share_token || restoreToken
         });
         return targetSessionId;
       }
@@ -944,18 +968,22 @@ export function useWorkflowController() {
 
   async function restoreSession(
     sessionId: string,
-    options: { stage?: Stage; skipDocumentRestore?: boolean; reviewId?: string } = {}
+    options: { stage?: Stage; skipDocumentRestore?: boolean; reviewId?: string; token?: string } = {}
   ) {
-    const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(`/api/sessions/${sessionId}`));
+    const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(apiPathWithToken(`/api/sessions/${sessionId}`, options.token)));
     const restoredSession = restored.session;
     const restoredStageState = restoredSession.workflow_stage_state ?? restored.workflow_stage_state ?? null;
     const documentId = restoredSession.document_id;
+    const restoreToken = options.token || documentHistoryShareToken(documentId || "");
     clearSessionArtifacts();
     setSession(restoredSession);
     const restoredGenerated = generatedWorkflowFromSession(restoredSession);
     if (restoredGenerated) setGenerated(restoredGenerated);
+    if (documentId || sessionId) {
+      writeSharedWorkflowLocation(documentId, sessionId, restoreToken, options.stage ?? stage, options.reviewId);
+    }
     if (documentId && !options.skipDocumentRestore) {
-      await restoreDocument(documentId);
+      await restoreDocument(documentId, { token: restoreToken });
     }
     const history = await loadTaskHistory(sessionId, { silent: true });
     const latestTaskId = history?.[0]?.task_id || "";
@@ -1330,7 +1358,7 @@ export function useWorkflowController() {
 
   async function selectSession(sessionId: string) {
     if (!sessionId) return;
-    await run(() => restoreSession(sessionId, { stage: "structure" }), {
+    await run(() => restoreSession(sessionId, { stage: "structure", token: documentRecord?.share_token }), {
       actionId: `upload.session.${sessionId}`,
       label: "正在恢复检查报告"
     });

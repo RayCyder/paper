@@ -148,7 +148,10 @@ const checks = [
       assertNotIncludes(files.uploadPage, "报告交接");
       assertNotIncludes(files.styles, ".uploadWorkflowConsole");
       assertNotIncludes(files.styles, ".uploadWorkflowStep");
-      assertIncludes(files.controller, "cached.documentRecord?.share_token");
+      assertIncludes(files.controller, "documentHistoryShareToken");
+      assertIncludes(files.controller, "const restoreToken =");
+      assertIncludes(files.controller, "token: restoreToken");
+      assertIncludes(files.controller, "apiPathWithToken(`/api/sessions/${sessionId}`, options.token)");
       assertIncludes(files.controller, "readDocumentHistory");
       assertIncludes(files.controller, "documentHistory");
       assertIncludes(files.controller, "selectDocumentFromHistory");
@@ -210,7 +213,7 @@ const checks = [
       assertIncludes(files.controller, "const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result)");
       assertIncludes(files.controller, "await rememberTask(autoRulesTaskId, targetSessionId)");
       assertIncludes(files.controller, 'setWorkflowStage("structure")');
-      assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "structure" })');
+      assertIncludes(files.controller, 'restoreSession(sessionId, { stage: "structure", token: documentRecord?.share_token })');
       assertIncludes(files.controller, "setWorkflowStage(options.stage ?? stage, { manual: true, sessionId });");
       assertIncludes(files.controller, "mainWorkflowStageState");
       assertIncludes(files.controller, "normalizeMainWorkflowStage");
