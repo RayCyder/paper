@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { LoadingButton, Metric } from "../components/common";
-import { extractRuleIssues } from "../lib/rules";
 import {
   allStructureConfirmableItems,
   buildPaperStructureTree,
@@ -10,7 +9,6 @@ import {
 } from "../lib/structure";
 import type {
   PaperStructureNode,
-  RuleReportPayload,
   StructureAcceptancePayload,
   StructureApplicationPayload,
   StructureAiReviewPayload,
@@ -24,11 +22,11 @@ import type {
 
 export function StructurePage({
   structure,
-  report,
   canConfirm,
   onReload,
   onResumeParse,
   onAcceptItems,
+  onAcceptAiItems,
   onApplyAcceptedItems,
   onExportRevisionMarks,
   onDraftMark,
@@ -45,11 +43,11 @@ export function StructurePage({
   loadingActions
 }: {
   structure: StructurePayload | null;
-  report: RuleReportPayload | null;
   canConfirm: boolean;
   onReload: () => void;
   onResumeParse: () => void;
   onAcceptItems: (items: StructureReviewItem[]) => void;
+  onAcceptAiItems: (items: StructureReviewItem[]) => void;
   onApplyAcceptedItems: () => void;
   onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
@@ -62,7 +60,11 @@ export function StructurePage({
   lastTask: TaskRecord | null;
   taskHistory: TaskRecord[];
   autoRefresh: boolean;
-  onDecisionChange: (item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) => void;
+  onDecisionChange: (
+    item: StructureReviewItem,
+    reviewStatus: StructureDecision["review_status"],
+    options?: { applyAiSuggestion?: boolean; notes?: string }
+  ) => void;
   loadingActions: Record<string, boolean>;
 }) {
   const [reviewListMode, setReviewListMode] = useState<"attention" | "all">("attention");
@@ -120,18 +122,6 @@ export function StructurePage({
     [aiReviews, chapterGateAiReviews, chapterGateReady, reviewItemIds, supportedAiReviewEntries]
   );
   const paperStructureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
-  const ruleIssues = useMemo(() => extractRuleIssues(report), [report]);
-  const structureBlockerIssues = useMemo(
-    () => ruleIssues.filter((issue) => issue.workflow_group === "结构阻断" || issue.fixability === "先处理结构"),
-    [ruleIssues]
-  );
-  const structureBlockerCards = useMemo(
-    () => structureBlockerIssues.map((issue) => ({
-      issue,
-      reviewItem: structureIssueToReviewItem(issue)
-    })),
-    [structureBlockerIssues]
-  );
   const structureWorkspaceCandidates = useMemo(
     () => buildStructureWorkspaceItems(chapterGateReady ? [...reviewItems, ...resolvedReviewItems] : chapterGateItems, workspaceAiReviews, decisions),
     [chapterGateItems, chapterGateReady, decisions, resolvedReviewItems, reviewItems, workspaceAiReviews]
@@ -139,6 +129,16 @@ export function StructurePage({
   const structureWorkspaceItems = useMemo(
     () => structureWorkspaceCandidates.filter((item) => item.compareStatus !== "same"),
     [structureWorkspaceCandidates]
+  );
+  const blockingReviewItems = useMemo(
+    () => structureWorkspaceItems.map((item) => item.item),
+    [structureWorkspaceItems]
+  );
+  const aiCandidateReviewItems = useMemo(
+    () => structureWorkspaceItems
+      .filter((item) => item.displayKind !== "review_error" && item.aiStructureSummary.length > 0)
+      .map((item) => item.item),
+    [structureWorkspaceItems]
   );
   const passedStructureWorkspaceItems = useMemo(
     () => structureWorkspaceCandidates.filter((item) => item.compareStatus === "same"),
@@ -185,6 +185,8 @@ export function StructurePage({
   const canApplyAcceptedItems = canConfirm && chapterGateReady && acceptance?.gate_status === "ready";
   const acceptanceReady = acceptance?.gate_status === "ready";
   const canExportRevisionMarks = canConfirm && Boolean(acceptance) && needsRevisionCount > 0;
+  const canBulkKeepCurrent = canConfirm && blockingReviewItems.length > 0;
+  const canBulkAdoptAi = canConfirm && aiCandidateReviewItems.length > 0;
   const statusText = structureStatusText({
     structure,
     parseTaskStatus,
@@ -302,78 +304,51 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {hasStructurePayload && structureBlockerCards.length > 0 && (
-        <section className="subpanel structureBlockerPanel" aria-label="结构阻断工作区">
-          <div className="sectionHeader">
-            <h3>结构阻断</h3>
-            <span className="issueMeta">这些问题来自规则检查前置门禁，现已统一回收到结构解析页处理。</span>
-          </div>
-          <div className="structureBlockerList">
-            {structureBlockerCards.map(({ issue, reviewItem }) => {
-              const adjustment = asRecord(issue.structure_review_adjustment) ?? {};
-              const compareProfile = asRecord(adjustment.compare_change_profile) ?? {};
-              const meta = [
-                issue.location,
-                issue.structure_review_hint || "",
-                adjustment.compare_status ? `对比状态：${String(adjustment.compare_status)}` : "",
-                compareProfile.dominant_field ? `关键字段：${String(compareProfile.dominant_field)}` : ""
-              ].filter(Boolean);
-              return (
-                <article key={issue.issue_id} className="structureBlockerCard">
-                  <div className="structureBlockerCardHeader">
-                    <strong>{issue.title}</strong>
-                    <span className="structureDiffStatus tone-attention">结构阻断</span>
-                  </div>
-                  <p className="structureBlockerReason">{issue.actual || issue.reason}</p>
-                  <p className="structureBlockerExpected">期望：{issue.expected}</p>
-                  {meta.length > 0 ? (
-                    <div className="structureBlockerMeta">{meta.join(" · ")}</div>
-                  ) : null}
-                  <div className="structureBlockerActions">
-                    {reviewItem ? (
-                      <button type="button" onClick={() => onAiReview(reviewItem)}>
-                        打开结构复核
-                      </button>
-                    ) : null}
-                    <button type="button" onClick={onReload}>
-                      刷新结构结果
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
       {hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0 && (
         <section className="subpanel" aria-label="结构复核显示选项">
           <div className="sectionHeader">
-            <h3>局部结构复核队列</h3>
+            <h3>结构复核列表</h3>
             <span className="issueMeta">
               {structureWorkspaceItems.length > 0
-                ? `当前有 ${structureWorkspaceItems.length} 条需关注项，另有 ${passedStructureWorkspaceItems.length} 条通过项。`
-                : `当前 ${passedStructureWorkspaceItems.length} 条 AI 结构复核均已通过，默认隐藏。`}
+                ? `结构复核阻断：${structureWorkspaceItems.length} 条待确认；另有 ${passedStructureWorkspaceItems.length} 条通过项。`
+                : `结构复核阻断：0 条；当前 ${passedStructureWorkspaceItems.length} 条 AI 结构复核均已通过，默认隐藏。`}
             </span>
           </div>
-          <div className="actions" role="radiogroup" aria-label="结构复核列表显示模式">
-            <label>
-              <input
-                type="radio"
-                name="structure-review-list-mode"
-                checked={reviewListMode === "attention"}
-                onChange={() => setReviewListMode("attention")}
-              />
-              仅显示需关注项
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="structure-review-list-mode"
-                checked={reviewListMode === "all"}
-                onChange={() => setReviewListMode("all")}
-              />
-              显示全部 AI 结构复核（{structureWorkspaceCandidates.length}）
-            </label>
+          <div className="actions structureReviewToolbar" aria-label="结构复核列表操作">
+            <div role="radiogroup" aria-label="结构复核列表显示模式">
+              <label>
+                <input
+                  type="radio"
+                  name="structure-review-list-mode"
+                  checked={reviewListMode === "attention"}
+                  onChange={() => setReviewListMode("attention")}
+                />
+                仅显示需关注项
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="structure-review-list-mode"
+                  checked={reviewListMode === "all"}
+                  onChange={() => setReviewListMode("all")}
+                />
+                显示全部 AI 结构复核（{structureWorkspaceCandidates.length}）
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={!canBulkKeepCurrent}
+              onClick={() => onAcceptItems(blockingReviewItems)}
+            >
+              一键保留原结构
+            </button>
+            <button
+              type="button"
+              disabled={!canBulkAdoptAi}
+              onClick={() => onAcceptAiItems(aiCandidateReviewItems)}
+            >
+              一键采用 AI 结构
+            </button>
           </div>
         </section>
       )}
@@ -501,10 +476,19 @@ export function StructurePage({
                     <button
                       type="button"
                       className={decisionStatus === "accepted" ? "selectedAction" : ""}
-                      onClick={() => onDecisionChange(workspaceItem.item, "accepted")}
+                      onClick={() => onDecisionChange(workspaceItem.item, "accepted", { notes: "保留原结构" })}
                     >
-                      确认此项
+                      保留原结构
                     </button>
+                    {workspaceItem.displayKind !== "review_error" && workspaceItem.aiStructureSummary.length > 0 ? (
+                      <button
+                        type="button"
+                        className={currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
+                        onClick={() => onDecisionChange(workspaceItem.item, "accepted", { applyAiSuggestion: true, notes: "采用 AI 结构" })}
+                      >
+                        采用 AI 结构
+                      </button>
+                    ) : null}
                   </div>
                 </footer>
               </article>
@@ -904,54 +888,6 @@ function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload):
   };
 }
 
-function structureIssueToReviewItem(issue: ReturnType<typeof extractRuleIssues>[number] | null | undefined): StructureReviewItem | null {
-  if (!issue) return null;
-  const rawIssue = asRecord(issue.raw) ?? {};
-  const rawTarget = asRecord(rawIssue.target) ?? {};
-  const nestedTarget = asRecord(rawTarget.target) ?? {};
-  const failureDetails = Array.isArray(issue.failure_details) ? issue.failure_details : [];
-  const detailTarget = failureDetails
-    .map((detail) => {
-      const detailRecord = asRecord(detail) ?? {};
-      return asRecord(detailRecord.target) ?? {};
-    })
-    .find((target) => Object.keys(target).length > 0) ?? {};
-  const target = Object.keys(rawTarget).length > 0 ? rawTarget : detailTarget;
-  const reviewId = firstText(target.review_id, nestedTarget.review_id) || String(issue.issue_id ?? "").replace(/^structure-ai-review:/, "");
-  const path = firstText(target.path, nestedTarget.path, issue.node_id);
-  if (!reviewId || !path) return null;
-  const title = firstText(target.title) || issue.original_excerpt || String(issue.title ?? "").replace(/^结构复核需确认：/, "");
-  const visibleNumber = humanReadableTargetNumber(path, firstText(target.number, nestedTarget.number));
-  const objectType = firstText(target.target_type, nestedTarget.target_type) || targetTypeFromLocation(issue.location);
-  const blockIndexes = Array.isArray(issue.block_indexes) && issue.block_indexes.length > 0
-    ? issue.block_indexes
-    : uniqueNumbers([target.block_index]);
-  return {
-    review_id: reviewId,
-    source: "paper_structure_tree",
-    path,
-    index: blockIndexes[0],
-    object_type: objectType || "section",
-    confidence: numericValue(target.confidence),
-    needs_review: true,
-    reason: issue.reason || issue.actual,
-    text: mergeVisibleNumberAndTitle(visibleNumber, title) || title,
-    evidence: {
-      source: "rule_report_structure_blocker",
-      issue_id: issue.issue_id,
-      title,
-      location: issue.location,
-      expected: issue.expected,
-      actual: issue.actual,
-      reason: issue.reason,
-      block_indexes: issue.block_indexes,
-      failure_details: failureDetails,
-      raw_target: target,
-      raw_issue: rawIssue
-    }
-  };
-}
-
 function humanReadableTargetNumber(path: string, explicitNumber: string) {
   const fromPath = ordinalFromStructurePath(path);
   const normalizedExplicit = normalizeHeadingNumber(explicitNumber);
@@ -1191,16 +1127,6 @@ function numericValue(value: unknown) {
     if (Number.isFinite(parsed)) return parsed;
   }
   return undefined;
-}
-
-function targetTypeFromLocation(location: string) {
-  const value = location.split("/")[0]?.trim();
-  if (!value || value === "paper_structure_tree") return "";
-  return value;
-}
-
-function uniqueNumbers(values: unknown[]) {
-  return Array.from(new Set(values.map((value) => Number(value)).filter((value) => Number.isInteger(value) && value >= 0)));
 }
 
 function latestTaskByKind(kind: string, lastTask: TaskRecord | null, history: TaskRecord[]): TaskRecord | null {

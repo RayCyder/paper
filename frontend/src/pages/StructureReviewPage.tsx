@@ -741,7 +741,7 @@ function StructureReviewDecisionBar({
   const current = decision?.review_status ?? "pending";
   return (
     <div className="structureReviewDecisionBar">
-      <span>{canApplyAiSuggestion ? "看完当前证据后，直接在这里决定是否接受候选结构。" : "当前候选结构不可直接应用；可以保留当前解析。"}</span>
+      <span>{canApplyAiSuggestion ? "看完当前证据后，直接在这里决定采用 AI 结构或保留原结构。" : "当前候选结构不可直接应用；可以保留原结构。"}</span>
       <div className="actions">
         {canApplyAiSuggestion ? (
           <button
@@ -749,7 +749,7 @@ function StructureReviewDecisionBar({
             className={current === "accepted" ? "selectedAction" : ""}
             onClick={() => onSaveDecision("accepted", adoptedNotes, true)}
           >
-            接受候选结构
+            采用 AI 结构
           </button>
         ) : null}
         <button
@@ -757,7 +757,7 @@ function StructureReviewDecisionBar({
           className={!canApplyAiSuggestion || current === "accepted" ? "selectedAction" : ""}
           onClick={() => onSaveDecision("accepted", keepOriginalNotes, false)}
         >
-          保留当前解析
+          保留原结构
         </button>
       </div>
     </div>

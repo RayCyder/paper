@@ -1490,12 +1490,31 @@ export function useWorkflowController() {
     if (!session) return null;
     const mergedDecisions = { ...structureDecisions };
     for (const item of itemsToAccept) {
-      if (!mergedDecisions[item.review_id]) {
-        mergedDecisions[item.review_id] = buildStructureDecision(item, "accepted");
-      }
+      const decision = buildStructureDecision(item, "accepted");
+      decision.notes = "一键保留原结构";
+      mergedDecisions[item.review_id] = decision;
     }
     setStructureDecisions(mergedDecisions);
     return submitStructureAcceptanceDecisions(mergedDecisions);
+  }
+
+  async function acceptStructureAiItems(itemsToAccept: StructureReviewItem[] = []) {
+    if (!session) return null;
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToAccept) {
+      const decision = buildStructureDecision(item, "accepted");
+      const review = session.structure_ai_reviews?.[item.review_id];
+      if (review?.suggestion) {
+        decision.ai_review_suggestion = review.suggestion;
+        decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
+      }
+      mergedDecisions[item.review_id] = decision;
+    }
+    setStructureDecisions(mergedDecisions);
+    return submitStructureAcceptanceDecisions(mergedDecisions, {
+      actionId: "structure.confirm.ai",
+      label: "正在一键采用 AI 结构"
+    });
   }
 
   async function applyAcceptedStructureItems(options: { reloadStructure?: boolean } = {}) {
@@ -1652,10 +1671,25 @@ export function useWorkflowController() {
     return reviewed?.result ?? null;
   }
 
-  function updateStructureDecision(item: StructureReviewItem, reviewStatus: StructureDecision["review_status"]) {
+  function updateStructureDecision(
+    item: StructureReviewItem,
+    reviewStatus: StructureDecision["review_status"],
+    options: { applyAiSuggestion?: boolean; notes?: string } = {}
+  ) {
     setStructureDecisions((current) => {
       const next = { ...current };
-      next[item.review_id] = buildStructureDecision(item, reviewStatus);
+      const decision = buildStructureDecision(item, reviewStatus);
+      if (options.notes) {
+        decision.notes = options.notes;
+      }
+      if (options.applyAiSuggestion) {
+        const review = session?.structure_ai_reviews?.[item.review_id];
+        if (review?.suggestion) {
+          decision.ai_review_suggestion = review.suggestion;
+          decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
+        }
+      }
+      next[item.review_id] = decision;
       return next;
     });
   }
@@ -2244,6 +2278,7 @@ export function useWorkflowController() {
     candidatePromotionPlan,
     candidateReviewPackage,
     acceptStructureItems,
+    acceptStructureAiItems,
     createUserMark,
     documentRecord,
     documentHistory,

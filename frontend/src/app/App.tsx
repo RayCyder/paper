@@ -151,11 +151,11 @@ export default function App() {
         {workflow.stage === "structure" && (
           <StructurePage
             structure={workflow.structure}
-            report={workflow.ruleReport}
             canConfirm={workflow.canUseSession}
             onReload={() => workflow.loadStructure()}
             onResumeParse={workflow.resumeParse}
             onAcceptItems={workflow.acceptStructureItems}
+            onAcceptAiItems={workflow.acceptStructureAiItems}
             onApplyAcceptedItems={workflow.applyAcceptedStructureItems}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}
             onDraftMark={workflow.draftRuleUserMark}
