@@ -182,6 +182,8 @@ def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any
             continue
         suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
         verdict = str(suggestion.get("verdict") or "")
+        if not bool(suggestion.get("requires_user_confirmation", True)):
+            continue
         if verdict not in {"suggest_change", "needs_human_review"}:
             continue
         issues.append(_content_review_issue(review, index))

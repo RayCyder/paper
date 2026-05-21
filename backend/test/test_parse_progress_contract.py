@@ -416,8 +416,11 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     "task": {"review_id": "paper_structure_tree:chapters[0].sections[0]", "artifact": "single_structure_review_task"},
                     "suggestion": {
                         "review_id": "paper_structure_tree:chapters[0].sections[0]",
-                        "verdict": "keep_current",
+                        "verdict": "suggest_change",
+                        "requires_user_confirmation": False,
+                        "default_review_action": "accept_ai",
                         "review_kind": "chapter_content_tree_review",
+                        "structure_tree_compare": {"status": "same", "summary": {"changed": 0}},
                     },
                 }
             ],
