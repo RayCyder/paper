@@ -822,6 +822,14 @@ export function useWorkflowController() {
         await restoreSession(shared.sessionId, { stage: shared.stage || "structure", reviewId: shared.reviewId, token: restoreToken });
         return;
       }
+      if (!shared.documentId && cached.session?.session_id) {
+        await restoreSession(cached.session.session_id, {
+          stage: cached.stage || "structure",
+          reviewId: shared.reviewId,
+          token: restoreToken
+        });
+        return;
+      }
       const documentId = shared.documentId || cached.documentRecord?.document_id || "";
       if (documentId) {
         const autoSelectLatestSession = !shared.documentId && Boolean(cached.documentRecord?.document_id);

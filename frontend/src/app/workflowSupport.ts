@@ -164,7 +164,7 @@ export const stages: Array<StageDefinition> = [
 const WORKFLOW_CACHE_KEY = "paper-web-workflow-v1";
 const DOCUMENT_HISTORY_CACHE_KEY = "paper-web-document-history-v1";
 const MAX_DOCUMENT_HISTORY_ITEMS = 30;
-const WORKFLOW_CACHE_MAX_CHARS = 120_000;
+const WORKFLOW_CACHE_MAX_CHARS = 20_000;
 
 export type WorkflowCache = {
   stage?: Stage;
@@ -209,18 +209,10 @@ function compactWorkflowCache(cache: WorkflowCache): WorkflowCache {
 }
 
 function minimalWorkflowCache(cache: WorkflowCache): WorkflowCache {
-  const session = cache.session;
   return {
     stage: cache.stage,
     documentRecord: compactDocumentRecord(cache.documentRecord),
-    session: session
-      ? {
-          session_id: session.session_id,
-          status: session.status,
-          document_id: session.document_id,
-          workflow_stage_state: session.workflow_stage_state
-        }
-      : null,
+    session: compactSession(cache.session),
     lastTaskId: cache.lastTaskId
   };
 }
@@ -240,43 +232,8 @@ function compactSession(session: SessionState | null | undefined): SessionState 
   return {
     session_id: session.session_id,
     status: session.status,
-    document_id: session.document_id,
-    workflow_stage_state: session.workflow_stage_state,
-    structure_ai_review_regex_summary: session.structure_ai_review_regex_summary,
-    structure_ai_review_gate: compactStructureAiReviewGate(session.structure_ai_review_gate),
-    structure_confirmation: session.structure_confirmation,
-    structure_application: session.structure_application,
-    parse: compactPathStatusRecord(session.parse),
-    rules: compactPathStatusRecord(session.rules),
-    generation: compactPathStatusRecord(session.generation),
-    validation: compactPathStatusRecord(session.validation)
+    document_id: session.document_id
   };
-}
-
-function compactStructureAiReviewGate(gate: SessionState["structure_ai_review_gate"]): SessionState["structure_ai_review_gate"] {
-  if (!gate) return undefined;
-  return {
-    status: gate.status,
-    gate_status: gate.gate_status,
-    summary: gate.summary
-  };
-}
-
-function compactPathStatusRecord(value: Record<string, unknown> | null | undefined): Record<string, unknown> | undefined {
-  if (!value) return undefined;
-  const compact: Record<string, unknown> = {};
-  for (const key of [
-    "status",
-    "paper_structure_tree_path",
-    "format_check_batch_path",
-    "generated_docx_batch_path",
-    "validation_batch_path",
-    "comparison_path",
-    "fix_plan_preview_path"
-  ]) {
-    if (value[key] !== undefined) compact[key] = value[key];
-  }
-  return compact;
 }
 
 export function writeWorkflowCache(cache: WorkflowCache) {
