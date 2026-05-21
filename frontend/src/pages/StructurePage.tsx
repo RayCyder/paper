@@ -409,7 +409,7 @@ export function StructurePage({
                   <div className="structureIssueSummaryGrid" aria-label={`问题 ${index + 1} 的结构摘要对比`}>
                     <section className="structureIssueSummaryPane">
                       <header className="structureIssueSummaryHeader">
-                        <strong>当前结构</strong>
+                        <strong>原结构</strong>
                       </header>
                       <div className="structureIssueSummaryBody">
                         {workspaceItem.currentStructureSummary.length > 0 ? workspaceItem.currentStructureSummary.map((line) => (
@@ -418,7 +418,7 @@ export function StructurePage({
                             <span>{line.text}</span>
                           </div>
                         )) : (
-                          <div className="structureIssueSummaryEmpty">当前结构没有可展示的摘要。</div>
+                          <div className="structureIssueSummaryEmpty">原结构没有可展示的摘要。</div>
                         )}
                       </div>
                     </section>
@@ -610,7 +610,7 @@ function buildStructureWorkspaceItems(
         aiSegmentCount: numericValue(compare.summary?.ai_segment_count) ?? 0,
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
         diffLines: buildDiffLines(diffs),
-        currentStructureSummary: summarizeStructureTree(currentTree, "当前结构", 0, 0, "", item.path),
+        currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
         ruleStructureSummary: [],
         aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
         preferredCandidateLabel: "AI 建议",
@@ -726,7 +726,7 @@ function workspaceItemFromOverlayEvidence(
     reviewId,
     item,
     title: item.text || reviewId,
-    summary: overlayEvidence?.summary || "当前结构与候选子结构存在差异，需要确认采用哪一侧。",
+    summary: overlayEvidence?.summary || "原结构与候选子结构存在差异，需要确认采用哪一侧。",
     previewText: currentReviewPreviewText(item),
     previewMeta: "论文局部",
     tone,
@@ -741,7 +741,7 @@ function workspaceItemFromOverlayEvidence(
     aiSegmentCount: 0,
     decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
     diffLines: overlayEvidence?.diffLines ?? [],
-    currentStructureSummary: summarizeStructureTree(currentTree, "当前结构", 0, 0, "", item.path),
+    currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
     ruleStructureSummary: summarizeStructureTree(ruleTree, "规则结构", 0, 0, "", item.path),
     aiStructureSummary: summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path),
     preferredCandidateLabel: preferredCandidate === "rule" ? "规则建议" : preferredCandidate === "ai" ? "AI 建议" : "待确认",

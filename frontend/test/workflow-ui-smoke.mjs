@@ -659,10 +659,11 @@ const checks = [
       assertIncludes(files.structureReviewPage, "ReviewContentPreview");
       assertIncludes(files.structureReviewPage, "章节结构复核");
       assertIncludes(files.structureReviewPage, "正文结构复核");
-      assertIncludes(files.structureReviewPage, "当前正文");
+      assertNotIncludes(files.structureReviewPage, 'currentTitle="当前正文"');
       assertIncludes(files.structureReviewPage, "structureComparePreviewLines");
-      assertIncludes(files.structureReviewPage, "默认采用结构（AI）");
+      assertNotIncludes(files.structureReviewPage, "默认采用结构（AI）");
       assertIncludes(files.structureReviewPage, "原结构");
+      assertIncludes(files.structureReviewPage, "originalLines");
       assertIncludes(files.structureReviewPage, "structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)");
       assertIncludes(files.structureReviewPage, "推荐候选");
       assertIncludes(files.structureReviewPage, "AI 基线");
@@ -800,7 +801,7 @@ const checks = [
       assertNotIncludes(files.structurePage, "标记待回退");
       assertNotIncludes(files.structurePage, "默认采用 AI 结果，必要时再回退");
       assertIncludes(files.structurePage, "建议采用 AI 结果；如不认可，可保留原结构。");
-      assertIncludes(files.structurePage, "当前结构");
+      assertIncludes(files.structurePage, "原结构");
       assertIncludes(files.structurePage, "AI 结构");
       assertIncludes(files.structurePage, "当前先处理章节骨架范围问题；范围异常也会在这里展开，方便直接看正文边界。");
       assertIncludes(files.structurePage, "summarizeStructureTree");
