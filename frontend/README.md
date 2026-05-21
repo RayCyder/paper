@@ -8152,3 +8152,23 @@ npm run build
 ```
 
 结果：generation smoke、workflow smoke 和 TypeScript/Vite build 通过。
+
+## 2026-05-21 报告页默认问题优先
+
+规则检查报告页和修复论文页默认收起论文预览，优先展示问题列表，避免进入页面后先看到长篇论文正文。
+
+处理结果：
+
+1. 规则检查报告页 `RuleReportDrilldown` 的论文预览默认收起，不再只在移动端收起。
+2. 修复论文页 `GeneratePage` 的生成后论文预览默认收起，嵌入/非嵌入场景保持一致。
+3. 当修复论文页没有“未解决、新增与源稿未检查问题”时，默认展开 `已自动解决问题`，用于直接核对自动修复结果。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 和 TypeScript/Vite build 通过。

@@ -322,7 +322,7 @@ export function GeneratedWorkflowPanel({
       )}
       {resolvedRows.length > 0 && (
         <section className="subpanel">
-          <details>
+          <details open={blockingRiskCount === 0 && !sourceReportMissing}>
             <summary>已自动解决问题</summary>
             <GeneratedIssueTable rows={resolvedRows} emptyText="暂无已自动解决问题。" />
           </details>
@@ -380,8 +380,8 @@ function DownloadReadinessPanel({
 }
 
 function defaultGeneratedPaperCollapsed(embedded = false) {
-  if (embedded) return true;
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
+  void embedded;
+  return true;
 }
 
 function generatedPaperStructureTree(comparison: GeneratedRuleComparisonPayload | null): Record<string, unknown> | null {

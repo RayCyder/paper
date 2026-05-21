@@ -106,7 +106,7 @@ const checks = [
     run: () => {
       assertIncludes(files.generatePage, "generatedIssueLocatorLayout");
       assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed");
-      assertIncludes(files.generatePage, "window.matchMedia(\"(max-width: 760px)\")");
+      assertIncludes(files.generatePage, "<details open={blockingRiskCount === 0 && !sourceReportMissing}>");
       assertIncludes(files.generatePage, "generatedPaperRestore");
       assertIncludes(files.generatedIssueTable, "generateRiskRow");
       assertIncludes(files.generatePage, "生成诊断 JSON");
@@ -129,7 +129,7 @@ const checks = [
     run: () => {
       assertIncludes(files.ruleDrilldown, "ruleReportLayout");
       assertIncludes(files.ruleDrilldown, "defaultPaperCollapsed");
-      assertIncludes(files.ruleDrilldown, "window.matchMedia(\"(max-width: 760px)\")");
+      assertIncludes(files.ruleDrilldown, "return true;");
       assertIncludes(files.ruleDrilldown, "paperPaneRestore");
       assertIncludes(files.ruleDrilldown, "paperPaneRestoreInline");
       assertIncludes(files.ruleDrilldown, "展开论文");

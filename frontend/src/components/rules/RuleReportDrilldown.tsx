@@ -300,7 +300,7 @@ function uniqueNumbers(values: unknown[]) {
 }
 
 function defaultPaperCollapsed() {
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
+  return true;
 }
 
 function defaultIssueGroupOpen(label: string) {

@@ -311,7 +311,7 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "PaperMarkdownPreview");
       assertIncludes(files.ruleDrilldown, "paperCollapsed");
       assertIncludes(files.ruleDrilldown, "defaultPaperCollapsed");
-      assertIncludes(files.ruleDrilldown, "window.matchMedia(\"(max-width: 760px)\")");
+      assertIncludes(files.ruleDrilldown, "return true;");
       assertIncludes(files.ruleDrilldown, "paperPaneRestore");
       assertIncludes(files.ruleDrilldown, "paperPaneRestoreInline");
       assertIncludes(files.ruleDrilldown, "展开论文");
@@ -508,7 +508,7 @@ const checks = [
       assertCount(files.generatePage, "<DownloadReadinessPanel", 1);
       assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed");
       assertIncludes(files.generatePage, "defaultGeneratedPaperCollapsed(embedded)");
-      assertIncludes(files.generatePage, "if (embedded) return true;");
+      assertIncludes(files.generatePage, "<details open={blockingRiskCount === 0 && !sourceReportMissing}>");
       assertIncludes(files.generatePage, "generatedPaperCollapsed");
       assertIncludes(files.generatePage, "generatedPaperRestore");
       assertIncludes(files.generatePage, "generatedPaperCollapse");
