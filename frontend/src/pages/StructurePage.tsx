@@ -1034,15 +1034,19 @@ function summarizeStructureTree(
   const rangeStart = numericValue(tree.start_block) ?? numericValue(range?.start_block) ?? numericValue(explicitBlockRange?.[0]);
   const rangeEnd = numericValue(tree.end_block) ?? numericValue(range?.end_block) ?? numericValue(explicitBlockRange?.[1]);
   const rangeLabel = formatBlockRange([rangeStart ?? null, rangeEnd ?? null]);
-  const title = firstText(tree.title) || "—";
+  const title = truncateStructureTreeText(structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)) || "—";
   const headingNumber = displayStructureHeadingNumber(tree, depth, siblingIndex, parentNumber, rootPath);
   const lines = [{
     meta: `${"  ".repeat(depth)}${[headingNumber, title].filter(Boolean).join(" ")} [${rangeLabel}]`.trim(),
     text: role,
   }];
-  const children = Array.isArray(tree.children)
-    ? tree.children.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
-    : [];
+  const content = asRecord(tree.content);
+  const rawChildren = Array.isArray(tree.children)
+    ? tree.children
+    : Array.isArray(content?.children)
+      ? content.children
+      : [];
+  const children = rawChildren.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)));
   return lines.concat(children.flatMap((child, index) => summarizeStructureTree(child, "子节点", depth + 1, index, headingNumber, rootPath)));
 }
 
@@ -1111,6 +1115,21 @@ function firstText(...values: unknown[]) {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+function structureTreeText(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    const record = asRecord(value);
+    const text = firstText(record?.text, record?.text_hint, record?.name, record?.value);
+    if (text) return text;
+  }
+  return "";
+}
+
+function truncateStructureTreeText(value: string) {
+  const trimmed = value.trim();
+  return trimmed.length > 80 ? `${trimmed.slice(0, 80)}...` : trimmed;
 }
 
 function numericValue(value: unknown) {

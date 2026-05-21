@@ -837,7 +837,7 @@ function flattenOverlayTree(
   fallbackLabel: string,
   depth: number
 ): StructurePreviewLine[] {
-  const label = [firstNonEmptyText(tree.number), firstNonEmptyText(tree.title, tree.heading, tree.name)].filter(Boolean).join(" ").trim() || fallbackLabel;
+  const label = [firstNonEmptyText(tree.number), truncateStructureTreeText(structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint))].filter(Boolean).join(" ").trim() || fallbackLabel;
   const role = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
   const blockRange = formatDetailRange(tree.block_range ?? recordValue(tree.range)?.block_range ?? [tree.start_block, tree.end_block]);
   const meta = `${"#".repeat(Math.min(depth + 1, 4))} ${label}`.trim();
@@ -1070,7 +1070,7 @@ function unwrapTreeNode(tree: Record<string, unknown> | undefined): Record<strin
 
 function compareTreeSummary(tree: Record<string, unknown> | undefined) {
   if (!tree) return "未返回结构摘要";
-  const title = firstNonEmptyText(tree.title, tree.heading, tree.name) || "未命名结构";
+  const title = truncateStructureTreeText(structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)) || "未命名结构";
   const number = normalizeHeadingText(firstNonEmptyText(tree.number, tree.label));
   const type = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
   const directBlockRange = Array.isArray(tree.block_range) ? tree.block_range : undefined;
@@ -1320,4 +1320,19 @@ function firstNonEmptyText(...values: unknown[]) {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+function structureTreeText(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    const record = recordValue(value);
+    const text = firstNonEmptyText(record?.text, record?.text_hint, record?.name, record?.value);
+    if (text) return text;
+  }
+  return "";
+}
+
+function truncateStructureTreeText(value: string) {
+  const trimmed = value.trim();
+  return trimmed.length > 80 ? `${trimmed.slice(0, 80)}...` : trimmed;
 }

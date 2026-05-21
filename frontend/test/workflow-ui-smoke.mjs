@@ -663,6 +663,7 @@ const checks = [
       assertIncludes(files.structureReviewPage, "structureComparePreviewLines");
       assertIncludes(files.structureReviewPage, "默认采用结构（AI）");
       assertIncludes(files.structureReviewPage, "原结构");
+      assertIncludes(files.structureReviewPage, "structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)");
       assertIncludes(files.structureReviewPage, "推荐候选");
       assertIncludes(files.structureReviewPage, "AI 基线");
       assertIncludes(files.structureReviewPage, "StackedStructureDiffPreview");
@@ -803,6 +804,8 @@ const checks = [
       assertIncludes(files.structurePage, "AI 结构");
       assertIncludes(files.structurePage, "当前先处理章节骨架范围问题；范围异常也会在这里展开，方便直接看正文边界。");
       assertIncludes(files.structurePage, "summarizeStructureTree");
+      assertIncludes(files.structurePage, "Array.isArray(content?.children)");
+      assertIncludes(files.structurePage, "structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)");
       assertIncludes(files.structurePage, "const explicitBlockRange = Array.isArray(tree.block_range) ? tree.block_range : undefined;");
       assertIncludes(files.structurePage, "const rangeStart = numericValue(tree.start_block) ?? numericValue(range?.start_block) ?? numericValue(explicitBlockRange?.[0]);");
       assertIncludes(files.structurePage, "const rangeEnd = numericValue(tree.end_block) ?? numericValue(range?.end_block) ?? numericValue(explicitBlockRange?.[1]);");
