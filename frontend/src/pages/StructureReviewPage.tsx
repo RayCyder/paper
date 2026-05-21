@@ -113,7 +113,12 @@ export function StructureReviewPage({
                 keepOriginalNotes={keepOriginalNotes}
               />
             ) : review && !hasSupportedReview ? (
-              <ReviewRerunNotice onRunReview={onRunReview} loading={loadingActions[`structure.aiReview.${item.review_id}`]} />
+              <ReviewRerunNotice
+                item={item}
+                review={review}
+                onRunReview={onRunReview}
+                loading={loadingActions[`structure.aiReview.${item.review_id}`]}
+              />
             ) : (
               <ReviewContentPreview
                 item={item}
@@ -427,9 +432,13 @@ function ReviewContentPreview({
 }
 
 function ReviewRerunNotice({
+  item,
+  review,
   onRunReview,
   loading,
 }: {
+  item: StructureReviewItem;
+  review?: StructureAiReviewPayload;
   onRunReview: () => void;
   loading: boolean;
 }) {
@@ -443,6 +452,7 @@ function ReviewRerunNotice({
         这个右侧弹窗现在只支持新的 tree-first 结构复核协议。当前记录缺少共享正文和前后结构树对比信息，
         不再继续兼容旧版展示。请重新运行一次 AI 结构复核，再查看差异。
       </p>
+      <UnsupportedReviewEvidencePreview item={item} review={review} />
       <div className="actions">
         <LoadingButton
           type="button"
@@ -455,6 +465,35 @@ function ReviewRerunNotice({
         </LoadingButton>
       </div>
     </section>
+  );
+}
+
+function UnsupportedReviewEvidencePreview({
+  item,
+  review,
+}: {
+  item: StructureReviewItem;
+  review?: StructureAiReviewPayload;
+}) {
+  return (
+    <div className="reviewAdvancedStack">
+      <div className="structureCompareWarning">
+        <strong>当前复核还没有稳定结构 diff。</strong>
+        <span>这里直接展示原始任务和建议，避免详情页为空；可据此判断是否需要重新运行单条 AI 复核。</span>
+      </div>
+      <details open>
+        <summary>原始复核对象</summary>
+        <JsonPreview value={item} />
+      </details>
+      <details open>
+        <summary>原始 AI 建议</summary>
+        <JsonPreview value={review?.suggestion ?? {}} />
+      </details>
+      <details>
+        <summary>原始 AI 输入</summary>
+        <JsonPreview value={review?.task ?? {}} />
+      </details>
+    </div>
   );
 }
 

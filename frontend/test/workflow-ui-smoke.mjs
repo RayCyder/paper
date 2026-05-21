@@ -686,6 +686,11 @@ const checks = [
       assertNotIncludes(files.structureReviewPage, "超出共享正文范围");
       assertIncludes(files.structureReviewPage, "需要重新运行结构复核");
       assertIncludes(files.structureReviewPage, "当前 session 仍是旧版结构复核产物");
+      assertIncludes(files.structureReviewPage, "当前复核还没有稳定结构 diff");
+      assertIncludes(files.structureReviewPage, "UnsupportedReviewEvidencePreview");
+      assertIncludes(files.structureReviewPage, "原始复核对象");
+      assertIncludes(files.structureReviewPage, "原始 AI 建议");
+      assertIncludes(files.structureReviewPage, "原始 AI 输入");
       assertNotIncludes(files.structureReviewPage, "review?.task?.artifact ||");
       assertNotIncludes(files.structureReviewPage, "current_navigation_subtree");
       assertIncludes(files.structureReviewPage, 'onSaveDecision("accepted", adoptedNotes, true)');
