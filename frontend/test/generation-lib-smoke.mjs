@@ -828,7 +828,7 @@ const queueBackedRows = buildGeneratedVerificationRows({
     ]
   }
 });
-assert(queueBackedRows.length === 5, `expected 5 queue-backed rows, got ${queueBackedRows.length}`);
+assert(queueBackedRows.length === 4, `expected 4 queue-backed rows, got ${queueBackedRows.length}`);
 const queueFigureIssue = queueBackedRows.find((item) => item.ruleId === "figure_caption.binding.nearby_figure");
 assert(queueFigureIssue, "missing queue-backed figure caption issue");
 assert(queueFigureIssue.status === "新增问题", "queue-backed figure issue should be treated as new");
@@ -849,8 +849,65 @@ assertIncludes(queueAbstractIssue.location, "位置：块 51");
 assertIncludes(queueAbstractIssue.description, "长度比例为 7.29");
 
 const queueResolvedIssue = queueBackedRows.find((item) => item.ruleId === "abstract_en_body.style.en_abstract_body");
-assert(queueResolvedIssue, "missing queue-backed resolved issue");
-assert(queueResolvedIssue.status === "已自动解决", "repair report item should map to resolved");
+assert(!queueResolvedIssue, "repair report summary should not appear when comparison or action queue rows exist");
+
+const repairOnlyRows = buildGeneratedVerificationRows({
+  repair_report: {
+    items: [
+      {
+        student: "李四",
+        status: "resolved_by_template_generation",
+        rule_id: "toc_title.style.toc_title",
+        rule_description: "目录标题使用 `目录标题` 样式。",
+        failure_count: 1,
+        failures: ["block:52:expected=目录标题:actual=toc 1"]
+      }
+    ]
+  }
+});
+const repairOnlyRow = repairOnlyRows.find((item) => item.ruleId === "toc_title.style.toc_title");
+assert(repairOnlyRow, "repair report should remain a fallback when comparison rows are absent");
+assert(repairOnlyRow.status === "已自动解决", "repair fallback should map to resolved");
+
+const comparisonWithRepairSummaryRows = buildGeneratedVerificationRows({
+  results: [
+    {
+      student: "王五",
+      comparison: {
+        resolved_rules: [
+          {
+            rule_id: "abstract_en_body.style.latin_font_times_new_roman",
+            rule_description: "英文摘要正文中的英文和数字应使用 Times New Roman。",
+            failure_count: 1,
+            failure_details: [
+              {
+                chapter: "英文摘要",
+                role: "abstract_en",
+                block_index: 46,
+                failure: "block:46:run:missing_rFonts"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  repair_report: {
+    items: [
+      {
+        student: "王五",
+        status: "resolved_by_template_generation",
+        rule_id: "abstract_en_body.style.latin_font_times_new_roman",
+        rule_description: "英文摘要正文中的英文和数字应使用 Times New Roman。",
+        source_failures: ["block:46:run:missing_rFonts"]
+      }
+    ]
+  }
+});
+const resolvedRows = comparisonWithRepairSummaryRows.filter((item) => item.ruleId === "abstract_en_body.style.latin_font_times_new_roman");
+assert(resolvedRows.length === 1, `expected comparison row to suppress repair summary duplicate, got ${resolvedRows.length}`);
+assertIncludes(resolvedRows[0].location, "英文摘要");
+assert(!resolvedRows[0].location.includes("未提供章节定位"), "comparison row should preserve source failure details location");
 
 console.log("generation lib smoke passed");
 

@@ -8131,3 +8131,24 @@ npm run build
 ```
 
 结果：workflow smoke 和 TypeScript/Vite build 通过。
+
+## 2026-05-21 生成后已解决问题去重
+
+修复生成后复核页 `已自动解决` 列表中出现重复、且重复项显示 `未提供章节定位` 的问题。
+
+处理结果：
+
+1. `buildGeneratedVerificationRows()` 优先使用 `comparison.resolved_rules/unresolved_rules/new_failed_rules/source_unchecked_failed_rules`。
+2. `repair_report.items` 只在没有 comparison、action queue 或结构对比行可展示时作为兜底来源。
+3. 避免同一个已解决规则同时以“有定位 comparison 行”和“无定位 repair summary 行”展示两次。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run smoke:generation
+npm run smoke:workflow
+npm run build
+```
+
+结果：generation smoke、workflow smoke 和 TypeScript/Vite build 通过。

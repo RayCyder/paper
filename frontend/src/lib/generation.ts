@@ -22,6 +22,7 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
   const results = Array.isArray(summary.results) ? summary.results : [];
   const summaryActionQueue = queueItems(summary.remaining_action_queue);
   const hasSummaryActionQueue = summaryActionQueue.length > 0;
+  let comparisonRuleItemCount = 0;
   for (const result of results) {
     const student = String(result.student ?? "论文");
     const resultActionQueue = queueItems(result.remaining_action_queue);
@@ -34,16 +35,20 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
     }
     const itemComparison = result.comparison ?? {};
     for (const item of itemComparison.resolved_rules ?? []) {
+      comparisonRuleItemCount += 1;
       rows.push(...toVerificationRows("已自动解决", student, item));
     }
     if (useResultComparisonFallback) {
       for (const item of itemComparison.unresolved_rules ?? []) {
+        comparisonRuleItemCount += 1;
         rows.push(...toVerificationRows("仍未解决", student, item));
       }
       for (const item of itemComparison.new_failed_rules ?? []) {
+        comparisonRuleItemCount += 1;
         rows.push(...toVerificationRows("新增问题", student, item));
       }
       for (const item of itemComparison.source_unchecked_failed_rules ?? []) {
+        comparisonRuleItemCount += 1;
         rows.push(...toVerificationRows("源稿未检查", student, item));
       }
     }
@@ -51,11 +56,13 @@ export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparis
   }
   appendActionQueueRows(rows, summaryActionQueue);
   const repairReport = firstRecord(summary.repair_report);
-  for (const item of queueItems(repairReport.items)) {
-    const student = String(item.student ?? "论文");
-    const status = repairStatusLabel(String(item.status ?? ""));
-    if (!status) continue;
-    rows.push(...toVerificationRows(status, student, item));
+  if (rows.length === 0 && comparisonRuleItemCount === 0) {
+    for (const item of queueItems(repairReport.items)) {
+      const student = String(item.student ?? "论文");
+      const status = repairStatusLabel(String(item.status ?? ""));
+      if (!status) continue;
+      rows.push(...toVerificationRows(status, student, item));
+    }
   }
   return dedupeVerificationRows(rows);
 }
