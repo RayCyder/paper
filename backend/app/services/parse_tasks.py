@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -444,6 +445,12 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
             raise
         chapter_result = result
         if not _review_result_has_open_issues(chapter_result):
+            content_progress_lock = threading.Lock()
+
+            def content_progress(progress: dict[str, Any]) -> None:
+                with content_progress_lock:
+                    update_task_progress(task_id, progress)
+
             update_task_progress(
                 task_id,
                 {
@@ -457,6 +464,7 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
                 content_result = formatter_service.review_structure_content_batch(
                     results_dir=Path(current_session["artifacts_dir"]),
                     ai_options=ai_options,
+                    progress_callback=content_progress,
                 )
             except Exception as error:
                 failed_session = get_session(session_id)

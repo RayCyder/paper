@@ -48,6 +48,9 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "buildPhaseGanttRows");
       assertIncludes(files.taskStatusPanel, "selectedGanttTaskId");
       assertIncludes(files.taskStatusPanel, "isRetryableStructureAiReviewTask");
+      assertIncludes(files.taskStatusPanel, "structure_content_ai_review_progress");
+      assertIncludes(files.taskStatusPanel, "content_review_completed_count");
+      assertIncludes(files.taskStatusPanel, "内容复核");
       assertIncludes(files.taskStatusPanel, "taskRetryButton");
       assertIncludes(files.taskStatusPanel, "taskTitleLine");
       assertIncludes(files.taskStatusPanel, "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"");
@@ -796,6 +799,9 @@ const checks = [
       assertOrder(files.ruleDetailPage, "规则 JSON", "测试数据校验");
       assertIncludes(files.structurePage, "structureHeroPanel");
       assertIncludes(files.structurePage, "结构复核列表");
+      assertIncludes(files.structurePage, "structure_content_ai_review_progress");
+      assertIncludes(files.structurePage, "content_review_completed_count");
+      assertIncludes(files.structurePage, "内容复核");
       assertIncludes(files.structurePage, "保留原结构");
       assertIncludes(files.structurePage, "采用 AI 结构");
       assertNotIncludes(files.structurePage, "标记待回退");

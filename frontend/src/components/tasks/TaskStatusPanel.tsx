@@ -442,6 +442,10 @@ function progressLabel(value?: string) {
     chapter_structure_done: "章节骨架解析完成",
     ai_provider_call_start: "正在调用 AI provider",
     ai_provider_call_end: "AI provider 调用结束",
+    structure_ai_review_running: "正在复核章节结构",
+    structure_content_ai_review_running: "正在复核章节内容结构",
+    structure_content_ai_review_progress: "正在复核章节内容结构",
+    structure_ai_review_done: "结构复核完成",
     parse_artifacts_ready: "解析产物已生成",
     task_timeout: "任务超时",
     confirm_structure: "正在生成结构接受记录",
@@ -478,6 +482,9 @@ function buildProgressEventFacts(progress: Record<string, unknown>) {
   const chapterCount = readProgressString(progress, "chapter_count");
   const chapterNeedsReviewCount = readProgressString(progress, "chapter_needs_review_count");
   const nonBodyItemCount = readProgressString(progress, "non_body_item_count");
+  const contentReviewCompleted = readProgressString(progress, "content_review_completed_count");
+  const contentReviewTotal = readProgressString(progress, "content_review_target_count");
+  const contentReviewTitle = readProgressString(progress, "content_review_current_title");
   if (phase) facts.push({ label: "阶段", value: progressLabel(phase) });
   if (provider) facts.push({ label: "AI provider", value: provider });
   if (promptType) facts.push({ label: "Prompt 类型", value: promptType });
@@ -489,6 +496,10 @@ function buildProgressEventFacts(progress: Record<string, unknown>) {
   if (restoredHeadingCount) facts.push({ label: "恢复标题", value: restoredHeadingCount });
   if (chapterCount) facts.push({ label: "章节", value: chapterCount });
   if (nonBodyItemCount) facts.push({ label: "图表对象", value: nonBodyItemCount });
+  if (contentReviewCompleted || contentReviewTotal) {
+    facts.push({ label: "内容复核", value: `${contentReviewCompleted || 0}/${contentReviewTotal || "?"}` });
+  }
+  if (contentReviewTitle) facts.push({ label: "当前复核", value: contentReviewTitle });
   if (contentNeedsReviewCount || chapterNeedsReviewCount) {
     const totalNeedsReview = Number(contentNeedsReviewCount || 0) + Number(chapterNeedsReviewCount || 0);
     facts.push({ label: "待复核", value: String(totalNeedsReview) });

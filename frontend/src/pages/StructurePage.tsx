@@ -1277,6 +1277,10 @@ function progressLabel(value: string) {
     chapter_structure_done: "章节骨架解析完成",
     ai_provider_call_start: "正在调用 AI provider",
     ai_provider_call_end: "AI provider 调用结束",
+    structure_ai_review_running: "正在复核章节结构",
+    structure_content_ai_review_running: "正在复核章节内容结构",
+    structure_content_ai_review_progress: "正在复核章节内容结构",
+    structure_ai_review_done: "结构复核完成",
     task_timeout: "任务超时",
     parse_artifacts_ready: "解析产物已生成",
     parsed: "解析完成"
@@ -1294,12 +1298,19 @@ function buildParseProgressCountFacts(task: TaskRecord) {
   const chapterCount = readProgressString(task, "chapter_count");
   const chapterNeedsReviewCount = readProgressString(task, "chapter_needs_review_count");
   const nonBodyItemCount = readProgressString(task, "non_body_item_count");
+  const contentReviewCompleted = readProgressString(task, "content_review_completed_count");
+  const contentReviewTotal = readProgressString(task, "content_review_target_count");
+  const contentReviewTitle = readProgressString(task, "content_review_current_title");
   if (contentBlockCount) facts.push({ label: "内容块", value: contentBlockCount });
   if (contentItemCount) facts.push({ label: "结构项", value: contentItemCount });
   if (headingSplitCount) facts.push({ label: "骨架拆分", value: headingSplitCount });
   if (restoredHeadingCount) facts.push({ label: "恢复标题", value: restoredHeadingCount });
   if (chapterCount) facts.push({ label: "章节", value: chapterCount });
   if (nonBodyItemCount) facts.push({ label: "图表对象", value: nonBodyItemCount });
+  if (contentReviewCompleted || contentReviewTotal) {
+    facts.push({ label: "内容复核", value: `${contentReviewCompleted || 0}/${contentReviewTotal || "?"}` });
+  }
+  if (contentReviewTitle) facts.push({ label: "当前复核", value: contentReviewTitle });
   if (contentNeedsReviewCount || chapterNeedsReviewCount) {
     const totalNeedsReview = Number(contentNeedsReviewCount || 0) + Number(chapterNeedsReviewCount || 0);
     facts.push({ label: "待复核", value: String(totalNeedsReview) });

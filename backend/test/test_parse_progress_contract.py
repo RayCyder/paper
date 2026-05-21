@@ -422,6 +422,19 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 }
             ],
         }
+
+        def content_review_side_effect(*, results_dir, ai_options, progress_callback=None):
+            self.assertTrue(callable(progress_callback))
+            progress_callback(
+                {
+                    "phase": "structure_content_ai_review_progress",
+                    "content_review_completed_count": 1,
+                    "content_review_target_count": 1,
+                    "content_review_current_title": "1.1 研究背景",
+                }
+            )
+            return content_result
+
         rules_result = {
             "status": "rules_ready",
             "format_check_batch_path": str(document_dir / "format-check-batch.json"),
@@ -449,7 +462,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 patch.object(parse_tasks, "STRUCTURE_AI_REVIEW_ENABLED", True),
                 patch.object(parse_tasks.formatter_service, "parse_document", side_effect=parse_side_effect),
                 patch.object(parse_tasks.formatter_service, "review_chapter_structure_batch", return_value=structure_result) as review_batch,
-                patch.object(parse_tasks.formatter_service, "review_structure_content_batch", return_value=content_result) as content_review_batch,
+                patch.object(parse_tasks.formatter_service, "review_structure_content_batch", side_effect=content_review_side_effect) as content_review_batch,
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
                 patch.object(rules, "_submit_auto_generate_task", return_value={"status": "completed", "task_id": "generate-task"}),
             ):
@@ -481,6 +494,10 @@ class BackendParseProgressContractTests(unittest.TestCase):
             review_task_id = parse_task["result"]["auto_structure_ai_review_task_id"]
             review_task = read_json(TASKS_DIR / f"{review_task_id}.json")
             self.assertEqual(review_task["kind"], "run_structure_ai_review_batch")
+            self.assertEqual(review_task["progress"]["content_review_completed_count"], 1)
+            self.assertEqual(review_task["progress"]["content_review_target_count"], 1)
+            self.assertEqual(review_task["progress"]["content_review_current_title"], "1.1 研究背景")
+            self.assertTrue(any(event.get("phase") == "structure_content_ai_review_progress" for event in review_task["progress_events"]))
             self.assertTrue(review_task["result"]["auto_rules_task_id"])
             rules_task = read_json(TASKS_DIR / f"{review_task['result']['auto_rules_task_id']}.json")
             self.assertEqual(rules_task["kind"], "run_rules")
