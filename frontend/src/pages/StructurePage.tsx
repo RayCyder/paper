@@ -178,7 +178,6 @@ export function StructurePage({
   const showParseMaintenance = !structure || canResumeParse || parseTask?.status === "failed";
   const canFinalizeStructure = canConfirm
     && chapterGateReady
-    && aiReviewCount > 0
     && allConfirmableItems.length > 0
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";

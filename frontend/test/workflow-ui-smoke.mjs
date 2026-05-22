@@ -542,6 +542,10 @@ const checks = [
       assertIncludes(files.styles, ".generateRiskRow small");
       assertIncludes(files.structurePage, "StructureSummaryLineView");
       assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs)");
+      assertIncludes(files.structurePage, "const canFinalizeStructure = canConfirm");
+      assertIncludes(files.structurePage, "&& allConfirmableItems.length > 0");
+      assertIncludes(files.controller, "function structureAiSuggestionForItem");
+      assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
@@ -590,8 +594,8 @@ const checks = [
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");
-      assertIncludes(files.controller, "const review = structureAiReviewForItem(session?.structure_ai_reviews, item);");
-      assertIncludes(files.controller, "decision.ai_review_suggestion = review.suggestion");
+      assertIncludes(files.controller, "const suggestion = structureAiSuggestionForItem(item);");
+      assertIncludes(files.controller, "decision.ai_review_suggestion = suggestion");
       assertIncludes(files.controller, "applyStructureAiReview");
       assertIncludes(files.controller, "/structure/ai-review/apply");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');

@@ -1550,10 +1550,10 @@ export function useWorkflowController() {
     const mergedDecisions = { ...structureDecisions };
     for (const item of itemsToAccept) {
       const decision = buildStructureDecision(item, "accepted");
-      const review = structureAiReviewForItem(session.structure_ai_reviews, item);
-      if (review?.suggestion) {
-        decision.ai_review_suggestion = review.suggestion;
-        decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
+      const suggestion = structureAiSuggestionForItem(item);
+      if (suggestion) {
+        decision.ai_review_suggestion = suggestion;
+        decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
       }
       mergedDecisions[item.review_id] = decision;
     }
@@ -1568,10 +1568,10 @@ export function useWorkflowController() {
     const mergedDecisions = { ...structureDecisions };
     for (const item of itemsToAccept) {
       const decision = buildStructureDecision(item, "accepted");
-      const review = structureAiReviewForItem(session?.structure_ai_reviews, item);
-      if (review?.suggestion) {
-        decision.ai_review_suggestion = review.suggestion;
-        decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
+      const suggestion = structureAiSuggestionForItem(item);
+      if (suggestion) {
+        decision.ai_review_suggestion = suggestion;
+        decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
       }
       mergedDecisions[item.review_id] = decision;
     }
@@ -1809,10 +1809,10 @@ export function useWorkflowController() {
         decision.notes = options.notes;
       }
       if (options.applyAiSuggestion) {
-        const review = structureAiReviewForItem(session?.structure_ai_reviews, item);
-        if (review?.suggestion) {
-          decision.ai_review_suggestion = review.suggestion;
-          decision.notes = `采用 AI 复核结果：${review.suggestion.verdict ?? "-"}；${review.suggestion.reason ?? ""}`.trim();
+        const suggestion = structureAiSuggestionForItem(item);
+        if (suggestion) {
+          decision.ai_review_suggestion = suggestion;
+          decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
         }
       }
       next[item.review_id] = decision;
@@ -1829,9 +1829,9 @@ export function useWorkflowController() {
     const decision = buildStructureDecision(item, reviewStatus);
     if (notes) decision.notes = notes;
     if (options.applyAiSuggestion) {
-      const review = structureAiReviewForItem(session?.structure_ai_reviews, item);
-      if (review?.suggestion) {
-        decision.ai_review_suggestion = review.suggestion;
+      const suggestion = structureAiSuggestionForItem(item);
+      if (suggestion) {
+        decision.ai_review_suggestion = suggestion;
       }
     }
     const nextDecisions = {
@@ -1852,6 +1852,34 @@ export function useWorkflowController() {
         await loadStructure(sessionId, { silent: true });
       }
     }
+  }
+
+  function structureAiSuggestionForItem(item: StructureReviewItem): Record<string, unknown> | undefined {
+    const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);
+    if (storedReview?.suggestion) return storedReview.suggestion as Record<string, unknown>;
+    const raw = item.evidence?.raw;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const rawRecord = raw as Record<string, unknown>;
+    const aiSubtree = rawRecord.ai_subtree;
+    const structureTree = rawRecord.structure_tree;
+    const tree = structureTree && typeof structureTree === "object" && !Array.isArray(structureTree)
+      ? structureTree as Record<string, unknown>
+      : aiSubtree && typeof aiSubtree === "object" && !Array.isArray(aiSubtree)
+        ? aiSubtree as Record<string, unknown>
+        : undefined;
+    if (!tree) return undefined;
+    return {
+      ...rawRecord,
+      review_id: String(rawRecord.review_id || item.review_id),
+      target: rawRecord.target && typeof rawRecord.target === "object" && !Array.isArray(rawRecord.target)
+        ? rawRecord.target
+        : {
+          source: item.source,
+          path: item.path,
+          target_type: item.object_type,
+        },
+      structure_tree: tree,
+    };
   }
 
   async function runRules(sessionId = session?.session_id) {
