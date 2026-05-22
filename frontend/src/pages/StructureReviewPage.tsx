@@ -445,10 +445,10 @@ function ReviewResolvedNotice({
   const suggestionRecord = recordValue(suggestion) ?? {};
   const regexCompare = recordValue(suggestionRecord.regex_structure_tree_compare);
   const sharedSource = recordValue(regexCompare?.shared_source_content);
-  const sharedText = typeof sharedSource?.shared_text === "string" ? sharedSource.shared_text.trim() : "";
+  const sharedText = typeof sharedSource?.source_markdown === "string" ? sharedSource.source_markdown.trim() : "";
   const sourceLines = sharedText
     ? [{
-      meta: `共享正文 · blocks ${formatBlockRange(sharedSource?.block_range)}`,
+      meta: `共享 Markdown 正文 · blocks ${formatBlockRange(sharedSource?.block_range)}`,
       text: sharedText,
     }]
     : detailCurrentParagraphs(item);
@@ -1095,7 +1095,7 @@ function supportsTreeFirstSuggestion(suggestion: StructureAiReviewPayload["sugge
   const compare = suggestion.structure_tree_compare;
   const hasBeforeTree = Boolean(readCompareTree(compare?.before?.structure_tree));
   const hasAfterTree = Boolean(readCompareTree(compare?.after?.structure_tree) || readCompareTree(suggestion.structure_tree));
-  const hasSharedSource = typeof compare?.shared_source_content?.shared_text === "string";
+  const hasSharedSource = typeof compare?.shared_source_content?.source_markdown === "string";
   const isFullTreeCandidate = Boolean(recordValue(compare?.summary)?.full_tree_candidate)
     || String(compare?.compare_mode || "") === "chaptermap_v2_full_tree";
   return Boolean(reviewKind) && Boolean(compare?.status) && hasBeforeTree && hasAfterTree && (hasSharedSource || isFullTreeCandidate);
@@ -1263,12 +1263,12 @@ function sharedBaselineParagraphs(
     .filter((line): line is StructurePreviewLine => Boolean(line));
   if (lines.length > 0) return lines;
 
-  const sharedText = typeof shared?.shared_text === "string" ? shared.shared_text.trim() : "";
+  const sharedText = typeof shared?.source_markdown === "string" ? shared.source_markdown.trim() : "";
   if (!sharedText) return [];
   const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
   const paragraphCount = typeof shared?.paragraph_count === "number" ? shared.paragraph_count : 0;
   return [{
-    meta: `${label} · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
+    meta: `${label} Markdown · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount || "-"}`,
     text: sharedText,
   }];
 }

@@ -947,6 +947,8 @@ export type StructureAiReviewPayload = {
         block_range?: [number | null, number | null];
         paragraph_ids?: string[];
         paragraph_count?: number;
+        source_markdown?: string;
+        source_text?: string;
         shared_text?: string;
         text_preview?: string;
         current_tree_block_range?: [number | null, number | null];

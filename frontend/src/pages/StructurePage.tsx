@@ -1053,12 +1053,12 @@ function compareSharedSourceContent(
   compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
 ) {
   const shared = compare?.shared_source_content;
-  const text = firstText(shared?.shared_text, shared?.text_preview);
+  const text = firstText(shared?.source_markdown);
   const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
   const paragraphCount = numericValue(shared?.paragraph_count);
   if (text) {
     return [{
-      meta: `共享正文 · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount ?? "-"}`,
+      meta: `共享 Markdown 正文 · blocks ${formatBlockRange(blockRange)} · paragraphs ${paragraphCount ?? "-"}`,
       text,
     }];
   }
@@ -1072,7 +1072,7 @@ function supportsTreeFirstAiReview(review: StructureAiReviewPayload | undefined)
   const compare = suggestion.structure_tree_compare;
   const hasBeforeTree = Boolean(readCompareTree(compare?.before?.structure_tree));
   const hasAfterTree = Boolean(readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree));
-  const hasSharedSource = typeof compare?.shared_source_content?.shared_text === "string";
+  const hasSharedSource = typeof compare?.shared_source_content?.source_markdown === "string";
   return Boolean(reviewKind) && Boolean(compare?.status) && hasBeforeTree && hasAfterTree && hasSharedSource;
 }
 
