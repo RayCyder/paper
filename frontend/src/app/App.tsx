@@ -183,7 +183,6 @@ export default function App() {
             onRun={workflow.runRules}
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
-            onOpenStructure={() => workflow.setStage("structure")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={workflow.session?.structure_ai_reviews ?? {}}
             canRun={workflow.canUseSession && !workflow.isParseTaskRunning && !workflow.isStructureAiReviewTaskRunning}

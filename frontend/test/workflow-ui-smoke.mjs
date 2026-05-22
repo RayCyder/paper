@@ -294,9 +294,9 @@ const checks = [
       assertNotIncludes(files.rulesPage, "自动规则修复");
       assertNotIncludes(files.rulesPage, "结构风险");
       assertNotIncludes(files.rulesPage, "开始自动修复并生成");
-      assertIncludes(files.rulesPage, "前往结构解析");
-      assertIncludes(files.rulesPage, "onOpenStructure");
-      assertIncludes(files.rulesPage, "前往结构解析");
+      assertNotIncludes(files.rulesPage, "前往结构解析");
+      assertNotIncludes(files.rulesPage, "onOpenStructure");
+      assertNotIncludes(files.rulesPage, "当前有");
       assertNotIncludes(files.rulesPage, 'Metric label="通过"');
       assertNotIncludes(files.rulesPage, 'Metric label="待修复任务"');
       assertNotIncludes(files.rulesPage, 'Metric label="处理入口"');

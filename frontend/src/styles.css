@@ -259,14 +259,6 @@ button.clickSpinning:not(:disabled)::before {
   font-size: 12px;
 }
 
-.structureRedirectNotice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .structureBlockerPanel {
   border-color: #d8c08d;
   background: #fffaf0;

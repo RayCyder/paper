@@ -26,7 +26,6 @@ type RulesPageProps = {
   onRun: () => void;
   onAuditAiRuleReadiness: () => void;
   onOpenCatalog: () => void;
-  onOpenStructure: () => void;
   onAiReview: (item: StructureReviewItem) => void;
   aiReviews: Record<string, StructureAiReviewPayload>;
   canRun: boolean;
@@ -45,7 +44,6 @@ export const RulesPage = memo(function RulesPage({
   onRun,
   onAuditAiRuleReadiness,
   onOpenCatalog,
-  onOpenStructure,
   onAiReview,
   aiReviews,
   canRun,
@@ -61,7 +59,6 @@ export const RulesPage = memo(function RulesPage({
     () => ruleIssues.filter((issue) => issue.workflow_group !== "结构阻断" && issue.fixability !== "先处理结构"),
     [ruleIssues]
   );
-  const structureBlockerCount = ruleIssues.length - visibleRuleIssues.length;
   const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(visibleRuleIssues), [visibleRuleIssues]);
   const aiRuntimeWarning = useMemo(() => summarizeAiRuntimeWarnings(report), [report]);
   const structureContextLabel = useMemo(() => formatStructureContextLabel(report), [report]);
@@ -106,12 +103,6 @@ export const RulesPage = memo(function RulesPage({
       {structureContextLabel && (
         <div className="notice">
           规则结构来源：{structureContextLabel}
-        </div>
-      )}
-      {structureBlockerCount > 0 && (
-        <div className="notice warningNotice structureRedirectNotice">
-          当前有 {structureBlockerCount} 条结构阻断项，已移到结构解析页统一处理。
-          <button type="button" onClick={onOpenStructure}>前往结构解析</button>
         </div>
       )}
       <details className="rawStructure">
@@ -184,7 +175,6 @@ function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) 
     previous.canRun === next.canRun &&
     previous.busy === next.busy &&
     previous.rulesRunning === next.rulesRunning &&
-    previous.aiRuleReadinessRunning === next.aiRuleReadinessRunning &&
-    previous.onOpenStructure === next.onOpenStructure
+    previous.aiRuleReadinessRunning === next.aiRuleReadinessRunning
   );
 }
