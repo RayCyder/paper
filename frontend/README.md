@@ -8282,3 +8282,24 @@ npm run build
 ```
 
 结果：workflow smoke 和 TypeScript/Vite build 通过。
+
+## 2026-05-22 已通过结构复核详情降级
+
+修复通过 `review_id` 直接打开已通过的正文结构复核时，右侧弹窗误提示“缺少 tree-first 协议信息”的问题。
+
+处理结果：
+
+1. 前端统一识别 `no_change`、`keep_current` 或 `requires_user_confirmation=false` 的 AI 结构复核为已解决记录。
+2. 已解决记录详情展示“结构一致：无需人工复核”和共享正文/复核结论，不再提示重新运行 AI 复核。
+3. 详情页获取 AI 复核记录改用 `content:` 兼容 lookup，避免 unprefixed/prefixed review id 不一致时取不到记录。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run smoke:structure
+npm run smoke:workflow
+npm run build
+```
+
+结果：structure smoke、workflow smoke 和 TypeScript/Vite build 通过。

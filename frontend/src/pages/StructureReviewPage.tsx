@@ -3,7 +3,7 @@ import {
   StackedStructureDiffPreview,
   type StructurePreviewLine,
 } from "../components/structure/StructureContentPreview";
-import { canAiReviewStructureItem } from "../lib/structure";
+import { canAiReviewStructureItem, isResolvedStructureAiReview } from "../lib/structure";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
 
 export function StructureReviewPage({
@@ -112,6 +112,8 @@ export function StructureReviewPage({
                 adoptedNotes={adoptedNotes}
                 keepOriginalNotes={keepOriginalNotes}
               />
+            ) : review && isResolvedStructureAiReview(review) ? (
+              <ReviewResolvedNotice item={item} review={review} />
             ) : review && !hasSupportedReview ? (
               <ReviewRerunNotice
                 item={item}
@@ -427,6 +429,50 @@ function ReviewContentPreview({
         onSaveDecision={onSaveDecision}
         adoptedNotes={adoptedNotes}
         keepOriginalNotes={keepOriginalNotes}
+      />
+    </section>
+  );
+}
+
+function ReviewResolvedNotice({
+  item,
+  review,
+}: {
+  item: StructureReviewItem;
+  review: StructureAiReviewPayload;
+}) {
+  const suggestion = review.suggestion;
+  const suggestionRecord = recordValue(suggestion) ?? {};
+  const regexCompare = recordValue(suggestionRecord.regex_structure_tree_compare);
+  const sharedSource = recordValue(regexCompare?.shared_source_content);
+  const sharedText = typeof sharedSource?.shared_text === "string" ? sharedSource.shared_text.trim() : "";
+  const sourceLines = sharedText
+    ? [{
+      meta: `共享正文 · blocks ${formatBlockRange(sharedSource?.block_range)}`,
+      text: sharedText,
+    }]
+    : detailCurrentParagraphs(item);
+  return (
+    <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="已通过结构复核">
+      <div className="sectionHeader">
+        <h3>正文结构复核</h3>
+        <span className="issueMeta">结构一致：无需人工复核</span>
+      </div>
+      <p>
+        当前 AI 复核结果为 {String(suggestionRecord.result || suggestion?.verdict || "no_change")}，
+        未要求人工确认。该记录不属于旧版协议错误，也不需要重新运行单条复核。
+      </p>
+      <StackedStructureDiffPreview
+        currentTitle="复核正文"
+        currentLines={sourceLines}
+        aiTitle="复核结论"
+        aiLines={[{
+          meta: "AI 结论",
+          text: String(suggestion?.reason || "当前结构与规则识别结果一致，保留当前结构。"),
+        }]}
+        emptyCurrentText="没有可展示的正文片段。"
+        emptyAiText="没有可展示的复核结论。"
+        ariaLabel="已通过结构复核详情"
       />
     </section>
   );

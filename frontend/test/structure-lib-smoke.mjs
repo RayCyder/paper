@@ -24,6 +24,7 @@ const {
   canAiReviewStructureTargetType,
   extractResolvedStructureReviewItems,
   extractStructureReviewItems,
+  isResolvedStructureAiReview,
   listBlockFromContentItem,
   structureAiReviewForReviewId,
   structureAiReviewLookupKeys
@@ -47,6 +48,16 @@ assertEqual(
   ),
   prefixedReview,
   "expected unprefixed overlay review id to resolve stored content review"
+);
+assertEqual(
+  isResolvedStructureAiReview({ suggestion: { result: "no_change", verdict: "keep_current", requires_user_confirmation: false } }),
+  true,
+  "expected no-change AI review to be treated as resolved"
+);
+assertEqual(
+  isResolvedStructureAiReview({ suggestion: { result: "needs_change", verdict: "suggest_change", requires_user_confirmation: true } }),
+  false,
+  "expected changed AI review to remain actionable"
 );
 
 const [chapter] = buildPaperStructureTreeFromArtifactTree({

@@ -10,6 +10,7 @@ import { RulesPage } from "../pages/RulesPage";
 import { StructurePage } from "../pages/StructurePage";
 import { StructureReviewPage } from "../pages/StructureReviewPage";
 import { UploadPage } from "../pages/UploadPage";
+import { structureAiReviewForItem } from "../lib/structure";
 import { stages, useWorkflowController } from "./useWorkflowController";
 
 const mainStages = stages
@@ -301,7 +302,7 @@ export default function App() {
       {workflow.selectedStructureReviewItem && (
         <StructureReviewPage
           item={workflow.selectedStructureReviewItem}
-          review={workflow.session?.structure_ai_reviews?.[workflow.selectedStructureReviewItem.review_id]}
+          review={structureAiReviewForItem(workflow.session?.structure_ai_reviews, workflow.selectedStructureReviewItem)}
           decision={workflow.structureDecisions[workflow.selectedStructureReviewItem.review_id]}
           onBack={workflow.closeStructureReviewItem}
           onRunReview={() => workflow.reviewStructureItem()}

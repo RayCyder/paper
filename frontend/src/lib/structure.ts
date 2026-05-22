@@ -347,6 +347,16 @@ export function canAiReviewStructureItem(item: StructureReviewItem): boolean {
   return canAiReviewStructureTargetType(item.object_type);
 }
 
+export function isResolvedStructureAiReview(review: StructureAiReviewPayload | undefined): boolean {
+  const suggestion = review?.suggestion;
+  if (!suggestion) return false;
+  const suggestionRecord = suggestion as Record<string, unknown>;
+  const result = firstText(suggestionRecord.result).toLowerCase();
+  const verdict = firstText(suggestion.verdict).toLowerCase();
+  const requiresUserConfirmation = booleanValue(suggestionRecord.requires_user_confirmation);
+  return requiresUserConfirmation === false || result === "no_change" || verdict === "keep_current";
+}
+
 export function extractChapterStructureGateItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
   const overlayItems = overlayChapterReviewItems(structure);
