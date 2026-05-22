@@ -540,6 +540,10 @@ const checks = [
       assertIncludes(files.styles, ".deliveryActionBar");
       assertIncludes(files.styles, ".deliveryCounters");
       assertIncludes(files.styles, ".generateRiskRow small");
+      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
+      assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
+      assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(restored.session));");
+      assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(normalized.session));");
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");
       assertNotIncludes(files.fixesPage, "生成一键修复预览");
     }

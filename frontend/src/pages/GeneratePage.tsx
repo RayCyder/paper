@@ -94,6 +94,7 @@ export function GeneratedWorkflowPanel({
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
+  const canDownloadDocx = Boolean(downloadReady && downloadUrl);
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
   const comparisonStatus = String(comparison?.status ?? "未验证");
   const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);
@@ -170,7 +171,7 @@ export function GeneratedWorkflowPanel({
                 <button type="button" onClick={onOpenCompare} disabled={!onOpenCompare}>
                   查看对比报告
                 </button>
-                <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
+                <a className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"} href={canDownloadDocx ? downloadUrl : undefined}>
                   下载 DOCX
                 </a>
               </>
@@ -218,7 +219,7 @@ export function GeneratedWorkflowPanel({
             >
               刷新预览
             </LoadingButton>
-            <a className={canDownload ? "buttonLink" : "buttonLink disabled"} href={canDownload ? downloadUrl : undefined}>
+            <a className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"} href={canDownloadDocx ? downloadUrl : undefined}>
               下载 DOCX
             </a>
           </div>

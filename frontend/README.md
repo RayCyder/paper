@@ -8303,3 +8303,24 @@ npm run build
 ```
 
 结果：structure smoke、workflow smoke 和 TypeScript/Vite build 通过。
+
+## 2026-05-22 修复生成后下载状态恢复
+
+修复分享链接刷新进入 `fixes` 阶段时，最近任务显示“复核生成稿 / 生成稿引入新增格式问题”，但生成 DOCX 已存在、下载按钮仍被禁用的问题。
+
+处理结果：
+
+1. `GeneratedWorkflowPanel` 的下载链接启用条件统一使用 `downloadReady`，即 `preview.summary.download_ready || canDownload`，避免页面统计显示可下载但按钮仍 disabled。
+2. `loadSessionSummary()` 刷新会话时同步调用 `generatedWorkflowFromSession()` 写回 `generated` 状态，保证 `session.generation / validation / generated_rule_comparison` 可恢复为生成后工作流状态。
+3. 保持生成后存在新增规则问题时仍显示风险提示；新增问题不再等同于“不可下载”，下载入口只由 DOCX 产物是否存在决定。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run smoke:workflow
+npm run smoke:generation
+npm run build
+```
+
+结果：workflow smoke、generation smoke 和 TypeScript/Vite build 通过。

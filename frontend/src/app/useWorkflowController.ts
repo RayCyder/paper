@@ -539,6 +539,7 @@ export function useWorkflowController() {
       try {
         const restored = mergeWorkflowStageStateIntoSession(await apiGet<SessionRestorePayload>(summaryPath));
         setSession(restored.session);
+        setGenerated(generatedWorkflowFromSession(restored.session));
         return restored;
       } catch {
         return null;
@@ -549,7 +550,10 @@ export function useWorkflowController() {
       label: "正在刷新会话状态"
     });
     const normalized = restored ? mergeWorkflowStageStateIntoSession(restored) : null;
-    if (normalized) setSession(normalized.session);
+    if (normalized) {
+      setSession(normalized.session);
+      setGenerated(generatedWorkflowFromSession(normalized.session));
+    }
     return normalized;
   }
 
