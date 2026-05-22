@@ -1,0 +1,779 @@
+{
+  "pcInitial": {
+    "label": "pc initial",
+    "href": "https://oslua.com:20014/?document_id=15e886409c49eb04&token=x6TfmaMVOpoDRgkyY1gsjC3l7_rEAGMk&session_id=27b0fb39-2742-47fb-9548-c151d56ecf14&stage=fixes",
+    "title": "论文格式化工作台",
+    "textSample": "论文格式化工作台\n\n等待上传 Word 论文\n\n未开始\n主流程\n1\n论文上传\n2\n结构解析\n3\n规则检查报告\n4\n修复论文\n辅助工作区\n论文修复\n\n主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。\n\n生成修复版论文\n当前重点\n生成修复版论文\n\n先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。\n\n1. 自动应用规则与格式修复\n\n2. 生成修复版论文\n\n3. 复跑检查并展示新增/未解决问题\n\n修复状态\n0 项待处理，0 项可选内容建议\n请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。\n复查与下载\n\n生成后自动展示规则对比、在线预览状态和 DOCX 下载入口。\n\n当前结论\n等待生成修复版论文\n\n生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。\n\n未解决 0\n结构错位 0\n新增 0\n源稿未检查 0\n生成受阻 0\n可下载 否\n刷新预览\n下载 DOCX\n未解决、新增与源稿未检查问题\n\n选择问题后查看论文内容和高亮块，用于辅助定位发生位置。\n\n暂无待处理\n论文\n状态\n位置\n对象\n规则与说明\n暂无问题\n生成后规则对比没有发现仍未解决或新增问题。\n生成诊断 JSON\n内容修复建议\n后置复跑计划\n修复能力诊断",
+    "nav": [
+      {
+        "text": "1\n论文上传",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "2\n结构解析",
+        "disabled": true,
+        "cls": ""
+      },
+      {
+        "text": "3\n规则检查报告",
+        "disabled": true,
+        "cls": ""
+      },
+      {
+        "text": "4\n修复论文",
+        "disabled": true,
+        "cls": "active"
+      },
+      {
+        "text": "AI 审计",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "AI 修复",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则库",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则详情",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "主动标记",
+        "disabled": false,
+        "cls": ""
+      }
+    ],
+    "active": {
+      "text": "4\n修复论文",
+      "disabled": true,
+      "cls": "active"
+    },
+    "buttons": [
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "生成修复版论文",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ],
+    "hasTaskBoard": true,
+    "hasFixes": true,
+    "hasCompare": true,
+    "hasDownload": true,
+    "hasDebugJsonDominant": false,
+    "overflowX": false,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "viewport": {
+      "innerWidth": 1440,
+      "innerHeight": 900
+    }
+  },
+  "actionResults": [
+    {
+      "group": [
+        "应用并复跑",
+        "应用修复",
+        "应用",
+        "确认采用",
+        "采用此修复",
+        "生成修复预览"
+      ],
+      "result": {
+        "clicked": false,
+        "candidates": [
+          "应用并复跑",
+          "应用修复",
+          "应用",
+          "确认采用",
+          "采用此修复",
+          "生成修复预览"
+        ],
+        "visible": [
+          "1\n论文上传",
+          "2\n结构解析",
+          "3\n规则检查报告",
+          "4\n修复论文",
+          "辅助工作区",
+          "AI 审计",
+          "AI 修复",
+          "规则库",
+          "规则详情",
+          "主动标记",
+          "生成修复版论文",
+          "修复状态\n0 项待处理，0 项可选内容建议",
+          "刷新预览",
+          "下载 DOCX",
+          "论文",
+          "生成诊断 JSON",
+          "内容修复建议",
+          "生成内容修复建议",
+          "应用已确认内容修复",
+          "后置复跑计划",
+          "修复能力诊断",
+          "刷新修复库诊断"
+        ]
+      }
+    },
+    {
+      "group": [
+        "生成修复版论文",
+        "重新生成",
+        "生成论文",
+        "生成"
+      ],
+      "result": {
+        "clicked": true,
+        "text": "生成诊断 JSON"
+      }
+    }
+  ],
+  "pcAfter": {
+    "label": "pc after actions",
+    "href": "https://oslua.com:20014/?document_id=15e886409c49eb04&token=x6TfmaMVOpoDRgkyY1gsjC3l7_rEAGMk&session_id=27b0fb39-2742-47fb-9548-c151d56ecf14&stage=fixes",
+    "title": "论文格式化工作台",
+    "textSample": "论文格式化工作台\n\n刘海鸿毕业设计说明书再改版(1).docx\n\ngenerated_rules_new_failures\n已完成\n最近任务：复核生成稿\n生成稿引入新增格式问题\n2026/5/22 14:42:22\n主流程\n1\n论文上传\n2\n结构解析\n3\n规则检查报告\n4\n修复论文\n辅助工作区\n论文修复\n\n主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。\n\n重新生成修复版\n当前重点\n生成修复版论文\n\n先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。\n\n1. 自动应用规则与格式修复\n\n2. 生成修复版论文\n\n3. 复跑检查并展示新增/未解决问题\n\n修复状态\n0 项待处理，0 项可选内容建议\n修复版论文已生成；当前没有可选内容修复队列，请优先查看下方复查风险和下载状态。\n复查与下载\n\n生成后自动展示规则对比、在线预览状态和 DOCX 下载入口。\n\n当前结论\n已生成，仍有 6 个风险\n\n生成后仍有结构错位、未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。\n\n未解决 4\n结构错位 0\n新增 2\n源稿未检查 0\n生成受阻 0\n可下载 是\n刷新预览\n下载 DOCX\n未解决、新增与源稿未检查问题\n\n选择问题后查看论文内容和高亮块，用于辅助定位发生位置。\n\n6 个待处理\n论文\n状态\n位置\n对象\n规则与说明\n仍未解决\n章节：英文摘要\n章节：英文摘要；片段：Keywords: Practice Activity Managemen; University Informatization / Higher Education Informatization; Full-Process Management; Visual Analysis; Credit Recogniti；角色：abstract_en；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「University Informatization / Higher Education Informatization」\n仍未解决\n位置：块 50\n章节：未落到章节树（可先按块 50 回看）；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「Visual Analysis」\n仍未解决\n章节：中文摘要\n章节：中文摘要；片段：关键词：实践活动管理；高校信息化；全流程管理；可视化分析；学分认定；角色：abstract_zh；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「高校信息化」\n仍未解决\n位置：块 45\n章节：未落到章节树（可先按块 45 回看）；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「可视化分析」\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 158 附近未找到图标题\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 209 附近未找到图标题\n已自动解决问题\n生成诊断 JSON\n{\n  \"status\": \"generated_rules_new_failures\",\n  \"generation\": {\n    \"status\": \"generated\",\n    \"generated_docx_batch_path\": \"/Volumes/Apple/code/tools/paper/backend/.data/sessions/27b0fb39-2742-47fb-9548-c151d56ecf14/artifacts/generated-docx-batch.json\",\n    \"summary\": {\n      \"results_dir\": \"/Volumes/Apple/code/tools/paper/backend/.data/sessions/27b0fb39-2742-47fb-9548-c151d56ecf14/artifacts\",\n      \"source_template_docx\": \"/Volumes/Apple/code/tools/paper-formater/广州科技职业技术大学.docx\",\n      \"strict\": false,\n      \"strict_level\": \"off\",\n      \"table_fill_mode\": \"structured-cells\",\n      \"student_count\": 1,\n      \"generated_count\": 1,\n      \"blocked_count\": 0,\n      \"field_refresh\": {\n        \"enabled\": true,\n        \"strategy\": \"headless_soffice_docx_roundtrip\",\n        \"soffice_command\": \"soffice\",\n        \"attempted_count\": 1,\n        \"refreshed_count\": 0,\n        \"failed_count\": 1\n      },\n      \"results\": [\n        {\n          \"student\": null,\n          \"parse_ready\": true,\n          \"source_semantic_map\": null,\n          \"source_template_docx\": \"/Volumes/Apple/code/tools/paper-formater/广州科技职业技术大学.docx\",\n          \"unfilled_debug_docx_path\": \"/Volumes/Apple/code/tools/paper/backend/.data/sessions/27b0fb39-2742-47fb-9548-c151d56ecf14/artifacts/刘海鸿毕业设计说明书再改版(1)/generated-template-unfilled.docx\",\n          \"template_blueprint\": {\n            \"template_docx\": \"/Volumes/Apple/code/tools/paper-formater/广州科技职业技术大学.docx\",\n            \"paragraph_count\": 119,\n            \"table_count\": 7,\n            \"anchors\": {\n              \"originality_commitment_title\": 23,\n              \"copyright_authorization_title\": 31,\n              \"body_replacement_start\": 59\n            },\n            \"style_ids\": {\n              \"1\": [\n                59,\n                79\n              ],\n              \"2\": [\n                60,\n                62,\n                67,\n                74,\n                81,\n                85,\n                88,\n                92,\n                102\n              ],\n              \"3\": [\n                63,\n                65\n              ],\n              \"affd\": [\n                4\n              ],\n              \"affe\": [\n                5\n              ],\n              \"afff\": [\n                8\n              ],\n              \"afff2\": [\n                18\n              ],\n              \"afff3\": [\n                23\n              ],\n              \"afff4\": [\n                25,\n                27,\n                28\n              ],\n              \"afff5\": [\n                31\n              ],\n              \"afff6\": [\n                33,\n                35,\n                36\n              ],\n              \"aff\": [\n                41\n              ],\n              \"afd\": [\n                42,\n                43\n              ],\n              \"aff7\": [\n                44\n              ],\n              \"aff1\": [\n                46\n              ],\n              \"aff2\": [\n                47\n              ],\n              \"aff5\": [\n                49\n              ],\n              \"af7\": [\n                83\n              ],\n              \"af\": [\n                84\n              ],\n              \"af9\": [\n                87,\n                90\n              ],\n              \"af3\": [\n                106\n              ],\n              \"af5\": [\n                107,\n                108,\n                109,\n                110,\n                111,\n                112,\n                113,\n                114,\n                115,\n                116\n              ],\n              \"af1\": [\n                118\n              ]\n            },\n            \"style_names_by_id\": {\n              \"1\": \"heading 1\",\n              \"2\": \"heading 2\",\n              \"3\": \"heading 3\",\n              \"4\": \"heading 4\",\n              \"5\": \"heading 5\",\n              \"9\": \"heading 9\",\n              \"10\": \"标题 1 字符\",\n              \"20\": \"标题 2 字符\",\n              \"30\": \"标题 3 字符\",\n              \"40\": \"标题 4 字符\",\n              \"90\": \"标题 9 字符\",\n              \"a\": \"Normal\",\n              \"a0\": \"Default Paragraph Font\",\n              \"a1\": \"Normal Table\",\n              \"a2\": \"No List\",\n              \"a3\": \"annotation text\",\n              \"TOC3\": \"toc 3\",\n              \"a4\": \"footer\",\n              \"a6\": \"header\",\n              \"TOC1\": \"toc 1\",\n              \"TOC2\": \"toc 2\",\n              \"HTML\": \"HTML Preformatted\",\n              \"a8\": \"Normal (Web)\",\n              \"a9\": \"Table Grid\",\n              \"aa\": \"Strong\",\n              \"ab\": \"FollowedHyperlink\",\n              \"ac\": \"Hyperlink\",\n              \"HTML0\": \"HTML Code\",\n              \"ad\": \"annotation reference\",\n              \"ae\": \"List Paragraph\",\n              \"af\": \"图标题\",\n              \"a7\": \"页眉 字符\",\n              \"a5\": \"页脚 字符\",\n              \"af1\": \"致谢标题\",\n              \"af3\": \"参",
+    "nav": [
+      {
+        "text": "1\n论文上传",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "2\n结构解析",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "3\n规则检查报告",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "4\n修复论文",
+        "disabled": false,
+        "cls": "active"
+      },
+      {
+        "text": "AI 审计",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "AI 修复",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则库",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则详情",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "主动标记",
+        "disabled": false,
+        "cls": ""
+      }
+    ],
+    "active": {
+      "text": "4\n修复论文",
+      "disabled": false,
+      "cls": "active"
+    },
+    "buttons": [
+      "已完成\n最近任务：复核生成稿\n生成稿引入新增格式问题\n2026/5/22 14:42:22",
+      "确认结构选择，已完成，耗时 1 秒",
+      "进入规则检查，已完成，耗时 1 秒",
+      "检查格式与 AI 规则，已完成，耗时 31 秒",
+      "生成格式化论文，已完成，耗时 6 秒",
+      "检查格式与 AI 规则，失败，耗时 5 秒",
+      "复核生成稿，已完成，耗时 24 秒",
+      "生成格式化论文，已完成，耗时 8 秒",
+      "复核生成稿，已完成，耗时 20 秒",
+      "生成格式化论文，已完成，耗时 2 秒",
+      "复核生成稿，已完成，耗时 16 秒",
+      "历史任务记录（12）",
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "重新生成修复版",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "已自动解决问题",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ],
+    "hasTaskBoard": true,
+    "hasFixes": true,
+    "hasCompare": true,
+    "hasDownload": true,
+    "hasDebugJsonDominant": true,
+    "overflowX": false,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "viewport": {
+      "innerWidth": 1440,
+      "innerHeight": 900
+    }
+  },
+  "compareClick": {
+    "clicked": true,
+    "text": "下载 DOCX"
+  },
+  "pcCompare": {
+    "label": "pc compare download",
+    "href": "https://oslua.com:20014/?document_id=15e886409c49eb04&token=x6TfmaMVOpoDRgkyY1gsjC3l7_rEAGMk&session_id=27b0fb39-2742-47fb-9548-c151d56ecf14&stage=fixes",
+    "title": "论文格式化工作台",
+    "textSample": "论文格式化工作台\n\n刘海鸿毕业设计说明书再改版(1).docx\n\ngenerated_rules_new_failures\n已完成\n最近任务：复核生成稿\n生成稿引入新增格式问题\n2026/5/22 14:42:22\n主流程\n1\n论文上传\n2\n结构解析\n3\n规则检查报告\n4\n修复论文\n辅助工作区\n论文修复\n\n主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。\n\n重新生成修复版\n当前重点\n生成修复版论文\n\n先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。\n\n1. 自动应用规则与格式修复\n\n2. 生成修复版论文\n\n3. 复跑检查并展示新增/未解决问题\n\n修复状态\n0 项待处理，0 项可选内容建议\n修复版论文已生成；当前没有可选内容修复队列，请优先查看下方复查风险和下载状态。\n复查与下载\n\n生成后自动展示规则对比、在线预览状态和 DOCX 下载入口。\n\n当前结论\n已生成，仍有 6 个风险\n\n生成后仍有结构错位、未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。\n\n未解决 4\n结构错位 0\n新增 2\n源稿未检查 0\n生成受阻 0\n可下载 是\n刷新预览\n下载 DOCX\n未解决、新增与源稿未检查问题\n\n选择问题后查看论文内容和高亮块，用于辅助定位发生位置。\n\n6 个待处理\n论文\n状态\n位置\n对象\n规则与说明\n仍未解决\n章节：英文摘要\n章节：英文摘要；片段：Keywords: Practice Activity Managemen; University Informatization / Higher Education Informatization; Full-Process Management; Visual Analysis; Credit Recogniti；角色：abstract_en；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「University Informatization / Higher Education Informatization」\n仍未解决\n位置：块 50\n章节：未落到章节树（可先按块 50 回看）；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「Visual Analysis」\n仍未解决\n章节：中文摘要\n章节：中文摘要；片段：关键词：实践活动管理；高校信息化；全流程管理；可视化分析；学分认定；角色：abstract_zh；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「高校信息化」\n仍未解决\n位置：块 45\n章节：未落到章节树（可先按块 45 回看）；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「可视化分析」\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 158 附近未找到图标题\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 209 附近未找到图标题\n已自动解决问题\n生成诊断 JSON\n{\n  \"status\": \"generated_rules_new_failures\",\n  \"generation\": {\n    \"status\": \"generated\",\n    \"generated_docx_batch_path\": \"/Volumes/Apple/code/tools/paper/backend/.data/sessions/27b0fb39-2742-47fb-9548-c151d56ecf14/artifacts/generated-docx-batch.json\",\n    \"summary\": {\n      \"results_dir\": \"/Volumes/Apple/code/tools/paper/backend/.data/sessions/27b0fb39-2742-47fb-9548-c151d56ecf14/artifacts\",\n      \"source_template_docx\": \"/Volumes/Apple/code/tools/paper-formater/广州科技职业技术大学.docx\",\n      \"strict\": false,\n      \"strict_level\": \"off\",\n      \"table_fill_mode\": \"structured-cells\",\n      \"student_count\": 1,\n      \"generated_count\": 1,\n      \"blocked_count\": 0,\n      \"field_refresh\": {\n        \"enabled\": true,\n        \"strategy\": \"headless_soffice_docx_roundtrip\",\n        \"soffice_command\": \"soffice\",\n        \"attempted_count\": 1,\n        \"refreshed_count\": 0,\n        \"failed_count\": 1\n      },\n      \"results\": [\n        {\n          \"student\": null,\n          \"parse_ready\": true,\n          \"source_semantic_map\": null,\n          \"source_template_docx\": \"/Volumes/Apple/code/tools/paper-formater/广州科技职业技术大学.docx\",\n          \"unfilled_debug_docx_path\": \"/Volumes/Apple/code/tools/paper/backend/.data/sessions/27b0fb39-2742-47fb-9548-c151d56ecf14/artifacts/刘海鸿毕业设计说明书再改版(1)/generated-template-unfilled.docx\",\n          \"template_blueprint\": {\n            \"template_docx\": \"/Volumes/Apple/code/tools/paper-formater/广州科技职业技术大学.docx\",\n            \"paragraph_count\": 119,\n            \"table_count\": 7,\n            \"anchors\": {\n              \"originality_commitment_title\": 23,\n              \"copyright_authorization_title\": 31,\n              \"body_replacement_start\": 59\n            },\n            \"style_ids\": {\n              \"1\": [\n                59,\n                79\n              ],\n              \"2\": [\n                60,\n                62,\n                67,\n                74,\n                81,\n                85,\n                88,\n                92,\n                102\n              ],\n              \"3\": [\n                63,\n                65\n              ],\n              \"affd\": [\n                4\n              ],\n              \"affe\": [\n                5\n              ],\n              \"afff\": [\n                8\n              ],\n              \"afff2\": [\n                18\n              ],\n              \"afff3\": [\n                23\n              ],\n              \"afff4\": [\n                25,\n                27,\n                28\n              ],\n              \"afff5\": [\n                31\n              ],\n              \"afff6\": [\n                33,\n                35,\n                36\n              ],\n              \"aff\": [\n                41\n              ],\n              \"afd\": [\n                42,\n                43\n              ],\n              \"aff7\": [\n                44\n              ],\n              \"aff1\": [\n                46\n              ],\n              \"aff2\": [\n                47\n              ],\n              \"aff5\": [\n                49\n              ],\n              \"af7\": [\n                83\n              ],\n              \"af\": [\n                84\n              ],\n              \"af9\": [\n                87,\n                90\n              ],\n              \"af3\": [\n                106\n              ],\n              \"af5\": [\n                107,\n                108,\n                109,\n                110,\n                111,\n                112,\n                113,\n                114,\n                115,\n                116\n              ],\n              \"af1\": [\n                118\n              ]\n            },\n            \"style_names_by_id\": {\n              \"1\": \"heading 1\",\n              \"2\": \"heading 2\",\n              \"3\": \"heading 3\",\n              \"4\": \"heading 4\",\n              \"5\": \"heading 5\",\n              \"9\": \"heading 9\",\n              \"10\": \"标题 1 字符\",\n              \"20\": \"标题 2 字符\",\n              \"30\": \"标题 3 字符\",\n              \"40\": \"标题 4 字符\",\n              \"90\": \"标题 9 字符\",\n              \"a\": \"Normal\",\n              \"a0\": \"Default Paragraph Font\",\n              \"a1\": \"Normal Table\",\n              \"a2\": \"No List\",\n              \"a3\": \"annotation text\",\n              \"TOC3\": \"toc 3\",\n              \"a4\": \"footer\",\n              \"a6\": \"header\",\n              \"TOC1\": \"toc 1\",\n              \"TOC2\": \"toc 2\",\n              \"HTML\": \"HTML Preformatted\",\n              \"a8\": \"Normal (Web)\",\n              \"a9\": \"Table Grid\",\n              \"aa\": \"Strong\",\n              \"ab\": \"FollowedHyperlink\",\n              \"ac\": \"Hyperlink\",\n              \"HTML0\": \"HTML Code\",\n              \"ad\": \"annotation reference\",\n              \"ae\": \"List Paragraph\",\n              \"af\": \"图标题\",\n              \"a7\": \"页眉 字符\",\n              \"a5\": \"页脚 字符\",\n              \"af1\": \"致谢标题\",\n              \"af3\": \"参",
+    "nav": [
+      {
+        "text": "1\n论文上传",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "2\n结构解析",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "3\n规则检查报告",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "4\n修复论文",
+        "disabled": false,
+        "cls": "active"
+      },
+      {
+        "text": "AI 审计",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "AI 修复",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则库",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则详情",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "主动标记",
+        "disabled": false,
+        "cls": ""
+      }
+    ],
+    "active": {
+      "text": "4\n修复论文",
+      "disabled": false,
+      "cls": "active"
+    },
+    "buttons": [
+      "已完成\n最近任务：复核生成稿\n生成稿引入新增格式问题\n2026/5/22 14:42:22",
+      "确认结构选择，已完成，耗时 1 秒",
+      "进入规则检查，已完成，耗时 1 秒",
+      "检查格式与 AI 规则，已完成，耗时 31 秒",
+      "生成格式化论文，已完成，耗时 6 秒",
+      "检查格式与 AI 规则，失败，耗时 5 秒",
+      "复核生成稿，已完成，耗时 24 秒",
+      "生成格式化论文，已完成，耗时 8 秒",
+      "复核生成稿，已完成，耗时 20 秒",
+      "生成格式化论文，已完成，耗时 2 秒",
+      "复核生成稿，已完成，耗时 16 秒",
+      "历史任务记录（12）",
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "重新生成修复版",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "已自动解决问题",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ],
+    "hasTaskBoard": true,
+    "hasFixes": true,
+    "hasCompare": true,
+    "hasDownload": true,
+    "hasDebugJsonDominant": true,
+    "overflowX": false,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "viewport": {
+      "innerWidth": 1440,
+      "innerHeight": 900
+    }
+  },
+  "mobFixes": {
+    "label": "mobile fixes",
+    "href": "https://oslua.com:20014/?document_id=15e886409c49eb04&token=x6TfmaMVOpoDRgkyY1gsjC3l7_rEAGMk&session_id=27b0fb39-2742-47fb-9548-c151d56ecf14&stage=fixes",
+    "title": "论文格式化工作台",
+    "textSample": "论文格式化工作台\n\n等待上传 Word 论文\n\n未开始\n主流程\n1\n论文上传\n2\n结构解析\n3\n规则检查报告\n4\n修复论文\n辅助工作区\n论文修复\n\n主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。\n\n生成修复版论文\n当前重点\n生成修复版论文\n\n先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。\n\n1. 自动应用规则与格式修复\n\n2. 生成修复版论文\n\n3. 复跑检查并展示新增/未解决问题\n\n修复状态\n0 项待处理，0 项可选内容建议\n请先从检查报告页点击进入论文修复，再在这里逐项确认内容问题。\n复查与下载\n\n生成后自动展示规则对比、在线预览状态和 DOCX 下载入口。\n\n当前结论\n等待生成修复版论文\n\n生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。\n\n未解决 0\n结构错位 0\n新增 0\n源稿未检查 0\n生成受阻 0\n可下载 否\n刷新预览\n下载 DOCX\n未解决、新增与源稿未检查问题\n\n选择问题后查看论文内容和高亮块，用于辅助定位发生位置。\n\n暂无待处理\n论文\n状态\n位置\n对象\n规则与说明\n暂无问题\n生成后规则对比没有发现仍未解决或新增问题。\n生成诊断 JSON\n内容修复建议\n后置复跑计划\n修复能力诊断",
+    "nav": [
+      {
+        "text": "1\n论文上传",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "2\n结构解析",
+        "disabled": true,
+        "cls": ""
+      },
+      {
+        "text": "3\n规则检查报告",
+        "disabled": true,
+        "cls": ""
+      },
+      {
+        "text": "4\n修复论文",
+        "disabled": true,
+        "cls": "active"
+      },
+      {
+        "text": "AI 审计",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "AI 修复",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则库",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则详情",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "主动标记",
+        "disabled": false,
+        "cls": ""
+      }
+    ],
+    "active": {
+      "text": "4\n修复论文",
+      "disabled": true,
+      "cls": "active"
+    },
+    "buttons": [
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "生成修复版论文",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ],
+    "hasTaskBoard": true,
+    "hasFixes": true,
+    "hasCompare": true,
+    "hasDownload": true,
+    "hasDebugJsonDominant": false,
+    "overflowX": false,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "viewport": {
+      "innerWidth": 390,
+      "innerHeight": 844
+    }
+  },
+  "mobCompareClick": {
+    "clicked": false,
+    "candidates": [
+      "对比报告",
+      "查看对比报告",
+      "进入对比报告"
+    ],
+    "visible": [
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "生成修复版论文",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ]
+  },
+  "mobCompare": {
+    "label": "mobile compare",
+    "href": "https://oslua.com:20014/?document_id=15e886409c49eb04&token=x6TfmaMVOpoDRgkyY1gsjC3l7_rEAGMk&session_id=27b0fb39-2742-47fb-9548-c151d56ecf14&stage=fixes",
+    "title": "论文格式化工作台",
+    "textSample": "论文格式化工作台\n\n刘海鸿毕业设计说明书再改版(1).docx\n\ngenerated_rules_new_failures\n主流程\n1\n论文上传\n2\n结构解析\n3\n规则检查报告\n4\n修复论文\n辅助工作区\n论文修复\n\n主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。\n\n重新生成修复版\n当前重点\n生成修复版论文\n\n先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。\n\n1. 自动应用规则与格式修复\n\n2. 生成修复版论文\n\n3. 复跑检查并展示新增/未解决问题\n\n修复状态\n0 项待处理，0 项可选内容建议\n修复版论文已生成；当前没有可选内容修复队列，请优先查看下方复查风险和下载状态。\n复查与下载\n\n生成后自动展示规则对比、在线预览状态和 DOCX 下载入口。\n\n当前结论\n已生成，仍有 6 个风险\n\n生成后仍有结构错位、未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。\n\n未解决 4\n结构错位 0\n新增 2\n源稿未检查 0\n生成受阻 0\n可下载 是\n刷新预览\n下载 DOCX\n未解决、新增与源稿未检查问题\n\n选择问题后查看论文内容和高亮块，用于辅助定位发生位置。\n\n6 个待处理\n论文\n状态\n位置\n对象\n规则与说明\n仍未解决\n章节：英文摘要\n章节：英文摘要；片段：Keywords: Practice Activity Managemen; University Informatization / Higher Education Informatization; Full-Process Management; Visual Analysis; Credit Recogniti；角色：abstract_en；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「University Informatization / Higher Education Informatization」\n仍未解决\n位置：块 50\n章节：未落到章节树（可先按块 50 回看）；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「Visual Analysis」\n仍未解决\n章节：中文摘要\n章节：中文摘要；片段：关键词：实践活动管理；高校信息化；全流程管理；可视化分析；学分认定；角色：abstract_zh；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「高校信息化」\n仍未解决\n位置：块 45\n章节：未落到章节树（可先按块 45 回看）；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「可视化分析」\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 158 附近未找到图标题\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 209 附近未找到图标题\n已自动解决问题\n生成诊断 JSON\n内容修复建议\n后置复跑计划\n修复能力诊断",
+    "nav": [
+      {
+        "text": "1\n论文上传",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "2\n结构解析",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "3\n规则检查报告",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "4\n修复论文",
+        "disabled": false,
+        "cls": "active"
+      },
+      {
+        "text": "AI 审计",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "AI 修复",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则库",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则详情",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "主动标记",
+        "disabled": false,
+        "cls": ""
+      }
+    ],
+    "active": {
+      "text": "4\n修复论文",
+      "disabled": false,
+      "cls": "active"
+    },
+    "buttons": [
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "重新生成修复版",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "已自动解决问题",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ],
+    "hasTaskBoard": true,
+    "hasFixes": true,
+    "hasCompare": true,
+    "hasDownload": true,
+    "hasDebugJsonDominant": false,
+    "overflowX": false,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "viewport": {
+      "innerWidth": 390,
+      "innerHeight": 844
+    }
+  },
+  "mobDownloadClick": {
+    "clicked": true,
+    "text": "下载 DOCX"
+  },
+  "mobDownload": {
+    "label": "mobile download",
+    "href": "https://oslua.com:20014/?document_id=15e886409c49eb04&token=x6TfmaMVOpoDRgkyY1gsjC3l7_rEAGMk&session_id=27b0fb39-2742-47fb-9548-c151d56ecf14&stage=fixes",
+    "title": "论文格式化工作台",
+    "textSample": "论文格式化工作台\n\n刘海鸿毕业设计说明书再改版(1).docx\n\ngenerated_rules_new_failures\n已完成\n最近任务：复核生成稿\n生成稿引入新增格式问题\n2026/5/22 14:42:22\n主流程\n1\n论文上传\n2\n结构解析\n3\n规则检查报告\n4\n修复论文\n辅助工作区\n论文修复\n\n主流程聚焦生成修复版论文；规则修复和格式修复随生成流程执行，内容修复作为可选确认流程。\n\n重新生成修复版\n当前重点\n生成修复版论文\n\n先生成 DOCX，再查看生成后规则对比、在线预览和下载状态；内容语义改动只在用户展开并确认后写入。\n\n1. 自动应用规则与格式修复\n\n2. 生成修复版论文\n\n3. 复跑检查并展示新增/未解决问题\n\n修复状态\n0 项待处理，0 项可选内容建议\n修复版论文已生成；当前没有可选内容修复队列，请优先查看下方复查风险和下载状态。\n复查与下载\n\n生成后自动展示规则对比、在线预览状态和 DOCX 下载入口。\n\n当前结论\n已生成，仍有 6 个风险\n\n生成后仍有结构错位、未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。\n\n未解决 4\n结构错位 0\n新增 2\n源稿未检查 0\n生成受阻 0\n可下载 是\n刷新预览\n下载 DOCX\n未解决、新增与源稿未检查问题\n\n选择问题后查看论文内容和高亮块，用于辅助定位发生位置。\n\n6 个待处理\n论文\n状态\n位置\n对象\n规则与说明\n仍未解决\n章节：英文摘要\n章节：英文摘要；片段：Keywords: Practice Activity Managemen; University Informatization / Higher Education Informatization; Full-Process Management; Visual Analysis; Credit Recogniti；角色：abstract_en；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「University Informatization / Higher Education Informatization」\n仍未解决\n位置：块 50\n章节：未落到章节树（可先按块 50 回看）；失败对象：1\nabstract_en.content.keywords_in_abstract\n英文摘要应概括主要技术与主要业务，且每个英文关键词都应在英文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「Visual Analysis」\n仍未解决\n章节：中文摘要\n章节：中文摘要；片段：关键词：实践活动管理；高校信息化；全流程管理；可视化分析；学分认定；角色：abstract_zh；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「高校信息化」\n仍未解决\n位置：块 45\n章节：未落到章节树（可先按块 45 回看）；失败对象：1\nabstract_zh.content.keywords_in_abstract\n中文摘要应概括主要技术与主要业务，且每个中文关键词都应在中文摘要正文中出现或获得明确支撑。原因：关键词列表中的部分词没有在摘要正文中逐字出现或被规则判定为缺少明确语义支撑。未被摘要正文支撑的关键词：「可视化分析」\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求\n章节：第3章 系统分析与设计 / 小节：3.1.1 功能性需求；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 158 附近未找到图标题\n新增问题\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计\n章节：第3章 系统分析与设计 / 小节：3.3.1 概念结构设计；片段：body；角色：body；失败对象：1\nfigure_body.binding.nearby_figure_caption\n每个图对象都必须与同一章节范围内相邻的图标题绑定，不能缺图标题或只绑定到表标题。原因：被检查对象进入了图对象绑定规则，但相邻位置没有图标题，或只找到了表标题；若该块实际是表格/续表，应修正结构角色，若实际是图片，应补齐相邻图标题。图文绑定失败：块 209 附近未找到图标题\n已自动解决问题\n生成诊断 JSON\n内容修复建议\n后置复跑计划\n修复能力诊断",
+    "nav": [
+      {
+        "text": "1\n论文上传",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "2\n结构解析",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "3\n规则检查报告",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "4\n修复论文",
+        "disabled": false,
+        "cls": "active"
+      },
+      {
+        "text": "AI 审计",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "AI 修复",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则库",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "规则详情",
+        "disabled": false,
+        "cls": ""
+      },
+      {
+        "text": "主动标记",
+        "disabled": false,
+        "cls": ""
+      }
+    ],
+    "active": {
+      "text": "4\n修复论文",
+      "disabled": false,
+      "cls": "active"
+    },
+    "buttons": [
+      "已完成\n最近任务：复核生成稿\n生成稿引入新增格式问题\n2026/5/22 14:42:22",
+      "确认结构选择，已完成，耗时 1 秒",
+      "进入规则检查，已完成，耗时 1 秒",
+      "检查格式与 AI 规则，已完成，耗时 31 秒",
+      "生成格式化论文，已完成，耗时 6 秒",
+      "检查格式与 AI 规则，失败，耗时 5 秒",
+      "复核生成稿，已完成，耗时 24 秒",
+      "生成格式化论文，已完成，耗时 8 秒",
+      "复核生成稿，已完成，耗时 20 秒",
+      "生成格式化论文，已完成，耗时 2 秒",
+      "复核生成稿，已完成，耗时 16 秒",
+      "历史任务记录（12）",
+      "1\n论文上传",
+      "2\n结构解析",
+      "3\n规则检查报告",
+      "4\n修复论文",
+      "辅助工作区",
+      "AI 审计",
+      "AI 修复",
+      "规则库",
+      "规则详情",
+      "主动标记",
+      "重新生成修复版",
+      "修复状态\n0 项待处理，0 项可选内容建议",
+      "刷新预览",
+      "下载 DOCX",
+      "论文",
+      "已自动解决问题",
+      "生成诊断 JSON",
+      "内容修复建议",
+      "生成内容修复建议",
+      "应用已确认内容修复",
+      "后置复跑计划",
+      "修复能力诊断",
+      "刷新修复库诊断"
+    ],
+    "hasTaskBoard": true,
+    "hasFixes": true,
+    "hasCompare": true,
+    "hasDownload": true,
+    "hasDebugJsonDominant": false,
+    "overflowX": false,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "viewport": {
+      "innerWidth": 390,
+      "innerHeight": 844
+    }
+  },
+  "screenshots": {
+    "pcInitialShot": "/Volumes/Apple/code/tools/paper/frontend/test/artifacts/ui-2026-05-22/pc-01-initial-fixes.png",
+    "pcAfterShot": "/Volumes/Apple/code/tools/paper/frontend/test/artifacts/ui-2026-05-22/pc-02-after-actions.png",
+    "pcCompareShot": "/Volumes/Apple/code/tools/paper/frontend/test/artifacts/ui-2026-05-22/pc-03-compare-download.png",
+    "mobFixesShot": "/Volumes/Apple/code/tools/paper/frontend/test/artifacts/ui-2026-05-22/mobile-01-fixes.png",
+    "mobCompareShot": "/Volumes/Apple/code/tools/paper/frontend/test/artifacts/ui-2026-05-22/mobile-02-compare.png",
+    "mobDownloadShot": "/Volumes/Apple/code/tools/paper/frontend/test/artifacts/ui-2026-05-22/mobile-03-download.png"
+  },
+  "consoleEvents": [
+    {
+      "type": "debug",
+      "args": "[vite] connecting..."
+    },
+    {
+      "type": "debug",
+      "args": "[vite] connected."
+    },
+    {
+      "type": "info",
+      "args": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+    },
+    {
+      "type": "error",
+      "args": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "type": "debug",
+      "args": "[vite] connecting..."
+    },
+    {
+      "type": "debug",
+      "args": "[vite] connected."
+    },
+    {
+      "type": "info",
+      "args": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+    },
+    {
+      "type": "debug",
+      "args": "[vite] connecting..."
+    },
+    {
+      "type": "debug",
+      "args": "[vite] connected."
+    },
+    {
+      "type": "info",
+      "args": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+    }
+  ],
+  "severeConsole": [
+    {
+      "type": "info",
+      "args": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+    },
+    {
+      "type": "error",
+      "args": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "type": "info",
+      "args": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+    },
+    {
+      "type": "info",
+      "args": "%cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+    }
+  ],
+  "actualErrorEvents": [
+    {
+      "type": "error",
+      "args": "Failed to load resource: the server responded with a status of 404 ()"
+    }
+  ]
+}
