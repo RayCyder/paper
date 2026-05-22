@@ -218,6 +218,138 @@ def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _scalar_summary(value: Any, *, max_depth: int = 2) -> Any:
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, list):
+        return {"count": len(value)}
+    if not isinstance(value, dict) or max_depth <= 0:
+        return None
+    result: dict[str, Any] = {}
+    for key, child in value.items():
+        if isinstance(child, (str, int, float, bool)) or child is None:
+            result[key] = child
+        elif isinstance(child, list):
+            result[key] = {"count": len(child)}
+        elif isinstance(child, dict):
+            nested = _scalar_summary(child, max_depth=max_depth - 1)
+            if isinstance(nested, dict) and nested:
+                result[key] = nested
+    return result
+
+
+def _structure_review_issue_summary(issue: Any) -> dict[str, Any]:
+    if not isinstance(issue, dict):
+        return {}
+    raw = issue.get("raw") if isinstance(issue.get("raw"), dict) else {}
+    target = raw.get("target") if isinstance(raw.get("target"), dict) else {}
+    return {
+        key: value
+        for key, value in {
+            "issue_id": issue.get("issue_id") or raw.get("review_id"),
+            "review_id": target.get("review_id") or issue.get("review_id") or issue.get("issue_id"),
+            "path": target.get("path") or issue.get("path"),
+            "title": issue.get("title") or target.get("title"),
+            "message": issue.get("message") or raw.get("message") or raw.get("reason"),
+            "status": issue.get("status") or raw.get("status"),
+            "risk": issue.get("risk") or raw.get("risk"),
+            "block_indexes": issue.get("block_indexes"),
+        }.items()
+        if value not in (None, "", [])
+    }
+
+
+def _summarize_structure_gate(gate: Any, *, issue_limit: int = 50) -> dict[str, Any]:
+    if not isinstance(gate, dict) or not gate:
+        return {}
+    summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+    issues = gate.get("issues") if isinstance(gate.get("issues"), list) else []
+    result = {
+        "status": gate.get("status"),
+        "gate_status": gate.get("gate_status"),
+        "review_path": gate.get("review_path"),
+        "summary": _scalar_summary(summary),
+        "issue_count": len(issues),
+        "issues": [_structure_review_issue_summary(issue) for issue in issues[:issue_limit]],
+    }
+    return {key: value for key, value in result.items() if value not in (None, "", [], {})}
+
+
+def _summarize_generated_rule_comparison(value: Any) -> dict[str, Any] | None:
+    if not isinstance(value, dict) or not value:
+        return None
+    summary = value.get("summary") if isinstance(value.get("summary"), dict) else {}
+    result = {
+        "status": value.get("status"),
+        "comparison_path": value.get("comparison_path"),
+        "comparison_markdown_path": value.get("comparison_markdown_path"),
+        "repair_report_path": value.get("repair_report_path"),
+        "repair_report_markdown_path": value.get("repair_report_markdown_path"),
+        "summary": _scalar_summary(summary),
+    }
+    return {key: child for key, child in result.items() if child not in (None, "", {}, [])}
+
+
+def _summarize_status_artifact(value: Any, *, path_keys: tuple[str, ...] = ()) -> dict[str, Any] | None:
+    if not isinstance(value, dict) or not value:
+        return None
+    result: dict[str, Any] = {}
+    for key in ("status", *path_keys):
+        if value.get(key) not in (None, ""):
+            result[key] = value.get(key)
+    summary = value.get("summary") if isinstance(value.get("summary"), dict) else {}
+    if summary:
+        result["summary"] = _scalar_summary(summary)
+    return result or None
+
+
+def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "session_id": session.get("session_id"),
+        "status": session.get("status"),
+        "document_id": session.get("document_id"),
+        "student": session.get("student"),
+        "created_at": session.get("created_at"),
+        "updated_at": session.get("updated_at"),
+        "workflow_stage_state": stage_state,
+        "ai_runtime": session.get("ai_runtime"),
+        "parse": session.get("parse") if isinstance(session.get("parse"), dict) else None,
+        "rules": session.get("rules") if isinstance(session.get("rules"), dict) else None,
+        "generation": _summarize_status_artifact(
+            session.get("generation"),
+            path_keys=("generated_docx_batch_path", "generated_markdown_batch_path"),
+        ),
+        "validation": _summarize_status_artifact(
+            session.get("validation"),
+            path_keys=("validation_batch_path", "validation_markdown_path"),
+        ),
+        "structure_confirmation": session.get("structure_confirmation")
+        if isinstance(session.get("structure_confirmation"), dict)
+        else None,
+        "structure_application": session.get("structure_application")
+        if isinstance(session.get("structure_application"), dict)
+        else None,
+        "structure_ai_review_regex_summary": session.get("structure_ai_review_regex_summary")
+        if isinstance(session.get("structure_ai_review_regex_summary"), dict)
+        else None,
+        "structure_ai_review_gate": _summarize_structure_gate(session.get("structure_ai_review_gate")),
+    }
+    generated = _summarize_generated_rule_comparison(session.get("generated_rule_comparison"))
+    if generated:
+        result["generated_rule_comparison"] = generated
+    return {key: value for key, value in result.items() if value not in (None, "", {}, [])}
+
+
+def _chapter_structure_phase_summary(session: dict[str, Any]) -> dict[str, Any]:
+    phase = _chapter_structure_phase(session)
+    gate = _summarize_structure_gate(phase.get("gate"))
+    return {
+        key: value
+        for key, value in {**phase, "gate": gate}.items()
+        if value not in (None, "", {}, [])
+    }
+
+
 def _structure_confirmation_payload(session: dict[str, Any]) -> dict[str, Any]:
     confirmation = session.get("structure_confirmation")
     if isinstance(confirmation, dict) and confirmation:
@@ -289,10 +421,14 @@ def get_session_summary(session_id: str, token: str | None = None) -> dict[str, 
     session = get_authorized_session(session_id, token=token)
     _hydrate_structure_ai_review_tasks(session)
     _refresh_structure_ai_review_regex_summary(session)
-    _hydrate_generated_rule_comparison(session)
+    artifact_comparison = _generated_rule_comparison_from_artifact(session)
+    if artifact_comparison:
+        session["generated_rule_comparison"] = artifact_comparison
+        session["status"] = artifact_comparison.get("status") or session.get("status")
     stage_state = workflow_stage_state(session)
+    public_session = _session_restore_summary(session, stage_state)
     return {
-        "session": {**session, "workflow_stage_state": stage_state},
+        "session": public_session,
         "summary": summarize_session(session),
         "workflow_stage_state": stage_state,
     }
@@ -363,10 +499,11 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="paper structure tree is not available")
     stage_state = workflow_stage_state(session)
     structure_confirmation = _structure_confirmation_payload(session)
+    public_session = _session_restore_summary(session, stage_state)
     return {
-        "session": {**session, "workflow_stage_state": stage_state},
+        "session": public_session,
         "structure_tree": structure_tree if tree_path else None,
-        "chapter_structure_phase": _chapter_structure_phase(session),
+        "chapter_structure_phase": _chapter_structure_phase_summary(session),
         **({"structure_confirmation": structure_confirmation} if structure_confirmation else {}),
         "structure_sources": {
             "structure_tree": structure_source,
@@ -536,6 +673,20 @@ def get_structure_ai_review_usage(session_id: str, token: str | None = None) -> 
             }
         },
         "supported_target_types": ["chapter", "section", "subsection", "back_matter", "references", "acknowledgements", "table", "figure", "image", "abstract_zh"],
+    }
+
+
+@router.get("/{session_id}/structure/reviews/{review_id:path}")
+def get_structure_review_detail(session_id: str, review_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}
+    stored_review_id, review = _get_structure_ai_review(reviews, review_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail="structure ai review result not found")
+    return {
+        "session_id": session_id,
+        "review_id": stored_review_id,
+        "review": review,
     }
 
 
@@ -1145,6 +1296,17 @@ def validate_document(session_id: str, token: str | None = None) -> dict[str, An
 def preview_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
     return {"session_id": session_id, "result": build_session_preview(session)}
+
+
+@router.get("/{session_id}/generated-comparison")
+def get_generated_comparison(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    comparison = _generated_rule_comparison_from_artifact(session)
+    if comparison is None:
+        comparison = session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else None
+    if not comparison:
+        raise HTTPException(status_code=404, detail="generated comparison not found")
+    return {"session_id": session_id, "comparison": comparison}
 
 
 @router.get("/{session_id}/download")

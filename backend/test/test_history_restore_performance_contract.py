@@ -5,6 +5,139 @@ from unittest.mock import patch
 
 
 class HistoryRestorePerformanceContractTests(unittest.TestCase):
+    def test_restore_and_structure_payloads_return_lightweight_session(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = "light-restore-doc"
+        session_id = "light-restore-session"
+        token = "light-restore-token"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        tree_path = artifacts_dir / "paper-structure-tree.json"
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "restore.docx",
+                    "sha256": "a" * 64,
+                    "share_token": token,
+                },
+            )
+            write_json(
+                tree_path,
+                {
+                    "schema_version": "paper-structure-tree.v2",
+                    "root": {"id": "document", "type": "document", "children": []},
+                    "indexes": {},
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_new_failures",
+                    "student": "restore",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(tree_path)},
+                    "structure_ai_review_gate": {
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 1, "chapter_issue_count": 1},
+                        "issues": [
+                            {
+                                "issue_id": "issue-1",
+                                "raw": {
+                                    "target": {
+                                        "review_id": "paper_structure_tree:chapters[0]",
+                                        "path": "chapters[0]",
+                                        "title": "第1章 测试",
+                                    },
+                                    "suggestion": {"large": "x" * 100_000},
+                                },
+                            }
+                        ],
+                    },
+                    "structure_ai_reviews": {
+                        "paper_structure_tree:chapters[0]": {
+                            "review_id": "paper_structure_tree:chapters[0]",
+                            "suggestion": {"large": "y" * 100_000},
+                        }
+                    },
+                    "generated_rule_comparison": {
+                        "status": "generated_rules_new_failures",
+                        "comparison_path": str(artifacts_dir / "generated-format-comparison.json"),
+                        "summary": {
+                            "new_failed_rule_count": 2,
+                            "issues": [{"large": "z" * 100_000}],
+                        },
+                    },
+                    "generation": {
+                        "status": "generated",
+                        "generated_docx_batch_path": str(artifacts_dir / "generated-docx-batch.json"),
+                        "summary": {
+                            "generated_count": 1,
+                            "students": [{"large": "g" * 100_000}],
+                        },
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            restored = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(restored.status_code, 200, restored.text)
+            session_payload = restored.json()["session"]
+            self.assertNotIn("structure_ai_reviews", session_payload)
+            self.assertNotIn("structure_review_adjustments", session_payload)
+            self.assertEqual(session_payload["structure_ai_review_gate"]["summary"]["issue_count"], 1)
+            self.assertNotIn("raw", session_payload["structure_ai_review_gate"]["issues"][0])
+            self.assertEqual(session_payload["generated_rule_comparison"]["summary"]["new_failed_rule_count"], 2)
+            self.assertEqual(session_payload["generated_rule_comparison"]["summary"]["issues"], {"count": 1})
+            self.assertEqual(session_payload["generation"]["summary"]["generated_count"], 1)
+            self.assertEqual(session_payload["generation"]["summary"]["students"], {"count": 1})
+
+            structure = client.get(f"/api/sessions/{session_id}/structure", params={"token": token})
+            self.assertEqual(structure.status_code, 200, structure.text)
+            structure_payload = structure.json()
+            self.assertNotIn("structure_ai_reviews", structure_payload["session"])
+            self.assertNotIn("raw", structure_payload["chapter_structure_phase"]["gate"]["issues"][0])
+
+            detail = client.get(
+                f"/api/sessions/{session_id}/structure/reviews/paper_structure_tree:chapters[0]",
+                params={"token": token},
+            )
+            self.assertEqual(detail.status_code, 200, detail.text)
+            self.assertIn("suggestion", detail.json()["review"])
+
+            generated_comparison = client.get(
+                f"/api/sessions/{session_id}/generated-comparison",
+                params={"token": token},
+            )
+            self.assertEqual(generated_comparison.status_code, 200, generated_comparison.text)
+            self.assertEqual(
+                generated_comparison.json()["comparison"]["summary"]["issues"][0]["large"],
+                "z" * 100_000,
+            )
+        finally:
+            if document_dir.exists():
+                import shutil
+
+                shutil.rmtree(document_dir)
+            if session_dir.exists():
+                import shutil
+
+                shutil.rmtree(session_dir)
+
     def test_document_session_listing_skips_unrelated_large_session_json(self) -> None:
         from app.storage import filesystem
         from app.storage.filesystem import list_document_sessions, write_json

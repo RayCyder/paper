@@ -8604,3 +8604,29 @@ conda run -n base bash scripts/setup_backend.sh --check
 ```
 
 结果：新增测试 `2 passed`，timeline 契约测试 `1 passed`，后端 setup/engine contract 检查通过。本地复测 `910d5706-2565-4645-a92b-541e4f08228e`：tasks 接口约 `3.99s -> 0.24s`，document sessions 接口约 `4.25s -> 0.80s`。剩余恢复成本主要来自 session summary 和 structure payload 本身较大。
+
+### 2026-05-22 恢复接口轻量化与详情懒加载
+
+继续分析大 session 恢复性能后确认，`/api/sessions/{session_id}` 和 `/api/sessions/{session_id}/structure` 的主要体积不是结构树，而是完整 session 中重复携带 `structure_ai_review_gate`、`structure_ai_reviews`、`generated_rule_comparison` 和生成摘要大对象。
+
+已完成：
+
+1. session summary 和 structure 接口默认返回轻量 session：保留状态、阶段、路径、规则/生成/结构复核摘要，不再返回完整 `structure_ai_reviews`、完整 gate raw 证据、完整 generated comparison。
+2. `chapter_structure_phase.gate` 改为摘要 gate，只保留计数和可展示 issue 摘要，不嵌入完整 AI 证据。
+3. 新增 `/api/sessions/{session_id}/structure/reviews/{review_id}`，结构复核详情打开时再按需拉完整 review。
+4. 新增 `/api/sessions/{session_id}/generated-comparison`，生成稿问题明细只在修复/生成页面需要时按需加载。
+5. 前端打开结构复核详情时懒加载 review；恢复 fixes/generate 相关页面时再加载完整 generated comparison。
+
+验证：
+
+```bash
+cd backend
+conda run -n base python -m pytest test/test_history_restore_performance_contract.py -q
+conda run -n base python -m pytest test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_session_task_timeline_requires_token_and_hides_result_by_default -q
+conda run -n base bash scripts/setup_backend.sh --check
+cd ../frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：后端性能契约测试 `3 passed`，timeline 契约测试 `1 passed`，后端 setup/engine contract 检查通过，前端 smoke `11 workflow smoke checks passed`，前端 build 通过。本地复测大 session `910d5706-2565-4645-a92b-541e4f08228e`：session summary 约 `9.3MB -> 24KB`，structure 约 `14.1MB -> 341KB`，完整 generated comparison 详情接口约 `2.26MB` 且只在需要时加载。

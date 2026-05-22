@@ -755,8 +755,8 @@ const checks = [
       assertNotIncludes(files.structurePage, 'filter(([, review]) => String(review?.suggestion?.structure_tree_compare?.status ?? "") === "changed")');
       assertIncludes(files.paperPreview, 'review_id: `paper_structure_tree:${item.path}`');
       assertIncludes(files.controller, "const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);");
+      assertIncludes(files.controller, "loadStructureReviewDetail(session.session_id, item.review_id)");
       assertIncludes(files.structureLib, "structureAiReviewLookupKeys");
-      assertIncludes(files.controller, "if (!storedReview && !canAiReviewStructureItem(item))");
       assertIncludes(files.generationLib, 'paper_structure_tree_path: "paper-structure-tree.json"');
       assertIncludes(files.ruleDetailPage, "使用当前上传论文的结构树测试。");
       assertNotIncludes(files.structureLib, "applyStructureReviewSuggestionToStructure");

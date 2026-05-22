@@ -71,6 +71,7 @@ import type {
   FormatRuleCatalogPayload,
   FormatRuleTestDatasetCatalogPayload,
   FormatRuleTestPayload,
+  GeneratedRuleComparisonPayload,
   GeneratedWorkflowPayload,
   PreviewPayload,
   RepairRerunPayload,
@@ -1039,6 +1040,9 @@ export function useWorkflowController() {
     if (shouldRestoreFixesSurface(restoredSession, restoredStageState)) {
       await restoreOptional(() => loadFixQueue(sessionId, { silent: true, token: restoreToken }));
     }
+    if (shouldRestorePreviewSurface(restoredSession, restoredStageState)) {
+      await restoreOptional(() => loadGeneratedComparison(sessionId, { token: restoreToken }));
+    }
     await restoreOptional(() => loadAiAudits(sessionId, { silent: true, token: restoreToken }));
     await restoreOptional(() => loadUserMarks(sessionId, { silent: true, token: restoreToken }));
     if (shouldRestorePreviewSurface(restoredSession, restoredStageState)) {
@@ -1056,7 +1060,10 @@ export function useWorkflowController() {
     const structurePayload = structure ?? await loadStructure(sessionId, { silent: true, token: sessionRequestToken(sessionId) });
     const items = structurePayload ? extractStructureReviewItems(structurePayload) : [];
     const matched = items.find((item) => item.review_id === reviewId);
-    if (matched) setSelectedStructureReviewItem(matched);
+    if (matched) {
+      setSelectedStructureReviewItem(matched);
+      await restoreOptional(() => loadStructureReviewDetail(sessionId, matched.review_id));
+    }
   }
 
   async function restoreOptional(action: () => Promise<unknown>) {
@@ -1676,9 +1683,8 @@ export function useWorkflowController() {
 
   function openStructureReviewItem(item: StructureReviewItem) {
     const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);
-    if (!storedReview && !canAiReviewStructureItem(item)) {
-      setError(`当前对象类型 ${item.object_type ?? "-"} 暂不支持 AI 单条复核，请选择二级/三级标题正文、表格、图片、中文摘要或英文摘要。`);
-      return;
+    if (!storedReview && session?.session_id) {
+      void loadStructureReviewDetail(session.session_id, item.review_id);
     }
     setSelectedStructureReviewItem(item);
     writeSharedWorkflowLocation(
@@ -1688,6 +1694,53 @@ export function useWorkflowController() {
       "structure",
       item.review_id
     );
+  }
+
+  async function loadStructureReviewDetail(sessionId: string, reviewId: string) {
+    if (!sessionId || !reviewId) return null;
+    try {
+      const detail = await apiGet<{ review_id?: string; review?: StructureAiReviewPayload }>(
+        apiPathWithToken(
+          `/api/sessions/${sessionId}/structure/reviews/${encodeURIComponent(reviewId)}`,
+          sessionRequestToken(sessionId)
+        )
+      );
+      const review = detail.review;
+      if (!review) return null;
+      setSession((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          structure_ai_reviews: {
+            ...(current.structure_ai_reviews ?? {}),
+            [detail.review_id || reviewId]: review
+          }
+        };
+      });
+      return review;
+    } catch {
+      return null;
+    }
+  }
+
+  async function loadGeneratedComparison(sessionId: string, options: { token?: string } = {}) {
+    if (!sessionId) return null;
+    try {
+      const payload = await apiGet<{ comparison?: GeneratedRuleComparisonPayload }>(
+        apiPathWithToken(`/api/sessions/${sessionId}/generated-comparison`, sessionRequestToken(sessionId, options.token))
+      );
+      const comparison = payload.comparison;
+      if (!comparison) return null;
+      setGenerated((current) => ({
+        ...current,
+        status: comparison.status ?? current?.status,
+        comparison
+      }));
+      setSession((current) => current ? { ...current, generated_rule_comparison: comparison } : current);
+      return comparison;
+    } catch {
+      return null;
+    }
   }
 
   function closeStructureReviewItem() {
