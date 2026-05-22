@@ -407,10 +407,10 @@ export function StructurePage({
                       </header>
                       <div className="structureIssueSummaryBody">
                         {workspaceItem.currentStructureSummary.length > 0 ? workspaceItem.currentStructureSummary.map((line) => (
-                          <div key={`${workspaceItem.reviewId}:current:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
-                            <strong>{line.meta}</strong>
-                            <span>{line.text}</span>
-                          </div>
+                          <StructureSummaryLineView
+                            key={`${workspaceItem.reviewId}:current:${line.meta}:${line.text}`}
+                            line={line}
+                          />
                         )) : (
                           <div className="structureIssueSummaryEmpty">原结构没有可展示的摘要。</div>
                         )}
@@ -422,10 +422,10 @@ export function StructurePage({
                       </header>
                       <div className="structureIssueSummaryBody">
                         {workspaceItem.aiStructureSummary.length > 0 ? workspaceItem.aiStructureSummary.map((line) => (
-                          <div key={`${workspaceItem.reviewId}:ai:${line.meta}:${line.text}`} className="structureIssueSummaryLine">
-                            <strong>{line.meta}</strong>
-                            <span>{line.text}</span>
-                          </div>
+                          <StructureSummaryLineView
+                            key={`${workspaceItem.reviewId}:ai:${line.meta}:${line.text}`}
+                            line={line}
+                          />
                         )) : (
                           <div className="structureIssueSummaryEmpty">AI 结果没有可展示的摘要。</div>
                         )}
@@ -507,9 +507,9 @@ type StructureWorkspaceItem = {
   aiSegmentCount: number;
   decisionLabel: string;
   diffLines: Array<{ title: string; detail: string }>;
-  currentStructureSummary: Array<{ meta: string; text: string }>;
-  ruleStructureSummary: Array<{ meta: string; text: string }>;
-  aiStructureSummary: Array<{ meta: string; text: string }>;
+  currentStructureSummary: StructureSummaryLine[];
+  ruleStructureSummary: StructureSummaryLine[];
+  aiStructureSummary: StructureSummaryLine[];
   canAdoptAi: boolean;
   preferredCandidateLabel: string;
   consensusLabel: string;
@@ -520,6 +520,24 @@ type StructureWorkspaceItem = {
   currentScopeWithinSharedSource: unknown;
   aiScopeWithinSharedSource: unknown;
 };
+
+type StructureSummaryLine = {
+  meta: string;
+  text: string;
+  changed?: boolean;
+};
+
+function StructureSummaryLineView({ line }: { line: StructureSummaryLine }) {
+  return (
+    <div className={`structureIssueSummaryLine${line.changed ? " changed" : ""}`}>
+      <strong>{line.meta}</strong>
+      <span>
+        {line.changed ? <mark className="structureDiffHighlight">{line.text}</mark> : line.text}
+      </span>
+      {line.changed ? <em>AI 改动</em> : null}
+    </div>
+  );
+}
 
 function buildStructureWorkspaceItems(
   reviewItems: StructureReviewItem[],
@@ -614,13 +632,7 @@ function workspaceItemFromTreeFirstReview(
   decision: StructureDecision | undefined
 ): StructureWorkspaceItem {
   const diffs = Array.isArray(compare?.diffs) ? compare.diffs : [];
-  const changedBlocks = Array.from(
-    new Set(
-      diffs
-        .map((diff) => numericValue(diff.block_index))
-        .filter((value): value is number => value !== undefined)
-    )
-  ).sort((left, right) => left - right);
+  const changedBlocks = changedBlockIndexesFromDiffs(diffs);
   const rawCompareStatus = String(compare?.status || "pending");
   const compareStatus = effectiveStructureCompareStatus(suggestion, rawCompareStatus);
   const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed" || compareStatus === "source_scope_mismatch"
@@ -632,7 +644,7 @@ function workspaceItemFromTreeFirstReview(
   const preview = buildWorkspacePreview(item, sourceContent, changedBlocks);
   const currentTree = readCompareTree(compare?.before?.structure_tree);
   const aiTree = readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
-  const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path);
+  const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path, changedBlocks);
   const riskLabel = String(compare?.risk || "unknown");
   const summary = compareStatus === "changed"
     ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
@@ -662,7 +674,7 @@ function workspaceItemFromTreeFirstReview(
     aiSegmentCount: numericValue(compare?.summary?.ai_segment_count) ?? 0,
     decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
     diffLines: buildDiffLines(diffs),
-    currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path),
+    currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path, changedBlocks),
     ruleStructureSummary: [],
     aiStructureSummary,
     canAdoptAi: compareStatus === "changed" && aiStructureSummary.length > 0 && !hasNonAdoptableAiStructureReason(suggestion),
@@ -1031,6 +1043,49 @@ function buildDiffLines(diffs: Array<Record<string, unknown>>) {
   });
 }
 
+function changedBlockIndexesFromDiffs(diffs: Array<Record<string, unknown>>) {
+  return Array.from(
+    new Set(
+      diffs.flatMap((diff) => changedBlockIndexesFromValue(diff))
+    )
+  ).sort((left, right) => left - right);
+}
+
+function changedBlockIndexesFromValue(value: unknown, keyHint = ""): number[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => changedBlockIndexesFromValue(item, keyHint));
+  }
+  const record = asRecord(value);
+  if (!record) return [];
+  const values: number[] = [];
+  for (const [key, child] of Object.entries(record)) {
+    const normalizedKey = key.toLowerCase();
+    const looksLikeBlockKey = normalizedKey === "block_index"
+      || normalizedKey === "block"
+      || normalizedKey === "block_range"
+      || normalizedKey === "start_block"
+      || normalizedKey === "end_block"
+      || normalizedKey.endsWith("_block_index")
+      || normalizedKey.endsWith("_block")
+      || normalizedKey.endsWith("_block_range")
+      || normalizedKey.includes("block_index");
+    if (looksLikeBlockKey) {
+      const numberValue = numericValue(child);
+      if (numberValue !== undefined) values.push(numberValue);
+      if (Array.isArray(child)) {
+        values.push(...child.map(numericValue).filter((item): item is number => item !== undefined));
+      }
+      continue;
+    }
+    if (normalizedKey.includes("source_refs") || normalizedKey.includes("block")) {
+      values.push(...changedBlockIndexesFromValue(child, normalizedKey));
+    } else if (keyHint.includes("block")) {
+      values.push(...changedBlockIndexesFromValue(child, keyHint));
+    }
+  }
+  return values;
+}
+
 function diffValueSummary(value: unknown) {
   if (value == null) return "";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
@@ -1135,8 +1190,9 @@ function summarizeStructureTree(
   depth = 0,
   siblingIndex = 0,
   parentNumber = "",
-  rootPath = ""
-): Array<{ meta: string; text: string }> {
+  rootPath = "",
+  changedBlocks: number[] = []
+): StructureSummaryLine[] {
   if (!tree) {
     return [{ meta: fallbackLabel, text: "未返回结构树摘要" }];
   }
@@ -1148,9 +1204,11 @@ function summarizeStructureTree(
   const rangeLabel = formatBlockRange([rangeStart ?? null, rangeEnd ?? null]);
   const title = truncateStructureTreeText(structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)) || "—";
   const headingNumber = displayStructureHeadingNumber(tree, depth, siblingIndex, parentNumber, rootPath);
-  const lines = [{
+  const changed = structureSummaryLineChanged(rangeStart, rangeEnd, changedBlocks);
+  const lines: StructureSummaryLine[] = [{
     meta: `${"  ".repeat(depth)}${[headingNumber, title].filter(Boolean).join(" ")} [${rangeLabel}]`.trim(),
     text: role,
+    changed,
   }];
   const content = asRecord(tree.content);
   const rawChildren = Array.isArray(tree.children)
@@ -1159,7 +1217,21 @@ function summarizeStructureTree(
       ? content.children
       : [];
   const children = rawChildren.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)));
-  return lines.concat(children.flatMap((child, index) => summarizeStructureTree(child, "子节点", depth + 1, index, headingNumber, rootPath)));
+  return lines.concat(children.flatMap((child, index) => summarizeStructureTree(child, "子节点", depth + 1, index, headingNumber, rootPath, changedBlocks)));
+}
+
+function structureSummaryLineChanged(
+  rangeStart: number | undefined,
+  rangeEnd: number | undefined,
+  changedBlocks: number[]
+) {
+  if (!changedBlocks.length) return false;
+  if (rangeStart === undefined && rangeEnd === undefined) return false;
+  const start = rangeStart ?? rangeEnd;
+  const end = rangeEnd ?? rangeStart;
+  if (start === undefined || end === undefined) return false;
+  if (start === end) return changedBlocks.includes(start);
+  return changedBlocks.includes(start) && changedBlocks.includes(end);
 }
 
 function displayStructureHeadingNumber(

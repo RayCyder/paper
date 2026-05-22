@@ -2876,9 +2876,22 @@ button.selectedAction {
   border-top: 0;
 }
 
+.structureIssueSummaryLine.changed {
+  background: #fffaf0;
+  border-left: 4px solid #d39a44;
+  padding-left: 10px;
+}
+
 .structureIssueSummaryLine strong {
   color: #203246;
   font-size: 13px;
+}
+
+.structureIssueSummaryLine em {
+  color: #9a6a21;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
 }
 
 .structureIssueSummaryLine span,

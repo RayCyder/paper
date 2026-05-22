@@ -540,6 +540,9 @@ const checks = [
       assertIncludes(files.styles, ".deliveryActionBar");
       assertIncludes(files.styles, ".deliveryCounters");
       assertIncludes(files.styles, ".generateRiskRow small");
+      assertIncludes(files.structurePage, "StructureSummaryLineView");
+      assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs)");
+      assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
