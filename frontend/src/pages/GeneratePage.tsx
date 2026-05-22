@@ -386,11 +386,26 @@ function defaultGeneratedPaperCollapsed(embedded = false) {
 }
 
 function generatedPaperStructureTree(comparison: GeneratedRuleComparisonPayload | null): Record<string, unknown> | null {
-  for (const result of comparison?.summary?.results ?? []) {
+  for (const result of generatedComparisonResults(comparison)) {
     const tree = result.paper_structure_tree;
-    if (tree && typeof tree === "object" && !Array.isArray(tree)) return tree;
+    if (isRecord(tree)) return tree;
   }
   return null;
+}
+
+function generatedComparisonResults(comparison: GeneratedRuleComparisonPayload | null): Array<Record<string, unknown>> {
+  const results = comparison?.summary?.results;
+  if (Array.isArray(results)) {
+    return results.filter(isRecord);
+  }
+  if (isRecord(results)) {
+    return Object.values(results).filter(isRecord);
+  }
+  return [];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function GeneratedPaperLocator({

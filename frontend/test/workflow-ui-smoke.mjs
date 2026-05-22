@@ -542,6 +542,8 @@ const checks = [
       assertIncludes(files.styles, ".generateRiskRow small");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
+      assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
+      assertIncludes(files.generatePage, "Object.values(results).filter(isRecord)");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(restored.session));");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(normalized.session));");
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");

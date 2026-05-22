@@ -587,7 +587,7 @@ export type GeneratedRuleComparisonPayload = {
         new_failed_rules?: Array<Record<string, unknown>>;
         source_unchecked_failed_rules?: Array<Record<string, unknown>>;
       };
-    }>;
+    }> | Record<string, unknown>;
   };
 };
 
