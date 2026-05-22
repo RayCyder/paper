@@ -77,7 +77,8 @@ export function FixesPage({
     [queueItems, previews, catalog?.items]
   );
   const repairableRows = fixRows.filter((item) => item.repairable);
-  const blockedRows = fixRows.filter((item) => !item.repairable);
+  const generationOnlyRows = fixRows.filter((item) => item.generationOnly);
+  const blockedRows = fixRows.filter((item) => !item.repairable && !item.generationOnly);
   const queueCount = fixRows.length || Number(queue?.queue.queue_count ?? 0);
   const visiblePostCheckPlan = postCheckPlan ?? repairRerun?.application?.post_check_plan ?? null;
   const generatedReady = Boolean(generated);
@@ -132,6 +133,11 @@ export function FixesPage({
             <span>可选内容建议</span>
             <strong>{repairableRows.length || previewReadyCount || "-"}</strong>
             <p>展开内容修复后逐项确认，未确认则不改语义内容。</p>
+          </div>
+          <div>
+            <span>生成稿修复</span>
+            <strong>{generationOnlyRows.length || "-"}</strong>
+            <p>仅在生成 DOCX 时处理，不回写源稿或结构事实。</p>
           </div>
           <div>
             <span>未能修复</span>
@@ -399,6 +405,7 @@ type FixIssueRow = {
   reason: string;
   description: string;
   repairable: boolean;
+  generationOnly: boolean;
 };
 
 function FixIssueCard({
@@ -481,7 +488,8 @@ function buildFixRows(
       after: readString(item.after),
       reason: readString(item.reason),
       description: descriptions.get(ruleId) ?? readString(item.strategy),
-      repairable: status === "preview_ready" && Boolean(readString(item.preview_id))
+      repairable: status === "preview_ready" && Boolean(readString(item.preview_id)),
+      generationOnly: status === "generation_only"
     };
   });
   if (previewRows.length > 0) return previewRows;
@@ -500,7 +508,8 @@ function buildFixRows(
       after: "",
       reason: "尚未生成可确认的修复预览",
       description: descriptions.get(ruleId) ?? readString(item.issue_type ?? item.description),
-      repairable: false
+      repairable: false,
+      generationOnly: false
     };
   });
 }

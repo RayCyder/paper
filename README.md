@@ -8559,3 +8559,23 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：相关 3 个后端契约测试通过，后端 setup/engine contract 检查通过。
+
+### 2026-05-22 生成稿专属图片环绕修复展示
+
+根据 engine 侧约束，`wrapSquare` 四周型图片不能在上传原稿或结构事实层直接改为嵌入型，否则会改变原文档排版位置；该转换只允许发生在生成 DOCX 写出阶段。
+
+已完成：
+
+1. 修复页将 `generation_only` 预览项单独计入“生成稿修复”，不再归入“未能修复”。
+2. 生成稿修复说明明确“不回写源稿或结构事实”，与 engine 的 generation-only 修复车道保持一致。
+3. 修复状态网格改为自适应列数，避免新增状态分组后布局挤压。
+
+验证：
+
+```bash
+cd frontend
+npm run smoke:workflow
+npm run build
+```
+
+结果：工作流 smoke `11 workflow smoke checks passed`，前端 production build 通过。
