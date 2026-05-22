@@ -8579,3 +8579,28 @@ npm run build
 ```
 
 结果：工作流 smoke `11 workflow smoke checks passed`，前端 production build 通过。
+
+### 2026-05-22 历史检查报告恢复性能优化
+
+排查历史 session 恢复慢的问题后确认，瓶颈不在前端 localStorage：本地历史只保存精简 document/session 元数据。慢点来自后端文件存储缺少索引：
+
+1. `/api/documents/{document_id}/sessions` 会遍历全部 session JSON，并对每个文件完整 `json.loads`。
+2. `/api/sessions/{session_id}/tasks` 会遍历全部 task JSON，并对每个文件完整 `json.loads`。
+3. 当前本地 `.data` 已有 436 个 session、1657 个 task；session 目录约 5.4G，task 目录约 1.2G，大型 AI 任务 JSON 单文件可超过 10MB。
+
+已完成：
+
+1. session 列表扫描先读取 JSON 前 64KB，命中 `document_id` 后才完整解析对应 session。
+2. task timeline 扫描先读取 JSON 前 64KB，命中 `session_id` 后才完整解析对应 task。
+3. 新增后端性能契约测试，使用无关的大型损坏 JSON 固定“无关大文件不能被完整解析”的行为。
+
+验证：
+
+```bash
+cd backend
+conda run -n base python -m pytest test/test_history_restore_performance_contract.py -q
+conda run -n base python -m pytest test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_session_task_timeline_requires_token_and_hides_result_by_default -q
+conda run -n base bash scripts/setup_backend.sh --check
+```
+
+结果：新增测试 `2 passed`，timeline 契约测试 `1 passed`，后端 setup/engine contract 检查通过。本地复测 `910d5706-2565-4645-a92b-541e4f08228e`：tasks 接口约 `3.99s -> 0.24s`，document sessions 接口约 `4.25s -> 0.80s`。剩余恢复成本主要来自 session summary 和 structure payload 本身较大。

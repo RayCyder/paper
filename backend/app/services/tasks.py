@@ -21,7 +21,7 @@ from app.core.config import (
     TASKS_DIR,
     TASK_TIMEOUT_SECONDS,
 )
-from app.storage.filesystem import now_iso, read_json, session_record_path, task_message_path, task_record_path, write_json
+from app.storage.filesystem import json_prefix_contains, now_iso, read_json, session_record_path, task_message_path, task_record_path, write_json
 
 
 TASK_DISPATCH_SCHEMA = "paper_web_task_dispatch.v1"
@@ -573,6 +573,8 @@ def list_session_tasks(
 ) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     for path in sorted(TASKS_DIR.glob("*.json")):
+        if not json_prefix_contains(path, "session_id", session_id):
+            continue
         task = recover_task_execution_state(read_json(path))
         context = task.get("context") or {}
         if context.get("session_id") == session_id:
@@ -583,6 +585,8 @@ def list_session_tasks(
 
 def find_active_session_task(session_id: str, kind: str) -> dict[str, Any] | None:
     for path in sorted(TASKS_DIR.glob("*.json")):
+        if not json_prefix_contains(path, "session_id", session_id):
+            continue
         task = recover_task_execution_state(read_json(path))
         context = task.get("context") or {}
         if context.get("session_id") == session_id and task.get("kind") == kind and task.get("status") in {"queued", "running", "interrupted"}:
@@ -599,6 +603,8 @@ def find_active_session_task_in(
     wanted = {str(kind) for kind in kinds}
     excluded = {str(kind) for kind in exclude_kinds}
     for path in sorted(TASKS_DIR.glob("*.json")):
+        if not json_prefix_contains(path, "session_id", session_id):
+            continue
         task = recover_task_execution_state(read_json(path))
         context = task.get("context") or {}
         kind = str(task.get("kind") or "")

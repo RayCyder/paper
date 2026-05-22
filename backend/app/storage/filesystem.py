@@ -11,6 +11,8 @@ from fastapi import HTTPException, status
 
 from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR, TASK_MESSAGES_DIR
 
+JSON_ROUTING_PREFIX_BYTES = 64 * 1024
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -27,6 +29,17 @@ def read_json(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"artifact not found: {path.name}")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def json_prefix_contains(path: Path, field: str, value: str, *, limit: int = JSON_ROUTING_PREFIX_BYTES) -> bool:
+    """Filter large JSON records by routing fields before full deserialization."""
+    try:
+        with path.open("rb") as handle:
+            prefix = handle.read(limit)
+    except OSError:
+        return False
+    text = prefix.decode("utf-8", errors="ignore")
+    return f'"{field}": "{value}"' in text
 
 
 def document_record_path(document_id: str) -> Path:
@@ -133,6 +146,8 @@ def summarize_session(session: dict[str, Any]) -> dict[str, Any]:
 def list_document_sessions(document_id: str) -> list[dict[str, Any]]:
     sessions: list[dict[str, Any]] = []
     for path in sorted(SESSIONS_DIR.glob("*/session.json")):
+        if not json_prefix_contains(path, "document_id", document_id):
+            continue
         session = read_json(path)
         if session.get("document_id") == document_id:
             sessions.append(summarize_session(session))
