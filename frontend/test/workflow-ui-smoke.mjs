@@ -609,6 +609,11 @@ const checks = [
       assertIncludes(files.controller, "confirmStructureAndRunRules");
       assertIncludes(files.controller, 'actionId: "structure.confirm.finalize"');
       assertIncludes(files.controller, "decision.notes = \"一键保留原结构\";");
+      assertIncludes(files.controller, "options: { token?: string } = {}");
+      assertIncludes(files.controller, "const task = await loadTask(taskId, { token: options.token });");
+      assertIncludes(files.controller, "await loadTaskHistory(sessionId || contextSessionId, { token: options.token });");
+      assertIncludes(files.controller, "await rememberTask(parsed.task_id, parsed.session_id, { token });");
+      assertIncludes(files.controller, "await rememberTask(taskId, sessionId, { token: document.share_token });");
       assertIncludes(files.controller, "generatedWorkflowFromSession");
       assertIncludes(files.controller, "mergeGeneratedWorkflowFromRestoredTask");
       assertIncludes(files.controller, "restoredGeneratedTaskIds");

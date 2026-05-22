@@ -524,12 +524,16 @@ export function useWorkflowController() {
     return [];
   }
 
-  async function rememberTask(taskId?: string, sessionId = session?.session_id): Promise<TaskRecord | null> {
+  async function rememberTask(
+    taskId?: string,
+    sessionId = session?.session_id,
+    options: { token?: string } = {}
+  ): Promise<TaskRecord | null> {
     if (!taskId) return null;
     setLastTaskId(taskId);
-    const task = await loadTask(taskId);
+    const task = await loadTask(taskId, { token: options.token });
     const contextSessionId = typeof task?.context?.session_id === "string" ? task.context.session_id : "";
-    await loadTaskHistory(sessionId || contextSessionId);
+    await loadTaskHistory(sessionId || contextSessionId, { token: options.token });
     return task;
   }
 
@@ -1328,7 +1332,7 @@ export function useWorkflowController() {
       writeSharedWorkflowLocation(document.document_id, parsed.session_id, document.share_token);
       rememberDocumentHistory(document, { last_session_id: parsed.session_id, last_stage: "structure", latest_status: "parse_queued" });
       setWorkflowStage("structure");
-      const task = await rememberTask(parsed.task_id, parsed.session_id);
+      const task = await rememberTask(parsed.task_id, parsed.session_id, { token });
       await loadDocumentSessions(document.document_id, { silent: true, token });
       if (!isTaskActive(task) && task?.status === "completed") {
         await loadStructure(parsed.session_id, { token });
@@ -1348,7 +1352,7 @@ export function useWorkflowController() {
     rememberDocumentHistory(document, { last_session_id: sessionId, last_stage: "structure", latest_status: "parse_queued" });
     setWorkflowStage("structure");
     if (taskId) {
-      const task = await rememberTask(taskId, sessionId);
+      const task = await rememberTask(taskId, sessionId, { token: document.share_token });
       await loadDocumentSessions(document.document_id, { silent: true, token: document.share_token });
       if (!isTaskActive(task) && task?.status === "completed") {
         await loadStructure(sessionId, { token: document.share_token });
