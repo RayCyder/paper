@@ -1165,6 +1165,44 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
             task_message_path(task_id).unlink(missing_ok=True)
 
+    def test_interrupted_workspace_task_does_not_block_new_workspace_action(self) -> None:
+        try:
+            from app.core.config import TASKS_DIR
+            from app.services.tasks import (
+                claim_task_lease,
+                create_task,
+                find_active_session_task,
+                find_active_workspace_task,
+            )
+            from app.storage.filesystem import read_json, task_message_path, task_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"interrupted-workspace-{uuid4().hex[:8]}"
+        task = create_task(
+            "review_generated_document",
+            context={"session_id": session_id},
+            dispatch={"action": "review_generated_document", "payload": {"session_id": session_id}},
+            phase="review_generated_document",
+            execution_mode="thread",
+            status="queued",
+        )
+        task_id = task["task_id"]
+
+        try:
+            claimed = claim_task_lease(task_id, worker_id="worker-a")
+            self.assertIsNotNone(claimed)
+
+            stale_task = read_json(task_record_path(task_id))
+            stale_task["execution"]["lease_expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            write_json(task_record_path(task_id), stale_task)
+
+            self.assertIsNotNone(find_active_session_task(session_id, "review_generated_document"))
+            self.assertIsNone(find_active_workspace_task(session_id, exclude_kinds={"generate_document"}))
+        finally:
+            (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+            task_message_path(task_id).unlink(missing_ok=True)
+
     def test_dead_pid_session_lock_is_recoverable_without_waiting_for_stale_age(self) -> None:
         try:
             from app.core.config import SESSIONS_DIR

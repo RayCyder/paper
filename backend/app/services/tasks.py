@@ -599,9 +599,11 @@ def find_active_session_task_in(
     kinds: set[str] | tuple[str, ...] | list[str],
     *,
     exclude_kinds: set[str] | tuple[str, ...] | list[str] = (),
+    statuses: set[str] | tuple[str, ...] | list[str] = ("queued", "running", "interrupted"),
 ) -> dict[str, Any] | None:
     wanted = {str(kind) for kind in kinds}
     excluded = {str(kind) for kind in exclude_kinds}
+    active_statuses = {str(status) for status in statuses}
     for path in sorted(TASKS_DIR.glob("*.json")):
         if not json_prefix_contains(path, "session_id", session_id):
             continue
@@ -612,7 +614,7 @@ def find_active_session_task_in(
             context.get("session_id") == session_id
             and kind in wanted
             and kind not in excluded
-            and task.get("status") in {"queued", "running", "interrupted"}
+            and task.get("status") in active_statuses
         ):
             return summarize_task(task, include_result=True)
     return None
@@ -623,7 +625,12 @@ def find_active_workspace_task(
     *,
     exclude_kinds: set[str] | tuple[str, ...] | list[str] = (),
 ) -> dict[str, Any] | None:
-    return find_active_session_task_in(session_id, SESSION_WORKSPACE_TASK_KINDS, exclude_kinds=exclude_kinds)
+    return find_active_session_task_in(
+        session_id,
+        SESSION_WORKSPACE_TASK_KINDS,
+        exclude_kinds=exclude_kinds,
+        statuses=("queued", "running"),
+    )
 
 
 def blocked_by_active_workspace_task_payload(
