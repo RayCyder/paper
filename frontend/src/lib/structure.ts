@@ -336,6 +336,8 @@ export function canAiReviewStructureTargetType(targetType: string | undefined): 
     "references",
     "acknowledgements",
     "table",
+    "code_table",
+    "code_block",
     "figure",
     "image",
     "abstract_zh",
@@ -698,7 +700,10 @@ function displayRoleLabel(role: string) {
     toc: "目录",
     references: "参考文献",
     acknowledgements: "致谢",
-    appendix: "附录"
+    appendix: "附录",
+    code_table: "代码框",
+    code_block: "代码框",
+    table: "表格"
   };
   return labels[role] ?? role;
 }
