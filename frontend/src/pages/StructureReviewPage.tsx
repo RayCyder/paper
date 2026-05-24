@@ -414,8 +414,8 @@ function ReviewContentPreview({
   const displaySegments = aiAppliedDisplaySegments(segments, task);
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
-  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
-  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item);
+  const structureDiffPreview = contentStructureDiffPreviewLines(compare, item);
+  const diffSummaryLines = summarizeContentCompareDiffs(compare?.diffs).slice(0, 5);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
@@ -426,14 +426,14 @@ function ReviewContentPreview({
         title="AI 文字提示"
         lines={aiSuggestionTextLines(review, item, [
           { meta: "处理建议", text: compareAction.action },
-          ...detailAiParagraphs(displaySegments, task).slice(0, 3).map((line) => ({ meta: line.meta, text: line.text })),
+          ...diffSummaryLines.map((line) => ({ meta: line.title, text: line.detail })),
         ])}
         emptyText="AI 尚未返回可展示的文字提示。"
       />
       <StackedStructureDiffPreview
-        currentTitle={structureDiffPreview.originalTitle}
+        currentTitle="原结构"
         currentLines={structureDiffPreview.originalLines}
-        aiTitle={structureDiffPreview.aiTitle}
+        aiTitle="AI 结构"
         aiLines={structureDiffPreview.aiLines.length > 0 ? structureDiffPreview.aiLines : detailAiParagraphs(displaySegments, task)}
         emptyCurrentText="原结构没有可展示的正文片段。"
         emptyAiText="AI 尚未返回可展示的结构结果。"
@@ -989,6 +989,46 @@ function summarizeCompareDiffs(value: unknown): string[] {
     .filter(Boolean);
 }
 
+function summarizeContentCompareDiffs(value: unknown): Array<{ title: string; detail: string }> {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
+    .slice(0, 8)
+    .map((item, index) => {
+      if (String(item.type || "") === "source_scope_mismatch") {
+        return {
+          title: "正文范围不一致",
+          detail: `共享正文 ${formatBlockRange(item.source_block_range)}；当前树 ${formatBlockRange(item.current_tree_block_range)}；AI 树 ${formatBlockRange(item.ai_tree_block_range)}`,
+        };
+      }
+      const field = firstNonEmptyText(item.field, item.changed_fields) || "结构差异";
+      const path = firstNonEmptyText(item.path, item.blocks);
+      const before = diffValueSummary(item.before);
+      const after = diffValueSummary(item.after);
+      return {
+        title: path ? `差异 ${index + 1} · ${path}` : `差异 ${index + 1}`,
+        detail: [field, before || after ? `${before || "-"} -> ${after || "-"}` : ""].filter(Boolean).join("："),
+      };
+    });
+}
+
+function diffValueSummary(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) {
+    const compact: string[] = value.map((item) => diffValueSummary(item)).filter(Boolean);
+    return compact.length > 0 ? compact.join(", ") : "";
+  }
+  const record = recordValue(value);
+  if (!record) return "";
+  const type = firstNonEmptyText(record.type, record.role, record.kind);
+  const text = truncateStructureTreeText(structureTreeText(record.text_hint, record.text, record.title, record.heading));
+  const range = formatBlockRange(record.block_range) !== "-"
+    ? formatBlockRange(record.block_range)
+    : formatDetailRange([record.start, record.end]);
+  return [type, range, text].filter(Boolean).join(" · ");
+}
+
 function formatEvidenceRange(evidence: Record<string, unknown> | undefined) {
   if (!evidence) return "";
   const start = numericValue(evidence.start_block ?? evidence.title_block ?? evidence.selected_block_index);
@@ -1290,6 +1330,88 @@ function structureComparePreviewLines(
     originalTitle: "原正文",
     originalLines: baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item),
   };
+}
+
+function contentStructureDiffPreviewLines(
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined,
+  item: StructureReviewItem
+) {
+  const beforeTree = readCompareTree(compare?.before?.structure_tree);
+  const afterTree = readCompareTree(compare?.after?.structure_tree);
+  const originalLines = beforeTree ? contentTreePreviewLines(beforeTree, "原结构") : [];
+  const aiLines = afterTree ? contentTreePreviewLines(afterTree, "AI 结构") : [];
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
+  return {
+    originalLines: originalLines.length > 0 ? originalLines : baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item),
+    aiLines,
+  };
+}
+
+function contentTreePreviewLines(tree: Record<string, unknown>, sideLabel: string): StructurePreviewLine[] {
+  return flattenContentTreeLeaves(tree, sideLabel, 0);
+}
+
+function flattenContentTreeLeaves(
+  tree: Record<string, unknown>,
+  sideLabel: string,
+  depth: number
+): StructurePreviewLine[] {
+  const content = recordValue(tree.content);
+  const rawChildren = Array.isArray(tree.children)
+    ? tree.children
+    : Array.isArray(content?.children)
+      ? content.children
+      : [];
+  const children = rawChildren.filter(
+    (value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value))
+  );
+  if (children.length > 0) {
+    return children.flatMap((child) => flattenContentTreeLeaves(child, sideLabel, depth + 1));
+  }
+
+  const text = structureNodeDisplayText(tree);
+  if (!text) return [];
+  const role = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
+  const sourceRef = firstStructureSourceRef(tree);
+  const blockIndex = firstNonEmptyText(sourceRef?.block_index, tree.block_index, tree.start_block);
+  const paragraphId = firstNonEmptyText(sourceRef?.paragraph_id, tree.paragraph_id);
+  const range = structureNodeRangeLabel(tree);
+  const metaParts = [
+    blockIndex ? `#${blockIndex}` : range,
+    role,
+    paragraphId,
+    sideLabel,
+  ].filter(Boolean);
+  const indent = depth > 1 ? `${"  ".repeat(Math.min(depth - 1, 3))}` : "";
+  return [{
+    meta: metaParts.join(" · "),
+    text: `${indent}${role}：${text}`,
+  }];
+}
+
+function firstStructureSourceRef(tree: Record<string, unknown>) {
+  const refs = Array.isArray(tree.source_refs)
+    ? tree.source_refs.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value)))
+    : [];
+  return refs[0];
+}
+
+function structureNodeDisplayText(tree: Record<string, unknown>) {
+  const objectRef = recordValue(tree.object_ref);
+  const rawObject = firstNonEmptyText(objectRef?.raw);
+  return truncateStructureTreeText(
+    structureTreeText(tree.text_hint, tree.text, tree.title, tree.heading, tree.name)
+      || rawObject
+  );
+}
+
+function structureNodeRangeLabel(tree: Record<string, unknown>) {
+  const start = numericValue(tree.start);
+  const end = numericValue(tree.end);
+  if (start === undefined && end === undefined) return "";
+  return `${String(start ?? "-")}..${String(end ?? "-")}`;
 }
 
 function sharedBaselineParagraphs(
