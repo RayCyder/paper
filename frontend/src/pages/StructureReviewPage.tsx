@@ -1,5 +1,5 @@
 import { JsonPreview, LoadingButton } from "../components/common";
-import { StackedStructureDiffPreview, type StructurePreviewLine } from "../components/structure/StructureContentPreview";
+import type { StructurePreviewLine } from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem, isResolvedStructureAiReview } from "../lib/structure";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
 
@@ -199,14 +199,10 @@ function OverlayReviewPreview({
         ]}
         emptyText="AI 未返回可展示的文字提示。"
       />
-      <StackedStructureDiffPreview
-        currentTitle="原结构"
-        currentLines={overlay.currentLines}
-        aiTitle={overlay.candidateTitle}
-        aiLines={overlay.candidateLines}
-        emptyCurrentText="当前复核对象没有可展示的结构摘要。"
-        emptyAiText="当前没有可展示的候选子结构。"
-        ariaLabel="局部子结构差异详情"
+      <ContentStructureDiffCards
+        title={overlay.candidateTitle}
+        cards={structurePreviewCards(overlay.candidateLines)}
+        emptyText="当前没有可展示的候选子结构。"
       />
       {overlay.secondaryLines.length > 0 ? (
         <div className="reviewAdvancedStack">
@@ -321,12 +317,13 @@ function overlayReviewPreview(item: StructureReviewItem) {
   const secondaryTree = preferredCandidate === "rule" ? aiTree : ruleTree;
   const candidateTitle = preferredCandidate === "rule" ? "规则结构" : aiTree ? "AI 结构" : "候选结构";
   const secondaryTitle = preferredCandidate === "rule" ? "AI 结构" : "规则结构";
+  const changedPaths = changedTreePathsFromDiffs(compare?.diffs);
   const reviewNotes = Array.isArray(evidence?.review_notes)
     ? evidence.review_notes.map(formatUnknownValue).filter(Boolean)
     : [];
   return {
     currentLines: summarizeOverlayTree(currentTree, "当前结构"),
-    candidateLines: summarizeOverlayTree(candidateTree, candidateTitle),
+    candidateLines: summarizeOverlayTree(candidateTree, candidateTitle, { changedPaths }),
     secondaryLines: summarizeOverlayTree(secondaryTree, secondaryTitle),
     reviewNotes,
     diffLines: summarizeCompareDiffs(compare?.diffs),
@@ -732,9 +729,6 @@ function NavigationReviewPreview({
     beforeTitle: isFullTreeCompare ? "原完整结构" : "原结构",
     afterTitle: isFullTreeCompare ? "AI 完整候选结构" : "AI 候选结构",
   });
-  const originalLines = structureDiffPreview.originalLines.length > 0
-    ? structureDiffPreview.originalLines
-    : detailCurrentParagraphs(item);
   const aiLines = structureDiffPreview.aiLines.length > 0
     ? structureDiffPreview.aiLines
     : navigationCompareParagraphs(compare);
@@ -756,14 +750,10 @@ function NavigationReviewPreview({
         ])}
         emptyText="AI 没有返回可展示的文字提示。"
       />
-      <StackedStructureDiffPreview
-        currentTitle={structureDiffPreview.originalTitle}
-        currentLines={originalLines}
-        aiTitle={structureDiffPreview.aiTitle}
-        aiLines={aiLines}
-        emptyCurrentText="原结构没有可展示的正文片段。"
-        emptyAiText="AI 没有返回可展示的结构结果。"
-        ariaLabel="章节导航复核正文差异详情"
+      <ContentStructureDiffCards
+        title={structureDiffPreview.aiTitle}
+        cards={structurePreviewCards(aiLines)}
+        emptyText="AI 没有返回可展示的结构结果。"
       />
       <StructureReviewDecisionBar
         decision={decision}
@@ -838,15 +828,17 @@ type ContentStructureDiffCard = StructurePreviewLine & {
 };
 
 function ContentStructureDiffCards({
+  title = "AI 结构",
   cards,
   emptyText,
 }: {
+  title?: string;
   cards: ContentStructureDiffCard[];
   emptyText: string;
 }) {
   return (
     <div className="contentStructureDiffCards" aria-label="AI 结构变化高亮">
-      <div className="structureDiffPaperHeader">AI 结构</div>
+      <div className="structureDiffPaperHeader">{title}</div>
       <div className="contentStructureDiffCardList">
         {cards.length > 0 ? cards.map((card, index) => (
           <article
@@ -968,23 +960,31 @@ function reviewHeaderMeta(
   return `${targetType} · blocks ${blockRange}`;
 }
 
-function summarizeOverlayTree(tree: Record<string, unknown> | undefined, fallbackLabel: string): StructurePreviewLine[] {
+function summarizeOverlayTree(
+  tree: Record<string, unknown> | undefined,
+  fallbackLabel: string,
+  options: { changedPaths?: Set<string> } = {}
+): ContentStructureDiffCard[] {
   if (!tree) return [];
-  return flattenOverlayTree(tree, fallbackLabel, 0);
+  return flattenOverlayTree(tree, fallbackLabel, 0, [], options);
 }
 
 function flattenOverlayTree(
   tree: Record<string, unknown>,
   fallbackLabel: string,
-  depth: number
-): StructurePreviewLine[] {
+  depth: number,
+  path: number[],
+  options: { changedPaths?: Set<string> }
+): ContentStructureDiffCard[] {
   const label = [firstNonEmptyText(tree.number), truncateStructureTreeText(structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint))].filter(Boolean).join(" ").trim() || fallbackLabel;
   const role = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
   const blockRange = formatDetailRange(tree.block_range ?? recordValue(tree.range)?.block_range ?? [tree.start_block, tree.end_block]);
   const meta = `${"#".repeat(Math.min(depth + 1, 4))} ${label}`.trim();
-  const line: StructurePreviewLine = {
+  const pathKey = path.join(".");
+  const line: ContentStructureDiffCard = {
     meta: blockRange ? `${meta} [${blockRange}]` : meta,
     text: role,
+    changed: Boolean(pathKey && options.changedPaths?.has(pathKey)),
   };
   const content = recordValue(tree.content);
   const rawChildren = Array.isArray(tree.children)
@@ -995,7 +995,7 @@ function flattenOverlayTree(
   const children = rawChildren.filter(
     (value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value))
   );
-  return [line, ...children.flatMap((child) => flattenOverlayTree(child, "子节点", depth + 1))];
+  return [line, ...children.flatMap((child, index) => flattenOverlayTree(child, "子节点", depth + 1, [...path, index], options))];
 }
 
 function summarizeCompareDiffs(value: unknown): string[] {
@@ -1063,6 +1063,23 @@ function changedAiLineIndexesFromDiffs(value: unknown): Set<number> {
     if (matched) indexes.add(Number(matched[1]));
   });
   return indexes;
+}
+
+function changedTreePathsFromDiffs(value: unknown): Set<string> {
+  const paths = new Set<string>();
+  if (!Array.isArray(value)) return paths;
+  value.forEach((item) => {
+    const record = recordValue(item);
+    const path = firstNonEmptyText(record?.path, record?.field);
+    const indexes: string[] = [];
+    const matcher = /\.children\[(\d+)\]|\$\.children\[(\d+)\]|children\[(\d+)\]/g;
+    let matched: RegExpExecArray | null;
+    while ((matched = matcher.exec(path))) {
+      indexes.push(matched[1] ?? matched[2] ?? matched[3]);
+    }
+    if (indexes.length > 0) paths.add(indexes.join("."));
+  });
+  return paths;
 }
 
 function changedBlockIndexesFromDiffs(value: unknown): Set<number> {
@@ -1387,8 +1404,9 @@ function structureComparePreviewLines(
 ) {
   const beforeTree = readCompareTree(compare?.before?.structure_tree);
   const afterTree = readCompareTree(compare?.after?.structure_tree);
+  const changedPaths = changedTreePathsFromDiffs(compare?.diffs);
   const beforeLines = beforeTree ? summarizeOverlayTree(beforeTree, labels.beforeTitle ?? "原结构") : [];
-  const afterLines = afterTree ? summarizeOverlayTree(afterTree, labels.afterTitle ?? "AI 候选结构") : [];
+  const afterLines = afterTree ? summarizeOverlayTree(afterTree, labels.afterTitle ?? "AI 候选结构", { changedPaths }) : [];
   if (beforeLines.length > 0 || afterLines.length > 0) {
     return {
       aiTitle: labels.afterTitle ?? "AI 候选结构",
@@ -1436,6 +1454,13 @@ function contentStructureDiffCards(
 ): ContentStructureDiffCard[] {
   const aiLines = preview.aiLines.length > 0 ? preview.aiLines : sharedBaselineParagraphs(compare, "AI 结构", item.path);
   return aiLines.map((line) => ({
+    ...line,
+    changed: Boolean((line as ContentStructureDiffCard).changed),
+  }));
+}
+
+function structurePreviewCards(lines: StructurePreviewLine[]): ContentStructureDiffCard[] {
+  return lines.map((line) => ({
     ...line,
     changed: Boolean((line as ContentStructureDiffCard).changed),
   }));
