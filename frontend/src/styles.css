@@ -4048,6 +4048,43 @@ button.selectedAction {
   padding: 0 2px;
 }
 
+.contentStructureDiffCards {
+  border: 1px solid #dfe9f3;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.contentStructureDiffCardList {
+  background: #ffffff;
+}
+
+.contentStructureDiffCard {
+  border-top: 1px solid #edf2f7;
+  padding: 12px 14px;
+}
+
+.contentStructureDiffCard:first-child {
+  border-top: 0;
+}
+
+.contentStructureDiffCard.changed {
+  background: #fff8e8;
+  border-left: 4px solid #d39a44;
+  padding-left: 10px;
+}
+
+.contentStructureDiffCard p {
+  color: #203246;
+  line-height: 1.75;
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.contentStructureDiffCard.empty p {
+  color: #7b8998;
+}
+
 .structureReviewDecisionBar {
   align-items: center;
   background: #ffffff;

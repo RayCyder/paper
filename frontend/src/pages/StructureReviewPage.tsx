@@ -1,8 +1,5 @@
 import { JsonPreview, LoadingButton } from "../components/common";
-import {
-  StackedStructureDiffPreview,
-  type StructurePreviewLine,
-} from "../components/structure/StructureContentPreview";
+import { StackedStructureDiffPreview, type StructurePreviewLine } from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem, isResolvedStructureAiReview } from "../lib/structure";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
 
@@ -408,14 +405,12 @@ function ReviewContentPreview({
   adoptedNotes: string;
   keepOriginalNotes: string;
 }) {
-  const task = review?.task;
   const suggestion = review?.suggestion;
-  const segments = suggestion?.proposed_segments ?? [];
-  const displaySegments = aiAppliedDisplaySegments(segments, task);
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
   const structureDiffPreview = contentStructureDiffPreviewLines(compare, item);
   const diffSummaryLines = summarizeContentCompareDiffs(compare?.diffs).slice(0, 5);
+  const diffCards = contentStructureDiffCards(compare, structureDiffPreview, item);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
@@ -430,14 +425,9 @@ function ReviewContentPreview({
         ])}
         emptyText="AI 尚未返回可展示的文字提示。"
       />
-      <StackedStructureDiffPreview
-        currentTitle="原结构"
-        currentLines={structureDiffPreview.originalLines}
-        aiTitle="AI 结构"
-        aiLines={structureDiffPreview.aiLines.length > 0 ? structureDiffPreview.aiLines : detailAiParagraphs(displaySegments, task)}
-        emptyCurrentText="原结构没有可展示的正文片段。"
-        emptyAiText="AI 尚未返回可展示的结构结果。"
-        ariaLabel="结构复核正文差异详情"
+      <ContentStructureDiffCards
+        cards={diffCards}
+        emptyText="AI 结构没有可展示的正文片段。"
       />
       <StructureReviewDecisionBar
         decision={decision}
@@ -843,6 +833,40 @@ function AiTextSuggestionPanel({
   );
 }
 
+type ContentStructureDiffCard = StructurePreviewLine & {
+  changed: boolean;
+};
+
+function ContentStructureDiffCards({
+  cards,
+  emptyText,
+}: {
+  cards: ContentStructureDiffCard[];
+  emptyText: string;
+}) {
+  return (
+    <div className="contentStructureDiffCards" aria-label="AI 结构变化高亮">
+      <div className="structureDiffPaperHeader">AI 结构</div>
+      <div className="contentStructureDiffCardList">
+        {cards.length > 0 ? cards.map((card, index) => (
+          <article
+            key={`${card.meta}:${index}`}
+            className={`contentStructureDiffCard${card.changed ? " changed" : ""}`}
+          >
+            <span className="paperBlockMeta">{card.meta}</span>
+            <p>{card.text}</p>
+          </article>
+        )) : (
+          <article className="contentStructureDiffCard empty">
+            <span className="paperBlockMeta">—</span>
+            <p>{emptyText}</p>
+          </article>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StructureReviewDecisionBar({
   decision,
   canApplyAiSuggestion,
@@ -1027,6 +1051,55 @@ function diffValueSummary(value: unknown): string {
     ? formatBlockRange(record.block_range)
     : formatDetailRange([record.start, record.end]);
   return [type, range, text].filter(Boolean).join(" · ");
+}
+
+function changedAiLineIndexesFromDiffs(value: unknown): Set<number> {
+  const indexes = new Set<number>();
+  if (!Array.isArray(value)) return indexes;
+  value.forEach((item) => {
+    const record = recordValue(item);
+    const path = firstNonEmptyText(record?.path);
+    const matched = /\.children\[(\d+)\]/.exec(path);
+    if (matched) indexes.add(Number(matched[1]));
+  });
+  return indexes;
+}
+
+function changedBlockIndexesFromDiffs(value: unknown): Set<number> {
+  const blocks = new Set<number>();
+  collectChangedBlockIndexes(value, blocks);
+  return blocks;
+}
+
+function collectChangedBlockIndexes(value: unknown, blocks: Set<number>) {
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectChangedBlockIndexes(item, blocks));
+    return;
+  }
+  const record = recordValue(value);
+  if (!record) return;
+  const directCandidates = [
+    record.block_index,
+    record.block,
+    record.block_start,
+    record.block_end,
+  ];
+  directCandidates.forEach((candidate) => {
+    const parsed = numericValue(candidate);
+    if (parsed !== undefined) blocks.add(parsed);
+  });
+  [record.blocks, record.block_indexes, record.left_blocks, record.right_blocks].forEach((candidate) => {
+    if (Array.isArray(candidate)) {
+      candidate.forEach((item) => {
+        const parsed = numericValue(item);
+        if (parsed !== undefined) blocks.add(parsed);
+      });
+    }
+  });
+  collectChangedBlockIndexes(record.before, blocks);
+  collectChangedBlockIndexes(record.after, blocks);
+  collectChangedBlockIndexes(record.local, blocks);
+  collectChangedBlockIndexes(record.ai, blocks);
 }
 
 function formatEvidenceRange(evidence: Record<string, unknown> | undefined) {
@@ -1341,7 +1414,12 @@ function contentStructureDiffPreviewLines(
   const beforeTree = readCompareTree(compare?.before?.structure_tree);
   const afterTree = readCompareTree(compare?.after?.structure_tree);
   const originalLines = beforeTree ? contentTreePreviewLines(beforeTree, "原结构") : [];
-  const aiLines = afterTree ? contentTreePreviewLines(afterTree, "AI 结构") : [];
+  const diffLineIndexes = changedAiLineIndexesFromDiffs(compare?.diffs);
+  const diffBlocks = changedBlockIndexesFromDiffs(compare?.diffs);
+  const aiLines = afterTree ? contentTreePreviewLines(afterTree, "AI 结构", {
+    changedLineIndexes: diffLineIndexes,
+    changedBlocks: diffBlocks,
+  }) : [];
   const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
   return {
     originalLines: originalLines.length > 0 ? originalLines : baselineLines.length > 0 ? baselineLines : detailCurrentParagraphs(item),
@@ -1349,15 +1427,41 @@ function contentStructureDiffPreviewLines(
   };
 }
 
-function contentTreePreviewLines(tree: Record<string, unknown>, sideLabel: string): StructurePreviewLine[] {
-  return flattenContentTreeLeaves(tree, sideLabel, 0);
+function contentStructureDiffCards(
+  compare:
+    | NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+    | undefined,
+  preview: ReturnType<typeof contentStructureDiffPreviewLines>,
+  item: StructureReviewItem
+): ContentStructureDiffCard[] {
+  const aiLines = preview.aiLines.length > 0 ? preview.aiLines : sharedBaselineParagraphs(compare, "AI 结构", item.path);
+  return aiLines.map((line) => ({
+    ...line,
+    changed: Boolean((line as ContentStructureDiffCard).changed),
+  }));
+}
+
+function contentTreePreviewLines(
+  tree: Record<string, unknown>,
+  sideLabel: string,
+  options: {
+    changedLineIndexes?: Set<number>;
+    changedBlocks?: Set<number>;
+  } = {}
+): ContentStructureDiffCard[] {
+  return flattenContentTreeLeaves(tree, sideLabel, 0, [], options);
 }
 
 function flattenContentTreeLeaves(
   tree: Record<string, unknown>,
   sideLabel: string,
-  depth: number
-): StructurePreviewLine[] {
+  depth: number,
+  path: number[],
+  options: {
+    changedLineIndexes?: Set<number>;
+    changedBlocks?: Set<number>;
+  }
+): ContentStructureDiffCard[] {
   const content = recordValue(tree.content);
   const rawChildren = Array.isArray(tree.children)
     ? tree.children
@@ -1368,7 +1472,7 @@ function flattenContentTreeLeaves(
     (value): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value))
   );
   if (children.length > 0) {
-    return children.flatMap((child) => flattenContentTreeLeaves(child, sideLabel, depth + 1));
+    return children.flatMap((child, index) => flattenContentTreeLeaves(child, sideLabel, depth + 1, [...path, index], options));
   }
 
   const text = structureNodeDisplayText(tree);
@@ -1376,8 +1480,13 @@ function flattenContentTreeLeaves(
   const role = firstNonEmptyText(tree.type, tree.role, tree.kind) || "node";
   const sourceRef = firstStructureSourceRef(tree);
   const blockIndex = firstNonEmptyText(sourceRef?.block_index, tree.block_index, tree.start_block);
+  const numericBlock = numericValue(blockIndex);
   const paragraphId = firstNonEmptyText(sourceRef?.paragraph_id, tree.paragraph_id);
   const range = structureNodeRangeLabel(tree);
+  const leafIndex = path[path.length - 1];
+  const changed = (leafIndex !== undefined && options.changedLineIndexes?.has(leafIndex))
+    || (numericBlock !== undefined && options.changedBlocks?.has(numericBlock))
+    || false;
   const metaParts = [
     blockIndex ? `#${blockIndex}` : range,
     role,
@@ -1388,6 +1497,7 @@ function flattenContentTreeLeaves(
   return [{
     meta: metaParts.join(" · "),
     text: `${indent}${role}：${text}`,
+    changed,
   }];
 }
 
