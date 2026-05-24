@@ -1,5 +1,6 @@
 import { JsonPreview, LoadingButton } from "../components/common";
 import {
+  StackedStructureDiffPreview,
   type StructurePreviewLine,
 } from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem, isResolvedStructureAiReview } from "../lib/structure";
@@ -200,6 +201,15 @@ function OverlayReviewPreview({
           ...overlay.diffLines.map((line, index) => ({ meta: `差异摘要 ${index + 1}`, text: line })),
         ]}
         emptyText="AI 未返回可展示的文字提示。"
+      />
+      <StackedStructureDiffPreview
+        currentTitle="原结构"
+        currentLines={overlay.currentLines}
+        aiTitle={overlay.candidateTitle}
+        aiLines={overlay.candidateLines}
+        emptyCurrentText="当前复核对象没有可展示的结构摘要。"
+        emptyAiText="当前没有可展示的候选子结构。"
+        ariaLabel="局部子结构差异详情"
       />
       {overlay.secondaryLines.length > 0 ? (
         <div className="reviewAdvancedStack">
@@ -404,6 +414,8 @@ function ReviewContentPreview({
   const displaySegments = aiAppliedDisplaySegments(segments, task);
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
+  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
@@ -417,6 +429,15 @@ function ReviewContentPreview({
           ...detailAiParagraphs(displaySegments, task).slice(0, 3).map((line) => ({ meta: line.meta, text: line.text })),
         ])}
         emptyText="AI 尚未返回可展示的文字提示。"
+      />
+      <StackedStructureDiffPreview
+        currentTitle={structureDiffPreview.originalTitle}
+        currentLines={structureDiffPreview.originalLines}
+        aiTitle={structureDiffPreview.aiTitle}
+        aiLines={structureDiffPreview.aiLines.length > 0 ? structureDiffPreview.aiLines : detailAiParagraphs(displaySegments, task)}
+        emptyCurrentText="原结构没有可展示的正文片段。"
+        emptyAiText="AI 尚未返回可展示的结构结果。"
+        ariaLabel="结构复核正文差异详情"
       />
       <StructureReviewDecisionBar
         decision={decision}
@@ -716,6 +737,17 @@ function NavigationReviewPreview({
   const isFullTreeCompare = String(compare?.compare_mode || "") === "chaptermap_v2_full_tree"
     || Boolean(recordValue(compare?.summary)?.full_tree_candidate);
   const compareAction = deriveStructureCompareAction(compare, suggestion);
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
+  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item, {
+    beforeTitle: isFullTreeCompare ? "原完整结构" : "原结构",
+    afterTitle: isFullTreeCompare ? "AI 完整候选结构" : "AI 候选结构",
+  });
+  const originalLines = structureDiffPreview.originalLines.length > 0
+    ? structureDiffPreview.originalLines
+    : detailCurrentParagraphs(item);
+  const aiLines = structureDiffPreview.aiLines.length > 0
+    ? structureDiffPreview.aiLines
+    : navigationCompareParagraphs(compare);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
       <div className="sectionHeader">
@@ -733,6 +765,15 @@ function NavigationReviewPreview({
           ...navigationCompareParagraphs(compare).slice(0, 3),
         ])}
         emptyText="AI 没有返回可展示的文字提示。"
+      />
+      <StackedStructureDiffPreview
+        currentTitle={structureDiffPreview.originalTitle}
+        currentLines={originalLines}
+        aiTitle={structureDiffPreview.aiTitle}
+        aiLines={aiLines}
+        emptyCurrentText="原结构没有可展示的正文片段。"
+        emptyAiText="AI 没有返回可展示的结构结果。"
+        ariaLabel="章节导航复核正文差异详情"
       />
       <StructureReviewDecisionBar
         decision={decision}
