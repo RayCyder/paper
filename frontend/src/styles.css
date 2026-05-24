@@ -2734,6 +2734,18 @@ button.selectedAction {
   white-space: pre-wrap;
 }
 
+.structureReviewTextOnly ul {
+  margin: 0;
+  padding-left: 18px;
+  color: #31465a;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.structureReviewTextOnly li + li {
+  margin-top: 4px;
+}
+
 .structureReviewTextOnly span {
   color: #607286;
   font-size: 12px;

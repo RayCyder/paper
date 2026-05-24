@@ -401,7 +401,15 @@ export function StructurePage({
                 ) : (
                   <div className="structureReviewTextOnly" aria-label={`问题 ${index + 1} 的 AI 文字提示`}>
                     <strong>AI 文字提示</strong>
-                    <p>{workspaceItem.aiPromptText}</p>
+                    {workspaceItem.aiPromptLines.length > 0 ? (
+                      <ul>
+                        {workspaceItem.aiPromptLines.map((line, lineIndex) => (
+                          <li key={`${workspaceItem.reviewId}:ai-note:${lineIndex}`}>{line}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>{workspaceItem.aiPromptText}</p>
+                    )}
                     <span>列表只保留可决策摘要；完整结构证据可在详情页高级信息中查看。</span>
                   </div>
                 )}
@@ -466,6 +474,7 @@ type StructureWorkspaceItem = {
   title: string;
   summary: string;
   aiPromptText: string;
+  aiPromptLines: string[];
   previewText: string;
   previewMeta: string;
   tone: "neutral" | "attention" | "confirmed";
@@ -537,6 +546,7 @@ function buildStructureWorkspaceItems(
         title: item.text || reviewId,
         summary: "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。",
         aiPromptText: reviewAiPromptText(review, item, "AI 尚未返回可展示的文字建议。"),
+        aiPromptLines: reviewAiPromptLines(review, item, "AI 尚未返回可展示的文字建议。"),
         previewText: currentReviewPreviewText(item),
         previewMeta: "论文局部",
         tone: "neutral",
@@ -578,14 +588,23 @@ function reviewAiPromptText(
   item: StructureReviewItem,
   fallback: string
 ) {
+  return reviewAiPromptLines(review, item, fallback).join("；");
+}
+
+function reviewAiPromptLines(
+  review: StructureAiReviewPayload | undefined,
+  item: StructureReviewItem,
+  fallback: string
+) {
   const suggestion = asRecord(review?.suggestion);
   const reviewNotes = Array.isArray(suggestion?.review_notes)
     ? suggestion.review_notes.map((value) => firstText(value)).filter(Boolean)
     : [];
-  return [
+  const lines = [
     firstText(suggestion?.reason, item.reason, fallback),
     ...reviewNotes.slice(0, 3),
-  ].filter(Boolean).join("；");
+  ].filter(Boolean);
+  return Array.from(new Set(lines));
 }
 
 function summaryTextFromCompare(compareStatus: string, diffCount: number) {
@@ -630,7 +649,8 @@ function workspaceItemFromTreeFirstReview(
   const aiTree = readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
   const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path, changedBlocks);
   const riskLabel = String(compare?.risk || "unknown");
-  const aiPromptText = reviewAiPromptText({ suggestion } as StructureAiReviewPayload, item, summaryTextFromCompare(compareStatus, changedBlocks.length || diffs.length));
+  const aiPromptLines = reviewAiPromptLines({ suggestion } as StructureAiReviewPayload, item, summaryTextFromCompare(compareStatus, changedBlocks.length || diffs.length));
+  const aiPromptText = aiPromptLines.join("；");
   const summary = compareStatus === "changed"
     ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
     : compareStatus === "source_scope_mismatch"
@@ -646,6 +666,7 @@ function workspaceItemFromTreeFirstReview(
     title: item.text || reviewId,
     summary,
     aiPromptText,
+    aiPromptLines,
     previewText: preview.text,
     previewMeta: preview.meta,
     tone,
@@ -711,6 +732,7 @@ function holisticBlockedWorkspaceItem(
       title: item.text || "整体结构复核",
       summary: `整体结构复核未发现需要调整的问题：${reason}`,
       aiPromptText: reason,
+      aiPromptLines: [reason, providerSummary || "AI 已返回 no_change 结论。"],
       previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
       previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
       tone: "confirmed",
@@ -758,6 +780,11 @@ function holisticBlockedWorkspaceItem(
     title: item.text || "整体结构复核",
     summary: `AI 返回字段不符合约定：${reason}`,
     aiPromptText: reason,
+    aiPromptLines: [
+      reason,
+      providerSummary || "AI 未返回可应用的结构化修改。",
+      "查看详情中的原始输入/输出，必要时重新运行整体结构复核。",
+    ],
     previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
     previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
     tone: "attention",
@@ -829,6 +856,10 @@ function workspaceItemFromOverlayEvidence(
     title: item.text || reviewId,
     summary: overlayEvidence?.summary || "原结构与候选子结构存在差异，需要确认采用哪一侧。",
     aiPromptText: firstText(item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
+    aiPromptLines: [
+      firstText(item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
+      ...(overlayEvidence?.diffLines ?? []).map((line) => `${line.title}：${line.detail}`),
+    ],
     previewText: currentReviewPreviewText(item),
     previewMeta: "论文局部",
     tone,
