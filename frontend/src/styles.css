@@ -2709,6 +2709,36 @@ button.selectedAction {
   font-size: 13px;
 }
 
+.structureReviewTextOnly,
+.aiTextSuggestionPanel {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 12px 14px;
+}
+
+.structureReviewTextOnly strong,
+.aiTextSuggestionPanel > strong {
+  color: #172b3d;
+  font-size: 14px;
+}
+
+.structureReviewTextOnly p,
+.aiTextSuggestionPanel p {
+  margin: 0;
+  color: #31465a;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.structureReviewTextOnly span {
+  color: #607286;
+  font-size: 12px;
+}
+
 .structureCompareHeroHeader {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;

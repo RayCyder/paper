@@ -399,37 +399,10 @@ export function StructurePage({
                     </div>
                   </div>
                 ) : (
-                  <div className="structureIssueSummaryGrid" aria-label={`问题 ${index + 1} 的结构摘要对比`}>
-                    <section className="structureIssueSummaryPane">
-                      <header className="structureIssueSummaryHeader">
-                        <strong>原结构</strong>
-                      </header>
-                      <div className="structureIssueSummaryBody">
-                        {workspaceItem.currentStructureSummary.length > 0 ? workspaceItem.currentStructureSummary.map((line) => (
-                          <StructureSummaryLineView
-                            key={`${workspaceItem.reviewId}:current:${line.meta}:${line.text}`}
-                            line={line}
-                          />
-                        )) : (
-                          <div className="structureIssueSummaryEmpty">原结构没有可展示的摘要。</div>
-                        )}
-                      </div>
-                    </section>
-                    <section className="structureIssueSummaryPane">
-                      <header className="structureIssueSummaryHeader">
-                        <strong>AI 结构</strong>
-                      </header>
-                      <div className="structureIssueSummaryBody">
-                        {workspaceItem.aiStructureSummary.length > 0 ? workspaceItem.aiStructureSummary.map((line) => (
-                          <StructureSummaryLineView
-                            key={`${workspaceItem.reviewId}:ai:${line.meta}:${line.text}`}
-                            line={line}
-                          />
-                        )) : (
-                          <div className="structureIssueSummaryEmpty">AI 结果没有可展示的摘要。</div>
-                        )}
-                      </div>
-                    </section>
+                  <div className="structureReviewTextOnly" aria-label={`问题 ${index + 1} 的 AI 文字提示`}>
+                    <strong>AI 文字提示</strong>
+                    <p>{workspaceItem.aiPromptText}</p>
+                    <span>列表只保留可决策摘要；完整结构证据可在详情页高级信息中查看。</span>
                   </div>
                 )}
 
@@ -492,6 +465,7 @@ type StructureWorkspaceItem = {
   item: StructureReviewItem;
   title: string;
   summary: string;
+  aiPromptText: string;
   previewText: string;
   previewMeta: string;
   tone: "neutral" | "attention" | "confirmed";
@@ -525,18 +499,6 @@ type StructureSummaryLine = {
   text: string;
   changed?: boolean;
 };
-
-function StructureSummaryLineView({ line }: { line: StructureSummaryLine }) {
-  return (
-    <div className={`structureIssueSummaryLine${line.changed ? " changed" : ""}`}>
-      <strong>{line.meta}</strong>
-      <span>
-        {line.changed ? <mark className="structureDiffHighlight">{line.text}</mark> : line.text}
-      </span>
-      {line.changed ? <em>AI 改动</em> : null}
-    </div>
-  );
-}
 
 function buildStructureWorkspaceItems(
   reviewItems: StructureReviewItem[],
@@ -574,6 +536,7 @@ function buildStructureWorkspaceItems(
         item,
         title: item.text || reviewId,
         summary: "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。",
+        aiPromptText: reviewAiPromptText(review, item, "AI 尚未返回可展示的文字建议。"),
         previewText: currentReviewPreviewText(item),
         previewMeta: "论文局部",
         tone: "neutral",
@@ -608,6 +571,28 @@ function buildStructureWorkspaceItems(
 
 function normalizeStructureReviewId(reviewId: string) {
   return reviewId.startsWith("content:") ? reviewId.slice("content:".length) : reviewId;
+}
+
+function reviewAiPromptText(
+  review: StructureAiReviewPayload | undefined,
+  item: StructureReviewItem,
+  fallback: string
+) {
+  const suggestion = asRecord(review?.suggestion);
+  const reviewNotes = Array.isArray(suggestion?.review_notes)
+    ? suggestion.review_notes.map((value) => firstText(value)).filter(Boolean)
+    : [];
+  return [
+    firstText(suggestion?.reason, item.reason, fallback),
+    ...reviewNotes.slice(0, 3),
+  ].filter(Boolean).join("；");
+}
+
+function summaryTextFromCompare(compareStatus: string, diffCount: number) {
+  if (compareStatus === "changed") return `AI 建议调整 ${diffCount} 处局部结构，请查看详情后决定是否采用。`;
+  if (compareStatus === "source_scope_mismatch") return "AI 与当前结构的正文范围不一致，不能直接应用。";
+  if (compareStatus === "same") return "AI 认为当前结构无需调整。";
+  return "AI 未返回稳定结构 diff，请查看详情中的文字建议。";
 }
 
 function hasNonAdoptableAiStructureReason(suggestion: NonNullable<StructureAiReviewPayload["suggestion"]> | Record<string, unknown>): boolean {
@@ -645,6 +630,7 @@ function workspaceItemFromTreeFirstReview(
   const aiTree = readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
   const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path, changedBlocks);
   const riskLabel = String(compare?.risk || "unknown");
+  const aiPromptText = reviewAiPromptText({ suggestion } as StructureAiReviewPayload, item, summaryTextFromCompare(compareStatus, changedBlocks.length || diffs.length));
   const summary = compareStatus === "changed"
     ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
     : compareStatus === "source_scope_mismatch"
@@ -659,6 +645,7 @@ function workspaceItemFromTreeFirstReview(
     item,
     title: item.text || reviewId,
     summary,
+    aiPromptText,
     previewText: preview.text,
     previewMeta: preview.meta,
     tone,
@@ -723,6 +710,7 @@ function holisticBlockedWorkspaceItem(
       item,
       title: item.text || "整体结构复核",
       summary: `整体结构复核未发现需要调整的问题：${reason}`,
+      aiPromptText: reason,
       previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
       previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
       tone: "confirmed",
@@ -769,6 +757,7 @@ function holisticBlockedWorkspaceItem(
     item,
     title: item.text || "整体结构复核",
     summary: `AI 返回字段不符合约定：${reason}`,
+    aiPromptText: reason,
     previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
     previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
     tone: "attention",
@@ -839,6 +828,7 @@ function workspaceItemFromOverlayEvidence(
     item,
     title: item.text || reviewId,
     summary: overlayEvidence?.summary || "原结构与候选子结构存在差异，需要确认采用哪一侧。",
+    aiPromptText: firstText(item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
     previewText: currentReviewPreviewText(item),
     previewMeta: "论文局部",
     tone,

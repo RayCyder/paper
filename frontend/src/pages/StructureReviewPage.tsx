@@ -1,6 +1,5 @@
 import { JsonPreview, LoadingButton } from "../components/common";
 import {
-  StackedStructureDiffPreview,
   type StructurePreviewLine,
 } from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem, isResolvedStructureAiReview } from "../lib/structure";
@@ -193,14 +192,14 @@ function OverlayReviewPreview({
           ))}
         </div>
       ) : null}
-      <StackedStructureDiffPreview
-        currentTitle="当前结构"
-        currentLines={overlay.currentLines}
-        aiTitle={overlay.candidateTitle}
-        aiLines={overlay.candidateLines}
-        emptyCurrentText="当前复核对象没有可展示的结构摘要。"
-        emptyAiText="当前没有可展示的候选子结构。"
-        ariaLabel="局部子结构差异详情"
+      <AiTextSuggestionPanel
+        title="AI 文字提示"
+        lines={[
+          { meta: "复核结论", text: overlay.headerMeta },
+          ...overlay.reviewNotes.map((note, index) => ({ meta: `补充说明 ${index + 1}`, text: note })),
+          ...overlay.diffLines.map((line, index) => ({ meta: `差异摘要 ${index + 1}`, text: line })),
+        ]}
+        emptyText="AI 未返回可展示的文字提示。"
       />
       {overlay.secondaryLines.length > 0 ? (
         <div className="reviewAdvancedStack">
@@ -405,23 +404,19 @@ function ReviewContentPreview({
   const displaySegments = aiAppliedDisplaySegments(segments, task);
   const compare = suggestion?.structure_tree_compare;
   const compareAction = deriveStructureCompareAction(compare, suggestion);
-  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
-  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="AI 复核内容预览">
       <div className="sectionHeader">
         <h3>正文结构复核</h3>
         <span className="issueMeta">{compareAction.label}</span>
       </div>
-      <StructureCompareSummary compare={compare} />
-      <StackedStructureDiffPreview
-        currentTitle={structureDiffPreview.aiTitle}
-        currentLines={structureDiffPreview.aiLines.length > 0 ? structureDiffPreview.aiLines : detailAiParagraphs(displaySegments, task)}
-        aiTitle={structureDiffPreview.originalTitle}
-        aiLines={structureDiffPreview.originalLines}
-        emptyCurrentText="AI 尚未返回可展示的结构结果。"
-        emptyAiText="原结构没有可展示的正文片段。"
-        ariaLabel="结构复核正文差异详情"
+      <AiTextSuggestionPanel
+        title="AI 文字提示"
+        lines={aiSuggestionTextLines(review, item, [
+          { meta: "处理建议", text: compareAction.action },
+          ...detailAiParagraphs(displaySegments, task).slice(0, 3).map((line) => ({ meta: line.meta, text: line.text })),
+        ])}
+        emptyText="AI 尚未返回可展示的文字提示。"
       />
       <StructureReviewDecisionBar
         decision={decision}
@@ -462,17 +457,16 @@ function ReviewResolvedNotice({
         当前 AI 复核结果为 {String(suggestionRecord.result || suggestion?.verdict || "no_change")}，
         未要求人工确认。该记录不属于旧版协议错误，也不需要重新运行单条复核。
       </p>
-      <StackedStructureDiffPreview
-        currentTitle="复核正文"
-        currentLines={sourceLines}
-        aiTitle="复核结论"
-        aiLines={[{
-          meta: "AI 结论",
-          text: String(suggestion?.reason || "当前结构与规则识别结果一致，保留当前结构。"),
-        }]}
-        emptyCurrentText="没有可展示的正文片段。"
-        emptyAiText="没有可展示的复核结论。"
-        ariaLabel="已通过结构复核详情"
+      <AiTextSuggestionPanel
+        title="AI 文字提示"
+        lines={[
+          {
+            meta: "AI 结论",
+            text: String(suggestion?.reason || "当前结构与规则识别结果一致，保留当前结构。"),
+          },
+          ...sourceLines.slice(0, 2).map((line) => ({ meta: line.meta, text: line.text })),
+        ]}
+        emptyText="AI 未返回可展示的文字提示。"
       />
     </section>
   );
@@ -573,14 +567,13 @@ function HolisticReviewPreview({
           <span>复核 ID：{item.review_id}</span>
           <span>处理：可查看高级信息中的 AI 输入/输出，必要时重新运行整体结构复核。</span>
         </div>
-        <StackedStructureDiffPreview
-          currentTitle="整体复核输入"
-          currentLines={holisticTaskParagraphSummary(review, item)}
-          aiTitle="AI 返回状态"
-          aiLines={holisticBlockedAiLines(review, item)}
-          emptyCurrentText="整体复核没有返回自然段摘要。"
-          emptyAiText="AI 没有返回可展示的结构化修改。"
-          ariaLabel="整体结构复核阻断详情"
+        <AiTextSuggestionPanel
+          title="AI 文字提示"
+          lines={[
+            ...holisticBlockedAiLines(review, item),
+            ...holisticTaskParagraphSummary(review, item).slice(0, 2),
+          ]}
+          emptyText="AI 没有返回可展示的文字提示。"
         />
         <StructureReviewDecisionBar
           decision={decision}
@@ -592,7 +585,6 @@ function HolisticReviewPreview({
       </section>
     );
   }
-  const currentLines = sharedBaselineParagraphs(compare, "当前自然段", item.path);
   const afterRole = firstNonEmptyText(modification?.new_role) || "待确认";
   const afterTitle = firstNonEmptyText(modification?.new_title) || firstNonEmptyText(item.text) || "-";
   const aiLines: StructurePreviewLine[] = [
@@ -613,14 +605,13 @@ function HolisticReviewPreview({
         <span>自然段 ID：{firstNonEmptyText(modification?.paragraph_id) || "-"}</span>
         <span>操作：{firstNonEmptyText(modification?.operation) || "-"}</span>
       </div>
-      <StackedStructureDiffPreview
-        currentTitle="当前自然段"
-        currentLines={currentLines.length > 0 ? currentLines : detailCurrentParagraphs(item)}
-        aiTitle="AI 建议结构角色"
-        aiLines={aiLines}
-        emptyCurrentText="当前复核对象没有可展示的自然段。"
-        emptyAiText="AI 没有返回可展示的修改建议。"
-        ariaLabel="整体结构复核修改详情"
+      <AiTextSuggestionPanel
+        title="AI 文字提示"
+        lines={[
+          { meta: "AI 建议结构角色", text: aiLines.map((line) => `${line.meta}：${line.text}`).join("；") },
+          ...detailCurrentParagraphs(item).slice(0, 2),
+        ]}
+        emptyText="AI 没有返回可展示的文字提示。"
       />
       <StructureReviewDecisionBar
         decision={decision}
@@ -676,6 +667,30 @@ function holisticBlockedAiLines(review: StructureAiReviewPayload | undefined, it
   ];
 }
 
+function aiSuggestionTextLines(
+  review: StructureAiReviewPayload | undefined,
+  item: StructureReviewItem,
+  extraLines: StructurePreviewLine[] = []
+): StructurePreviewLine[] {
+  const suggestion = review?.suggestion;
+  const suggestionRecord = recordValue(suggestion) ?? {};
+  const notes = Array.isArray(suggestionRecord.review_notes)
+    ? suggestionRecord.review_notes.map(formatUnknownValue).filter(Boolean)
+    : [];
+  const findings = Array.isArray(suggestionRecord.content_segment_findings)
+    ? suggestionRecord.content_segment_findings.map(formatUnknownValue).filter(Boolean)
+    : [];
+  return [
+    {
+      meta: "AI 结论",
+      text: firstNonEmptyText(suggestion?.reason, item.reason) || "AI 未返回结论文本。",
+    },
+    ...notes.slice(0, 3).map((text, index) => ({ meta: `AI 说明 ${index + 1}`, text })),
+    ...findings.slice(0, 3).map((text, index) => ({ meta: `结构发现 ${index + 1}`, text })),
+    ...extraLines,
+  ];
+}
+
 function NavigationReviewPreview({
   review,
   item,
@@ -700,17 +715,6 @@ function NavigationReviewPreview({
   const scopeMismatch = compareStatus === "source_scope_mismatch";
   const isFullTreeCompare = String(compare?.compare_mode || "") === "chaptermap_v2_full_tree"
     || Boolean(recordValue(compare?.summary)?.full_tree_candidate);
-  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
-  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item, {
-    beforeTitle: isFullTreeCompare ? "原完整结构" : "原结构",
-    afterTitle: isFullTreeCompare ? "AI 完整候选结构" : "AI 候选结构",
-  });
-  const originalLines = structureDiffPreview.originalLines.length > 0
-    ? structureDiffPreview.originalLines
-    : detailCurrentParagraphs(item);
-  const aiLines = structureDiffPreview.aiLines.length > 0
-    ? structureDiffPreview.aiLines
-    : navigationCompareParagraphs(compare);
   const compareAction = deriveStructureCompareAction(compare, suggestion);
   return (
     <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="章节导航复核预览">
@@ -718,18 +722,17 @@ function NavigationReviewPreview({
         <h3>章节结构复核</h3>
         <span className="issueMeta">{compareAction.label}</span>
       </div>
-      <StructureCompareSummary compare={compare} />
       {scopeMismatch ? (
         <ScopeMismatchNotice compare={compare} />
       ) : null}
-      <StackedStructureDiffPreview
-        currentTitle={structureDiffPreview.aiTitle}
-        currentLines={aiLines}
-        aiTitle={structureDiffPreview.originalTitle}
-        aiLines={originalLines}
-        emptyCurrentText="AI 没有返回可展示的结构结果。"
-        emptyAiText="原结构没有可展示的正文片段。"
-        ariaLabel="章节导航复核正文差异详情"
+      <AiTextSuggestionPanel
+        title="AI 文字提示"
+        lines={aiSuggestionTextLines(review, item, [
+          { meta: "处理建议", text: compareAction.action },
+          { meta: "复核范围", text: isFullTreeCompare ? "完整 chaptermap 候选结构" : "局部章节候选结构" },
+          ...navigationCompareParagraphs(compare).slice(0, 3),
+        ])}
+        emptyText="AI 没有返回可展示的文字提示。"
       />
       <StructureReviewDecisionBar
         decision={decision}
@@ -766,6 +769,35 @@ function ScopeMismatchNotice({
       <span>当前树范围：{currentRange}</span>
       <span>AI 候选范围：{aiRange}</span>
       <span>处理方式：保留当前解析，或重新按正确范围运行复核；只有范围一致后才允许生成/应用 chaptermap 合并。</span>
+    </div>
+  );
+}
+
+function AiTextSuggestionPanel({
+  title,
+  lines,
+  emptyText,
+}: {
+  title: string;
+  lines: StructurePreviewLine[];
+  emptyText: string;
+}) {
+  const displayLines = lines.filter((line) => String(line.text || "").trim());
+  return (
+    <div className="aiTextSuggestionPanel" aria-label={title}>
+      <strong>{title}</strong>
+      {displayLines.length > 0 ? (
+        <div className="structureIssueDiffFacts">
+          {displayLines.map((line, index) => (
+            <div key={`${title}:${line.meta}:${index}`} className="structureIssueFact">
+              <strong>{line.meta}</strong>
+              <span>{line.text}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p>{emptyText}</p>
+      )}
     </div>
   );
 }
