@@ -37,6 +37,9 @@ def build_engine_contract() -> dict[str, Any]:
     structure_summary = structure_contract.get("summary") or {}
     paragraph_units_contract = structure_contract.get("paragraph_units") or {}
     paragraph_units_split_model = paragraph_units_contract.get("split_model") or {}
+    paper_structure_tree_contract = structure_contract.get("paper_structure_tree") or {}
+    paper_structure_tree_indexes = paper_structure_tree_contract.get("indexes") or {}
+    media_split_candidate_index = paper_structure_tree_indexes.get("media_split_candidates") or {}
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
@@ -80,6 +83,20 @@ def build_engine_contract() -> dict[str, Any]:
                 "independent_object_kind_count": structure_summary.get("paragraph_unit_independent_object_kind_count"),
                 "split_forbidden_count": structure_summary.get("paragraph_unit_split_forbidden_count"),
                 "summary_field": paragraph_units_split_model.get("summary_field"),
+            },
+            "paper_structure_tree": {
+                "schema_version": paper_structure_tree_contract.get("schema_version"),
+                "media_split_candidates": {
+                    "schema_version": media_split_candidate_index.get("schema_version"),
+                    "index_name": media_split_candidate_index.get("index_name"),
+                    "source_path": media_split_candidate_index.get("source_path"),
+                    "candidate_source": media_split_candidate_index.get("candidate_source"),
+                    "stable_field_count": len(media_split_candidate_index.get("stable_fields") or []),
+                    "forbidden_body_text_field_count": len(media_split_candidate_index.get("forbidden_body_text_fields") or []),
+                    "status_value_count": len(media_split_candidate_index.get("status_values") or []),
+                    "index_model_hash": structure_summary.get("media_split_candidate_index_model_hash"),
+                    "checksum_algorithm": "sha256-canonical-json",
+                },
             },
         },
         "chapter_structure_ai": {

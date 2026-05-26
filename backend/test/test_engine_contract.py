@@ -60,6 +60,16 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(payload["structure"]["paragraph_units"]["independent_object_kind_count"], 5)
         self.assertEqual(payload["structure"]["paragraph_units"]["split_forbidden_count"], 3)
         self.assertEqual(payload["structure"]["paragraph_units"]["summary_field"], "summary.split_media_unit_count")
+        media_candidates = payload["structure"]["paper_structure_tree"]["media_split_candidates"]
+        self.assertEqual(media_candidates["schema_version"], "media-split-candidate-index.v1")
+        self.assertEqual(media_candidates["index_name"], "media_split_candidates")
+        self.assertEqual(media_candidates["source_path"], "paper_structure_tree.indexes.media_split_candidates")
+        self.assertEqual(media_candidates["candidate_source"], "paragraph_units.media_split_candidates")
+        self.assertEqual(media_candidates["stable_field_count"], 13)
+        self.assertEqual(media_candidates["forbidden_body_text_field_count"], 4)
+        self.assertEqual(media_candidates["status_value_count"], 2)
+        self.assertRegex(media_candidates["index_model_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(media_candidates["checksum_algorithm"], "sha256-canonical-json")
 
         self.assertGreaterEqual(payload["format_rules"]["rule_count"], 1)
         self.assertEqual(payload["format_rules"]["validation"]["issue_count"], 0)
