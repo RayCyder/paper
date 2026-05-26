@@ -5276,6 +5276,15 @@ button.selectedAction {
   padding: 9px 10px;
 }
 
+.locatorEvidence {
+  background: #f7fbfa;
+  border-color: #cfe1dc;
+}
+
+.locatorEvidence li {
+  border-left-color: #4f9387;
+}
+
 .aiReviewEvidence ul {
   display: grid;
   gap: 6px;

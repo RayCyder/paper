@@ -24,6 +24,7 @@ export type RuleIssue = {
   evidence: string;
   coverage_evidence?: KeywordCoverageEvidence | null;
   ai_review_evidence?: AiReviewEvidence | null;
+  locator_evidence?: LocatorEvidence | null;
   fixability: "先处理结构" | "规则修复" | "AI辅助" | "人工确认" | "暂不处理";
   locator_quality: "精确定位" | "范围定位" | "全局问题";
   reason: string;
@@ -49,6 +50,13 @@ export type AiReviewEvidence = {
   issues?: unknown[];
   reason?: unknown;
   rewrite_needed?: unknown;
+};
+
+export type LocatorEvidence = {
+  source?: unknown;
+  table_group_count?: unknown;
+  matched_table_count?: unknown;
+  boundary_fact_ids?: unknown[];
 };
 
 export type RuleIssueGroup = {
@@ -157,6 +165,7 @@ export function extractRuleIssues(report: RuleReportPayload | null): RuleIssue[]
           evidence: readableEvidence(details, failure),
           coverage_evidence: normalizeCoverageEvidence(result.coverage_evidence),
           ai_review_evidence: normalizeAiReviewEvidence(result.ai_review_evidence) ?? extractAiReviewEvidence(result, failure),
+          locator_evidence: normalizeLocatorEvidence(result.locator_evidence),
           fixability: normalized.fixability,
           locator_quality: locatorQuality(blockIndexes, details),
           reason: normalized.reason,
@@ -280,6 +289,7 @@ function normalizeBackendIssue(issue: Record<string, unknown>): RuleIssue {
     evidence: String(issue.evidence ?? ""),
     coverage_evidence: normalizeCoverageEvidence(issue.coverage_evidence),
     ai_review_evidence: normalizeAiReviewEvidence(issue.ai_review_evidence) ?? extractAiReviewEvidence(isRecord(issue.raw) ? issue.raw : issue, String(issue.raw_failure ?? "")),
+    locator_evidence: normalizeLocatorEvidence(issue.locator_evidence ?? (isRecord(issue.raw) ? issue.raw.locator_evidence : null)),
     fixability: normalizeFixability(issue.fixability),
     locator_quality: normalizeLocatorQuality(issue.locator_quality),
       reason: String(issue.reason ?? ""),
@@ -314,6 +324,26 @@ function normalizeAiReviewEvidence(value: unknown): AiReviewEvidence | null {
     reason: value.reason,
     rewrite_needed: value.rewrite_needed
   };
+}
+
+function normalizeLocatorEvidence(value: unknown): LocatorEvidence | null {
+  if (!isRecord(value)) return null;
+  const boundaryFactIds = asUnknownList(value.boundary_fact_ids).filter((item) => String(item ?? "").trim());
+  const evidence: LocatorEvidence = {
+    source: value.source,
+    table_group_count: value.table_group_count,
+    matched_table_count: value.matched_table_count,
+    boundary_fact_ids: boundaryFactIds
+  };
+  if (
+    String(evidence.source ?? "").trim() ||
+    Number.isFinite(Number(evidence.table_group_count)) ||
+    Number.isFinite(Number(evidence.matched_table_count)) ||
+    boundaryFactIds.length > 0
+  ) {
+    return evidence;
+  }
+  return null;
 }
 
 function extractAiReviewEvidence(result: Record<string, unknown>, failure: string): AiReviewEvidence | null {

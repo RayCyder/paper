@@ -185,6 +185,7 @@ export function RuleReportDrilldown({
                     <span className="issueExcerpt">{issue.original_excerpt}</span>
                     <KeywordCoverageEvidence issue={issue} />
                     <AiReviewEvidence issue={issue} />
+                    <LocatorEvidence issue={issue} />
                     <span className="issueReportHint">{reportHint(issue)}</span>
                   </article>
                 );
@@ -269,6 +270,49 @@ function AiReviewEvidence({ issue }: { issue: RuleIssue }) {
       )}
       {reason && <p className="coverageReason">{reason}</p>}
     </div>
+  );
+}
+
+function LocatorEvidence({ issue }: { issue: RuleIssue }) {
+  const evidence = issue.locator_evidence;
+  if (!evidence) return null;
+  const boundaryFactIds = (evidence.boundary_fact_ids ?? []).map((item) => stringValue(item)).filter(Boolean);
+  const tableGroupCount = numericValue(evidence.table_group_count);
+  const matchedTableCount = numericValue(evidence.matched_table_count);
+  const summaryParts = [
+    stringValue(evidence.source),
+    tableGroupCount !== undefined ? `候选 ${tableGroupCount}` : "",
+    matchedTableCount !== undefined ? `命中 ${matchedTableCount}` : "",
+    boundaryFactIds.length ? `边界 ${boundaryFactIds.length}` : ""
+  ].filter(Boolean);
+  if (summaryParts.length === 0) return null;
+  return (
+    <details className="keywordCoverageEvidence locatorEvidence" onClick={(event) => event.stopPropagation()}>
+      <summary className="keywordCoverageHeader">
+        <strong>结构定位证据</strong>
+        <span>{summaryParts.join(" · ")}</span>
+      </summary>
+      <ul>
+        {stringValue(evidence.source) && (
+          <li>
+            <strong>来源</strong>
+            <span>{stringValue(evidence.source)}</span>
+          </li>
+        )}
+        {matchedTableCount !== undefined && (
+          <li>
+            <strong>表格命中</strong>
+            <span>命中 {matchedTableCount} 个表对象{tableGroupCount !== undefined ? `，候选 ${tableGroupCount} 组` : ""}</span>
+          </li>
+        )}
+        {boundaryFactIds.length > 0 && (
+          <li>
+            <strong>边界事实</strong>
+            <span>{boundaryFactIds.slice(0, 6).join("、")}</span>
+          </li>
+        )}
+      </ul>
+    </details>
   );
 }
 

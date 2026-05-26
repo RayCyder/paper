@@ -1,5 +1,24 @@
 # web frontend
 
+## 2026-05-27 table_group 定位证据展示
+
+本轮把 `paper-formater` 规则结果中的 `locator_evidence` 接入规则检查报告的问题卡。前端只展示 engine/backend 已给出的结构定位证据，不重新扫描表格、表题或 failure 字符串。
+
+完成：
+
+1. `frontend/src/lib/rules.ts` 归一化 `locator_evidence`，兼容 issue_view 顶层字段和 raw rule result fallback。
+2. `RuleReportDrilldown` 新增“结构定位证据”折叠区，显示来源、table group 候选数、命中表格数和 boundary fact id。
+3. `workflow-ui-smoke` 固定该只读展示契约，避免后续退回前端语义推断。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 11 项通过；React/Vite 生产构建通过。
+
 ## 2026-05-27 paragraph_units split contract 展示
 
 本轮把后端 `/api/engine-contract` 中的 `structure.paragraph_units` 摘要接入规则库诊断页，作为辅助工作区的只读契约展示。前端不读取 `paragraph-units.json`，不判断媒体拆分是否正确，只显示 engine contract 的 schema、split model、边界源、独立对象类型、禁止项和计数字段。

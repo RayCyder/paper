@@ -370,12 +370,17 @@ const checks = [
       assertIncludes(files.ruleDrilldown, "AiReviewEvidence");
       assertIncludes(files.ruleDrilldown, "AI 判定证据");
       assertIncludes(files.ruleDrilldown, "置信度");
+      assertIncludes(files.ruleDrilldown, "LocatorEvidence");
+      assertIncludes(files.ruleDrilldown, "结构定位证据");
+      assertIncludes(files.ruleDrilldown, "boundary_fact_ids");
       assertNotIncludes(files.ruleDrilldown, "建议动作");
       assertNotIncludes(files.ruleDrilldown, "StructureReviewHint");
       assertNotIncludes(files.ruleDrilldown, "StructureBlockerActions");
       assertIncludes(files.rulesLib, "格式问题");
       assertIncludes(files.rulesLib, "coverage_evidence");
       assertIncludes(files.rulesLib, "ai_review_evidence");
+      assertIncludes(files.rulesLib, "locator_evidence");
+      assertIncludes(files.rulesLib, "normalizeLocatorEvidence");
       assertIncludes(files.rulesLib, "extractAiReviewEvidence");
       assertIncludes(files.rulesLib, "result.ai_review");
       assertNotIncludes(files.rulesLib, "可规则修复");
@@ -385,6 +390,7 @@ const checks = [
       assertIncludes(files.styles, ".ruleReportLayout.paperCollapsed");
       assertIncludes(files.styles, ".keywordCoverageEvidence li strong");
       assertIncludes(files.styles, ".aiReviewEvidence");
+      assertIncludes(files.styles, ".locatorEvidence");
       assertIncludes(files.styles, ".paperPaneRestore");
       assertIncludes(files.styles, ".paperPaneCollapse");
       assertIncludes(files.styles, ".reportRestorePanel");
