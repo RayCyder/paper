@@ -221,6 +221,19 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>结构树媒体拆分候选</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="schema" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.schema_version} />
+              <Metric label="索引" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.index_name} />
+              <Metric label="候选来源" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.candidate_source} />
+              <Metric label="稳定字段" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.stable_field_count} />
+              <Metric label="禁正文段" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.forbidden_body_text_field_count} />
+              <Metric label="状态值" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.status_value_count} />
+              <Metric label="索引指纹" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.index_model_hash} />
+              <Metric label="校验算法" value={engineContract?.structure?.paper_structure_tree?.media_split_candidates?.checksum_algorithm} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>模板填充契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="封面字段" value={engineContract?.template?.fixed_cover_field_count} />

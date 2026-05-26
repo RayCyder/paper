@@ -1,5 +1,25 @@
 # web frontend
 
+## 2026-05-27 media_split_candidates index contract 展示
+
+本轮把后端 `/api/engine-contract` 透传的 `paper_structure_tree.indexes.media_split_candidates` contract 摘要展示在规则库诊断页。前端只显示 engine-owned schema、候选来源、字段计数、index hash 和 checksum，用于人工或离线工具确认结构树媒体拆分候选索引是否漂移，不读取 `paper-structure-tree.json`。
+
+完成：
+
+1. `frontend/src/types/workflow.ts` 增加 `structure.paper_structure_tree.media_split_candidates` 类型。
+2. `RuleCatalogPage` 的“规则库诊断”新增“结构树媒体拆分候选”指标卡。
+3. `workflow-ui-smoke` 固定该只读字段，避免后续 UI 回退到 artifact 解析或隐藏 index contract。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 11 项通过；React/Vite 生产构建通过；后端 setup check 通过，`engine contract: ok`。
+
 ## 2026-05-27 paragraph_units split contract 指纹展示
 
 本轮把后端 `/api/engine-contract` 透传的 paragraph unit split 模型指纹展示在规则库诊断页。前端只显示 `split_model_hash`，用于人工或离线工具确认契约漂移，不重新计算 hash 或解析 engine 模型。

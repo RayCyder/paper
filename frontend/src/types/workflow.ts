@@ -335,6 +335,20 @@ export type EngineContractPayload = {
       split_forbidden_count?: number;
       summary_field?: string;
     };
+    paper_structure_tree?: {
+      schema_version?: string;
+      media_split_candidates?: {
+        schema_version?: string;
+        index_name?: string;
+        source_path?: string;
+        candidate_source?: string;
+        stable_field_count?: number;
+        forbidden_body_text_field_count?: number;
+        status_value_count?: number;
+        index_model_hash?: string;
+        checksum_algorithm?: string;
+      };
+    };
   };
   chapter_structure_ai?: {
     definition_id?: string;

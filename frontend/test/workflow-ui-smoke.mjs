@@ -580,8 +580,14 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "自然段落拆分契约");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paragraph_units?.split_model_schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paragraph_units?.split_model_hash");
+      assertIncludes(files.ruleCatalogPage, "结构树媒体拆分候选");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_split_candidates?.schema_version");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_split_candidates?.index_model_hash");
       assertIncludes(files.workflowTypes, "paragraph_units?:");
+      assertIncludes(files.workflowTypes, "paper_structure_tree?:");
+      assertIncludes(files.workflowTypes, "media_split_candidates?:");
       assertIncludes(files.workflowTypes, "split_model_hash?: string;");
+      assertIncludes(files.workflowTypes, "index_model_hash?: string;");
       assertIncludes(files.workflowTypes, "summary_field?: string;");
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
       assertIncludes(files.app, "<RuleDetailPage");
