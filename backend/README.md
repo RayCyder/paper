@@ -1,5 +1,23 @@
 # web backend
 
+## 2026-05-27 media bindings split contract 透传
+
+本轮把 `paper-formater` 的 `paper_structure_tree.indexes.media_bindings` split provenance contract 摘要接入 `/api/engine-contract`。后端只透传 schema、split source、字段数量、source block 字段数量、hash 和 checksum，不解析 `paper-structure-tree.json` 或媒体绑定语义。
+
+完成：
+
+1. `backend/app/api/system.py` 在 `structure.paper_structure_tree.media_binding_split_summary` 下返回 engine-owned contract 摘要。
+2. `backend/test/test_engine_contract.py` 固定该摘要，避免后端契约漂移或丢失 split provenance hash。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试 2 项通过；部署脚本 check-only 通过，`engine contract: ok`。
+
 ## 2026-05-27 media_split_candidates index contract 透传
 
 本轮把 `paper-formater` 的 `paper_structure_tree.indexes.media_split_candidates` index contract 摘要接入 `/api/engine-contract`。后端只透传 schema、来源、字段数量、状态数量、hash 和 checksum，不解析 `paper-structure-tree.json` 或候选语义。

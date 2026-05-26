@@ -40,6 +40,7 @@ def build_engine_contract() -> dict[str, Any]:
     paper_structure_tree_contract = structure_contract.get("paper_structure_tree") or {}
     paper_structure_tree_indexes = paper_structure_tree_contract.get("indexes") or {}
     media_split_candidate_index = paper_structure_tree_indexes.get("media_split_candidates") or {}
+    media_binding_split_summary = paper_structure_tree_indexes.get("media_binding_split_summary") or {}
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
@@ -95,6 +96,17 @@ def build_engine_contract() -> dict[str, Any]:
                     "forbidden_body_text_field_count": len(media_split_candidate_index.get("forbidden_body_text_fields") or []),
                     "status_value_count": len(media_split_candidate_index.get("status_values") or []),
                     "index_model_hash": structure_summary.get("media_split_candidate_index_model_hash"),
+                    "checksum_algorithm": "sha256-canonical-json",
+                },
+                "media_binding_split_summary": {
+                    "schema_version": media_binding_split_summary.get("schema_version"),
+                    "index_name": media_binding_split_summary.get("index_name"),
+                    "source_path": media_binding_split_summary.get("source_path"),
+                    "split_source": media_binding_split_summary.get("split_source"),
+                    "stable_field_count": len(media_binding_split_summary.get("stable_fields") or []),
+                    "source_block_field_count": len(media_binding_split_summary.get("source_block_fields") or []),
+                    "forbidden_body_text_field_count": len(media_binding_split_summary.get("forbidden_body_text_fields") or []),
+                    "index_model_hash": structure_summary.get("media_binding_split_summary_model_hash"),
                     "checksum_algorithm": "sha256-canonical-json",
                 },
             },

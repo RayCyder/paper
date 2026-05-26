@@ -70,6 +70,16 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(media_candidates["status_value_count"], 2)
         self.assertRegex(media_candidates["index_model_hash"], r"^sha256:[0-9a-f]{64}$")
         self.assertEqual(media_candidates["checksum_algorithm"], "sha256-canonical-json")
+        media_binding_split = payload["structure"]["paper_structure_tree"]["media_binding_split_summary"]
+        self.assertEqual(media_binding_split["schema_version"], "media-binding-split-summary.v1")
+        self.assertEqual(media_binding_split["index_name"], "media_bindings")
+        self.assertEqual(media_binding_split["source_path"], "paper_structure_tree.indexes.media_bindings")
+        self.assertEqual(media_binding_split["split_source"], "paragraph_units.media_atoms")
+        self.assertEqual(media_binding_split["stable_field_count"], 9)
+        self.assertEqual(media_binding_split["source_block_field_count"], 1)
+        self.assertEqual(media_binding_split["forbidden_body_text_field_count"], 4)
+        self.assertRegex(media_binding_split["index_model_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(media_binding_split["checksum_algorithm"], "sha256-canonical-json")
 
         self.assertGreaterEqual(payload["format_rules"]["rule_count"], 1)
         self.assertEqual(payload["format_rules"]["validation"]["issue_count"], 0)
