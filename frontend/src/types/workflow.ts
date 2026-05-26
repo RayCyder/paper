@@ -348,6 +348,17 @@ export type EngineContractPayload = {
         index_model_hash?: string;
         checksum_algorithm?: string;
       };
+      media_binding_split_summary?: {
+        schema_version?: string;
+        index_name?: string;
+        source_path?: string;
+        split_source?: string;
+        stable_field_count?: number;
+        source_block_field_count?: number;
+        forbidden_body_text_field_count?: number;
+        index_model_hash?: string;
+        checksum_algorithm?: string;
+      };
     };
   };
   chapter_structure_ai?: {

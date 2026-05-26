@@ -583,11 +583,16 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "结构树媒体拆分候选");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_split_candidates?.schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_split_candidates?.index_model_hash");
+      assertIncludes(files.ruleCatalogPage, "结构树媒体绑定拆分来源");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.schema_version");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.index_model_hash");
       assertIncludes(files.workflowTypes, "paragraph_units?:");
       assertIncludes(files.workflowTypes, "paper_structure_tree?:");
       assertIncludes(files.workflowTypes, "media_split_candidates?:");
+      assertIncludes(files.workflowTypes, "media_binding_split_summary?:");
       assertIncludes(files.workflowTypes, "split_model_hash?: string;");
       assertIncludes(files.workflowTypes, "index_model_hash?: string;");
+      assertIncludes(files.workflowTypes, "source_block_field_count?: number;");
       assertIncludes(files.workflowTypes, "summary_field?: string;");
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
       assertIncludes(files.app, "<RuleDetailPage");

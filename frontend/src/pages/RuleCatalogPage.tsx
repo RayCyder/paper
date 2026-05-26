@@ -234,6 +234,20 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>结构树媒体绑定拆分来源</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="schema" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.schema_version} />
+              <Metric label="索引" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.index_name} />
+              <Metric label="来源路径" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.source_path} />
+              <Metric label="拆分来源" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.split_source} />
+              <Metric label="稳定字段" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.stable_field_count} />
+              <Metric label="source block" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.source_block_field_count} />
+              <Metric label="禁正文段" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.forbidden_body_text_field_count} />
+              <Metric label="索引指纹" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.index_model_hash} />
+              <Metric label="校验算法" value={engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.checksum_algorithm} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>模板填充契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="封面字段" value={engineContract?.template?.fixed_cover_field_count} />
