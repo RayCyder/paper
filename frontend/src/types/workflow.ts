@@ -361,6 +361,19 @@ export type EngineContractPayload = {
       };
     };
   };
+  generated_format?: {
+    locator_attribution_markdown_display?: {
+      definition_id?: string;
+      version?: string;
+      status?: string;
+      schema_version?: string;
+      source?: string;
+      markdown_output_count?: number;
+      boundary_fact_id_max_visible?: number;
+      overflow_indicator?: string;
+      raw_json_field?: string;
+    };
+  };
   chapter_structure_ai?: {
     definition_id?: string;
     version?: string;

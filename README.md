@@ -76,6 +76,26 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 3. 支持生成 DOCX、规则复跑、在线预览和下载。
 4. 支持用户主动标记问题，并把问题转成规则候选和修复候选。
 
+## 2026-05-27 generated-format locator attribution Markdown 展示限制
+
+本轮把后端 `/api/engine-contract` 已透传的 generated-format locator attribution Markdown 展示限制接到前端规则库诊断页。React 只读展示 engine-owned contract 字段，不解析 generated-format comparison artifact 或 failure 字符串。
+
+完成：
+
+1. `frontend/src/types/workflow.ts` 增加 `generated_format.locator_attribution_markdown_display` 类型。
+2. `frontend/src/pages/RuleCatalogPage.tsx` 新增“生成复检定位 Markdown 展示限制”指标卡，展示 definition、schema、source、Markdown 输出数量、boundary fact id 展示上限、溢出标记和原始 JSON 字段。
+3. `frontend/test/workflow-ui-smoke.mjs` 固定只读展示契约。
+
+验证：
+
+```bash
+cd frontend && npm run smoke:workflow
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 smoke 与生产构建通过；后端部署脚本 check-only 通过，`engine contract: ok`。
+
 ## 2026-05-06 Web 改造总计划
 
 本仓库不再把“做一个 Web 页面”视为目标，而是把 `paper-formater` 引擎能力产品化为受控工作流。后续实施拆成两个并行工作面：

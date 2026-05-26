@@ -248,6 +248,19 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>生成复检定位 Markdown 展示限制</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="定义" value={engineContract?.generated_format?.locator_attribution_markdown_display?.definition_id} />
+              <Metric label="schema" value={engineContract?.generated_format?.locator_attribution_markdown_display?.schema_version} />
+              <Metric label="状态" value={engineContract?.generated_format?.locator_attribution_markdown_display?.status} />
+              <Metric label="来源字段" value={engineContract?.generated_format?.locator_attribution_markdown_display?.source} />
+              <Metric label="Markdown 输出" value={engineContract?.generated_format?.locator_attribution_markdown_display?.markdown_output_count} />
+              <Metric label="boundary 上限" value={engineContract?.generated_format?.locator_attribution_markdown_display?.boundary_fact_id_max_visible} />
+              <Metric label="溢出标记" value={engineContract?.generated_format?.locator_attribution_markdown_display?.overflow_indicator} />
+              <Metric label="原始 JSON" value={engineContract?.generated_format?.locator_attribution_markdown_display?.raw_json_field} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>模板填充契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="封面字段" value={engineContract?.template?.fixed_cover_field_count} />
