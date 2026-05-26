@@ -336,7 +336,11 @@ def _persist_structure_ai_reviews(session: dict[str, Any], result: dict[str, Any
         compare_summary = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
         raw_compare_status = str(compare.get("status") or "unknown")
         verdict = str(suggestion.get("verdict") or suggestion.get("result") or "").strip()
-        compare_status = "same" if verdict in {"keep_current", "no_change"} else raw_compare_status
+        compare_status = (
+            "same"
+            if verdict in {"keep_current", "no_change"} or raw_compare_status == "auto_format_only"
+            else raw_compare_status
+        )
         changed_segment_count = int(compare_summary.get("changed") or 0)
         reviews[storage_id] = {
             "status": suggestion.get("status") or result.get("status"),

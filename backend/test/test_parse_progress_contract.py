@@ -91,6 +91,27 @@ class BackendParseProgressContractTests(unittest.TestCase):
         self.assertEqual(adjustment["compare_status"], "same")
         self.assertEqual(adjustment["adjustment_scope"], "no_structural_change")
 
+    def test_auto_format_only_structure_adjustment_is_non_structural(self) -> None:
+        from app.api.sessions import _derive_structure_review_adjustment
+
+        adjustment = _derive_structure_review_adjustment(
+            "holistic:para-0101",
+            {
+                "verdict": "needs_human_review",
+                "structure_tree_compare": {
+                    "status": "auto_format_only",
+                    "compare_mode": "holistic_heading_number_auto_format",
+                    "summary": {"changed": 0, "same": 1, "auto_format_only": 1},
+                    "diffs": [{"type": "heading_title_normalization", "changed_fields": ["title"], "block_index": 101}],
+                },
+            },
+            {"path": "chapters[1].sections[0]", "target_type": "section_heading"},
+        )
+
+        self.assertEqual(adjustment["raw_compare_status"], "auto_format_only")
+        self.assertEqual(adjustment["compare_status"], "same")
+        self.assertEqual(adjustment["adjustment_scope"], "no_structural_change")
+
     def test_upload_document_auto_starts_check_report_parse_task(self) -> None:
         try:
             from fastapi.testclient import TestClient

@@ -110,7 +110,11 @@ def _derive_structure_review_adjustment(review_id: str, suggestion: dict[str, An
     diffs = compare.get("diffs") if isinstance(compare.get("diffs"), list) else []
     raw_compare_status = str(compare.get("status") or "unknown")
     verdict = str(suggestion.get("verdict") or suggestion.get("result") or "").strip()
-    compare_status = "same" if verdict in {"keep_current", "no_change"} else raw_compare_status
+    compare_status = (
+        "same"
+        if verdict in {"keep_current", "no_change"} or raw_compare_status == "auto_format_only"
+        else raw_compare_status
+    )
 
     changed_blocks = sorted({
         block

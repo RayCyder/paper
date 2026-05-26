@@ -5467,3 +5467,17 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：本地结构 gate 失败会覆盖 engine ready 快照，工作流停留在结构页。
+
+### 结构标题格式化复核降噪
+
+后端配合 engine 的 `auto_format_only` 结构复核结果，将这类比较状态归一为 `same`，`structure_review_adjustment.adjustment_scope` 保持 `no_structural_change`。这样历史或新 artifact 即便携带 `auto_format_only` compare status，也不会被 Web 编排层误判为结构变更；标题显示格式仍由 engine 的章节序号/层级/标题正文对比与格式化逻辑负责。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper
+PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_keep_current_structure_adjustment_downgrades_changed_compare backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_auto_format_only_structure_adjustment_is_non_structural
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 adjustment 契约测试 2 项通过；部署脚本 check-only 通过。
