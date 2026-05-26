@@ -26,6 +26,7 @@ class BackendEngineContractTests(unittest.TestCase):
             from fastapi.testclient import TestClient
 
             from app.main import app
+            from app.services.formatter import formatter_service
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
 
@@ -129,6 +130,13 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(
             locator_markdown_display["raw_json_field"],
             "locator_attribution.boundary_fact_ids",
+        )
+        self.assertRegex(locator_markdown_display["display_contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(locator_markdown_display["checksum_algorithm"], "sha256-canonical-json")
+        engine_locator_display = formatter_service.get_generated_format_locator_attribution_markdown_display_contract()
+        self.assertEqual(
+            locator_markdown_display["display_contract_hash"],
+            engine_locator_display["summary"]["display_contract_hash"],
         )
         self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
         self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)

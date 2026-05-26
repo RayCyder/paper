@@ -177,6 +177,8 @@ def build_engine_contract() -> dict[str, Any]:
                 ),
                 "overflow_indicator": generated_format_locator_display_summary.get("overflow_indicator"),
                 "raw_json_field": generated_format_locator_display_summary.get("raw_json_field"),
+                "display_contract_hash": generated_format_locator_display_summary.get("display_contract_hash"),
+                "checksum_algorithm": generated_format_locator_display_summary.get("checksum_algorithm"),
             },
         },
         "format_rules": {

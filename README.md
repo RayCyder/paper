@@ -76,6 +76,24 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 3. 支持生成 DOCX、规则复跑、在线预览和下载。
 4. 支持用户主动标记问题，并把问题转成规则候选和修复候选。
 
+## 2026-05-27 generated-format locator attribution checksum
+
+本轮把 `paper-formater` 新增的 generated-format locator attribution Markdown 展示限制指纹接入 `/api/engine-contract`。后端只透传 `display_contract_hash` 与 `checksum_algorithm`，不解析 generated-format comparison artifact 或重建 Markdown 截断策略。
+
+完成：
+
+1. `backend/app/api/system.py` 在 `generated_format.locator_attribution_markdown_display` 下透传 engine-owned checksum 字段。
+2. `backend/test/test_engine_contract.py` 固定 hash 格式与 checksum algorithm，防止后端摘要丢失漂移判断依据。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试 2 项通过；部署脚本 check-only 通过，`engine contract: ok`。
+
 ## 2026-05-27 generated-format locator attribution Markdown 展示限制
 
 本轮把后端 `/api/engine-contract` 已透传的 generated-format locator attribution Markdown 展示限制接到前端规则库诊断页。React 只读展示 engine-owned contract 字段，不解析 generated-format comparison artifact 或 failure 字符串。
