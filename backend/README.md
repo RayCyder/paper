@@ -1,3 +1,47 @@
+# 2026-05-27 FastAPI Web 化第二阶段实施轮（文档与分层对齐）
+
+## 三主线执行目标（backend 视角）
+
+1) 结构解析线  
+- `POST /api/documents`、`POST /api/documents/{document_id}/parse`、`GET /api/sessions/{session_id}/structure`  
+- 负责会话与任务映射，所有结构事实读取自 `paper-formater` artifact 与 `/api/engine-contract` 摘要，不做本地语义判断。
+
+2) 规则检查与修复线（优先）  
+- `POST /api/sessions/{session_id}/rules/run`  
+- `POST /api/sessions/{session_id}/fixes/propose`  
+- `POST /api/sessions/{session_id}/fixes/{fix_id}/approval`  
+- `POST /api/sessions/{session_id}/fixes/replay`  
+- 只持久化 `fix_plan` / `fix_artifacts` / 用户审批，不能新增规则语义逻辑或 OOXML 写入。
+
+3) 模板填充线  
+- `POST /api/sessions/{session_id}/generate`  
+- `GET /api/sessions/{session_id}/preview`  
+- `GET /api/sessions/{session_id}/download/{artifact}`  
+- 生成任务只返回可下载产物路径与复验状态；复验结果来自 engine 对比契约与后处理报告。
+
+## 本轮实现边界（遵循“功能与 web 框架分离”）
+
+- 先做最小 API 切片，按序支持：
+  - 上传 -> 解析 -> 结构确认 -> 规则报告 -> 修复审批 -> 生成预览下载
+- 用户主动标记：
+  - 新增 `POST /api/sessions/{session_id}/user-marks`（入库为 candidate，不直接改正式规则库）  
+  - `GET /api/user-marks/{mark_id}`（查看 candidate + AI 转换草案）  
+  - 通过 `approval` 流程写入 `fix-library` / `rule-library` 草案库。
+- 不进入 backend 的范围：
+  - AI 模型调用决策、规则匹配表达式求值、内容修复实际编辑。
+
+## 里程碑（每周滚动）
+
+- 里程碑1：规则与修复协议统一为纯文档驱动（engine schema + preview）。  
+- 里程碑2：修复提案接口加入 `rule_fix` 与 `ai_fix` 标记和风控字段。  
+- 里程碑3：`/api/engine-contract` 增补“当前轮次 rule/fix catalog 版本 + hash”摘要字段，辅助离线漂移审计。
+
+## 本轮执行日志
+
+- 2026-05-27：补齐后端主读我文档三主线、接口切片与用户标记候选生命周期说明，并与现有 `/api/engine-contract` 校验策略对齐。  
+- 2026-05-27 复盘：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check` 通过；`backend setup ok` 与 `engine contract: ok`。  
+- 下次动作：补齐 `user-marks` API 与 `fix-plan` / `approval` 的 schema 与烟雾测试。
+
 # web backend
 
 ## 2026-05-27 generated-format locator attribution checksum 透传

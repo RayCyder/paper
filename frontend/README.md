@@ -1,3 +1,39 @@
+# 2026-05-27 React 前端交付轮（主流程先行）
+
+## 主流程（简洁清晰）
+
+1. 上传 Word（5173）  
+2. 自动解析中状态 + 结构树/内容块加载  
+3. 用户结构确认（按块 + 按章节）  
+4. 规则报告查看（issue card -> evidence -> 风险）  
+5. 修复项逐条确认（AI 建议/规则修复）  
+6. 生成预览 + 下载（可重跑复验）
+
+## 页面与边界
+
+- `UploadFlow`：仅处理文件上传与任务启动回执。  
+- `StructureReviewPage`：结构确认与确认结果提交，不承载规则执行。  
+- `RuleReportPage`：只读展示 `issue_view`，不复写规则语义。  
+- `FixQueuePage`：区分 `rule_fix` 与 `ai_fix`，每项显示 evidence、风险、用户确认状态。  
+- `GeneratePage`：只读展示 preview 与下载授权。
+- `UserMarkPanel`：用于报告“人工发现问题 -> 候选转库”。
+
+## UI 指导（用户要求）
+
+- 主区域只保留流程入口与主要卡片；次要日志、诊断、开发者信息折叠。  
+- 结构/规则问题支持 “按规则 + 按章节 + 按位置” 过滤。  
+- 所有审批动作必须走明确状态机，不出现“未确认自动应用”。
+
+## API 对齐
+
+- 与后端契约固定到 `POST /api/documents`、`POST /api/documents/{document_id}/parse`、`/api/sessions/{session_id}/rules/run`、`/api/sessions/{session_id}/fixes/*`、`/api/sessions/{session_id}/generate`、`/api/sessions/{session_id}/download/*`。  
+- 会话恢复优先使用 `workflow_stage_state`，本地回放只做界面补充，不改事实。
+
+## 本轮执行日志
+
+- 2026-05-27：补齐前端文档主流程与边界说明，统一前端三主线表达，并标注 `rule_fix/ai_fix` 与 `user mark` 的展示策略。  
+- 2026-05-27 复盘：本轮未改功能逻辑，仅补充文档；同步记录后端 `setup check` 已通过（`backend setup ok` / `engine contract: ok`），为下一步前端 smoke 清单提供基础。
+
 # web frontend
 
 ## 2026-05-27 generated-format locator attribution Markdown 展示限制
