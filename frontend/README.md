@@ -1,5 +1,25 @@
 # web frontend
 
+## 2026-05-27 paragraph_units split contract 展示
+
+本轮把后端 `/api/engine-contract` 中的 `structure.paragraph_units` 摘要接入规则库诊断页，作为辅助工作区的只读契约展示。前端不读取 `paragraph-units.json`，不判断媒体拆分是否正确，只显示 engine contract 的 schema、split model、边界源、独立对象类型、禁止项和计数字段。
+
+完成：
+
+1. `frontend/src/types/workflow.ts` 增加 `structure.paragraph_units` 类型。
+2. `RuleCatalogPage` 的“规则库诊断”折叠区增加“自然段落拆分契约”指标卡。
+3. `workflow-ui-smoke` 固定该展示，并同步修正两个已漂移的源码契约断言。
+
+验证：
+
+```bash
+node frontend/test/workflow-ui-smoke.mjs
+npm run build
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow smoke 11 项通过；React/Vite 生产构建通过；后端 setup check 通过，`engine contract: ok`。
+
 ## 2026-05-22 Web 前端执行计划（第一轮）
 
 本轮用于把主流程再收口一次，突出“简洁主流程 + 辅助边界”。

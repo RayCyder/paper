@@ -209,6 +209,17 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>自然段落拆分契约</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="schema" value={engineContract?.structure?.paragraph_units?.schema_version} />
+              <Metric label="拆分模型" value={engineContract?.structure?.paragraph_units?.split_model_schema_version} />
+              <Metric label="边界源" value={engineContract?.structure?.paragraph_units?.split_boundary_source_count} />
+              <Metric label="独立对象" value={engineContract?.structure?.paragraph_units?.independent_object_kind_count} />
+              <Metric label="禁止项" value={engineContract?.structure?.paragraph_units?.split_forbidden_count} />
+              <Metric label="计数字段" value={engineContract?.structure?.paragraph_units?.summary_field} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>模板填充契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="封面字段" value={engineContract?.template?.fixed_cover_field_count} />

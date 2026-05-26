@@ -8,6 +8,7 @@ const files = {
   app: read("src/app/App.tsx"),
   controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
+  workflowTypes: read("src/types/workflow.ts"),
   structureLib: read("src/lib/structure.ts"),
   rulesLib: read("src/lib/rules.ts"),
   generationLib: read("src/lib/generation.ts"),
@@ -540,7 +541,8 @@ const checks = [
       assertIncludes(files.styles, ".deliveryActionBar");
       assertIncludes(files.styles, ".deliveryCounters");
       assertIncludes(files.styles, ".generateRiskRow small");
-      assertIncludes(files.structurePage, "StructureSummaryLineView");
+      assertIncludes(files.structurePage, "type StructureSummaryLine");
+      assertIncludes(files.structurePage, "summarizeStructureTree");
       assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs)");
       assertIncludes(files.structurePage, "const canFinalizeStructure = canConfirm");
       assertIncludes(files.structurePage, "&& allConfirmableItems.length > 0");
@@ -569,6 +571,10 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "等级");
       assertIncludes(files.ruleCatalogPage, "AI辅助生成规则草案");
       assertIncludes(files.ruleCatalogPage, "<details className=\"engineContractPanel\"");
+      assertIncludes(files.ruleCatalogPage, "自然段落拆分契约");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paragraph_units?.split_model_schema_version");
+      assertIncludes(files.workflowTypes, "paragraph_units?:");
+      assertIncludes(files.workflowTypes, "summary_field?: string;");
       assertIncludes(files.ruleCatalogPage, "查看/编辑规则详情");
       assertIncludes(files.app, "<RuleDetailPage");
       assertIncludes(files.app, "<StructureReviewPage");
@@ -700,7 +706,7 @@ const checks = [
       assertIncludes(files.structureReviewPage, "structureTreeText(tree.title, tree.heading, tree.name, tree.text_hint)");
       assertIncludes(files.structureReviewPage, "推荐候选");
       assertIncludes(files.structureReviewPage, "AI 基线");
-      assertIncludes(files.structureReviewPage, "StackedStructureDiffPreview");
+      assertIncludes(files.structureReviewPage, "ContentStructureDiffCards");
       assertIncludes(files.structureReviewPage, "StructureCompareSummary");
       assertIncludes(files.structureReviewPage, "const directBlockRange = Array.isArray(tree.block_range) ? tree.block_range : undefined;");
       assertIncludes(files.structureReviewPage, "? `${titleText} [${directRange}] + ${children} 个子节点`");
@@ -783,7 +789,8 @@ const checks = [
       assertNotIncludes(files.rulesPage, "legacy_content_chapter_maps");
       assertIncludes(files.styles, ".structureProposalPanel");
       assertIncludes(files.styles, ".reviewContentPreview");
-      assertIncludes(files.styles, ".stackedStructureDiff");
+      assertIncludes(files.styles, ".contentStructureDiffCards");
+      assertIncludes(files.styles, ".contentStructureDiffCard");
       assertIncludes(files.styles, ".structureDiffPaperPreview");
       assertIncludes(files.styles, ".structureDiffPaperHeader");
       assertIncludes(files.styles, ".structureDiffEntry");

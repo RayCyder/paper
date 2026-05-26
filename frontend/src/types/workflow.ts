@@ -325,6 +325,14 @@ export type EngineContractPayload = {
     review_gate_count?: number;
     progress_count_field_count?: number;
     artifact_phase_counts?: Record<string, unknown>;
+    paragraph_units?: {
+      schema_version?: string;
+      split_model_schema_version?: string;
+      split_boundary_source_count?: number;
+      independent_object_kind_count?: number;
+      split_forbidden_count?: number;
+      summary_field?: string;
+    };
   };
   chapter_structure_ai?: {
     definition_id?: string;
