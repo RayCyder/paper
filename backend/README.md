@@ -1,5 +1,23 @@
 # web backend
 
+## 2026-05-27 paragraph_units split contract 指纹透传
+
+本轮把 `paper-formater` 输出的 paragraph unit split 模型指纹接入 `/api/engine-contract`。后端只透传 `split_model_hash` 与 `checksum_algorithm`，不解释拆分模型或 DOCX 语义。
+
+完成：
+
+1. `backend/app/api/system.py` 在 `structure.paragraph_units` 下返回 engine-owned `split_model_hash` 和 `checksum_algorithm`。
+2. `backend/test/test_engine_contract.py` 固定指纹字段格式，避免后端摘要丢失离线漂移对比依据。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试 2 项通过；部署脚本 check-only 通过，`engine contract: ok`。
+
 ## 2026-05-27 paragraph_units split contract 透传
 
 本轮把 `paper-formater` 新增的 paragraph unit split 模型接入 `/api/engine-contract`，后端只透传摘要，不解释 DOCX、媒体原子或结构语义。

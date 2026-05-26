@@ -1,5 +1,24 @@
 # web frontend
 
+## 2026-05-27 paragraph_units split contract 指纹展示
+
+本轮把后端 `/api/engine-contract` 透传的 paragraph unit split 模型指纹展示在规则库诊断页。前端只显示 `split_model_hash`，用于人工或离线工具确认契约漂移，不重新计算 hash 或解析 engine 模型。
+
+完成：
+
+1. `frontend/src/types/workflow.ts` 增加 `split_model_hash` 与 `checksum_algorithm` 类型。
+2. `RuleCatalogPage` 的“自然段落拆分契约”指标卡新增“模型指纹”。
+3. `workflow-ui-smoke` 固定该只读字段，避免后续 UI 回退到无指纹摘要。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
+结果：workflow smoke 11 项通过；React/Vite 生产构建通过。
+
 ## 2026-05-27 table_group 定位证据展示
 
 本轮把 `paper-formater` 规则结果中的 `locator_evidence` 接入规则检查报告的问题卡。前端只展示 engine/backend 已给出的结构定位证据，不重新扫描表格、表题或 failure 字符串。

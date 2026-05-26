@@ -74,6 +74,8 @@ def build_engine_contract() -> dict[str, Any]:
             "paragraph_units": {
                 "schema_version": paragraph_units_contract.get("schema_version"),
                 "split_model_schema_version": paragraph_units_split_model.get("schema_version"),
+                "split_model_hash": paragraph_units_contract.get("split_model_hash"),
+                "checksum_algorithm": paragraph_units_contract.get("checksum_algorithm"),
                 "split_boundary_source_count": structure_summary.get("paragraph_unit_split_boundary_source_count"),
                 "independent_object_kind_count": structure_summary.get("paragraph_unit_independent_object_kind_count"),
                 "split_forbidden_count": structure_summary.get("paragraph_unit_split_forbidden_count"),

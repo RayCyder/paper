@@ -213,6 +213,7 @@ export function RuleCatalogPage({
             <div className="metrics compactMetrics">
               <Metric label="schema" value={engineContract?.structure?.paragraph_units?.schema_version} />
               <Metric label="拆分模型" value={engineContract?.structure?.paragraph_units?.split_model_schema_version} />
+              <Metric label="模型指纹" value={engineContract?.structure?.paragraph_units?.split_model_hash} />
               <Metric label="边界源" value={engineContract?.structure?.paragraph_units?.split_boundary_source_count} />
               <Metric label="独立对象" value={engineContract?.structure?.paragraph_units?.independent_object_kind_count} />
               <Metric label="禁止项" value={engineContract?.structure?.paragraph_units?.split_forbidden_count} />

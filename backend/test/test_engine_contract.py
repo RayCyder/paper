@@ -54,6 +54,8 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertNotIn("content_role_mapping", payload["structure"]["artifact_phase_counts"])
         self.assertEqual(payload["structure"]["paragraph_units"]["schema_version"], "paragraph-units.v3")
         self.assertEqual(payload["structure"]["paragraph_units"]["split_model_schema_version"], "paragraph-unit-split.v1")
+        self.assertRegex(payload["structure"]["paragraph_units"]["split_model_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(payload["structure"]["paragraph_units"]["checksum_algorithm"], "sha256-canonical-json")
         self.assertEqual(payload["structure"]["paragraph_units"]["split_boundary_source_count"], 2)
         self.assertEqual(payload["structure"]["paragraph_units"]["independent_object_kind_count"], 5)
         self.assertEqual(payload["structure"]["paragraph_units"]["split_forbidden_count"], 3)

@@ -328,6 +328,8 @@ export type EngineContractPayload = {
     paragraph_units?: {
       schema_version?: string;
       split_model_schema_version?: string;
+      split_model_hash?: string;
+      checksum_algorithm?: string;
       split_boundary_source_count?: number;
       independent_object_kind_count?: number;
       split_forbidden_count?: number;
