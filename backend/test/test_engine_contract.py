@@ -111,6 +111,25 @@ class BackendEngineContractTests(unittest.TestCase):
             "generation_engine_never_calls_ai_directly",
             payload["template_generation_readiness"]["ai_repair_boundaries"],
         )
+        locator_markdown_display = payload["generated_format"]["locator_attribution_markdown_display"]
+        self.assertEqual(
+            locator_markdown_display["definition_id"],
+            "generated-format-locator-attribution-markdown-display-contract",
+        )
+        self.assertEqual(locator_markdown_display["version"], "locator-attribution-markdown-display.v1")
+        self.assertEqual(locator_markdown_display["status"], "ready")
+        self.assertEqual(
+            locator_markdown_display["schema_version"],
+            "locator-attribution-markdown-display.v1",
+        )
+        self.assertEqual(locator_markdown_display["source"], "locator_attribution.boundary_fact_ids")
+        self.assertEqual(locator_markdown_display["markdown_output_count"], 1)
+        self.assertEqual(locator_markdown_display["boundary_fact_id_max_visible"], 3)
+        self.assertEqual(locator_markdown_display["overflow_indicator"], "前 {visible}/{total}")
+        self.assertEqual(
+            locator_markdown_display["raw_json_field"],
+            "locator_attribution.boundary_fact_ids",
+        )
         self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
         self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)
         self.assertEqual(payload["fix_execution"]["unsupported_count"], 0)

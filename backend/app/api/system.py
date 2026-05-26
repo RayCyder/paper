@@ -26,6 +26,9 @@ def build_engine_contract() -> dict[str, Any]:
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
     template_readiness = formatter_service.get_template_generation_readiness_contract()
+    generated_format_locator_display = (
+        formatter_service.get_generated_format_locator_attribution_markdown_display_contract()
+    )
     ai_contract = formatter_service.get_ai_capability_contract()
     ai_rule_readiness = formatter_service.get_ai_rule_readiness_contract()
     fix_validation = formatter_service.validate_fix_definition()
@@ -43,6 +46,7 @@ def build_engine_contract() -> dict[str, Any]:
     media_binding_split_summary = paper_structure_tree_indexes.get("media_binding_split_summary") or {}
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
+    generated_format_locator_display_summary = generated_format_locator_display.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
     chapter_structure_ai_summary = chapter_structure_ai_contract.get("summary") or {}
     ai_rule_summary = ai_rule_readiness.get("summary") or {}
@@ -159,6 +163,21 @@ def build_engine_contract() -> dict[str, Any]:
             "post_generation_checks": template_readiness.get("post_generation_checks") or [],
             "preview_download_boundaries": template_readiness.get("preview_download_boundaries") or [],
             "ai_repair_boundaries": template_readiness.get("ai_repair_boundaries") or [],
+        },
+        "generated_format": {
+            "locator_attribution_markdown_display": {
+                "definition_id": generated_format_locator_display.get("definition_id"),
+                "version": generated_format_locator_display.get("version"),
+                "status": generated_format_locator_display.get("status"),
+                "schema_version": generated_format_locator_display_summary.get("schema_version"),
+                "source": generated_format_locator_display_summary.get("source"),
+                "markdown_output_count": generated_format_locator_display_summary.get("markdown_output_count"),
+                "boundary_fact_id_max_visible": generated_format_locator_display_summary.get(
+                    "boundary_fact_id_max_visible"
+                ),
+                "overflow_indicator": generated_format_locator_display_summary.get("overflow_indicator"),
+                "raw_json_field": generated_format_locator_display_summary.get("raw_json_field"),
+            },
         },
         "format_rules": {
             "definition_id": format_catalog.get("definition_id"),

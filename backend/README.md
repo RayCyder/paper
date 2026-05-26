@@ -1,5 +1,23 @@
 # web backend
 
+## 2026-05-27 generated-format locator attribution Markdown 展示限制透传
+
+本轮把 `paper-formater` 的 generated-format locator attribution Markdown 展示限制 contract 摘要接入 `/api/engine-contract`。后端只透传 definition、schema、source、Markdown 输出数量、boundary fact id 展示上限、溢出标记和原始 JSON 字段，不解析 generated-format comparison JSON 或 failure 字符串。
+
+完成：
+
+1. `backend/app/api/system.py` 在 `generated_format.locator_attribution_markdown_display` 下返回 engine-owned contract 摘要。
+2. `backend/test/test_engine_contract.py` 固定该摘要，避免后端契约丢失 Markdown 展示限制。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试 2 项通过；部署脚本 check-only 通过，`engine contract: ok`。
+
 ## 2026-05-27 media bindings split contract 透传
 
 本轮把 `paper-formater` 的 `paper_structure_tree.indexes.media_bindings` split provenance contract 摘要接入 `/api/engine-contract`。后端只透传 schema、split source、字段数量、source block 字段数量、hash 和 checksum，不解析 `paper-structure-tree.json` 或媒体绑定语义。
