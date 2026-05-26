@@ -1,5 +1,24 @@
 # web backend
 
+## 2026-05-27 paragraph_units split contract 透传
+
+本轮把 `paper-formater` 新增的 paragraph unit split 模型接入 `/api/engine-contract`，后端只透传摘要，不解释 DOCX、媒体原子或结构语义。
+
+完成：
+
+1. `backend/app/api/system.py` 在 `structure.paragraph_units` 下暴露 schema version、split model schema、边界源数量、独立对象类型数量、禁止策略数量和 summary 字段名。
+2. `backend/test/test_engine_contract.py` 固定该摘要，并同步旧 phase 断言到当前 engine contract 的 `natural_paragraph_projection`。
+3. 没有新增路由业务逻辑，FastAPI 仍只调用 `formatter_service.get_structure_parse_contract()`。
+
+验证：
+
+```bash
+PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend/test/test_engine_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端 engine contract 测试 2 项通过；部署脚本 check-only 通过，`engine contract: ok`。
+
 ## 2026-05-22 Web 化主流程分层与 API 切片（本轮文档交付）
 
 本轮补齐后端执行边界与接口清单，强调“paper-formater 是事实源，FastAPI 只做编排”。

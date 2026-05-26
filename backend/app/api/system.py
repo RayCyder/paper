@@ -35,6 +35,8 @@ def build_engine_contract() -> dict[str, Any]:
 
     format_summary = format_catalog.get("summary") or {}
     structure_summary = structure_contract.get("summary") or {}
+    paragraph_units_contract = structure_contract.get("paragraph_units") or {}
+    paragraph_units_split_model = paragraph_units_contract.get("split_model") or {}
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
@@ -69,6 +71,14 @@ def build_engine_contract() -> dict[str, Any]:
             "review_gate_count": structure_summary.get("review_gate_count"),
             "progress_count_field_count": structure_summary.get("progress_count_field_count"),
             "artifact_phase_counts": structure_summary.get("artifact_phase_counts") or {},
+            "paragraph_units": {
+                "schema_version": paragraph_units_contract.get("schema_version"),
+                "split_model_schema_version": paragraph_units_split_model.get("schema_version"),
+                "split_boundary_source_count": structure_summary.get("paragraph_unit_split_boundary_source_count"),
+                "independent_object_kind_count": structure_summary.get("paragraph_unit_independent_object_kind_count"),
+                "split_forbidden_count": structure_summary.get("paragraph_unit_split_forbidden_count"),
+                "summary_field": paragraph_units_split_model.get("summary_field"),
+            },
         },
         "chapter_structure_ai": {
             "definition_id": chapter_structure_ai_contract.get("definition_id"),
