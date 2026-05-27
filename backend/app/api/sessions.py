@@ -264,7 +264,10 @@ def _scalar_summary(value: Any, *, max_depth: int = 2) -> Any:
         if isinstance(child, (str, int, float, bool)) or child is None:
             result[key] = child
         elif isinstance(child, list):
-            result[key] = {"count": len(child)}
+            if key in {"post_checks", "rule_ids"}:
+                result[key] = [str(item) for item in child if item not in (None, "")]
+            else:
+                result[key] = {"count": len(child)}
         elif isinstance(child, dict):
             nested = _scalar_summary(child, max_depth=max_depth - 1)
             if isinstance(nested, dict) and nested:
@@ -329,6 +332,8 @@ def _generated_comparison_display_item(item: Any) -> dict[str, Any]:
         elif isinstance(child, list):
             if key in {"failures", "failure_details"}:
                 result[key] = _limited_records(child) if key == "failure_details" else child[:GENERATED_COMPARISON_DISPLAY_LIMIT]
+            elif key in {"post_checks", "rule_ids"}:
+                result[key] = [str(item) for item in child if item not in (None, "")]
             else:
                 result[key] = {"count": len(child)}
         elif isinstance(child, dict):

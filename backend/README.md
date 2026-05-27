@@ -38,6 +38,7 @@
 
 ## 本轮执行日志
 
+- 2026-05-28：真实 session `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 的参考文献引用缺口已由 engine 标成 `manual_reference_citation_update`，但历史恢复摘要把 `manual_resolution_plan` 中的 `rule_ids` / `post_checks` 压成计数，导致 Web 恢复后缺少人工整改验收标准。后端 session restore 摘要现在保留这两个字符串数组，其它大列表仍只输出计数。验证：目标 workflow stage state 单测、真实 `0d7e...` TestClient 恢复/preview/download 回放、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-28：真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 仍为 5 项人工摘要/签名 warning，preview/download 为 `ready_with_warnings`。本轮补齐受控源 DOCX 重传的后端审计上下文：`POST /api/documents` 和 `POST /api/documents/{document_id}/parse` 可接收 `manual_resolution_source_session_id`，验证源 session token 后把 generated comparison 的 `manual_resolution_plan` 压缩保存到新 session 的 `manual_resolution_source`，task context 只保留 source session 与人工项数量，不保存 token。验证：目标 parse progress 单测、`py_compile`、真实 API 回放、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-28：真实 session `47107fee-f6e1-4398-a357-d0faf45eca04` 已完成结构确认、规则检查、生成稿复检和下载授权，但 workflow structure summary 仍混入旧 engine chapter review artifact 的 `chapter_review_issue_count=1`。后端恢复层现在在本地 structure confirmation/application 已 ready 且 resolved gate ready 时，把 structure source 的 chapter/content review status 归一为 `ready`，并清零旧 chapter/content issue 计数，保留 `resolved_issue_count` 审计。验证：目标 workflow stage state 单测、`py_compile` 和真实 API 回放通过；`47107fee...` 返回 structure ready/0 issue、preview `download_ready=true`。
 - 2026-05-27：补齐后端主读我文档三主线、接口切片与用户标记候选生命周期说明，并与现有 `/api/engine-contract` 校验策略对齐。  

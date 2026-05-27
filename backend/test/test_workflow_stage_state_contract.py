@@ -826,6 +826,126 @@ class WorkflowStageStateContractTests(unittest.TestCase):
             if session_dir.exists():
                 rmtree(session_dir)
 
+    def test_session_endpoint_preserves_manual_resolution_rules_and_post_checks(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"manual-resolution-doc-{uuid4().hex[:8]}"
+        session_id = f"manual-resolution-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        comparison_path = artifacts_dir / "generated-format-comparison.json"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "manual-resolution.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "manual-resolution.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                comparison_path,
+                {
+                    "skipped_count": 0,
+                    "generated_structure_issue_count": 0,
+                    "new_failed_rule_count": 0,
+                    "unresolved_rule_count": 1,
+                    "remaining_action_queue": [
+                        {
+                            "status": "unresolved",
+                            "rule_id": "reference_entries.content.cited_in_body",
+                            "requires_human_approval": True,
+                            "manual_resolution": {
+                                "resolution_type": "manual_reference_citation_update",
+                                "action_label": "人工补齐正文引用",
+                                "post_checks": [
+                                    "body_citation_present_after_manual_fix",
+                                    "rerun_same_format_rule",
+                                ],
+                            },
+                        }
+                    ],
+                    "manual_resolution_plan": {
+                        "schema_version": "generated-manual-resolution-plan.v1",
+                        "status": "manual_input_required",
+                        "manual_action_count": 1,
+                        "groups": [
+                            {
+                                "resolution_type": "manual_reference_citation_update",
+                                "action_label": "人工补齐正文引用",
+                                "next_action": "人工补正文引用后重新解析源 DOCX。",
+                                "action_count": 1,
+                                "rule_ids": ["reference_entries.content.cited_in_body"],
+                                "post_checks": [
+                                    "body_citation_present_after_manual_fix",
+                                    "rerun_same_format_rule",
+                                    "compare_generated_format_new_failed_zero",
+                                ],
+                                "allow_ai_suggestion": True,
+                            }
+                        ],
+                    },
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_unresolved",
+                    "student": "manual-resolution",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "generated_rule_comparison": {
+                        "status": "generated_rules_compared",
+                        "summary": {},
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+
+            self.assertEqual(response.status_code, 200, response.text)
+            summary = response.json()["session"]["generated_rule_comparison"]["summary"]
+            group = summary["manual_resolution_plan"]["groups"][0]
+            self.assertEqual(group["rule_ids"], ["reference_entries.content.cited_in_body"])
+            self.assertEqual(
+                group["post_checks"],
+                [
+                    "body_citation_present_after_manual_fix",
+                    "rerun_same_format_rule",
+                    "compare_generated_format_new_failed_zero",
+                ],
+            )
+            queue_item = summary["remaining_action_queue"][0]
+            self.assertEqual(
+                queue_item["manual_resolution"]["post_checks"],
+                [
+                    "body_citation_present_after_manual_fix",
+                    "rerun_same_format_rule",
+                ],
+            )
+        finally:
+            if document_dir.exists():
+                rmtree(document_dir)
+            if session_dir.exists():
+                rmtree(session_dir)
+
 
 if __name__ == "__main__":
     unittest.main()

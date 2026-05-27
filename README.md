@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实参考文献人工整改历史恢复回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session，preview/download 均返回 200。`0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 仍有 1 个 `reference_entries.content.cited_in_body` 人工源稿整改 warning，`a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 仍有 5 个摘要/签名人工 warning；这些项都不在 Web 层自动改正文或生成资产。
+
+发现：从历史会话恢复时，`/api/sessions/{session_id}` 的轻量 generated comparison 摘要把 `manual_resolution_plan.groups[].rule_ids` 和 `post_checks` 压成 `{count: n}`。前端从历史报告恢复时能看到“人工补齐正文引用”动作，但缺少规则号和后验收门禁，用户无法核对本次人工整改成功标准。
+
+处理：后端生成复检摘要现在对白名单字段 `rule_ids` / `post_checks` 保留字符串数组；仍对其它大列表做计数摘要，避免恢复 payload 膨胀。前端 generation-lib smoke 补充参考文献人工整改组断言，React 仍只读展示 engine/backend 透出的规则号与 post-check，不解释参考文献规则语义。
+
+验证：
+
+```bash
+python -m unittest -v backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_session_endpoint_preserves_manual_resolution_rules_and_post_checks backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_session_endpoint_preserves_generated_structure_issue_details
+node frontend/test/generation-lib-smoke.mjs
+npm run smoke:workflow
+backend/scripts/setup_backend.sh --check
+```
+
+真实 `0d7e88d8...` 恢复回放返回 `rule_ids=["reference_entries.content.cited_in_body"]`、post-check 为 `body_citation_present_after_manual_fix` / `rerun_same_format_rule` / `compare_generated_format_new_failed_zero`，preview 仍为 `download_ready=true`、`ready_with_warnings`，下载返回 1436834 bytes。后续继续按任务池处理 `5dc817de...` 公式题注规范化生成后验收 fixture。
+
 ## 2026-05-28 真实人工整改重传上下文回归
 
 本轮继续回放 `paper_all/real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`。当前真实 preview/download 均返回 200，`download_block_reason=ready_with_warnings`，generated comparison 保持 5 项 manual resolution warning、0 个新增问题、0 个结构阻断；这些项仍是摘要/签名文本/签名图片的人工源稿输入，不在 Web 层自动改写正文或生成签名资产。

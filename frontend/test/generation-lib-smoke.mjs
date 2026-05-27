@@ -281,6 +281,34 @@ assert(manualPlan.groups[0].ruleIds.includes("copyright_authorization_signatures
 assert(manualPlan.groups[0].postChecks.includes("asset_present_after_manual_fix"), "manual plan should expose post-check gates");
 assert(manualPlan.groups[1].allowAiSuggestion === true, "manual abstract group should preserve AI suggestion allowance");
 
+const referenceManualPlan = buildGeneratedManualResolutionPlan({
+  status: "generated_rules_unresolved",
+  summary: {
+    manual_resolution_plan: {
+      manual_action_count: 1,
+      groups: [
+        {
+          resolution_type: "manual_reference_citation_update",
+          action_label: "人工补齐正文引用",
+          next_action: "在正文补对应 [n] 引用，或删除未被正文引用的参考文献条目后，重新解析源 DOCX 并复跑规则与生成稿复检。",
+          action_count: 1,
+          rule_ids: ["reference_entries.content.cited_in_body"],
+          post_checks: [
+            "body_citation_present_after_manual_fix",
+            "rerun_same_format_rule",
+            "compare_generated_format_new_failed_zero"
+          ],
+          allow_ai_suggestion: true
+        }
+      ]
+    }
+  }
+});
+assert(referenceManualPlan.groups.length === 1, "reference citation manual plan should keep one group");
+assert(referenceManualPlan.groups[0].actionLabel === "人工补齐正文引用", "reference citation group should keep engine wording");
+assert(referenceManualPlan.groups[0].ruleIds.includes("reference_entries.content.cited_in_body"), "reference citation group should expose rule id after restore");
+assert(referenceManualPlan.groups[0].postChecks.includes("body_citation_present_after_manual_fix"), "reference citation group should expose post-check gates after restore");
+
 const structureMismatch = rows.find((item) => item.status === "结构未对齐");
 assert(structureMismatch, "missing structure mismatch row");
 assertIncludes(structureMismatch.ruleId, "generated_structure.parent_mismatch");
