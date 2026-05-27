@@ -5527,6 +5527,26 @@ backend/scripts/setup_backend.sh --check
 
 结果：目标后端测试 3 项通过；setup check 通过。重启 `paper-backend` 后，真实 session 的 fixes API 不再返回 `signature_asset_import` 或 `manual_input_required`，只剩 `reference_entries.content.cited_in_body`。
 
+### 2026-05-27 ready 结构摘要旧 issue 清理
+
+目标：回归 `real.txt` 中 session `d7ef3b03-4e21-428b-b375-c64163128077` 的完整恢复链路。当前 API 已确认结构 gate ready、生成稿复检 clear、下载 200，但 `workflow_stage_state.gates.structure.summary.content_review.issue_count` 仍保留历史复核中的 1 个已处理 issue，容易让 Web 展示同时出现“结构已通过”和“内容复核仍有问题”的矛盾。
+
+处理结果：
+
+1. 后端在合并 engine workflow state 后，对已 ready 且章节/内容复核 flat issue 计数均为 0 的结构 gate 清理旧嵌套 `chapter_review` / `content_review` issue 摘要。
+2. 保留 `resolved_issue_count` 等决策审计字段，避免丢失“曾有问题但已通过决策/当前 normalizer 归零”的证据。
+3. 不改 `paper-formater` 结构复核语义，不在 FastAPI 中解释 DOCX 内容；这里只消除恢复摘要的陈旧展示字段。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_blocks_rules_until_structure_ready backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_local_structure_review_failure_overrides_engine_ready_state backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_engine_ready_structure_state_removes_stale_nested_review_issues backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_engine_ready_structure_state_ignores_stale_local_blocked_review_summary backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_engine_ready_structure_state_ignores_stale_running_session_without_active_task
+python -m py_compile backend/app/api/session_utils.py backend/test/test_workflow_stage_state_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+真实回放：重启本地 8000 后端后，`d7ef3b03...` 的 `/api/sessions/{id}` 返回 `chapter_content_review_issue_count=0`、`content_issue_count=0`、无嵌套 `content_review`，同时保留 `resolved_issue_count=1`；preview `download_ready=true`、`generated_comparison_status=generated_rules_compared`、下载接口 `200`。
+
 ### 三主线职责边界（本仓库执行约束）
 
 1. 结构解析主线

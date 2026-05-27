@@ -446,6 +446,66 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertNotIn("content_review", structure_gate["summary"])
         self.assertIn("rules", state["allowed_stages"])
 
+    def test_engine_ready_structure_state_removes_stale_nested_review_issues(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            session = {
+                "session_id": "s-ready-with-resolved-content-issue",
+                "status": "generated_rules_compared",
+                "artifacts_dir": temp_dir,
+            }
+            engine_state = {
+                "artifact": "paper-workflow-state",
+                "version": "v1",
+                "current_stage": "fixes",
+                "recommended_stage": "fixes",
+                "allowed_stages": ["structure", "rules", "fixes"],
+                "aliases": {"generate": "fixes", "download": "fixes"},
+                "blockers": {"structure": [], "rules": [], "fixes": []},
+                "facts": {
+                    "parse_ready": True,
+                    "structure_ready": True,
+                    "rules_ready": True,
+                    "fixes_ready": True,
+                    "chapter_review_issue_count": 0,
+                    "chapter_content_review_issue_count": 0,
+                },
+                "gates": {
+                    "structure": {
+                        "status": "ready",
+                        "ready": True,
+                        "blockers": [],
+                        "source": {
+                            "chapter_review_gate_status": "ready",
+                            "chapter_content_review_gate_status": "ready",
+                        },
+                        "summary": {
+                            "chapter_review_issue_count": 0,
+                            "chapter_content_review_issue_count": 0,
+                            "content_issue_count": 1,
+                            "resolved_issue_count": 1,
+                            "content_review": {
+                                "target_count": 42,
+                                "review_count": 42,
+                                "issue_count": 1,
+                                "verdict_counts": {"keep_current": 41, "suggest_change": 1},
+                            },
+                        },
+                    }
+                },
+                "artifacts": {"results_dir": temp_dir},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                state = workflow_stage_state(session)
+
+        structure_gate = state["gates"]["structure"]
+        self.assertTrue(structure_gate["ready"])
+        self.assertEqual(structure_gate["summary"]["chapter_content_review_issue_count"], 0)
+        self.assertEqual(structure_gate["summary"]["content_issue_count"], 0)
+        self.assertEqual(structure_gate["summary"]["resolved_issue_count"], 1)
+        self.assertNotIn("content_review", structure_gate["summary"])
+
     def test_workflow_parse_status_can_be_synthesized_from_engine_state(self) -> None:
         from app.api.session_utils import workflow_parse_status
 

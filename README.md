@@ -79,6 +79,18 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 验证：目标 workflow atomicity 单测 4 项通过；真实 `0d7e88d8...` 与 `a5c23c19...` API 回放均返回 `status=structure_ready`、`structure_ready=true`、`allowed_stages=["structure","rules"]`。后续优先继续 `a0acabcf...` 的 5 个人工摘要/签名资产门禁，或在用户补源 DOCX 后重跑完整生成复检。
 
+## 2026-05-27 真实恢复摘要一致性回归
+
+本轮继续按 `real.txt` 回归真实全流程。当前状态：
+
+1. `d7ef3b03-4e21-428b-b375-c64163128077`：结构、规则、生成稿复检均 ready，preview `download_ready=true`，下载接口 `200`。
+2. `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 与 `a5c23c19-6803-4cbc-a90d-abb170cc54e0`：后端恢复链路返回 `structure_ready=true`，可进入规则阶段。
+3. `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`：结构/规则/生成 ready，下载接口 `200`；剩余 5 项为 engine 标记的人工输入 warning，不再阻断下载。
+
+发现并修复：`d7ef3b03...` 虽然结构 gate 已 ready，但 `workflow_stage_state.gates.structure.summary` 中仍带旧嵌套 `content_review.issue_count=1`，可能让 Web 展示出现“结构已通过但内容复核仍有问题”的矛盾。后端恢复层现在只在结构 gate ready 且 flat 章节/内容 issue 均为 0 时清理旧嵌套 review issue 摘要，并保留 `resolved_issue_count` 决策审计。
+
+验证：目标 workflow state 单测 5 项通过，`py_compile` 通过，`backend/scripts/setup_backend.sh --check` 通过；真实 `d7ef3b03...` HTTP 回放返回 `chapter_content_review_issue_count=0`、`content_issue_count=0`、无嵌套 `content_review`，且 preview/download 仍为 ready/200。下一轮继续优先拆解真实生成稿 warning 中是否还有可由 engine 规则修复的误报；若均为人工源稿输入，则切到下一条真实任务。
+
 本轮生成稿人工整改上传回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-comparison API 仍为 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，预览 `download_ready=false`，直接下载返回 409。

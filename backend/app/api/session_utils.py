@@ -371,6 +371,7 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
         if payload.get("recommended_stage") == "structure":
             payload["recommended_stage"] = "rules"
     payload["facts"] = merged_facts
+    _sanitize_ready_structure_gate_summary(payload)
     return payload
 
 
@@ -442,6 +443,50 @@ def _engine_structure_reviews_are_ready(structure_gate: dict[str, Any], engine_s
         else facts.get("chapter_content_review_issue_count")
     )
     return chapter_issues == 0 and content_issues == 0
+
+
+def _sanitize_ready_structure_gate_summary(state: dict[str, Any]) -> None:
+    gates = state.get("gates") if isinstance(state.get("gates"), dict) else {}
+    structure_gate = gates.get("structure") if isinstance(gates.get("structure"), dict) else {}
+    if not structure_gate.get("ready"):
+        return
+    if not _engine_structure_reviews_are_ready(structure_gate, state):
+        return
+
+    facts = state.get("facts") if isinstance(state.get("facts"), dict) else {}
+    summary = structure_gate.get("summary") if isinstance(structure_gate.get("summary"), dict) else {}
+    if not summary:
+        return
+
+    chapter_issues = _safe_int(
+        summary.get("chapter_review_issue_count")
+        if "chapter_review_issue_count" in summary
+        else facts.get("chapter_review_issue_count")
+    )
+    content_issues = _safe_int(
+        summary.get("chapter_content_review_issue_count")
+        if "chapter_content_review_issue_count" in summary
+        else facts.get("chapter_content_review_issue_count")
+    )
+    merged_summary = dict(summary)
+    if chapter_issues == 0:
+        merged_summary["chapter_review_issue_count"] = 0
+        if "chapter_issue_count" in merged_summary:
+            merged_summary["chapter_issue_count"] = 0
+        merged_summary.pop("chapter_review", None)
+    if content_issues == 0:
+        merged_summary["chapter_content_review_issue_count"] = 0
+        if "content_issue_count" in merged_summary:
+            merged_summary["content_issue_count"] = 0
+        merged_summary.pop("content_review", None)
+    if chapter_issues == 0 and content_issues == 0 and "issue_count" in merged_summary:
+        merged_summary["issue_count"] = 0
+
+    merged_gate = dict(structure_gate)
+    merged_gate["summary"] = merged_summary
+    merged_gates = dict(gates)
+    merged_gates["structure"] = merged_gate
+    state["gates"] = merged_gates
 
 
 def _safe_int(value: Any) -> int:
