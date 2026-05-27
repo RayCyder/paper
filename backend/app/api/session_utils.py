@@ -380,7 +380,7 @@ def _should_local_structure_gate_override_engine(
     engine_state: dict[str, Any],
 ) -> bool:
     status = str(session.get("status") or "").strip()
-    if status in {"structure_ai_review_failed", "structure_ai_review_running", "structure_ai_review_queued"}:
+    if status == "structure_ai_review_failed":
         return True
 
     gates = engine_state.get("gates") if isinstance(engine_state.get("gates"), dict) else {}
@@ -391,10 +391,32 @@ def _should_local_structure_gate_override_engine(
         return True
     if not _engine_structure_reviews_are_ready(structure_gate, engine_state):
         return True
+    if status in {"structure_ai_review_running", "structure_ai_review_queued"}:
+        return _has_active_structure_review_task(session)
 
     local_gate = local_structure_gate.get("gate") if isinstance(local_structure_gate.get("gate"), dict) else {}
     local_gate_status = str(local_gate.get("gate_status") or local_structure_gate.get("gate_status") or "").strip()
     return local_gate_status not in {"blocked", "incomplete"}
+
+
+def _has_active_structure_review_task(session: dict[str, Any]) -> bool:
+    session_id = str(session.get("session_id") or "").strip()
+    if not session_id:
+        return False
+    try:
+        from app.services.tasks import find_active_session_task_in
+    except Exception:
+        return False
+    try:
+        return bool(
+            find_active_session_task_in(
+                session_id,
+                ("run_structure_ai_review_batch", "run_structure_ai_review"),
+                statuses=("queued", "running"),
+            )
+        )
+    except Exception:
+        return False
 
 
 def _engine_structure_reviews_are_ready(structure_gate: dict[str, Any], engine_state: dict[str, Any]) -> bool:

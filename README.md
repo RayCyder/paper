@@ -71,6 +71,16 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮补充恢复回归：
+
+1. 真实 session `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 的最新 `chapter-content-ai-review.json` 已由 engine 重算为 `issue_count=0`，但 `session.json` 仍保留旧 `status=structure_ai_review_running`、旧 `structure_ai_review_gate.summary.content_review.issue_count=1`。
+2. 后端 workflow state 合并现在只让仍处于 `queued/running` 的活跃结构复核任务覆盖 engine-ready 状态；已中断的旧任务和旧 session status 不再覆盖 engine workflow state 的 ready/0 issue 事实。
+3. 真实 API 回放确认 `/api/sessions/{session_id}` 与 `/api/sessions/{session_id}/structure` 均返回 `structure_ready=true`、`chapter_content_review_issue_count=0`，且不再暴露旧嵌套 `content_review` 摘要。
+
+验证：目标 workflow-stage 单测通过；真实 `a5c23c19...` session API 回放通过；`backend/scripts/setup_backend.sh --check` 通过。整份 workflow-stage 测试文件仍有既有 fixture 错误，`test_session_endpoint_preserves_generated_structure_issue_details` 访问 `summary.results[0]` 时命中对象键，不属于本轮改动。
+
+后续：继续按 `real.txt` 检查 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的 3 个真实内容结构阻塞：无序号列表建议、媒体/题注结构和章节内容归属/角色形状。
+
 本轮补充回归：
 
 1. 本轮 engine 在 `chapter-content-ai-review.json` summary 中新增真实会话级 `regex_only_diff` 分类计数，FastAPI/React 仍只读消费 engine artifact，不解析论文语义。
