@@ -4,6 +4,52 @@ from uuid import uuid4
 
 
 class GeneratedDeliveryContractTests(unittest.TestCase):
+    def test_generated_delivery_blocks_new_failures_but_allows_manual_warnings(self) -> None:
+        try:
+            from app.services.generated_delivery import generated_delivery_status
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        manual_warning_session = {
+            "status": "generated_rules_unresolved",
+            "generated_rule_comparison": {
+                "status": "generated_rules_unresolved",
+                "summary": {
+                    "generated_structure_issue_count": 0,
+                    "new_failed_rule_count": 0,
+                    "unresolved_rule_count": 1,
+                    "manual_resolution_plan": {
+                        "status": "manual_input_required",
+                        "manual_action_count": 1,
+                    },
+                },
+            },
+        }
+        new_failure_session = {
+            "status": "generated_rules_new_failures",
+            "generated_rule_comparison": {
+                "status": "generated_rules_new_failures",
+                "summary": {
+                    "generated_structure_issue_count": 0,
+                    "new_failed_rule_count": 1,
+                    "unresolved_rule_count": 0,
+                    "manual_resolution_plan": {"status": "clear", "manual_action_count": 0},
+                },
+            },
+        }
+
+        warning_status = generated_delivery_status(manual_warning_session, has_generated_docx=True)
+        self.assertTrue(warning_status["ready"])
+        self.assertEqual(warning_status["reason"], "ready_with_warnings")
+        self.assertEqual(warning_status["blocking_count"], 0)
+        self.assertEqual(warning_status["warning_count"], 1)
+
+        blocking_status = generated_delivery_status(new_failure_session, has_generated_docx=True)
+        self.assertFalse(blocking_status["ready"])
+        self.assertEqual(blocking_status["reason"], "generated_comparison_blocking")
+        self.assertEqual(blocking_status["blocking_count"], 1)
+        self.assertEqual(blocking_status["warning_count"], 0)
+
     def test_preview_and_download_warn_when_comparison_has_manual_actions(self) -> None:
         try:
             from fastapi.testclient import TestClient

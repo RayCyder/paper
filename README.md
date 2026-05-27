@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实新增失败下载门禁回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session：preview/download 均返回 200。`0d7e88d8...` 仍是 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍是 5 个摘要/签名人工 warning；两者 `new_failed_rule_count=0`，后端继续允许 `ready_with_warnings` 下载。
+
+发现：后端 delivery gate 将 `new_failed_rule_count` 归入 warning 计数，理论上会让生成稿新增规则失败在已有 DOCX 时被放行下载。修复后 `new_failed_rule_count` 进入 blocking 计数；只有源稿与生成稿共同存在、且由 engine 标成 manual resolution 的 unresolved/manual actions 才作为 warning 放行。FastAPI 只做交付门禁分类，不解释规则语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline python -m unittest -v backend.test.test_generated_delivery_contract
+python -m py_compile backend/app/services/generated_delivery.py backend/test/test_generated_delivery_contract.py
+```
+
+结果：generated delivery 契约 4 项通过，真实 7 session 回放仍保持当前交付状态。后续若真实 generated review 出现 `generated_rules_new_failures`，下载应返回 `generated_comparison_blocking`，而不是 `ready_with_warnings`。
+
 ## 2026-05-28 真实确认结构树 range 预览恢复回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session：preview/download 均返回 200。`0d7e88d8...` 保持 1 个参考文献正文引用人工 warning，`a0acabcf...` 保持 5 个摘要/签名人工 warning；这些仍需要人工修正源 DOCX 或导入签名资产，Web 层不自动改正文或生成资产。

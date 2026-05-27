@@ -17,7 +17,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [ ] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
 - [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
-- [ ] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
+- [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
 - [ ] Add rule-tree evidence IDs for media binding fallbacks used by figure/table caption rules.
 - [ ] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
 - [ ] Add a repair DSL preview fixture that rejects content-changing reference citation edits without manual approval.

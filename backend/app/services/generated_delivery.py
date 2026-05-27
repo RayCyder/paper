@@ -7,10 +7,10 @@ BLOCKING_GENERATED_RULE_COUNT_KEYS = (
     "skipped_count",
     "generated_structure_blocked_count",
     "generated_structure_issue_count",
+    "new_failed_rule_count",
 )
 
 WARNING_GENERATED_RULE_COUNT_KEYS = (
-    "new_failed_rule_count",
     "unresolved_rule_count",
     "source_unchecked_failed_rule_count",
 )
