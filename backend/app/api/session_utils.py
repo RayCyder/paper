@@ -297,7 +297,12 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
     merged_facts = dict(facts)
     merged_facts.setdefault("status", str(session.get("status") or "").strip())
     local_structure_gate = structure_ai_review_gate_status(session)
-    if bool(merged_facts.get("parse_ready")) and local_structure_gate.get("gate") and not local_structure_gate.get("ready"):
+    if (
+        bool(merged_facts.get("parse_ready"))
+        and local_structure_gate.get("gate")
+        and not local_structure_gate.get("ready")
+        and _should_local_structure_gate_override_engine(session, local_structure_gate, payload)
+    ):
         merged_facts["structure_ready"] = False
         gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
         merged_gates = dict(gates)
@@ -367,6 +372,61 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
             payload["recommended_stage"] = "rules"
     payload["facts"] = merged_facts
     return payload
+
+
+def _should_local_structure_gate_override_engine(
+    session: dict[str, Any],
+    local_structure_gate: dict[str, Any],
+    engine_state: dict[str, Any],
+) -> bool:
+    status = str(session.get("status") or "").strip()
+    if status in {"structure_ai_review_failed", "structure_ai_review_running", "structure_ai_review_queued"}:
+        return True
+
+    gates = engine_state.get("gates") if isinstance(engine_state.get("gates"), dict) else {}
+    structure_gate = gates.get("structure") if isinstance(gates.get("structure"), dict) else {}
+    if not structure_gate:
+        return True
+    if not structure_gate.get("ready"):
+        return True
+    if not _engine_structure_reviews_are_ready(structure_gate, engine_state):
+        return True
+
+    local_gate = local_structure_gate.get("gate") if isinstance(local_structure_gate.get("gate"), dict) else {}
+    local_gate_status = str(local_gate.get("gate_status") or local_structure_gate.get("gate_status") or "").strip()
+    return local_gate_status not in {"blocked", "incomplete"}
+
+
+def _engine_structure_reviews_are_ready(structure_gate: dict[str, Any], engine_state: dict[str, Any]) -> bool:
+    facts = engine_state.get("facts") if isinstance(engine_state.get("facts"), dict) else {}
+    summary = structure_gate.get("summary") if isinstance(structure_gate.get("summary"), dict) else {}
+    source = structure_gate.get("source") if isinstance(structure_gate.get("source"), dict) else {}
+
+    chapter_status = str(source.get("chapter_review_gate_status") or "").strip()
+    content_status = str(source.get("chapter_content_review_gate_status") or "").strip()
+    if chapter_status and chapter_status != "ready":
+        return False
+    if content_status and content_status != "ready":
+        return False
+
+    chapter_issues = _safe_int(
+        summary.get("chapter_review_issue_count")
+        if "chapter_review_issue_count" in summary
+        else facts.get("chapter_review_issue_count")
+    )
+    content_issues = _safe_int(
+        summary.get("chapter_content_review_issue_count")
+        if "chapter_content_review_issue_count" in summary
+        else facts.get("chapter_content_review_issue_count")
+    )
+    return chapter_issues == 0 and content_issues == 0
+
+
+def _safe_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:

@@ -315,6 +315,70 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(gate["gate_status"], "blocked")
         self.assertEqual(gate["review_path"], "/tmp/local-review.json")
 
+    def test_engine_ready_structure_state_ignores_stale_local_blocked_review_summary(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            session = {
+                "session_id": "s-stale-local-blocked",
+                "status": "structure_ai_review_blocked",
+                "artifacts_dir": temp_dir,
+                "structure_ai_review_gate": {
+                    "gate_status": "blocked",
+                    "summary": {
+                        "issue_count": 2,
+                        "content_issue_count": 2,
+                        "content_review": {"issue_count": 2},
+                    },
+                    "review_path": "/tmp/stale-chapter-structure-ai-review.json",
+                },
+            }
+            engine_state = {
+                "artifact": "paper-workflow-state",
+                "version": "v1",
+                "current_stage": "structure",
+                "recommended_stage": "structure",
+                "allowed_stages": ["structure", "rules"],
+                "aliases": {"generate": "fixes", "download": "fixes"},
+                "blockers": {"structure": [], "rules": ["rule_report_pending"], "fixes": ["rule_report_pending"]},
+                "facts": {
+                    "parse_ready": True,
+                    "structure_ready": True,
+                    "rules_ready": False,
+                    "fixes_ready": False,
+                    "chapter_review_issue_count": 0,
+                    "chapter_content_review_issue_count": 0,
+                },
+                "gates": {
+                    "structure": {
+                        "status": "ready",
+                        "ready": True,
+                        "blockers": [],
+                        "source": {
+                            "chapter_review_gate_status": "ready",
+                            "chapter_content_review_gate_status": "ready",
+                        },
+                        "summary": {
+                            "chapter_review_issue_count": 0,
+                            "chapter_content_review_issue_count": 0,
+                            "chapter_content_review_target_count": 67,
+                            "chapter_content_review_reviewed_count": 67,
+                        },
+                    }
+                },
+                "artifacts": {"results_dir": temp_dir},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                state = workflow_stage_state(session)
+
+        structure_gate = state["gates"]["structure"]
+        self.assertTrue(state["facts"]["structure_ready"])
+        self.assertTrue(structure_gate["ready"])
+        self.assertEqual(structure_gate["status"], "ready")
+        self.assertEqual(structure_gate["summary"]["chapter_content_review_issue_count"], 0)
+        self.assertNotIn("content_review", structure_gate["summary"])
+        self.assertIn("rules", state["allowed_stages"])
+
     def test_workflow_parse_status_can_be_synthesized_from_engine_state(self) -> None:
         from app.api.session_utils import workflow_parse_status
 

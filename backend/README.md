@@ -42,6 +42,7 @@
 - 2026-05-27 复盘：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check` 通过；`backend setup ok` 与 `engine contract: ok`。  
 - 2026-05-27：修复 `/api/sessions/{session_id}/structure` 恢复结构确认时只返回 session 摘要、不回填 `structure-confirmation.json` decisions 的问题；已加回归覆盖“session 只有 confirmation 摘要但 artifact 保存完整 decisions”的旧会话。验证：`pytest backend/test/test_parse_progress_contract.py -q -k test_structure_endpoint_uses_applied_structure_overrides` 通过。
 - 2026-05-27：真实 fixes 阶段 session `d7ef3b03-4e21-428b-b375-c64163128077` 复查发现后端 `/download` 仍只按 DOCX 产物存在放行，可能绕过前端“风险未清”提示。后端下载授权现在先从 generated comparison artifact 恢复状态，仅当状态为已对比通过且无结构/新增/未解决/源稿未检查/remaining queue 风险时才允许下载；`preview.summary.download_ready` 同步使用该授权结果。真实 session 本地 API 复核：预览 `download_ready=false`、阻断数 4，直接下载返回 `409 generated_comparison_not_clear`。
+- 2026-05-27：真实 structure 阶段 session `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 回归发现 workflow gate/facts 已按 engine 当前 normalizer 归零，但后端合并 `workflow_stage_state` 时仍让 session 内旧 `structure_ai_review_gate=blocked` summary 覆盖 engine 重算摘要，导致同一响应中同时出现 content issue `0` 和旧嵌套 `2`。后端现在只在本地 review 仍处于当前 failed/running/queued 或 engine 未给出 clean ready review 时使用本地 gate 覆盖；engine 已明确章节复核和内容复核 ready 时，忽略旧 blocked summary。真实 API 复核：`0d7e88d8...` 的 structure gate 为 `ready`，`chapter_content_review_issue_count=0`，不再暴露旧嵌套 `content_review.issue_count=2`。
 - 下次动作：补齐 `user-marks` API 与 `fix-plan` / `approval` 的 schema 与烟雾测试。
 
 # web backend
