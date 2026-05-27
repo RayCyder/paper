@@ -395,7 +395,7 @@ export function StructurePage({
                   </div>
                   <div className="structureIssueHeaderMeta">
                     <span className={`structureDiffStatus tone-${workspaceItem.tone}`}>{workspaceItem.statusLabel}</span>
-                    <span>模式 {workspaceItem.compareMode}</span>
+                    <span>模式 {structureCompareModeLabel(workspaceItem.compareMode)}</span>
                     {workspaceItem.displayKind !== "review_error" && (
                       <>
                         <span>差异 {workspaceItem.diffCount}</span>
@@ -705,10 +705,21 @@ function workspaceItemFromTreeFirstReview(
   const aiTree = readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree);
   const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path, changedBlocks);
   const riskLabel = String(compare?.risk || "unknown");
-  const aiPromptLines = reviewAiPromptLines({ suggestion } as StructureAiReviewPayload, item, summaryTextFromCompare(compareStatus, changedBlocks.length || diffs.length));
+  const suggestionRecord = asRecord(suggestion) ?? {};
+  const consensus = asRecord(suggestionRecord.local_structure_consensus);
+  const candidate = firstText(consensus?.preferred_candidate) || "ai";
+  const consensusDiffLines = consensus ? overlayDiffLines(consensus, candidate) : [];
+  const aiPromptLines = consensusDiffLines.length > 0
+    ? [
+        overlayActionText(consensus, candidate),
+        ...consensusDiffLines.map((line) => `${line.title}：${line.detail}`),
+      ]
+    : reviewAiPromptLines({ suggestion } as StructureAiReviewPayload, item, summaryTextFromCompare(compareStatus, changedBlocks.length || diffs.length));
   const aiPromptText = aiPromptLines.join("；");
   const summary = compareStatus === "changed"
-    ? `AI 改动了 ${changedBlocks.length || diffs.length} 处局部结构，建议采用 AI 结果；如不认可，可保留原结构。`
+    ? consensus
+      ? overlaySummaryText(consensus, candidate, false, true)
+      : `AI 候选调整了 ${changedBlocks.length || diffs.length} 处局部结构；如不认可，可保留原结构。`
     : compareStatus === "source_scope_mismatch"
     ? "当前旧树与 AI 树使用的正文范围不一致，先修正复核范围，再决定是否采用。"
     : compareStatus === "same"
@@ -736,13 +747,13 @@ function workspaceItemFromTreeFirstReview(
     localSegmentCount: numericValue(compare?.summary?.local_segment_count) ?? 0,
     aiSegmentCount: numericValue(compare?.summary?.ai_segment_count) ?? 0,
     decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
-    diffLines: buildDiffLines(diffs),
+    diffLines: consensusDiffLines.length > 0 ? consensusDiffLines : buildDiffLines(diffs),
     currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path, changedBlocks),
     ruleStructureSummary: [],
     aiStructureSummary,
     canAdoptAi: compareStatus === "changed" && aiStructureSummary.length > 0 && !hasNonAdoptableAiStructureReason(suggestion),
-    preferredCandidateLabel: "AI 建议",
-    consensusLabel: compareStatus === "same" ? "当前与 AI 一致" : "当前与 AI 存在差异",
+    preferredCandidateLabel: "AI 候选结构",
+    consensusLabel: consensus ? overlayConsensusLabel(consensus, firstText(consensus.agreement_pattern)) : compareStatus === "same" ? "当前与 AI 一致" : "当前与 AI 存在差异",
     sharedSourceRange: compare?.shared_source_content?.block_range,
     currentScopeRange: compare?.before?.block_range,
     aiScopeRange: compare?.after?.block_range,
@@ -901,6 +912,7 @@ function workspaceItemFromOverlayEvidence(
   const preferredCandidate = overlayEvidence?.preferredCandidate;
   const compareStatus = overlayEvidence?.compareStatus || "pending";
   const aiStructureSummary = summarizeStructureTree(aiTree, "AI 结构", 0, 0, "", item.path);
+  const changedBlocks = overlayEvidence?.changedBlocks ?? [];
   const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed"
     ? "attention"
     : compareStatus === "same"
@@ -911,9 +923,9 @@ function workspaceItemFromOverlayEvidence(
     item,
     title: item.text || reviewId,
     summary: overlayEvidence?.summary || "原结构与候选子结构存在差异，需要确认采用哪一侧。",
-    aiPromptText: firstText(item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
+    aiPromptText: firstText(overlayEvidence?.actionText, item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
     aiPromptLines: [
-      firstText(item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
+      firstText(overlayEvidence?.actionText, item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",
       ...(overlayEvidence?.diffLines ?? []).map((line) => `${line.title}：${line.detail}`),
     ],
     previewText: currentReviewPreviewText(item),
@@ -924,8 +936,8 @@ function workspaceItemFromOverlayEvidence(
     compareMode: overlayEvidence?.compareMode || "review_overlay",
     riskLabel: "review_overlay",
     diffCount: overlayEvidence?.diffCount ?? 0,
-    changedBlocks: [],
-    changedBlocksLabel: "-",
+    changedBlocks,
+    changedBlocksLabel: formatStructureBlockList(changedBlocks),
     localSegmentCount: 0,
     aiSegmentCount: 0,
     decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
@@ -934,7 +946,7 @@ function workspaceItemFromOverlayEvidence(
     ruleStructureSummary: summarizeStructureTree(ruleTree, "规则结构", 0, 0, "", item.path),
     aiStructureSummary,
     canAdoptAi: compareStatus === "changed" && aiStructureSummary.length > 0,
-    preferredCandidateLabel: preferredCandidate === "rule" ? "规则建议" : preferredCandidate === "ai" ? "AI 建议" : "待确认",
+    preferredCandidateLabel: preferredCandidate === "rule" ? "规则候选结构" : preferredCandidate === "ai" ? "AI 候选结构" : "待确认",
     consensusLabel: overlayEvidence?.consensusLabel || "缺少一致性摘要",
     sharedSourceRange: undefined,
     currentScopeRange: undefined,
@@ -965,52 +977,141 @@ function overlayStructureEvidence(item: StructureReviewItem) {
     preferredCandidate,
     compareMode: "review_overlay",
     compareStatus: item.needs_review === false ? "same" : "changed",
-    summary: overlaySummaryText(preferredCandidate, agreementPattern, Boolean(ruleTree), Boolean(aiTree)),
+    summary: overlaySummaryText(consensus, preferredCandidate, Boolean(ruleTree), Boolean(aiTree)),
+    actionText: overlayActionText(consensus, preferredCandidate),
     diffCount,
+    changedBlocks: overlayChangedBlocks(consensus),
     diffLines: overlayDiffLines(consensus, preferredCandidate),
     consensusLabel: overlayConsensusLabel(consensus, agreementPattern),
   };
 }
 
-function overlaySummaryText(preferredCandidate: string, agreementPattern: string, hasRuleTree: boolean, hasAiTree: boolean) {
-  if (agreementPattern === "regex_matches_ai") return "规则子结构树与 AI 子结构树一致，当前结构待确认是否切换到候选结果。";
+function overlaySummaryText(
+  consensus: Record<string, unknown> | undefined,
+  preferredCandidate: string,
+  hasRuleTree: boolean,
+  hasAiTree: boolean
+) {
+  const agreementPattern = firstText(consensus?.agreement_pattern);
+  const currentVsAi = overlayCompareStatus(consensus?.current_vs_ai);
+  const currentVsRule = overlayCompareStatus(consensus?.current_vs_regex);
+  const ruleVsAi = overlayCompareStatus(consensus?.regex_vs_ai);
+  const category = overlayClassificationLabel(consensus);
+  if (currentVsAi === "changed" && currentVsRule === "same") {
+    return `当前结构与规则候选一致，但 AI 候选提出${category}调整；请确认是否采用 AI 候选，或保留当前结构。`;
+  }
+  if (currentVsRule === "changed" && currentVsAi === "same") {
+    return `当前结构与 AI 候选一致，但规则候选提出${category}调整；请确认是否采用规则候选，或保留当前结构。`;
+  }
+  if (currentVsRule === "changed" && currentVsAi === "changed" && ruleVsAi === "same") {
+    return `规则候选与 AI 候选一致，均提出${category}调整；请确认是否切换到候选结构。`;
+  }
+  if (agreementPattern === "regex_matches_ai") return `规则候选与 AI 候选一致，均提出${category}调整；请确认是否切换到候选结构。`;
   if (agreementPattern === "all_same") return "当前结构、规则结构和 AI 结构一致。";
-  if (agreementPattern === "regex_only_diff") return "仅规则子结构树与当前结构不同，AI 没有提供同向确认。";
-  if (agreementPattern === "ai_only_diff") return "仅 AI 子结构树与当前结构不同，规则没有提供同向确认。";
-  if (preferredCandidate === "ai" && hasAiTree) return "当前结构与 AI 候选子结构存在差异，默认优先参考 AI。";
-  if (preferredCandidate === "rule" && hasRuleTree) return "当前结构与规则候选子结构存在差异，当前优先参考规则。";
+  if (preferredCandidate === "ai" && hasAiTree) return `AI 候选提出${category}调整；请确认是否采用 AI 候选。`;
+  if (preferredCandidate === "rule" && hasRuleTree) return `规则候选提出${category}调整；请确认是否采用规则候选。`;
   return "当前结构与候选子结构存在差异，需要人工确认。";
 }
 
 function overlayDiffLines(consensus: Record<string, unknown> | undefined, preferredCandidate: string) {
   const lines: Array<{ title: string; detail: string }> = [];
-  const agreementPattern = firstText(consensus?.agreement_pattern);
-  if (agreementPattern) {
-    lines.push({ title: "一致性模式", detail: agreementPattern });
+  const classification = overlayClassificationLabel(consensus);
+  if (classification !== "局部结构") {
+    lines.push({ title: "差异类型", detail: classification });
   }
-  const currentVsAi = firstText(consensus?.current_vs_ai);
+  const currentVsAi = overlayCompareStatus(consensus?.current_vs_ai);
   if (currentVsAi) {
-    lines.push({ title: "当前 vs AI", detail: currentVsAi });
+    lines.push({ title: "当前结构与 AI 候选", detail: overlayCompareStatusLabel(currentVsAi) });
   }
-  const currentVsRegex = firstText(consensus?.current_vs_regex);
+  const currentVsRegex = overlayCompareStatus(consensus?.current_vs_regex);
   if (currentVsRegex) {
-    lines.push({ title: "当前 vs 规则", detail: currentVsRegex });
+    lines.push({ title: "当前结构与规则候选", detail: overlayCompareStatusLabel(currentVsRegex) });
   }
-  const regexVsAi = firstText(consensus?.regex_vs_ai);
+  const regexVsAi = overlayCompareStatus(consensus?.regex_vs_ai);
   if (regexVsAi) {
-    lines.push({ title: "规则 vs AI", detail: regexVsAi });
+    lines.push({ title: "规则候选与 AI 候选", detail: overlayCompareStatusLabel(regexVsAi) });
   }
   if (preferredCandidate) {
-    lines.push({ title: "推荐候选", detail: preferredCandidate === "ai" ? "AI 子结构树" : preferredCandidate === "rule" ? "规则子结构树" : preferredCandidate });
+    lines.push({ title: "建议动作", detail: overlayCandidateActionLabel(preferredCandidate) });
   }
   return lines.slice(0, 4);
 }
 
 function overlayConsensusLabel(consensus: Record<string, unknown> | undefined, agreementPattern: string) {
-  if (agreementPattern) return agreementPattern;
-  const currentVsAi = firstText(consensus?.current_vs_ai);
-  const currentVsRegex = firstText(consensus?.current_vs_regex);
-  return [currentVsRegex, currentVsAi].filter(Boolean).join(" / ") || "待确认";
+  const currentVsAi = overlayCompareStatus(consensus?.current_vs_ai);
+  const currentVsRegex = overlayCompareStatus(consensus?.current_vs_regex);
+  if (currentVsAi === "changed" && currentVsRegex === "same") return "AI 候选与当前结构不同";
+  if (currentVsRegex === "changed" && currentVsAi === "same") return "规则候选与当前结构不同";
+  if (agreementPattern === "regex_matches_ai") return "规则与 AI 候选一致";
+  if (agreementPattern === "all_same") return "三方一致";
+  return [overlayCompareStatusLabel(currentVsRegex), overlayCompareStatusLabel(currentVsAi)].filter(Boolean).join(" / ") || "待确认";
+}
+
+function overlayActionText(consensus: Record<string, unknown> | undefined, preferredCandidate: string) {
+  const category = overlayClassificationLabel(consensus);
+  if (preferredCandidate === "ai") return `建议核对${category}差异，再决定是否采用 AI 候选结构。`;
+  if (preferredCandidate === "rule") return `建议核对${category}差异，再决定是否采用规则候选结构。`;
+  return `建议核对${category}差异，再决定保留当前结构或采用候选结构。`;
+}
+
+function overlayCompareStatus(value: unknown) {
+  const record = asRecord(value);
+  return firstText(record?.status, value).toLowerCase();
+}
+
+function overlayCompareStatusLabel(status: string) {
+  if (status === "same") return "一致";
+  if (status === "changed") return "存在差异";
+  if (status === "blocked") return "无法直接对比";
+  return status || "";
+}
+
+function overlayCandidateActionLabel(candidate: string) {
+  if (candidate === "ai") return "核对后可采用 AI 候选结构";
+  if (candidate === "rule") return "核对后可采用规则候选结构";
+  return candidate;
+}
+
+function overlayClassificationLabel(consensus: Record<string, unknown> | undefined) {
+  const classification = asRecord(consensus?.regex_only_diff_classification);
+  const category = firstText(classification?.category);
+  if (category === "media_object_or_caption_structure") return "图/表/题注结构";
+  if (category === "unnumbered_ai_list_item") return "无编号列表结构";
+  if (category === "source_refs_or_anchor_shape") return "来源定位";
+  if (category === "structure_role_or_shape") return "结构角色";
+  if (category === "reference_or_back_matter_structure") return "参考文献或后置章节结构";
+  if (category === "chapter_scope_or_owner") return "章节归属";
+  return "局部结构";
+}
+
+function overlayChangedBlocks(consensus: Record<string, unknown> | undefined) {
+  const classification = asRecord(consensus?.regex_only_diff_classification);
+  const values = [
+    ...arrayNumberValues(classification?.before_block_indexes),
+    ...arrayNumberValues(classification?.after_block_indexes),
+  ];
+  return Array.from(new Set(values)).sort((left, right) => left - right);
+}
+
+function arrayNumberValues(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => numericValue(item))
+    .filter((item): item is number => typeof item === "number");
+}
+
+function formatStructureBlockList(blocks: number[]) {
+  if (!blocks.length) return "-";
+  if (blocks.length <= 6) return blocks.join(", ");
+  return `${blocks.slice(0, 6).join(", ")} 等 ${blocks.length} 个块`;
+}
+
+function structureCompareModeLabel(mode: string) {
+  if (mode === "review_overlay") return "局部结构候选对比";
+  if (mode === "holistic_markdown") return "整体结构复核";
+  if (mode === "tree_diff") return "结构树对比";
+  if (mode === "semantic_structure_unit_diff") return "语义结构单元对比";
+  return mode || "-";
 }
 
 function buildChapterGateAiReviews(reviewItems: StructureReviewItem[]) {

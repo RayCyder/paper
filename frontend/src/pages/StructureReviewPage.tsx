@@ -315,12 +315,13 @@ function overlayReviewPreview(item: StructureReviewItem) {
   const consensus = recordValue(evidence?.consensus);
   const candidateTree = preferredCandidate === "rule" ? ruleTree : aiTree ?? ruleTree;
   const secondaryTree = preferredCandidate === "rule" ? aiTree : ruleTree;
-  const candidateTitle = preferredCandidate === "rule" ? "规则结构" : aiTree ? "AI 结构" : "候选结构";
+  const candidateTitle = preferredCandidate === "rule" ? "规则候选结构" : aiTree ? "AI 候选结构" : "候选结构";
   const secondaryTitle = preferredCandidate === "rule" ? "AI 结构" : "规则结构";
   const changedPaths = changedTreePathsFromDiffs(compare?.diffs);
   const reviewNotes = Array.isArray(evidence?.review_notes)
     ? evidence.review_notes.map(formatUnknownValue).filter(Boolean)
     : [];
+  const headerMeta = overlayReviewHeaderText(consensus, preferredCandidate, firstNonEmptyText(item.reason));
   return {
     currentLines: summarizeOverlayTree(currentTree, "当前结构"),
     candidateLines: summarizeOverlayTree(candidateTree, candidateTitle, { changedPaths }),
@@ -329,11 +330,66 @@ function overlayReviewPreview(item: StructureReviewItem) {
     diffLines: summarizeCompareDiffs(compare?.diffs),
     candidateTitle,
     secondaryTitle,
-    preferredLabel: preferredCandidate === "rule" ? "规则候选" : preferredCandidate === "ai" ? "AI 候选" : "待确认",
-    consensusLabel: firstNonEmptyText(consensus?.agreement_pattern, consensus?.current_vs_ai, consensus?.current_vs_regex) || "待确认",
-    headerMeta: firstNonEmptyText(item.reason) || "当前结构与候选局部子结构存在差异。",
+    preferredLabel: overlayCandidateLabel(preferredCandidate),
+    consensusLabel: overlayReviewConsensusLabel(consensus),
+    headerMeta,
     canApplyCandidate: reviewKind === "chapter" && Boolean(candidateTree),
   };
+}
+
+function overlayReviewHeaderText(
+  consensus: Record<string, unknown> | undefined,
+  preferredCandidate: string,
+  fallback: string
+) {
+  const currentVsAi = overlayCompareStatus(consensus?.current_vs_ai);
+  const currentVsRule = overlayCompareStatus(consensus?.current_vs_regex);
+  const ruleVsAi = overlayCompareStatus(consensus?.regex_vs_ai);
+  const category = overlayClassificationLabel(consensus);
+  if (currentVsAi === "changed" && currentVsRule === "same") {
+    return `当前结构与规则候选一致，但 AI 候选提出${category}调整。请核对后决定是否采用 AI 候选。`;
+  }
+  if (currentVsRule === "changed" && currentVsAi === "same") {
+    return `当前结构与 AI 候选一致，但规则候选提出${category}调整。请核对后决定是否采用规则候选。`;
+  }
+  if (currentVsAi === "changed" && currentVsRule === "changed" && ruleVsAi === "same") {
+    return `规则候选与 AI 候选一致，均提出${category}调整。请核对后决定是否采用候选结构。`;
+  }
+  return fallback || `当前结构与候选局部子结构存在${category}差异。`;
+}
+
+function overlayReviewConsensusLabel(consensus: Record<string, unknown> | undefined) {
+  const currentVsAi = overlayCompareStatus(consensus?.current_vs_ai);
+  const currentVsRule = overlayCompareStatus(consensus?.current_vs_regex);
+  const pattern = firstNonEmptyText(consensus?.agreement_pattern);
+  if (currentVsAi === "changed" && currentVsRule === "same") return "AI 候选与当前结构不同";
+  if (currentVsRule === "changed" && currentVsAi === "same") return "规则候选与当前结构不同";
+  if (pattern === "regex_matches_ai") return "规则与 AI 候选一致";
+  if (pattern === "all_same") return "三方一致";
+  return "待人工确认";
+}
+
+function overlayCandidateLabel(candidate: string) {
+  if (candidate === "ai") return "AI 候选结构";
+  if (candidate === "rule") return "规则候选结构";
+  return "待确认";
+}
+
+function overlayCompareStatus(value: unknown) {
+  const record = recordValue(value);
+  return firstNonEmptyText(record?.status, value).toLowerCase();
+}
+
+function overlayClassificationLabel(consensus: Record<string, unknown> | undefined) {
+  const classification = recordValue(consensus?.regex_only_diff_classification);
+  const category = firstNonEmptyText(classification?.category);
+  if (category === "media_object_or_caption_structure") return "图/表/题注结构";
+  if (category === "unnumbered_ai_list_item") return "无编号列表结构";
+  if (category === "source_refs_or_anchor_shape") return "来源定位";
+  if (category === "structure_role_or_shape") return "结构角色";
+  if (category === "reference_or_back_matter_structure") return "参考文献或后置章节结构";
+  if (category === "chapter_scope_or_owner") return "章节归属";
+  return "局部结构";
 }
 
 function deriveStructureCompareAction(

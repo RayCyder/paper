@@ -910,7 +910,9 @@ const checks = [
       assertIncludes(files.structurePage, "采用 AI 结构");
       assertNotIncludes(files.structurePage, "标记待回退");
       assertNotIncludes(files.structurePage, "默认采用 AI 结果，必要时再回退");
-      assertIncludes(files.structurePage, "建议采用 AI 结果；如不认可，可保留原结构。");
+      assertIncludes(files.structurePage, "AI 候选调整了");
+      assertIncludes(files.structurePage, "图/表/题注结构");
+      assertIncludes(files.structurePage, "局部结构候选对比");
       assertIncludes(files.structurePage, "effectiveStructureCompareStatus");
       assertIncludes(files.structurePage, "AI 复核结论为保留原结构；当前仅存在序号范围、来源引用等非采用型差异，不需要采用 AI 结构。");
       assertIncludes(files.structurePage, "原结构");

@@ -31,6 +31,7 @@
 
 ## 本轮执行日志
 
+- 2026-05-27：修复真实 session `b75f7cc2-51be-4c24-94d6-b6c03b574f62` 的结构复核列表文案不清问题。前端现在把 `review_overlay`/`regex_only_diff` 等内部字段转换为“局部结构候选对比”“图/表/题注结构”“当前结构与 AI 候选存在差异/与规则候选一致”等可决策摘要，并在 tree-first 与 overlay 两条恢复路径中统一处理；列表不再暴露 `source_markdown`、`field_changed`、`regex_only_diff` 或 `review_overlay`。验证：真实 URL Browser 回放通过，console 无相关错误；`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-27：补齐前端文档主流程与边界说明，统一前端三主线表达，并标注 `rule_fix/ai_fix` 与 `user mark` 的展示策略。  
 - 2026-05-27 复盘：本轮未改功能逻辑，仅补充文档；同步记录后端 `setup check` 已通过（`backend setup ok` / `engine contract: ok`），为下一步前端 smoke 清单提供基础。
 - 2026-05-27：继续真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的人工整改上传闭环。真实 API 回放仍为 5 个人工门禁、0 个新增问题，预览和直接下载继续被后端阻断；前端现在从“上传修正后的源 DOCX”进入上传页时保留 engine `manual_resolution_plan` 摘要，提示本轮人工项数量和分组，重传后仍走既有上传、解析、规则检查、生成和复检流程。验证：`npm run smoke:workflow`、`npm run smoke:generation`、`npm run build`、后端 generated delivery 回归和 `backend/scripts/setup_backend.sh --check` 均通过。
