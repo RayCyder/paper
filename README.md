@@ -71,6 +71,16 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿复检整改队列回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，确认 `abstract_en.content.keywords_in_abstract` 是源稿和生成稿共同存在的内容缺口，不能在 Web 层自动改写。
+2. `paper-formater` 的 generated-format comparison 现在在 `remaining_action_queue` 中透出 `fix_gate`、`fix_strategy`、`auto_apply_fix` 和 `requires_human_approval`；FastAPI/React 仍只读消费 engine summary，不解释规则语义。
+3. 真实重跑后 `new_failed_rule_count=0`，剩余 `unresolved_rule_count=6`；下载接口继续返回 409 `generated_comparison_not_clear`，blocking_count=6。
+
+验证：`paper-formater` generated-format comparison 测试 52 项通过，真实 `compare-generated-format --use-ai --providers deepseek-api` 重跑通过，`backend/scripts/setup_backend.sh --check` 通过。
+
+后续：下一轮优先检查 `table_caption.binding.nearby_table`，判断续表题 blocker 是源 DOCX 缺真实表格对象还是 engine 表格 group 归属漏识别。
+
 本轮生成稿复检补充回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，由 `paper-formater` 修正中文摘要关键词 AI 判定边界后重跑 generated-format comparison。
