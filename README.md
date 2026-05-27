@@ -71,6 +71,16 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿复检回归：
+
+1. 对 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 重启 backend 后重跑 structure retry，engine 当前 prompt 返回 `content_review.issue_count=0`，后端继续推进 rules、generate 与 generated-review。
+2. 生成稿复检从 2 个 new failed 收敛到 1 个；`figure_body.binding.nearby_figure_caption` 已由 `paper-formater` 在 generated-format 规则层按重复媒体身份去重解决。
+3. 下载接口在 comparison 未清空时仍返回 409 `generated_comparison_not_clear`，说明 FastAPI 下载门禁继续只读消费 engine comparison，不在 Web 层补语义。
+
+验证：真实 generated-review task 完成，`backend/scripts/setup_backend.sh --check` 通过。
+
+后续：继续处理剩余 `abstract_zh.content.keywords_in_abstract` new failed；该问题应在 engine 侧解决源/生成 AI 关键词判定一致性。
+
 本轮补充恢复回归：
 
 1. 真实 session `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 的最新 `chapter-content-ai-review.json` 已由 engine 重算为 `issue_count=0`，但 `session.json` 仍保留旧 `status=structure_ai_review_running`、旧 `structure_ai_review_gate.summary.content_review.issue_count=1`。
