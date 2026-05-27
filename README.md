@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实预览块数恢复 smoke 回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session：session/preview/generated-comparison/download 均返回可用。`0d7e88d8...` 保持 1 个参考文献正文引用人工 warning，`a0acabcf...` 保持 5 个摘要/签名人工 warning；二者 `new_failed_rule_count=0` 且后端按 `ready_with_warnings` 允许下载。这些剩余项需要修正源 DOCX 或导入签名资产，不在 Web 层静默改正文或生成资产。
+
+选择任务：固化真实 generated session 恢复后在线预览不为空的前端 smoke。生成/下载面板现在只读展示后端 `preview.summary.preview_item_count`，交付状态条和下载状态卡都显示“在线预览”块数，避免以后 API 允许下载但页面恢复预览计数丢失。React 不解析结构树 artifact，不判断论文语义。
+
+验证：
+
+```bash
+node frontend/test/workflow-ui-smoke.mjs
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+结果：workflow UI smoke、React/Vite build 和 backend setup/engine contract 检查均通过。后续若仍没有修正后源 DOCX/签名资产，继续优先补真实恢复链路中的小型 UI/API 回归。
+
 ## 2026-05-28 真实新增失败下载门禁回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session：preview/download 均返回 200。`0d7e88d8...` 仍是 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍是 5 个摘要/签名人工 warning；两者 `new_failed_rule_count=0`，后端继续允许 `ready_with_warnings` 下载。

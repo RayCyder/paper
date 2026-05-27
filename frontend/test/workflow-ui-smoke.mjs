@@ -593,12 +593,16 @@ const checks = [
       assertIncludes(files.app, "canDownload={Boolean(workflow.preview?.summary?.download_ready)}");
       assertNotIncludes(files.app, "workflow.preview?.summary?.download_ready || workflow.generated");
       assertIncludes(files.generatePage, "const backendDownloadReady = Boolean(preview?.summary?.download_ready);");
+      assertIncludes(files.generatePage, "const previewItemCount = Number(preview?.summary?.preview_item_count ?? 0);");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(backendDownloadReady && canDownload && downloadUrl);");
       assertNotIncludes(files.generatePage, "preview?.summary?.download_ready || canDownload");
       assertIncludes(files.controller, "setPreview(loaded.result);\n      setError(\"\");");
       assertIncludes(files.generatePage, "后端预览未授权下载");
       assertNotIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
+      assertIncludes(files.generatePage, "在线预览 <strong>{previewItemCount}</strong>");
+      assertIncludes(files.generatePage, "previewItemCount={previewItemCount}");
+      assertIncludes(files.generatePage, "previewItemCount: number;");
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
       assertIncludes(files.generatePage, "Object.values(results).filter(isRecord)");
       assertIncludes(files.styles, ".manualResolutionPanel");

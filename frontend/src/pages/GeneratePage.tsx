@@ -100,6 +100,7 @@ export function GeneratedWorkflowPanel({
   const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
   const backendDownloadReady = Boolean(preview?.summary?.download_ready);
+  const previewItemCount = Number(preview?.summary?.preview_item_count ?? 0);
   const deliveryBlockingCount = Number(preview?.summary?.generated_comparison_blocking_count ?? 0);
   const deliveryBlockReason = String(preview?.summary?.download_block_reason ?? "");
   const deliveryBlockedByBackend = generatedReady && Boolean(preview?.summary) && !backendDownloadReady;
@@ -226,6 +227,7 @@ export function GeneratedWorkflowPanel({
             <span>新增 <strong>{newRows.length}</strong></span>
             <span>源稿未检查 <strong>{sourceUncheckedRows.length}</strong></span>
             <span>生成受阻 <strong>{generationBlockedRows.length}</strong></span>
+            <span>在线预览 <strong>{previewItemCount}</strong></span>
             <span>交付下载 <strong>{canDownloadDocx ? "可下载" : "未就绪"}</strong></span>
           </div>
           <div className="actions deliveryActions">
@@ -296,6 +298,7 @@ export function GeneratedWorkflowPanel({
           hasBlockingDeliveryRisk={hasBlockingDeliveryRisk}
           generationStatus={generationStatus}
           comparisonLabel={comparisonLabel}
+          previewItemCount={previewItemCount}
         />
       ) : (
         <section className="subpanel priorityIssuePanel">
@@ -408,13 +411,15 @@ function DownloadReadinessPanel({
   canDownload,
   hasBlockingDeliveryRisk,
   generationStatus,
-  comparisonLabel
+  comparisonLabel,
+  previewItemCount
 }: {
   downloadReady: boolean;
   canDownload: boolean;
   hasBlockingDeliveryRisk: boolean;
   generationStatus: string;
   comparisonLabel: string;
+  previewItemCount: number;
 }) {
   const downloadStatus = !downloadReady ? "等待生成" : hasBlockingDeliveryRisk ? "阻断风险未清" : "可下载";
   return (
@@ -436,6 +441,10 @@ function DownloadReadinessPanel({
         <div className="metric">
           <span>对比状态</span>
           <strong>{comparisonLabel}</strong>
+        </div>
+        <div className="metric">
+          <span>在线预览</span>
+          <strong>{previewItemCount}</strong>
         </div>
         <div className="metric">
           <span>下载状态</span>
