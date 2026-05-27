@@ -5488,6 +5488,25 @@ backend/scripts/setup_backend.sh --check
 
 ## 2026-05-27 Web 编排阶段（与引擎协议对齐）
 
+### 2026-05-27 fixes 恢复接口 generated comparison 水合
+
+目标：修复真实 session `62d5ce0e-d2bd-444f-bfbe-433f87df1b0e` 中 `/generated-comparison` 已刷新、但 `/fixes` 返回的 session 摘要仍携带旧签名人工整改队列的问题。
+
+处理结果：
+
+1. `/api/sessions/{session_id}/fixes` 读取 fix queue 前先复用 session generated comparison artifact 水合逻辑。
+2. 后端仍只做会话恢复和 artifact 持久化，不解析签名规则、不推断规则语义。
+3. 增加契约测试，固定 fixes 入口会用最新 `generated-format-comparison.json` 覆盖旧 `session.generated_rule_comparison`。
+
+验证：
+
+```bash
+conda run -n base python -m pytest backend/test/test_fixes_contract.py backend/test/test_workflow_atomicity_contract.py::WorkflowAtomicityContractTests::test_generated_comparison_endpoint_persists_latest_artifact_summary -q
+backend/scripts/setup_backend.sh --check
+```
+
+结果：目标后端测试 3 项通过；setup check 通过。重启 `paper-backend` 后，真实 session 的 fixes API 不再返回 `signature_asset_import` 或 `manual_input_required`，只剩 `reference_entries.content.cited_in_body`。
+
 ### 三主线职责边界（本仓库执行约束）
 
 1. 结构解析主线

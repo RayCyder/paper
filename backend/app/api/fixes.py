@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from app.api.sessions import _hydrate_generated_rule_comparison
 from app.api.session_utils import (
     missing_parse_block_result,
     queue_counts,
@@ -262,6 +263,7 @@ def propose_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
 @router.get("/{session_id}/fixes")
 def get_fixes(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    _hydrate_generated_rule_comparison(session)
     queue = session.get("fix_queue") or {}
     queue_path = Path(queue.get("approval_queue_path") or Path(session["artifacts_dir"]) / "approved-content-fixes.json")
     if not queue_path.exists():
