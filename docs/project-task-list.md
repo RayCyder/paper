@@ -20,7 +20,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
 - [ ] Add rule-tree evidence IDs for media binding fallbacks used by figure/table caption rules.
-- [ ] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
+- [x] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
 - [ ] Add a repair DSL preview fixture that rejects content-changing reference citation edits without manual approval.
 - [ ] Add a contract snapshot for `manual_resolution_plan` groups and post-checks.
 - [ ] Split any oversized generated-format comparison helper before adding another rule family.
@@ -52,5 +52,6 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt:5dc817de...` formula-caption generation follow-up: template-fill draft now records a post-check plan when generation normalizes `formula_caption` numbering, including `formula_caption.numbering.chapter_sequence` and `generated-format-comparison`.
 - [x] `real.txt` task-state recovery: a real interrupted `run_structure_ai_review_batch` task record no longer counts as active when engine workflow artifacts are structure-ready, so rules can reopen from recovered sessions.
 - [x] `real.txt` document-level restore links: `/api/documents/{document_id}/sessions` now accepts `selected_session_id`, validates that it belongs to the requested document, and returns tokenized document/session links for restoring shared real-session URLs.
