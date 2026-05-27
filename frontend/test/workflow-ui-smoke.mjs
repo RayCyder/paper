@@ -566,11 +566,15 @@ const checks = [
       assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
       assertIncludes(files.generatePage, "const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;");
-      assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing;");
+      assertIncludes(files.generatePage, "const deliveryBlockingCount = Number(preview?.summary?.generated_comparison_blocking_count ?? 0);");
+      assertIncludes(files.generatePage, "const deliveryBlockedByBackend = generatedReady && Boolean(preview?.summary) && !backendDownloadReady;");
+      assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing || deliveryBlockingCount > 0 || deliveryBlockedByBackend;");
       assertIncludes(files.generatePage, "buildGeneratedManualResolutionPlan(comparison)");
       assertIncludes(files.generationLib, "manual_resolution_plan");
       assertIncludes(files.generatePage, "人工整改路径");
-      assertIncludes(files.generatePage, "该提示不阻断下载");
+      assertIncludes(files.generatePage, "后端下载门禁会保持未就绪");
+      assertIncludes(files.generatePage, "当前后端允许下载");
+      assertNotIncludes(files.generatePage, "该提示不阻断下载");
       assertIncludes(files.generatePage, "规则：{group.ruleIds.join");
       assertIncludes(files.generatePage, "复核：{group.postChecks.join");
       assertIncludes(files.generatePage, "上传修正后的源 DOCX");
@@ -589,7 +593,8 @@ const checks = [
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(backendDownloadReady && canDownload && downloadUrl);");
       assertNotIncludes(files.generatePage, "preview?.summary?.download_ready || canDownload");
       assertIncludes(files.controller, "setPreview(loaded.result);\n      setError(\"\");");
-      assertIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");
+      assertIncludes(files.generatePage, "后端预览未授权下载");
+      assertNotIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
       assertIncludes(files.generatePage, "Object.values(results).filter(isRecord)");

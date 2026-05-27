@@ -1,0 +1,48 @@
+# paper project task list
+
+This list keeps future automation slices small, verifiable, and aligned with the engine/backend/frontend boundary.
+
+## Current real-session queue
+
+- [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
+- [ ] `real.txt:a0acabcf...` design a controlled source-DOCX reupload loop for manual abstract/signature remediation without editing thesis content in Web.
+- [ ] `real.txt:a0acabcf...` add a backend regression for warning-only generated comparison staying downloadable after preview hydration.
+- [ ] `real.txt:0d7e88d8...` keep reference citation gap as manual source fix and verify UI wording when reopened from history.
+- [ ] `real.txt:5dc817de...` preserve formula caption normalization as a generation post-check fixture.
+- [ ] `real.txt:47107fee...` add a replay fixture for same-block figure caption binding with run-level style evidence.
+- [ ] `real.txt:d7ef3b03...` add a recovery fixture proving stale nested review summaries stay cleared after session reload.
+
+## Engine-owned slices
+
+- [ ] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
+- [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
+- [ ] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
+- [ ] Add rule-tree evidence IDs for media binding fallbacks used by figure/table caption rules.
+- [ ] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
+- [ ] Add a repair DSL preview fixture that rejects content-changing reference citation edits without manual approval.
+- [ ] Add a contract snapshot for `manual_resolution_plan` groups and post-checks.
+- [ ] Split any oversized generated-format comparison helper before adding another rule family.
+
+## Backend-owned slices
+
+- [ ] Persist preview hydration summaries after loading generated comparison artifacts from disk.
+- [ ] Add a session recovery regression for confirmed tree fallback when `source_refs` are absent but `range` exists.
+- [ ] Add a task-state regression that interrupted historical structure-review tasks cannot override engine-ready artifacts.
+- [ ] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
+- [ ] Add a history endpoint regression for document-level links with token and selected `session_id`.
+- [ ] Keep `/api/engine-contract` read-only and fail-fast when engine contract hashes drift.
+
+## Frontend-owned slices
+
+- [ ] Add a UI smoke check for preview content count after restoring a real generated session.
+- [ ] Add a UI smoke check that download buttons require backend `preview.summary.download_ready`.
+- [ ] Add a UI smoke check for warning-only manual remediation copy versus blocking remediation copy.
+- [ ] Add a history restore smoke check that hides stale `session not found` errors after preview recovery.
+- [ ] Add a compact report view for manual remediation groups without interpreting rule semantics.
+
+## Documentation and governance
+
+- [ ] Keep README real-session logs concise and move reusable work items into this task list.
+- [ ] Document source-DOCX reupload acceptance gates before implementation.
+- [ ] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
+- [ ] Record every real replay command and observed blocker before changing the next layer.

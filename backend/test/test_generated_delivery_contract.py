@@ -56,7 +56,7 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
                                         "type": "paragraph",
                                         "role": "body",
                                         "text": "预览内容",
-                                        "source_refs": [{"type": "content_map_item", "block_index": 1}],
+                                        "range": {"start_block": 1, "end_block": 1},
                                         "children": [],
                                     }
                                 ],
@@ -110,6 +110,8 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
             preview = client.get(f"/api/sessions/{session_id}/preview", params={"token": token})
             self.assertEqual(preview.status_code, 200, preview.text)
             summary = preview.json()["result"]["summary"]
+            self.assertEqual(summary["item_count"], 1)
+            self.assertEqual(summary["preview_item_count"], 1)
             self.assertTrue(summary["download_ready"])
             self.assertEqual(summary["download_block_reason"], "ready_with_warnings")
             self.assertEqual(summary["generated_comparison_status"], "generated_rules_unresolved")

@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实预览内容恢复回归
+
+本轮继续回放 `paper_all/real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`。真实 preview/download 结果为 `download_ready=true`、`download_block_reason=ready_with_warnings`、`generated_comparison_warning_count=5`，下载接口返回 200；剩余项仍是摘要/签名类人工输入 warning，不在 Web 层自动改写正文或生成签名资产。
+
+发现：preview API 虽返回 200，但 `item_count=0`、`preview_item_count=0`，页面在线预览为空。根因是后端 preview 只遍历带 `source_refs` 的结构树内容节点，而真实新结构树主要通过 `range.start_block/end_block` 保留块定位。后端现在在 `source_refs` 不存在时使用结构树 `range` 做展示 fallback，只恢复预览内容，不解释论文语义。
+
+前端同时把人工整改卡片和下载结论改为跟随后端 preview 的 `download_ready` / `generated_comparison_blocking_count`：后端允许下载时显示 warning，后端未授权下载时显示交付门禁，避免固定写死“人工项不阻断下载”。
+
+验证：
+
+```bash
+python -m unittest -v backend.test.test_generated_delivery_contract
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+真实 `a0acabcf...` 预览回放恢复为 `item_count=226`、`preview_item_count=160`，下载仍为 `ready_with_warnings`。后续继续优先做受控签名资产导入/摘要改写审批闭环。
+
 ## 2026-05-28 真实 structure-ready 全流程回归
 
 本轮继续跑 `paper_all/real.txt` 中两个停在 `structure_ready` 的真实 session。`0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 已通过后端 API 完成规则检查、生成、生成稿复检和预览；模板生成清掉 5 类源稿格式问题，剩余 `reference_entries.content.cited_in_body` 是源稿与生成稿共同的 `missing_body_citation:[1]`。`a5c23c19-6803-4cbc-a90d-abb170cc54e0` 完整链路清空，preview 返回 `download_ready=true`、`download_block_reason=ready`。

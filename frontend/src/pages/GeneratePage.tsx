@@ -96,11 +96,14 @@ export function GeneratedWorkflowPanel({
   const blockingRiskCount = generationBlockedRows.length + structureRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;
-  const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing;
   const manualResolutionPlan = buildGeneratedManualResolutionPlan(comparison);
   const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
   const backendDownloadReady = Boolean(preview?.summary?.download_ready);
+  const deliveryBlockingCount = Number(preview?.summary?.generated_comparison_blocking_count ?? 0);
+  const deliveryBlockReason = String(preview?.summary?.download_block_reason ?? "");
+  const deliveryBlockedByBackend = generatedReady && Boolean(preview?.summary) && !backendDownloadReady;
+  const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing || deliveryBlockingCount > 0 || deliveryBlockedByBackend;
   const downloadReady = backendDownloadReady;
   const canDownloadDocx = Boolean(backendDownloadReady && canDownload && downloadUrl);
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
@@ -115,7 +118,7 @@ export function GeneratedWorkflowPanel({
       : generationBlockedRows.length > 0
         ? "生成受阻，需先处理前置问题"
       : hasBlockingDeliveryRisk
-        ? `已生成，仍有 ${hardBlockingRiskCount} 个阻断风险`
+        ? `已生成，下载未就绪${deliveryBlockingCount > 0 ? `：${deliveryBlockingCount} 个门禁项` : ""}`
       : blockingRiskCount > 0
         ? `已生成，仍有 ${blockingRiskCount} 个提示`
         : "已生成，未发现新增风险";
@@ -126,6 +129,10 @@ export function GeneratedWorkflowPanel({
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
     : sourceReportMissing
       ? "源规则报告缺失，无法对比旧问题和新增问题。请先重新运行论文检查，再重新生成修复版论文。"
+    : deliveryBlockedByBackend
+      ? deliveryBlockingCount > 0
+        ? `后端预览未授权下载，生成稿复检仍有 ${deliveryBlockingCount} 个交付门禁项。请按人工整改路径或规则报告处理后重新解析、规则检查、生成和复检。`
+        : `后端预览未授权下载${deliveryBlockReason ? `（${deliveryBlockReason}）` : ""}。请先刷新预览并按后端交付门禁继续处理。`
     : !hasBlockingDeliveryRisk && blockingRiskCount === 0
         ? "生成后规则对比没有发现未解决、新增或源稿未检查问题，可以结合验收结果下载。"
     : !hasBlockingDeliveryRisk && blockingRiskCount > 0
@@ -243,7 +250,9 @@ export function GeneratedWorkflowPanel({
             <div>
               <h3>人工整改路径</h3>
               <p className="panelLead">
-                剩余 {manualResolutionPlan.manualActionCount} 项建议人工输入；该提示不阻断下载，处理后可重新解析、规则检查、生成和复检。
+                {backendDownloadReady
+                  ? `剩余 ${manualResolutionPlan.manualActionCount} 项建议人工输入；当前后端允许下载，处理后仍建议重新解析、规则检查、生成和复检。`
+                  : `剩余 ${manualResolutionPlan.manualActionCount} 项需要人工输入；后端下载门禁会保持未就绪，处理后需重新解析、规则检查、生成和复检。`}
               </p>
             </div>
             <span className="statusPill blocked">待人工处理</span>
@@ -437,7 +446,7 @@ function DownloadReadinessPanel({
         {canDownload
           ? hasBlockingDeliveryRisk
             ? "修复版论文已生成，但生成后对比仍有结构或生成阻断风险。请先处理阻断项。"
-            : "修复版论文已生成，可以下载；人工整改和规则风险作为提示继续展示。"
+            : "修复版论文已生成，可以下载；人工整改项会继续展示为后续核对提示。"
           : downloadReady && hasBlockingDeliveryRisk
             ? "修复版论文已生成，但生成后对比仍有待处理风险。请先处理未解决、新增或源稿未检查问题。"
           : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。"}

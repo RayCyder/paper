@@ -13,6 +13,27 @@ from app.storage.filesystem import latest_generated_docx, read_json
 from paper_formater.structure_tree_queries import StructureTreeView
 
 
+_PREVIEW_CONTAINER_TYPES = {
+    "document",
+    "document_navigation",
+    "front_matter",
+    "body",
+    "back_matter",
+    "chapter",
+    "section",
+    "subsection",
+    "title",
+    "cover",
+    "originality_commitment",
+    "copyright_authorization",
+    "abstract_zh",
+    "abstract_en",
+    "toc",
+    "references",
+    "acknowledgements",
+}
+
+
 def build_session_preview(session: dict[str, Any]) -> dict[str, Any]:
     content_map = _read_current_content_map(session)
     generation = session.get("generation") or {}
@@ -52,12 +73,11 @@ def _read_current_content_map(session: dict[str, Any]) -> dict[str, Any]:
 def _content_map_like_from_structure_tree(tree: dict[str, Any], student: str | None) -> dict[str, Any]:
     view = StructureTreeView(tree)
     items: list[dict[str, Any]] = []
-    for node in view.iter_content_nodes():
+    for node in _iter_preview_nodes(view):
         refs = view.node_source_refs(node)
-        if not refs:
-            continue
-        source_ref = refs[0]
-        block_index = source_ref.get("block_index")
+        source_ref = refs[0] if refs else {}
+        node_range = view.node_range(node)
+        block_index = source_ref.get("block_index") if source_ref else node_range.get("start_block")
         if block_index is None:
             continue
         items.append(
@@ -70,13 +90,32 @@ def _content_map_like_from_structure_tree(tree: dict[str, Any], student: str | N
                 "text": node.get("text") or "",
                 "source": source_ref.get("type"),
                 "block_range": source_ref.get("block_range"),
-                "range": view.node_range(node),
+                "range": node_range,
             }
         )
     return {
         "student": student or tree.get("student"),
         "items": items,
     }
+
+
+def _iter_preview_nodes(view: StructureTreeView) -> list[dict[str, Any]]:
+    nodes = list(view.iter_content_nodes())
+    if nodes:
+        return nodes
+    fallback: list[dict[str, Any]] = []
+    for node in view.iter_nodes(include_root=False):
+        node_type = str(node.get("type") or "").strip()
+        if node_type in _PREVIEW_CONTAINER_TYPES:
+            continue
+        node_range = view.node_range(node)
+        if node_range.get("start_block") is None:
+            continue
+        text = str(node.get("text") or "").strip()
+        if not text and node_type != "table":
+            continue
+        fallback.append(node)
+    return fallback
 
 
 def _generated_docx_path(session: dict[str, Any]) -> Path | None:
