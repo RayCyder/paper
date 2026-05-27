@@ -3,6 +3,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -113,6 +114,40 @@ def _manual_resolution_context_from_payload(payload: Any, token: str | None = No
     source_session_id = str(payload.get("manual_resolution_source_session_id") or "").strip()
     source_token = str(payload.get("manual_resolution_source_token") or token or "").strip() or None
     return _manual_resolution_context(source_session_id, source_token)
+
+
+def _api_path(path: str, params: dict[str, str | None]) -> str:
+    clean_params = {key: value for key, value in params.items() if value}
+    query = urlencode(clean_params)
+    return f"{path}?{query}" if query else path
+
+
+def _document_session_links(
+    document_id: str,
+    *,
+    token: str | None = None,
+    selected_session_id: str | None = None,
+) -> dict[str, str]:
+    return {
+        "document": _api_path(f"/api/documents/{document_id}", {"token": token}),
+        "sessions": _api_path(
+            f"/api/documents/{document_id}/sessions",
+            {"token": token, "selected_session_id": selected_session_id},
+        ),
+        "selected_session": _api_path(f"/api/sessions/{selected_session_id}", {"token": token})
+        if selected_session_id
+        else "",
+    }
+
+
+def _attach_session_links(sessions: list[dict[str, Any]], *, token: str | None = None) -> list[dict[str, Any]]:
+    linked_sessions: list[dict[str, Any]] = []
+    for session in sessions:
+        session_id = str(session.get("session_id") or "").strip()
+        item = dict(session)
+        item["links"] = {"session": _api_path(f"/api/sessions/{session_id}", {"token": token})} if session_id else {}
+        linked_sessions.append(item)
+    return linked_sessions
 
 
 def _create_check_report_session(
@@ -228,11 +263,21 @@ def get_document(document_id: str, token: str | None = None) -> dict[str, Any]:
 
 
 @router.get("/{document_id}/sessions")
-def get_document_sessions(document_id: str, token: str | None = None) -> dict[str, Any]:
+def get_document_sessions(
+    document_id: str,
+    token: str | None = None,
+    selected_session_id: str | None = None,
+) -> dict[str, Any]:
     document = read_document_record(document_id, token=token)
+    selected = str(selected_session_id or "").strip() or None
+    sessions = list_document_sessions(document_id)
+    if selected and not any(item.get("session_id") == selected for item in sessions):
+        raise HTTPException(status_code=404, detail="selected session not found for document")
     return {
         "document": document,
-        "sessions": list_document_sessions(document_id),
+        "sessions": _attach_session_links(sessions, token=token),
+        "selected_session_id": selected,
+        "links": _document_session_links(document_id, token=token, selected_session_id=selected),
     }
 
 

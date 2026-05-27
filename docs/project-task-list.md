@@ -32,7 +32,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a session recovery regression for manual remediation follow-up status after source-DOCX reupload.
 - [ ] Add a task-state regression that interrupted historical structure-review tasks cannot override engine-ready artifacts.
 - [x] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
-- [ ] Add a history endpoint regression for document-level links with token and selected `session_id`.
+- [x] Add a history endpoint regression for document-level links with token and selected `session_id`.
 - [ ] Keep `/api/engine-contract` read-only and fail-fast when engine contract hashes drift.
 
 ## Frontend-owned slices
@@ -49,3 +49,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Document source-DOCX reupload acceptance gates before implementation.
 - [ ] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
 - [ ] Record every real replay command and observed blocker before changing the next layer.
+
+## Completed 2026-05-28
+
+- [x] `real.txt` document-level restore links: `/api/documents/{document_id}/sessions` now accepts `selected_session_id`, validates that it belongs to the requested document, and returns tokenized document/session links for restoring shared real-session URLs.

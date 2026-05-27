@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实历史恢复链接回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session：session/preview/generated-comparison/download 均返回可用；`0d7e88d8...` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍为 5 个摘要/签名人工 warning，均按 `ready_with_warnings` 放行下载，未发现新的生成稿阻断。
+
+选择任务：补齐 document-level 历史恢复 endpoint 对真实分享 URL 的链接契约。`/api/documents/{document_id}/sessions` 现在可接收 `selected_session_id`，校验该 session 属于当前 document，并返回带 token 的 `document` / `sessions` / `selected_session` API links；每个 session 摘要也带只读 `links.session`。FastAPI 只负责 token/归属校验和链接编排，不解释 session 状态或 engine 语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_history_restore_performance_contract.HistoryRestorePerformanceContractTests.test_document_sessions_returns_tokenized_links_for_selected_session
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python <real.txt document sessions TestClient replay>
+```
+
+结果：目标回归通过；真实 7 条 `document_id + token + session_id` 链接均返回 200，并返回对应 selected session link。后续若没有修正后源 DOCX，继续优先固化真实恢复链路中可验证的小型 API/UI 契约。
+
 ## 2026-05-28 真实人工整改重传后验收回归
 
 本轮先按 `paper_all/real.txt` 回放 7 条真实 session：preview/download 均返回 200。`0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 仍为 5 个摘要/签名人工 warning；两者 `generated_comparison_blocking_count=0`，后端按 `ready_with_warnings` 放行下载。没有修正后源 DOCX 或签名资产前，Web 不自动改正文或生成签名。

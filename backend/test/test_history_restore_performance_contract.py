@@ -5,6 +5,109 @@ from unittest.mock import patch
 
 
 class HistoryRestorePerformanceContractTests(unittest.TestCase):
+    def test_document_sessions_returns_tokenized_links_for_selected_session(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = "history-links-doc"
+        session_id = "history-links-session"
+        other_document_id = "history-links-other-doc"
+        other_session_id = "history-links-other-session"
+        token = "history-links-token"
+        document_dir = DOCUMENTS_DIR / document_id
+        other_document_dir = DOCUMENTS_DIR / other_document_id
+        session_dir = SESSIONS_DIR / session_id
+        other_session_dir = SESSIONS_DIR / other_session_id
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "history.docx",
+                    "sha256": "b" * 64,
+                    "share_token": token,
+                },
+            )
+            write_json(
+                other_document_dir / "document.json",
+                {
+                    "document_id": other_document_id,
+                    "filename": "other.docx",
+                    "sha256": "c" * 64,
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_unresolved",
+                    "student": "history",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "parse": {},
+                },
+            )
+            write_json(
+                other_session_dir / "session.json",
+                {
+                    "session_id": other_session_id,
+                    "document_id": other_document_id,
+                    "status": "structure_ready",
+                    "student": "other",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "parse": {},
+                },
+            )
+
+            client = TestClient(app)
+            response = client.get(
+                f"/api/documents/{document_id}/sessions",
+                params={"token": token, "selected_session_id": session_id},
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["selected_session_id"], session_id)
+            self.assertEqual(payload["links"]["document"], f"/api/documents/{document_id}?token={token}")
+            self.assertEqual(
+                payload["links"]["sessions"],
+                f"/api/documents/{document_id}/sessions?token={token}&selected_session_id={session_id}",
+            )
+            self.assertEqual(payload["links"]["selected_session"], f"/api/sessions/{session_id}?token={token}")
+            self.assertEqual(payload["sessions"][0]["links"]["session"], f"/api/sessions/{session_id}?token={token}")
+
+            mismatch = client.get(
+                f"/api/documents/{document_id}/sessions",
+                params={"token": token, "selected_session_id": other_session_id},
+            )
+            self.assertEqual(mismatch.status_code, 404)
+            self.assertEqual(mismatch.json()["detail"], "selected session not found for document")
+        finally:
+            if document_dir.exists():
+                import shutil
+
+                shutil.rmtree(document_dir)
+            if other_document_dir.exists():
+                import shutil
+
+                shutil.rmtree(other_document_dir)
+            if session_dir.exists():
+                import shutil
+
+                shutil.rmtree(session_dir)
+            if other_session_dir.exists():
+                import shutil
+
+                shutil.rmtree(other_session_dir)
+
     def test_restore_and_structure_payloads_return_lightweight_session(self) -> None:
         try:
             from fastapi.testclient import TestClient
