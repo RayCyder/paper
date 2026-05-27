@@ -11,7 +11,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] `real.txt:0d7e88d8...` keep reference citation gap as manual source fix and verify UI wording when reopened from history.
 - [x] `real.txt:5dc817de...` preserve formula caption normalization as a generation post-check fixture.
 - [x] `real.txt:47107fee...` add a replay fixture for same-block figure caption binding with run-level style evidence.
-- [ ] `real.txt:d7ef3b03...` add a recovery fixture proving stale nested review summaries stay cleared after session reload.
+- [x] `real.txt:d7ef3b03...` add a recovery fixture proving stale nested review summaries stay cleared after session reload.
 
 ## Engine-owned slices
 

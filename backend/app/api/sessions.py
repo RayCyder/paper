@@ -312,6 +312,42 @@ def _summarize_structure_gate(gate: Any, *, issue_limit: int = 50) -> dict[str, 
     return {key: value for key, value in result.items() if value not in (None, "", [], {})}
 
 
+def _session_structure_gate_summary(session: dict[str, Any], stage_state: dict[str, Any]) -> dict[str, Any]:
+    result = _summarize_structure_gate(session.get("structure_ai_review_gate"))
+    if not result:
+        return result
+
+    gates = stage_state.get("gates") if isinstance(stage_state.get("gates"), dict) else {}
+    structure_gate = gates.get("structure") if isinstance(gates.get("structure"), dict) else {}
+    if not structure_gate.get("ready"):
+        return result
+
+    workflow_summary = structure_gate.get("summary") if isinstance(structure_gate.get("summary"), dict) else {}
+    summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    if not summary or not workflow_summary:
+        return result
+
+    merged_summary = dict(summary)
+    chapter_issues = int(workflow_summary.get("chapter_review_issue_count") or 0)
+    content_issues = int(workflow_summary.get("chapter_content_review_issue_count") or 0)
+    if chapter_issues == 0:
+        merged_summary["chapter_review_issue_count"] = 0
+        if "chapter_issue_count" in merged_summary:
+            merged_summary["chapter_issue_count"] = 0
+        merged_summary.pop("chapter_review", None)
+    if content_issues == 0:
+        merged_summary["chapter_content_review_issue_count"] = 0
+        if "content_issue_count" in merged_summary:
+            merged_summary["content_issue_count"] = 0
+        merged_summary.pop("content_review", None)
+    if chapter_issues == 0 and content_issues == 0:
+        if "issue_count" in merged_summary:
+            merged_summary["issue_count"] = 0
+        if "resolved_issue_count" in workflow_summary:
+            merged_summary["resolved_issue_count"] = workflow_summary["resolved_issue_count"]
+    return {**result, "summary": merged_summary}
+
+
 GENERATED_COMPARISON_DISPLAY_LIMIT = 50
 
 
@@ -454,7 +490,7 @@ def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any
         "structure_ai_review_regex_summary": session.get("structure_ai_review_regex_summary")
         if isinstance(session.get("structure_ai_review_regex_summary"), dict)
         else None,
-        "structure_ai_review_gate": _summarize_structure_gate(session.get("structure_ai_review_gate")),
+        "structure_ai_review_gate": _session_structure_gate_summary(session, stage_state),
     }
     generated = _summarize_generated_rule_comparison(session.get("generated_rule_comparison"))
     if generated:

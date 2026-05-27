@@ -761,6 +761,131 @@ class WorkflowStageStateContractTests(unittest.TestCase):
             if session_dir.exists():
                 rmtree(session_dir)
 
+    def test_session_reload_clears_stale_nested_review_summary(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"stale-review-doc-{uuid4().hex[:8]}"
+        session_id = f"stale-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        tree_path = artifacts_dir / "student-a" / "paper-structure-tree.json"
+
+        engine_state = {
+            "artifact": "paper-workflow-state",
+            "version": "v1",
+            "current_stage": "fixes",
+            "recommended_stage": "fixes",
+            "allowed_stages": ["structure", "rules", "fixes"],
+            "aliases": {"generate": "fixes", "download": "fixes"},
+            "blockers": {"structure": [], "rules": [], "fixes": []},
+            "facts": {
+                "parse_ready": True,
+                "structure_ready": True,
+                "rules_ready": True,
+                "fixes_ready": True,
+                "chapter_review_issue_count": 0,
+                "chapter_content_review_issue_count": 0,
+            },
+            "gates": {
+                "structure": {
+                    "status": "ready",
+                    "ready": True,
+                    "blockers": [],
+                    "source": {
+                        "chapter_review_gate_status": "ready",
+                        "chapter_content_review_gate_status": "ready",
+                    },
+                    "summary": {
+                        "chapter_review_issue_count": 0,
+                        "chapter_content_review_issue_count": 0,
+                        "content_issue_count": 1,
+                        "resolved_issue_count": 1,
+                        "content_review": {
+                            "target_count": 42,
+                            "review_count": 42,
+                            "issue_count": 1,
+                        },
+                    },
+                }
+            },
+            "artifacts": {"results_dir": str(artifacts_dir)},
+        }
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "stale-review.docx",
+                    "sha256": "a" * 64,
+                    "path": str(document_dir / "stale-review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(tree_path, {"student": "student-a", "root": {"type": "document", "children": []}})
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_compared",
+                    "student": "student-a",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(tree_path)},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {
+                            "target_count": 43,
+                            "review_count": 43,
+                            "issue_count": 0,
+                            "chapter_issue_count": 0,
+                            "content_issue_count": 1,
+                            "resolved_issue_count": 1,
+                            "content_review": {
+                                "target_count": 42,
+                                "review_count": 42,
+                                "issue_count": 1,
+                            },
+                        },
+                    },
+                    "rules": {"status": "rules_ready"},
+                    "generation": {"status": "generated"},
+                    "validation": {"status": "validated"},
+                },
+            )
+
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                response = TestClient(app).get(f"/api/sessions/{session_id}", params={"token": token})
+
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            workflow_summary = payload["workflow_stage_state"]["gates"]["structure"]["summary"]
+            session_summary = payload["session"]["structure_ai_review_gate"]["summary"]
+            self.assertEqual(workflow_summary["chapter_content_review_issue_count"], 0)
+            self.assertNotIn("content_review", workflow_summary)
+            self.assertEqual(session_summary["content_issue_count"], 0)
+            self.assertEqual(session_summary["chapter_content_review_issue_count"], 0)
+            self.assertEqual(session_summary["resolved_issue_count"], 1)
+            self.assertNotIn("content_review", session_summary)
+        finally:
+            if document_dir.exists():
+                rmtree(document_dir)
+            if session_dir.exists():
+                rmtree(session_dir)
+
     def test_session_endpoint_preserves_generated_structure_issue_details(self) -> None:
         try:
             from fastapi.testclient import TestClient

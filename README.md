@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实结构复核恢复摘要回归
+
+本轮继续真实回放 `paper_all/real.txt` 第一条 fixes session `d7ef3b03-4e21-428b-b375-c64163128077`。发现 workflow stage state 已正确清掉 stale nested `content_review`，但 `/api/sessions/{session_id}` 的公开 `session.structure_ai_review_gate.summary` 仍直接摘要持久化 session gate，导致 reload 后还能看到旧 `content_review.issue_count=1`。
+
+处理：后端 session 恢复摘要现在在 workflow structure gate 已 ready 且章节/内容复核 issue 均为 0 时，同步清理公开 `structure_ai_review_gate.summary` 中的旧 `chapter_review` / `content_review` 嵌套摘要和 issue 计数，并保留 `resolved_issue_count` 审计。FastAPI 只做状态恢复展示一致性，不解释 engine 结构语义。
+
+验证：
+
+```bash
+python -m unittest -v backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_session_reload_clears_stale_nested_review_summary backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_engine_ready_structure_state_removes_stale_nested_review_issues backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_structure_confirmation_clears_stale_engine_chapter_issue_summary
+python -m py_compile backend/app/api/sessions.py backend/app/api/session_utils.py
+backend/scripts/setup_backend.sh --check
+```
+
+真实 `d7ef3b03...` API 回放：`session.structure_ai_review_gate.summary.content_review` 已移除，`content_issue_count=0`、`chapter_content_review_issue_count=0`；preview 返回 `preview_ready`、`download_ready=true`、`generated_rules_compared`、`preview_item_count=127`，下载接口返回 200。
+
 ## 2026-05-28 真实同块图题绑定 fixture 回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session，preview/download 均返回 200。`0d7e88d8...` 仍是 1 个正文引用人工 warning，`a0acabcf...` 仍是 5 个摘要/签名人工 warning；没有修正后源 DOCX 前，Web/engine 都不自动改正文或生成签名资产。
