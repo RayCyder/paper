@@ -593,11 +593,14 @@ const checks = [
       assertIncludes(files.app, "canDownload={Boolean(workflow.preview?.summary?.download_ready)}");
       assertNotIncludes(files.app, "workflow.preview?.summary?.download_ready || workflow.generated");
       assertIncludes(files.generatePage, "const backendDownloadReady = Boolean(preview?.summary?.download_ready);");
+      assertIncludes(files.generatePage, "const manualResolutionBlocksDownload = manualResolutionGroups.length > 0 && !backendDownloadReady;");
       assertIncludes(files.generatePage, "const previewItemCount = Number(preview?.summary?.preview_item_count ?? 0);");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(backendDownloadReady && canDownload && downloadUrl);");
       assertNotIncludes(files.generatePage, "preview?.summary?.download_ready || canDownload");
       assertIncludes(files.controller, "setPreview(loaded.result);\n      setError(\"\");");
       assertIncludes(files.generatePage, "后端预览未授权下载");
+      assertIncludes(files.generatePage, 'manualResolutionBlocksDownload ? "statusPill blocked" : "statusPill advisory"');
+      assertIncludes(files.generatePage, 'manualResolutionBlocksDownload ? "待人工处理" : "建议人工核对"');
       assertNotIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "在线预览 <strong>{previewItemCount}</strong>");
@@ -608,6 +611,7 @@ const checks = [
       assertIncludes(files.styles, ".manualResolutionPanel");
       assertIncludes(files.styles, ".manualResolutionGrid");
       assertIncludes(files.styles, ".manualResolutionActions");
+      assertIncludes(files.styles, ".statusPill.advisory");
       assertIncludes(files.workflowTypes, "manual_resolution_plan");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(restored.session));");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(normalized.session));");

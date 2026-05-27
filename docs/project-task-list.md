@@ -39,7 +39,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Add a UI smoke check for preview content count after restoring a real generated session.
 - [ ] Add a UI smoke check that download buttons require backend `preview.summary.download_ready`.
-- [ ] Add a UI smoke check for warning-only manual remediation copy versus blocking remediation copy.
+- [x] Add a UI smoke check for warning-only manual remediation copy versus blocking remediation copy.
 - [ ] Add a history restore smoke check that hides stale `session not found` errors after preview recovery.
 - [ ] Add a compact report view for manual remediation groups without interpreting rule semantics.
 

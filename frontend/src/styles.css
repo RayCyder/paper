@@ -2172,6 +2172,12 @@ button.selectedAction {
   color: #17613d;
 }
 
+.statusPill.advisory {
+  border-color: #9ab4d6;
+  background: #f3f7fd;
+  color: #224c7a;
+}
+
 .meta {
   display: grid;
   grid-template-columns: 90px minmax(0, 1fr);

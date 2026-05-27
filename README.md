@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实人工整改 warning 展示回归
+
+本轮先用本地 TestClient 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。`0d7e88d8...` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍为 5 个摘要/签名人工 warning；两者 `download_ready=true`、`download_block_reason=ready_with_warnings`，其余 session 为 ready。
+
+选择任务：补齐前端生成/下载页对 warning-only 人工整改与 blocking 人工整改的展示契约。人工整改路径在后端已允许下载时显示“建议人工核对”和非阻断状态；只有后端预览未授权下载时才显示“待人工处理”的阻断状态。React 仍只读消费后端 `preview.summary.download_ready` 与 engine/backend 透出的 `manual_resolution_plan`，不解释摘要、签名或参考文献规则语义。
+
+验证：
+
+```bash
+node frontend/test/workflow-ui-smoke.mjs
+node frontend/test/generation-lib-smoke.mjs
+npm run build
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python <real.txt TestClient replay>
+```
+
+结果：workflow UI smoke 11 项、generation-lib smoke、React/Vite build 和 backend setup/engine contract 检查均通过；真实 7 session 仍可恢复、预览和下载。后续若没有修正后源 DOCX/签名资产，继续优先选择真实恢复链路中的小型展示/API/engine contract 回归。
+
 ## 2026-05-28 真实 interrupted 结构复核任务恢复回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 恢复均返回可用。`0d7e88d8...` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍为 5 个摘要/签名人工 warning；两者均是源 DOCX/签名资产人工输入问题，后端按 `ready_with_warnings` 放行下载，未发现新的生成稿阻断。

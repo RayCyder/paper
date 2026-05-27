@@ -100,6 +100,7 @@ export function GeneratedWorkflowPanel({
   const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
   const backendDownloadReady = Boolean(preview?.summary?.download_ready);
+  const manualResolutionBlocksDownload = manualResolutionGroups.length > 0 && !backendDownloadReady;
   const previewItemCount = Number(preview?.summary?.preview_item_count ?? 0);
   const deliveryBlockingCount = Number(preview?.summary?.generated_comparison_blocking_count ?? 0);
   const deliveryBlockReason = String(preview?.summary?.download_block_reason ?? "");
@@ -257,7 +258,9 @@ export function GeneratedWorkflowPanel({
                   : `剩余 ${manualResolutionPlan.manualActionCount} 项需要人工输入；后端下载门禁会保持未就绪，处理后需重新解析、规则检查、生成和复检。`}
               </p>
             </div>
-            <span className="statusPill blocked">待人工处理</span>
+            <span className={manualResolutionBlocksDownload ? "statusPill blocked" : "statusPill advisory"}>
+              {manualResolutionBlocksDownload ? "待人工处理" : "建议人工核对"}
+            </span>
           </div>
           <div className="manualResolutionGrid">
             {manualResolutionGroups.map((group) => (
