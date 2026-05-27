@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实公式题注复检定位归因回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session，preview/download 均返回 200。`5dc817de-92c9-49d8-b265-831a309425ef` 已 clear：`unresolved_rule_count=0`、`new_failed_rule_count=0`、`manual_resolution_plan.status=clear`；`0d7e88d8...` 仍有 1 个正文引用人工 warning，`a0acabcf...` 仍有 5 个摘要/签名人工 warning。
+
+处理边界：本轮代码改动在 `paper-formater`，为 `formula_caption.numbering.chapter_sequence` 等题注编号规则补结构化 locator evidence，并让生成稿复检的 resolved/repair report 透传 `locator_attribution`。FastAPI/React 继续只读展示 engine contract，不解析 failure 字符串、不自动改正文或生成签名资产。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater
+python -m pytest tests/test_caption_heading_and_format.py tests/test_generated_format_compare.py -q
+python -m py_compile src/paper_formater/rules/format_rules.py src/paper_formater/generation/generated_format_compare.py
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+结果：目标 engine 测试 63 项通过；真实 7 session API 回放均可预览/下载；backend setup/engine contract 检查通过。下一轮继续真实 warning 队列，若没有修正后源 DOCX，则优先选择不需要人工内容输入的 engine contract 小任务。
+
 ## 2026-05-28 真实参考文献人工整改历史恢复回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session，preview/download 均返回 200。`0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 仍有 1 个 `reference_entries.content.cited_in_body` 人工源稿整改 warning，`a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 仍有 5 个摘要/签名人工 warning；这些项都不在 Web 层自动改正文或生成资产。
