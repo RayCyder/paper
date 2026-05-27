@@ -5528,3 +5528,10 @@ backend/scripts/setup_backend.sh --check
 - 追加验证：
   - `PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready`
 - 结论：结构 AI 复核采用后的 Web 编排会自动衔接规则检查；后端只提交任务和持久化 session/task 状态，不解释规则语义。
+
+### 2026-05-27 单项结构复核 apply 边界补测
+
+- 目标：单项复核也走 apply；但只有全部结构复核项清空后才自动进入规则检查。
+- 处理：补充后端契约测试，覆盖“单项 AI apply 后仍有其他结构复核项时不提交规则检查”的场景。
+- 验证：`PYTHONPYCACHEPREFIX=/tmp/paper-parse-progress-pycache conda run -n base python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_keeps_structure_stage_when_other_reviews_remain backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_confirmation_auto_submits_rules_when_gate_ready`
+- 结果：3 项通过；后端 gate 仍是唯一的规则检查放行依据。

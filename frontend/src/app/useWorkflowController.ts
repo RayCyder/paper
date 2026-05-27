@@ -1864,29 +1864,6 @@ export function useWorkflowController() {
     return reviewed?.result ?? null;
   }
 
-  function updateStructureDecision(
-    item: StructureReviewItem,
-    reviewStatus: StructureDecision["review_status"],
-    options: { applyAiSuggestion?: boolean; notes?: string } = {}
-  ) {
-    setStructureDecisions((current) => {
-      const next = { ...current };
-      const decision = buildStructureDecision(item, reviewStatus);
-      if (options.notes) {
-        decision.notes = options.notes;
-      }
-      if (options.applyAiSuggestion) {
-        const suggestion = structureAiSuggestionForItem(item);
-        if (suggestion) {
-          decision.ai_review_suggestion = suggestion;
-          decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
-        }
-      }
-      next[item.review_id] = decision;
-      return next;
-    });
-  }
-
   async function saveStructureReviewDecision(
     item: StructureReviewItem,
     reviewStatus: StructureDecision["review_status"],
@@ -2600,7 +2577,6 @@ export function useWorkflowController() {
     structureDecisions,
     structureRevisionMarks,
     togglePreview,
-    updateStructureDecision,
     reviewStructureItem,
     upload,
     forgetDocumentHistory,

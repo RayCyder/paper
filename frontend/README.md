@@ -8520,3 +8520,10 @@ npm run build
   - `npm run build`
 - 输出：workflow smoke 11 项通过；TypeScript/Vite build 通过；后端脚本通过，`engine contract: ok`。
 - 结论：采用结构 AI 建议后的页面行为已与后端自动规则任务衔接，React 只追踪任务和切换主流程，不判断规则语义。
+
+### 2026-05-27 单项结构复核按钮收敛
+
+- 目标：`保留原结构`、`采用 AI 结构` 不再只写前端本地状态，单项操作也进入后端 apply 链路。
+- 处理：移除前端本地-only 的 `updateStructureDecision()` 出口；结构页单项按钮统一调用 `saveStructureReviewDecision()`，后续阶段锁定后禁用再次操作。
+- 验证：`npm run smoke:workflow`、`npm run build`。
+- 结果：workflow smoke 11 项通过；TypeScript/Vite build 通过。
