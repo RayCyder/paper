@@ -456,10 +456,7 @@ def get_session_summary(session_id: str, token: str | None = None) -> dict[str, 
     session = get_authorized_session(session_id, token=token)
     _hydrate_structure_ai_review_tasks(session)
     _refresh_structure_ai_review_regex_summary(session)
-    artifact_comparison = _generated_rule_comparison_from_artifact(session)
-    if artifact_comparison:
-        session["generated_rule_comparison"] = artifact_comparison
-        session["status"] = artifact_comparison.get("status") or session.get("status")
+    _hydrate_generated_rule_comparison(session)
     stage_state = workflow_stage_state(session)
     public_session = _session_restore_summary(session, stage_state)
     return {
@@ -1361,9 +1358,8 @@ def preview_document(session_id: str, token: str | None = None) -> dict[str, Any
 @router.get("/{session_id}/generated-comparison")
 def get_generated_comparison(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
-    comparison = _generated_rule_comparison_from_artifact(session)
-    if comparison is None:
-        comparison = session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else None
+    _hydrate_generated_rule_comparison(session)
+    comparison = session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else None
     if not comparison:
         raise HTTPException(status_code=404, detail="generated comparison not found")
     return {"session_id": session_id, "comparison": comparison}

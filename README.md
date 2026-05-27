@@ -71,6 +71,16 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿复检 session 恢复回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-format artifact 已更新为 5 个 remaining action：英文摘要关键词、两类签名文本和两类签名图片，且 `new_failed_rule_count=0`。
+2. 后端 session 记录仍保存上一轮旧摘要（8 个 remaining action、6 个 unresolved），导致只读恢复链路可能显示旧风险数量；这属于 FastAPI 持久化恢复问题，不是 engine comparison 结果问题。
+3. `/api/sessions/{session_id}` 与 `/api/sessions/{session_id}/generated-comparison` 现在统一从最新 `generated-format-comparison.json` hydration 并保存回 session；真实回放后 session 持久化为 `generated_rules_unresolved`、5 个 unresolved、0 个 new failed。
+
+验证：目标 backend unittest 2 项通过，真实 session generated-comparison 回放后计数为 5/0/5，`backend/scripts/setup_backend.sh --check` 通过。
+
+后续：同一 session 剩余问题均为人工内容/资产门禁；下轮优先做签名图片/摘要改写的受控导入或审批入口，不能在 Web 层静默生成正文或签名资产。
+
 本轮生成稿复检整改队列回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，确认 `abstract_en.content.keywords_in_abstract` 是源稿和生成稿共同存在的内容缺口，不能在 Web 层自动改写。

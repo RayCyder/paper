@@ -315,6 +315,70 @@ class WorkflowAtomicityContractTests(unittest.TestCase):
         finally:
             rmtree(session_dir, ignore_errors=True)
 
+    def test_generated_comparison_endpoint_persists_latest_artifact_summary(self) -> None:
+        try:
+            from app.api import sessions
+            from app.core.config import SESSIONS_DIR
+            from app.storage.filesystem import read_json, session_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session_id = f"generated-comparison-{uuid4().hex[:8]}"
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        comparison_path = artifacts_dir / "generated-format-comparison.json"
+        current_queue = [
+            {"status": "unresolved", "rule_id": f"manual.gate.{index}", "requires_human_approval": True}
+            for index in range(5)
+        ]
+        stale_queue = [
+            {"status": "unresolved", "rule_id": f"stale.gate.{index}"}
+            for index in range(8)
+        ]
+        write_json(
+            comparison_path,
+            {
+                "skipped_count": 0,
+                "generated_structure_issue_count": 0,
+                "new_failed_rule_count": 0,
+                "source_unchecked_failed_rule_count": 0,
+                "unresolved_rule_count": 5,
+                "remaining_action_queue": current_queue,
+            },
+        )
+        write_json(
+            session_record_path(session_id),
+            {
+                "session_id": session_id,
+                "status": "generated_rules_new_failures",
+                "artifacts_dir": str(artifacts_dir),
+                "generated_rule_comparison": {
+                    "status": "generated_rules_new_failures",
+                    "summary": {
+                        "new_failed_rule_count": 1,
+                        "unresolved_rule_count": 6,
+                        "remaining_action_queue": stale_queue,
+                    },
+                },
+            },
+        )
+
+        try:
+            response = sessions.get_generated_comparison(session_id)
+
+            summary = response["comparison"]["summary"]
+            self.assertEqual(summary["unresolved_rule_count"], 5)
+            self.assertEqual(len(summary["remaining_action_queue"]), 5)
+            hydrated = read_json(session_record_path(session_id))
+            self.assertEqual(hydrated["status"], "generated_rules_unresolved")
+            hydrated_summary = hydrated["generated_rule_comparison"]["summary"]
+            self.assertEqual(hydrated_summary["new_failed_rule_count"], 0)
+            self.assertEqual(hydrated_summary["unresolved_rule_count"], 5)
+            self.assertEqual(len(hydrated_summary["remaining_action_queue"]), 5)
+        finally:
+            rmtree(session_dir, ignore_errors=True)
+
     def test_session_restore_prioritizes_generated_structure_mismatch(self) -> None:
         try:
             from app.api import sessions
