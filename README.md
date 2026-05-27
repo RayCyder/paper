@@ -39,6 +39,23 @@ backend/scripts/setup_backend.sh --check
 
 后续：继续沿 `real.txt` 检查下一条真实任务；若只有人工源稿内容/资产提示且后端返回 `ready_with_warnings`，下一轮切到任务池中的结构树/模板扩充小任务。
 
+## 2026-05-28 真实结构摘要一致性回归
+
+本轮继续按 `paper_all/real.txt` 做真实全流程回放。前序 fixes session 已下载就绪；继续检查 `47107fee-f6e1-4398-a357-d0faf45eca04` 时发现，生成稿复检和下载都已 clear，但 `/api/sessions/{session_id}` 的 workflow structure summary 仍暴露旧 `chapter_review_issue_count=1`，同时 gate 又显示 ready。
+
+发现：这是后端恢复摘要合并问题，不是 engine 语义问题。该 session 已通过 `structure-confirmation.json` 和 `structure-confirmation-application.json` 确认并应用结构，`session.json` 也记录 resolved issue；但 workflow 合并时仍保留 engine 旧 artifact 中的 `chapter_review_gate_status=blocked` 与 chapter issue 计数，可能让 Web 在已完成流程中显示矛盾的结构复核风险。
+
+处理：后端在本地结构确认/应用已 ready 且结构 gate 已 resolved 时，把 workflow structure source 归一为 ready，并清零旧 chapter/content issue summary，同时保留 `resolved_issue_count` 审计。FastAPI 仍只处理 workflow/session 摘要一致性，不解释 DOCX 或结构语义。
+
+验证：
+
+```bash
+conda run -n base python -m unittest -v backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_structure_confirmation_clears_stale_engine_chapter_issue_summary backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_engine_ready_structure_state_removes_stale_nested_review_issues
+python -m py_compile backend/app/api/session_utils.py
+```
+
+真实 API 回放 `47107fee...` 后，`facts.chapter_review_issue_count=0`、`facts.chapter_content_review_issue_count=0`，structure source 的 chapter/content gate 均为 `ready`，preview `download_ready=true`。
+
 ## 产品化架构原则
 
 后续 Web 产品按“引擎事实层、后端编排层、前端确认层”分工：

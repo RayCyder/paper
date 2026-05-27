@@ -38,6 +38,7 @@
 
 ## 本轮执行日志
 
+- 2026-05-28：真实 session `47107fee-f6e1-4398-a357-d0faf45eca04` 已完成结构确认、规则检查、生成稿复检和下载授权，但 workflow structure summary 仍混入旧 engine chapter review artifact 的 `chapter_review_issue_count=1`。后端恢复层现在在本地 structure confirmation/application 已 ready 且 resolved gate ready 时，把 structure source 的 chapter/content review status 归一为 `ready`，并清零旧 chapter/content issue 计数，保留 `resolved_issue_count` 审计。验证：目标 workflow stage state 单测、`py_compile` 和真实 API 回放通过；`47107fee...` 返回 structure ready/0 issue、preview `download_ready=true`。
 - 2026-05-27：补齐后端主读我文档三主线、接口切片与用户标记候选生命周期说明，并与现有 `/api/engine-contract` 校验策略对齐。  
 - 2026-05-27 复盘：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check` 通过；`backend setup ok` 与 `engine contract: ok`。  
 - 2026-05-27：真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 生成稿复检 artifact 已收敛到 5 个人工内容/资产门禁，但 `session.json` 仍保留旧的 8 项整改队列。后端 `/api/sessions/{session_id}` 与 `/api/sessions/{session_id}/generated-comparison` 现在统一走 artifact hydration 并持久化最新 generated comparison summary，避免 Web 恢复和后续下载门禁读到旧计数。真实回放后 session 持久化为 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`remaining_action_queue=5`。

@@ -335,6 +335,8 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
     local_structure_resolution_ready = _has_structure_application_ready(session) or _has_structure_confirmation_ready(session)
     if local_structure_gate.get("ready") and local_structure_resolution_ready and bool(merged_facts.get("parse_ready")):
         merged_facts["structure_ready"] = True
+        merged_facts["chapter_review_issue_count"] = 0
+        merged_facts["chapter_content_review_issue_count"] = 0
         gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
         merged_gates = dict(gates)
         structure_gate = merged_gates.get("structure") if isinstance(merged_gates.get("structure"), dict) else {}
@@ -353,6 +355,7 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
             merged_summary = dict(merged_summary)
             merged_summary.update(local_summary)
             merged_structure_gate["summary"] = merged_summary
+        _mark_resolved_structure_gate_ready(merged_structure_gate)
         if local_structure_gate.get("review_path"):
             merged_structure_gate["review_path"] = local_structure_gate.get("review_path")
         merged_gates["structure"] = merged_structure_gate
@@ -373,6 +376,28 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
     payload["facts"] = merged_facts
     _sanitize_ready_structure_gate_summary(payload)
     return payload
+
+
+def _mark_resolved_structure_gate_ready(structure_gate: dict[str, Any]) -> None:
+    source = structure_gate.get("source") if isinstance(structure_gate.get("source"), dict) else {}
+    merged_source = dict(source)
+    for key in ("chapter_review_gate_status", "chapter_content_review_gate_status"):
+        if key in merged_source:
+            merged_source[key] = "ready"
+    if merged_source:
+        structure_gate["source"] = merged_source
+
+    summary = structure_gate.get("summary") if isinstance(structure_gate.get("summary"), dict) else {}
+    merged_summary = dict(summary)
+    for key in ("issue_count", "chapter_review_issue_count", "chapter_content_review_issue_count"):
+        if key in merged_summary:
+            merged_summary[key] = 0
+    for key in ("chapter_issue_count", "content_issue_count"):
+        if key in merged_summary:
+            merged_summary[key] = 0
+    merged_summary.pop("chapter_review", None)
+    merged_summary.pop("content_review", None)
+    structure_gate["summary"] = merged_summary
 
 
 def _should_local_structure_gate_override_engine(
