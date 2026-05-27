@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 structure-ready 全流程回归
+
+本轮继续跑 `paper_all/real.txt` 中两个停在 `structure_ready` 的真实 session。`0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 已通过后端 API 完成规则检查、生成、生成稿复检和预览；模板生成清掉 5 类源稿格式问题，剩余 `reference_entries.content.cited_in_body` 是源稿与生成稿共同的 `missing_body_citation:[1]`。`a5c23c19-6803-4cbc-a90d-abb170cc54e0` 完整链路清空，preview 返回 `download_ready=true`、`download_block_reason=ready`。
+
+处理边界：本轮代码改动在 `paper-formater`，把参考文献引用缺口标成 engine-owned `manual_reference_citation_update` 人工路径；FastAPI 和 React 仍只透传 generated comparison/manual plan，不自动补正文引用或删除参考文献。
+
+验证：
+
+```bash
+PAPER_WEB_TASK_BACKEND=inline python <TestClient replay for 0d7e... and a5c...>
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
+后续：`0d7e...` 剩余项需要人工更新源 DOCX 后重跑；不要在 Web 层静默改论文内容。
+
 ## 2026-05-28 真实下载就绪回归
 
 本轮继续按 `paper_all/real.txt` 回归真实全流程。当前 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的 generated-format comparison 仍有 5 个人工整改提示、0 个新增问题、0 个结构阻断；后端交付策略已把这类人工项作为 warning 展示。
