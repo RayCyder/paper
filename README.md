@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 warning-only 下载恢复回归
+
+本轮先按 `paper_all/real.txt` 回放 7 条真实 session。当前 preview/download 均返回 200；其中 `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 和 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 保持 `download_ready=true`、`download_block_reason=ready_with_warnings`，剩余项为人工源稿内容/资产 warning，不在 Web 层自动改写正文或生成签名资产。
+
+处理：补充后端回归，确认 preview 从 `generated-format-comparison.json` hydrate warning-only comparison 后，不仅当次允许下载，还会把最新 `generated_rules_unresolved` 状态、comparison path 和 warning 摘要保存回 `session.json`。FastAPI 仍只做 artifact/session 持久化一致性；engine 语义和人工整改分类继续由 `paper-formater` 输出。
+
+验证：
+
+```bash
+python -m unittest -v backend.test.test_generated_delivery_contract
+backend/scripts/setup_backend.sh --check
+```
+
+后续：继续优先做 `a0acabcf...` 的受控源 DOCX 重传/签名资产导入闭环；当前真实任务无下载阻断。
+
 ## 2026-05-28 真实预览内容恢复回归
 
 本轮继续回放 `paper_all/real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`。真实 preview/download 结果为 `download_ready=true`、`download_block_reason=ready_with_warnings`、`generated_comparison_warning_count=5`，下载接口返回 200；剩余项仍是摘要/签名类人工输入 warning，不在 Web 层自动改写正文或生成签名资产。

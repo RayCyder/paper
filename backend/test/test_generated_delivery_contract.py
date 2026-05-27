@@ -10,7 +10,7 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
 
             from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
             from app.main import app
-            from app.storage.filesystem import now_iso, write_json
+            from app.storage.filesystem import now_iso, read_json, write_json
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
 
@@ -117,6 +117,12 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
             self.assertEqual(summary["generated_comparison_status"], "generated_rules_unresolved")
             self.assertEqual(summary["generated_comparison_blocking_count"], 0)
             self.assertEqual(summary["generated_comparison_warning_count"], 1)
+            saved_session = read_json(session_dir / "session.json")
+            saved_comparison = saved_session["generated_rule_comparison"]
+            self.assertEqual(saved_session["status"], "generated_rules_unresolved")
+            self.assertEqual(saved_comparison["status"], "generated_rules_unresolved")
+            self.assertEqual(saved_comparison["comparison_path"], str(comparison_path))
+            self.assertEqual(saved_comparison["summary"]["unresolved_rule_count"], 1)
 
             download = client.get(f"/api/sessions/{session_id}/download", params={"token": token})
             self.assertEqual(download.status_code, 200, download.text)
