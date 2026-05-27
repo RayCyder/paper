@@ -160,6 +160,7 @@ export default function App() {
             onSelectKeepItems={workflow.confirmBulkKeepStructureAndRunRules}
             onSelectAiItems={workflow.confirmBulkAiStructureAndRunRules}
             onConfirmStructure={workflow.confirmStructureAndRunRules}
+            onOpenNextStage={(stage) => workflow.setStage(stage)}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}
             onDraftMark={workflow.draftRuleUserMark}
             onAiReview={workflow.openStructureReviewItem}

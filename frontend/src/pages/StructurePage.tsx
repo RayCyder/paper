@@ -28,6 +28,7 @@ export function StructurePage({
   onSelectKeepItems,
   onSelectAiItems,
   onConfirmStructure,
+  onOpenNextStage,
   onExportRevisionMarks,
   onDraftMark,
   onAiReview,
@@ -49,6 +50,7 @@ export function StructurePage({
   onSelectKeepItems: (items: StructureReviewItem[]) => void;
   onSelectAiItems: (items: StructureReviewItem[]) => void;
   onConfirmStructure: (items: StructureReviewItem[]) => void;
+  onOpenNextStage: (stage: "rules" | "fixes") => void;
   onExportRevisionMarks: () => void;
   onDraftMark: (draft: UserMarkDraft) => void;
   onAiReview: (item: StructureReviewItem) => void;
@@ -179,6 +181,8 @@ export function StructurePage({
     || backendCurrentStage === "fixes"
     || backendRecommendedStage === "rules"
     || backendRecommendedStage === "fixes";
+  const nextMainStage = backendRecommendedStage === "fixes" || backendCurrentStage === "fixes" ? "fixes" : "rules";
+  const nextMainStageLabel = nextMainStage === "fixes" ? "进入修复论文" : "进入规则检查";
   const totalReviewCount = displayedWorkspaceItems.length;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
@@ -228,15 +232,21 @@ export function StructurePage({
           ) : null}
         </div>
         <div className="actions structureActions">
-          <LoadingButton
-            type="button"
-            onClick={() => onConfirmStructure(allConfirmableItems)}
-            disabled={!canFinalizeStructure}
-            loading={loadingActions["structure.confirm.finalize"] || loadingActions["structure.apply"]}
-            loadingLabel={loadingActions["structure.apply"] ? "进入规则检查中" : "确认中"}
-          >
-            确认结构并进入规则检查
-          </LoadingButton>
+          {structureAlreadyAdvanced ? (
+            <button type="button" onClick={() => onOpenNextStage(nextMainStage)}>
+              {nextMainStageLabel}
+            </button>
+          ) : (
+            <LoadingButton
+              type="button"
+              onClick={() => onConfirmStructure(allConfirmableItems)}
+              disabled={!canFinalizeStructure}
+              loading={loadingActions["structure.confirm.finalize"] || loadingActions["structure.apply"]}
+              loadingLabel={loadingActions["structure.apply"] ? "进入规则检查中" : "确认中"}
+            >
+              确认结构并进入规则检查
+            </LoadingButton>
+          )}
         </div>
       </div>
       <section className="structureOverview">
