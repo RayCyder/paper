@@ -1711,8 +1711,17 @@ export function useWorkflowController() {
       setSession((current) =>
         current ? { ...current, status: String(applied.result.status ?? current.status) } : current
       );
+      const autoRulesTaskId = String(applied.result.auto_rules_task_id ?? "");
+      if (autoRulesTaskId) {
+        await rememberTask(autoRulesTaskId);
+      }
       await loadStructure(session.session_id, { silent: true });
-      setWorkflowStage("structure");
+      if (autoRulesTaskId || applied.result.gate_status === "ready") {
+        await loadRuleReport(session.session_id, { silent: true });
+        setWorkflowStage("rules");
+      } else {
+        setWorkflowStage("structure");
+      }
       return applied.result;
     }
     return null;
@@ -1906,7 +1915,9 @@ export function useWorkflowController() {
         actionId: "structure.aiReview.keepOriginal",
         label: "正在保存保留原解析"
       });
-      if (sessionId) {
+      if (confirmed) {
+        await applyAcceptedStructureItems();
+      } else if (sessionId) {
         await loadStructure(sessionId, { silent: true });
       }
     }

@@ -638,8 +638,12 @@ const checks = [
       assertIncludes(files.structurePage, "确认结构并进入规则检查");
       assertIncludes(files.app, "onSelectKeepItems={workflow.confirmBulkKeepStructureAndRunRules}");
       assertIncludes(files.app, "onSelectAiItems={workflow.confirmBulkAiStructureAndRunRules}");
+      assertIncludes(files.app, "workflow.saveStructureReviewDecision(item, status");
       assertIncludes(files.controller, "confirmBulkKeepStructureAndRunRules");
       assertIncludes(files.controller, "confirmBulkAiStructureAndRunRules");
+      assertIncludes(files.controller, "await applyAcceptedStructureItems();");
+      assertIncludes(files.controller, "autoRulesTaskId");
+      assertIncludes(files.controller, "setWorkflowStage(\"rules\")");
       assertIncludes(files.controller, "confirmStructureAndRunRules");
       assertIncludes(files.controller, 'actionId: "structure.confirm.finalize"');
       assertIncludes(files.controller, 'actionId: "structure.confirm.keepAndRun"');

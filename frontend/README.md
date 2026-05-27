@@ -8479,3 +8479,44 @@ npm run build
 ```
 
 结果：workflow smoke、generation smoke 和 TypeScript/Vite build 通过。
+
+## 2026-05-27 前端主流程对齐（web 框架与引擎分离）
+
+### 本轮目标
+
+1. 主流程仅保留清晰链路：
+   - 上传 Word（5173）
+   - 结构解析展示与确认
+   - 规则检查报告
+   - 修复队列确认
+   - 生成预览/下载
+2. 不在前端做规则判断、修复执行和格式匹配。
+3. 修复列表区分 `rule_fix` 与 `ai_fix`，均需用户确认。
+4. 用户主动标记入口保留：提交 -> 草案 -> AI 方案 -> 审核 -> 落库候选。
+
+### 设计约束
+
+- 所有结果只消费后端摘要（issue_view、fix_plan、preview_diff、workflow_state）。
+- 点击主流程时不展示冗余日志，只保留当前阶段与下一步动作。
+- 对结构、规则、生成恢复状态：优先显示 `workflow_stage_state`。
+
+### 本轮执行日志
+
+- 2026-05-27
+  - 文档侧补齐三主线职责与 AI/规则修复区分说明。
+  - 结构页单条决策入口改为调用同一套 `saveStructureReviewDecision()`；采用 AI 结构建议后由后端应用结构、提交自动规则任务。
+  - 前端记录 `auto_rules_task_id`，刷新结构和规则报告，并在结构 gate ready 后切换到规则检查报告页。
+
+### 下一步（建议）
+
+- 将本地历史与分享链接恢复后的 stage 表达统一到“主流程主阶段 + 辅助边界区”。
+- 增补固定 smoke：`npm run smoke:workflow`、`npm run build`，并在该 README 追加对应通过日志。
+
+### 2026-05-27 结果复盘
+
+- 后端脚本复验：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check`
+- 前端验证：
+  - `npm run smoke:workflow`
+  - `npm run build`
+- 输出：workflow smoke 11 项通过；TypeScript/Vite build 通过；后端脚本通过，`engine contract: ok`。
+- 结论：采用结构 AI 建议后的页面行为已与后端自动规则任务衔接，React 只追踪任务和切换主流程，不判断规则语义。

@@ -43,6 +43,7 @@ AUTO_RULE_TRIGGERS = {
     "auto_after_parse",
     "auto_after_structure_ai_review_passed",
     "auto_after_structure_confirmation_apply",
+    "auto_after_structure_ai_review_apply",
 }
 
 

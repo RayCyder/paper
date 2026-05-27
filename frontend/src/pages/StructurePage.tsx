@@ -64,7 +64,7 @@ export function StructurePage({
     item: StructureReviewItem,
     reviewStatus: StructureDecision["review_status"],
     options?: { applyAiSuggestion?: boolean; notes?: string }
-  ) => void;
+  ) => void | Promise<void>;
   loadingActions: Record<string, boolean>;
 }) {
   const [reviewListMode, setReviewListMode] = useState<"attention" | "all">("attention");
@@ -440,7 +440,10 @@ export function StructurePage({
                     <button
                       type="button"
                       className={decisionStatus === "accepted" ? "selectedAction" : ""}
-                      onClick={() => onDecisionChange(workspaceItem.item, "accepted", { notes: "保留原结构" })}
+                      disabled={structureAlreadyAdvanced}
+                      onClick={() => {
+                        void onDecisionChange(workspaceItem.item, "accepted", { notes: "保留原结构" });
+                      }}
                     >
                       保留原结构
                     </button>
@@ -448,9 +451,17 @@ export function StructurePage({
                       <button
                         type="button"
                         className={currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
-                        disabled={!workspaceItem.canAdoptAi}
-                        title={workspaceItem.canAdoptAi ? undefined : "AI 结构不满足可采纳约束，默认保留原结构"}
-                        onClick={() => onDecisionChange(workspaceItem.item, "accepted", { applyAiSuggestion: true, notes: "采用 AI 结构" })}
+                        disabled={!workspaceItem.canAdoptAi || structureAlreadyAdvanced}
+                        title={
+                          structureAlreadyAdvanced
+                            ? "结构已确认并进入后续阶段，不能再次修改结构决策"
+                            : workspaceItem.canAdoptAi
+                              ? undefined
+                              : "AI 结构不满足可采纳约束，默认保留原结构"
+                        }
+                        onClick={() => {
+                          void onDecisionChange(workspaceItem.item, "accepted", { applyAiSuggestion: true, notes: "采用 AI 结构" });
+                        }}
                       >
                         采用 AI 结构
                       </button>

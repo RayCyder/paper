@@ -67,6 +67,29 @@ REVIEW_GENERATED_DOCUMENT_ACTION = "review_generated_document"
 VALIDATE_DOCUMENT_ACTION = "validate_document"
 
 
+def _structure_application_succeeded(result: dict[str, Any], *, expected_status: str) -> bool:
+    blockers = result.get("blockers")
+    has_blockers = bool(blockers) if isinstance(blockers, list) else False
+    gate_status = str(result.get("gate_status") or "").strip()
+    status = str(result.get("status") or "").strip()
+    return gate_status in {"ready", "applied"} or (status == expected_status and not has_blockers)
+
+
+def _structure_apply_readiness(session: dict[str, Any], result: dict[str, Any], *, expected_status: str) -> tuple[bool, dict[str, Any]]:
+    stage_facts = workflow_stage_facts(session)
+    gate_status = workflow_structure_gate_status(session)
+    remaining_issue_count = int(gate_status.get("issue_count") or 0)
+    gate_state = str(gate_status.get("gate_status") or "").strip()
+    no_remaining_reviews = remaining_issue_count == 0 and gate_state not in {"blocked", "incomplete", "pending", "queued", "running"}
+    result_succeeded = _structure_application_succeeded(result, expected_status=expected_status)
+    structure_ready = bool(
+        stage_facts.get("parse_ready")
+        and no_remaining_reviews
+        and (gate_status.get("ready") or stage_facts.get("structure_ready") or result_succeeded)
+    )
+    return structure_ready, gate_status
+
+
 def _request_payload(payload: GenerationRequest) -> dict[str, Any]:
     if hasattr(payload, "model_dump"):
         return payload.model_dump()
@@ -914,6 +937,25 @@ def apply_structure_ai_review(
             context=task_context_for_session(session),
             phase="apply_structure_ai_review",
         )
+    refreshed = get_session(session_id)
+    structure_ready, gate_status = _structure_apply_readiness(
+        refreshed,
+        result,
+        expected_status="structure_ai_review_applied",
+    )
+    result["gate_status"] = "ready" if structure_ready else gate_status.get("gate_status") or result.get("gate_status") or "blocked"
+    if structure_ready:
+        structure_application = (
+            refreshed.get("structure_application") if isinstance(refreshed.get("structure_application"), dict) else {}
+        )
+        if structure_application.get("gate_status") != "ready":
+            structure_application["gate_status"] = "ready"
+            refreshed["structure_application"] = structure_application
+            save_session(refreshed)
+        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_ai_review_apply")
+        if auto_rules_task:
+            result["auto_rules_task"] = auto_rules_task
+            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
@@ -931,6 +973,9 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
                 if confirmation_meta.get("confirmation_path")
                 else None,
             )
+            if _structure_application_succeeded(result, expected_status="structure_confirmation_applied"):
+                result = dict(result)
+                result["gate_status"] = "ready"
             current_session["status"] = result["status"]
             current_session["structure_application"] = result
             save_session(current_session)
@@ -947,9 +992,11 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
             phase="apply_structure_confirmation",
         )
     refreshed = get_session(session_id)
-    stage_facts = workflow_stage_facts(refreshed)
-    gate_status = workflow_structure_gate_status(refreshed)
-    structure_ready = bool(stage_facts.get("structure_ready") or gate_status.get("ready"))
+    structure_ready, gate_status = _structure_apply_readiness(
+        refreshed,
+        result,
+        expected_status="structure_confirmation_applied",
+    )
     result["gate_status"] = "ready" if structure_ready else gate_status.get("gate_status") or "blocked"
     if structure_ready:
         structure_application = (

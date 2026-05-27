@@ -5481,3 +5481,50 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：后端 adjustment 契约测试 2 项通过；部署脚本 check-only 通过。
+
+## 2026-05-27 Web 编排阶段（与引擎协议对齐）
+
+### 三主线职责边界（本仓库执行约束）
+
+1. 结构解析主线
+- 仍由 `paper-formater` 产出 `content_map/chapter_map/template_map`。
+- FastAPI 只负责上传、会话、任务提交、恢复与 artifact 路径。
+- 接口目标：`POST /api/documents` -> `POST /api/documents/{document_id}/parse` -> `GET /api/sessions/{session_id}/structure`。
+
+2. 规则检查 + 修复主线
+- `POST /api/sessions/{session_id}/rules/run`
+- `POST /api/sessions/{session_id}/fixes/propose`
+- `POST /api/sessions/{session_id}/fixes/{fix_id}/approval`
+- `POST /api/sessions/{session_id}/fixes/{fix_id}/replay`
+- 只记录 `fix_plan/fix_artifacts/decision`，不承担规则匹配和 OOXML 改写。
+
+3. 模板生成主线
+- `POST /api/sessions/{session_id}/generate`
+- `GET /api/sessions/{session_id}/preview`
+- `GET /api/sessions/{session_id}/download/{artifact}`
+- 复验与下载链路只读展示引擎产物。
+
+### 本轮执行与日志
+
+- 2026-05-27
+  - 继续在后端保留三段职责、只读透传策略，不在后端解析规则定义或执行修复 DSL。
+  - 与 `paper-formater` 契约文档（rule/fix）保持字段级对齐。
+  - 结构 AI 复核采用后若 gate 已 ready，后端自动提交 `run_rules`，trigger 记录为 `auto_after_structure_ai_review_apply`。
+  - `run_rules` 继续在同一 session workspace runtime lock 下执行；规则语义仍由 `paper-formater` 提供。
+
+### 本轮完成标准
+
+- 后端不引入任何规则语义解释。
+- 每次改动后写入同目录 README 的本轮日志。
+- 所有接口变更必须先同步到 `workflow_stage_state` / session 续跑恢复测试。
+
+### 2026-05-27 结果复盘
+
+- 验证命令：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check`
+- 输出：通过
+  - `backend setup ok: 0.136.1 0.46.0 0.0.27 paper web backend`
+  - `engine contract: ok`
+  - `fix_execution_supported: True`
+- 追加验证：
+  - `PYTHONPATH=backend PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 conda run -n base python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready`
+- 结论：结构 AI 复核采用后的 Web 编排会自动衔接规则检查；后端只提交任务和持久化 session/task 状态，不解释规则语义。

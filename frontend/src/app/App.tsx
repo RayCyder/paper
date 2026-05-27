@@ -171,7 +171,11 @@ export default function App() {
             lastTask={workflow.lastTask}
             taskHistory={workflow.taskHistory}
             autoRefresh={workflow.isTaskPolling}
-            onDecisionChange={workflow.updateStructureDecision}
+            onDecisionChange={(item, status, options) =>
+              workflow.saveStructureReviewDecision(item, status, options?.notes, {
+                applyAiSuggestion: options?.applyAiSuggestion
+              })
+            }
             loadingActions={workflow.loadingActions}
           />
         )}
@@ -308,7 +312,7 @@ export default function App() {
           onRunReview={() => workflow.reviewStructureItem()}
           onSaveDecision={(status, notes, applyAiSuggestion) => {
             if (workflow.selectedStructureReviewItem) {
-              workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes, { applyAiSuggestion });
+              void workflow.saveStructureReviewDecision(workflow.selectedStructureReviewItem, status, notes, { applyAiSuggestion });
             }
           }}
           loadingActions={workflow.loadingActions}

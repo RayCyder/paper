@@ -939,6 +939,8 @@ export type StructureApplicationPayload = {
   blockers?: Array<string>;
   paper_structure_tree_path?: string;
   chapter_navigation_tree_path?: string;
+  auto_rules_task_id?: string;
+  auto_rules_task?: Record<string, unknown>;
 };
 
 export type StructureRevisionMarksPayload = {
