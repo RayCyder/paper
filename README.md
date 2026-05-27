@@ -71,6 +71,17 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮补充回归：
+
+1. 本轮 engine 在 `chapter-content-ai-review.json` summary 中新增真实会话级 `regex_only_diff` 分类计数，FastAPI/React 仍只读消费 engine artifact，不解析论文语义。
+2. 通过后端 retry 重跑 `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0`，新摘要显示剩余 2 个阻断均为 `source_refs_or_anchor_shape`。
+3. `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 本地存在 stale running task，手动 retry 被去重挡住；本轮未改后端状态存储，改由 engine 直接重跑真实 artifacts，结果 `ready/0`。
+4. `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 直接 engine 重跑后仍有 3 个阻断，分类为无序号列表建议、媒体结构和普通结构形状。
+
+验证：`paper-formater` 结构复核测试 89 项通过，`backend/scripts/setup_backend.sh --check` 通过。
+
+后续：Web 侧下一步只需修复 stale task 去重/恢复边界；结构语义问题继续在 `paper-formater` 建最小回归。
+
 补充回归：
 
 1. 重启本地 `paper-backend` 后重跑 `real.txt` 中 `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 的 structure 复核任务。
