@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实同块图题绑定 fixture 回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session，preview/download 均返回 200。`0d7e88d8...` 仍是 1 个正文引用人工 warning，`a0acabcf...` 仍是 5 个摘要/签名人工 warning；没有修正后源 DOCX 前，Web/engine 都不自动改正文或生成签名资产。
+
+选择任务：`47107fee-f6e1-4398-a357-d0faf45eca04` 当前已 clear，本轮补 engine fixture 固化同块 `object_ref + 图题文本` 的真实形状。`paper-formater` 现在有回归覆盖：结构树投影将该形状提升为 `figure_caption`，保留 `图标题` 样式、run 级 `图标题 字符` 证据和 `image_count`，并让图题样式规则与图题绑定规则继续通过 `figure_groups+media_bindings`。同轮把中文摘要西文字体旧测试对齐当前 `fail_on_style_conflict=true` 契约。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater
+PYTHONPATH=src python -m pytest tests/test_rule_engine.py -q
+PYTHONPATH=src python -m pytest tests/test_format_rule_targets.py::FormatRuleTargetTest::test_latin_font_rule_rejects_run_style_conflict_even_when_run_is_times tests/test_structure_tree_queries.py::StructureTreeQueriesTests::test_project_content_map_promotes_content_sequence_caption_with_object_ref tests/test_structure_tree_queries.py::StructureTreeQueriesTests::test_generation_items_project_style_and_style_rfonts_from_structure_tree -q
+cd /Volumes/Apple/code/tools/paper
+backend/scripts/setup_backend.sh --check
+```
+
+结果：规则引擎 68 项和目标结构查询/字体契约 3 项通过；真实 7 session API 回放仍可预览/下载；backend setup/engine contract 检查通过。
+
 ## 2026-05-28 真实公式题注复检定位归因回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session，preview/download 均返回 200。`5dc817de-92c9-49d8-b265-831a309425ef` 已 clear：`unresolved_rule_count=0`、`new_failed_rule_count=0`、`manual_resolution_plan.status=clear`；`0d7e88d8...` 仍有 1 个正文引用人工 warning，`a0acabcf...` 仍有 5 个摘要/签名人工 warning。
