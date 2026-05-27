@@ -1519,23 +1519,33 @@ def get_generated_comparison(session_id: str, token: str | None = None) -> dict[
     return {"session_id": session_id, "comparison": comparison}
 
 
+def _raise_generated_delivery_not_ready(delivery: dict[str, Any]) -> None:
+    reason = str(delivery.get("reason") or "").strip()
+    code = reason if reason in {"generated_docx_missing", "generated_comparison_missing"} else "generated_comparison_not_clear"
+    raise HTTPException(
+        status_code=409,
+        detail={
+            "code": code,
+            "message": "generated document is not ready for download",
+            "reason": reason,
+            "comparison_status": delivery.get("comparison_status"),
+            "blocking_count": delivery.get("blocking_count"),
+        },
+    )
+
+
 @router.get("/{session_id}/download")
 def download_generated_document(session_id: str, token: str | None = None) -> FileResponse:
     session = get_authorized_session(session_id, token=token)
     _hydrate_generated_rule_comparison(session)
-    docx = latest_generated_docx(session)
+    try:
+        docx = latest_generated_docx(session)
+    except HTTPException:
+        delivery = generated_delivery_status(session, has_generated_docx=False)
+        _raise_generated_delivery_not_ready(delivery)
     delivery = generated_delivery_status(session, has_generated_docx=True)
     if not delivery.get("ready"):
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "generated_comparison_not_clear",
-                "message": "generated document still has unresolved comparison risks",
-                "reason": delivery.get("reason"),
-                "comparison_status": delivery.get("comparison_status"),
-                "blocking_count": delivery.get("blocking_count"),
-            },
-        )
+        _raise_generated_delivery_not_ready(delivery)
     return FileResponse(
         path=docx,
         filename=docx.name,

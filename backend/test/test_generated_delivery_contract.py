@@ -220,6 +220,105 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_download_blocks_when_comparison_is_clear_but_generated_docx_is_missing(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"delivery-missing-doc-{uuid4().hex[:8]}"
+        session_id = f"delivery-missing-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        student_dir = artifacts_dir / "student"
+        tree_path = artifacts_dir / "paper-structure-tree.json"
+        missing_docx = student_dir / "generated-template.docx"
+        generated_batch = artifacts_dir / "generated-docx-batch.json"
+
+        try:
+            student_dir.mkdir(parents=True, exist_ok=True)
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "delivery-missing.docx",
+                    "sha256": "3" * 64,
+                    "path": str(document_dir / "delivery-missing.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                tree_path,
+                {
+                    "student": "delivery-missing",
+                    "root": {
+                        "type": "document",
+                        "children": [
+                            {
+                                "id": "p1",
+                                "type": "paragraph",
+                                "role": "body",
+                                "text": "预览内容",
+                                "range": {"start_block": 1, "end_block": 1},
+                                "children": [],
+                            }
+                        ],
+                    },
+                },
+            )
+            write_json(
+                generated_batch,
+                {
+                    "status": "generated",
+                    "results": [{"student": "delivery-missing", "generated_docx_path": str(missing_docx)}],
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_compared",
+                    "student": "delivery-missing",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(tree_path)},
+                    "generation": {"status": "generated", "generated_docx_batch_path": str(generated_batch)},
+                    "generated_rule_comparison": {
+                        "status": "generated_rules_compared",
+                        "summary": {
+                            "generated_structure_issue_count": 0,
+                            "new_failed_rule_count": 0,
+                            "unresolved_rule_count": 0,
+                        },
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            preview = client.get(f"/api/sessions/{session_id}/preview", params={"token": token})
+            self.assertEqual(preview.status_code, 200, preview.text)
+            summary = preview.json()["result"]["summary"]
+            self.assertFalse(summary["download_ready"])
+            self.assertEqual(summary["download_block_reason"], "generated_docx_missing")
+
+            download = client.get(f"/api/sessions/{session_id}/download", params={"token": token})
+            self.assertEqual(download.status_code, 409, download.text)
+            detail = download.json()["detail"]
+            self.assertEqual(detail["code"], "generated_docx_missing")
+            self.assertEqual(detail["reason"], "generated_docx_missing")
+        finally:
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

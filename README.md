@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实下载门禁缺失产物回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session：preview/download 均返回 200。`0d7e88d8...` 保持 1 个正文引用人工整改 warning，`a0acabcf...` 保持 5 个摘要/签名人工整改 warning；二者均为源稿内容/资产输入，不在 Web 层自动改正文或生成签名。
+
+选择任务：补后端下载授权回归，覆盖 generated comparison 已 clear 但 `generated-docx-batch.json` 指向的 DOCX 文件缺失的情况。此前 `/download` 会先被底层文件查找抛出 404，绕过交付门禁；现在先判断产物存在，再统一返回结构化 409，`code=generated_docx_missing`、`reason=generated_docx_missing`。FastAPI 只负责交付状态与授权错误一致性，不解释 engine 复检语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline python -m unittest -v backend.test.test_generated_delivery_contract
+```
+
+结果：generated delivery 后端契约 3 项通过。后续继续真实队列；若没有人工修正源 DOCX，优先补已观察真实路径的恢复/下载/UI smoke 小回归。
+
 ## 2026-05-28 真实结构复核恢复摘要回归
 
 本轮继续真实回放 `paper_all/real.txt` 第一条 fixes session `d7ef3b03-4e21-428b-b375-c64163128077`。发现 workflow stage state 已正确清掉 stale nested `content_review`，但 `/api/sessions/{session_id}` 的公开 `session.structure_ai_review_gate.summary` 仍直接摘要持久化 session gate，导致 reload 后还能看到旧 `content_review.issue_count=1`。

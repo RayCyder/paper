@@ -29,7 +29,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.
 - [ ] Add a session recovery regression for confirmed tree fallback when `source_refs` are absent but `range` exists.
 - [ ] Add a task-state regression that interrupted historical structure-review tasks cannot override engine-ready artifacts.
-- [ ] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
+- [x] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
 - [ ] Add a history endpoint regression for document-level links with token and selected `session_id`.
 - [ ] Keep `/api/engine-contract` read-only and fail-fast when engine contract hashes drift.
 
