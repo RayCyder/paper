@@ -31,6 +31,7 @@
 
 ## 本轮执行日志
 
+- 2026-05-28：继续真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的人工整改重传闭环。前端从生成复检页进入“上传修正后的源 DOCX”时，现在把当前 session/token 作为 `manual_resolution_source` 保存，并在新上传或重复文件新建检查报告时传给后端；后端持久化 engine `manual_resolution_plan` 摘要后，后续会话可追溯本次重传对应的摘要/签名整改组。React 仍只读传递上下文，不解释规则语义、不自动改写正文或生成签名资产。验证：`npm run smoke:workflow`、`npm run build`、真实 API 回放、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-28：继续真实全流程下载就绪回归。`a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 当前仍有 5 个人工整改提示但无新增问题/结构阻断；前端原先会用 `workflow.generated` 兜底启用下载按钮，可能绕过后端 `preview.summary.download_ready`，且刷新预览成功后仍可能残留旧 `session not found or expired` notice。现在 `App.tsx` 和 `GeneratePage` 都只按后端 preview 下载授权启用 DOCX 链接，已有当前 session 时隐藏 stale missing-session 噪声，人工整改项继续只读展示。验证：`npm run smoke:workflow`、`npm run smoke:generation`、`npm run build`、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-27：修复真实 session `b75f7cc2-51be-4c24-94d6-b6c03b574f62` 的结构复核列表文案不清问题。前端现在把 `review_overlay`/`regex_only_diff` 等内部字段转换为“局部结构候选对比”“图/表/题注结构”“当前结构与 AI 候选存在差异/与规则候选一致”等可决策摘要，并在 tree-first 与 overlay 两条恢复路径中统一处理；列表不再暴露 `source_markdown`、`field_changed`、`regex_only_diff` 或 `review_overlay`。验证：真实 URL Browser 回放通过，console 无相关错误；`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-27：补齐前端文档主流程与边界说明，统一前端三主线表达，并标注 `rule_fix/ai_fix` 与 `user mark` 的展示策略。  

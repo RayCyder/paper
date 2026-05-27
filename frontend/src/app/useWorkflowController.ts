@@ -385,6 +385,7 @@ export function useWorkflowController() {
   const [activeActions, setActiveActions] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
+  const [manualResolutionSource, setManualResolutionSource] = useState<{ sessionId: string; token: string } | null>(null);
   const runningActions = useRef<Set<string>>(new Set());
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
   const autoRuleStructureReviewTasks = useRef<Set<string>>(new Set());
@@ -421,6 +422,14 @@ export function useWorkflowController() {
       );
     } else {
       setUploadNotice("上传修正后的源 DOCX 后会新建检查报告，并重新进入解析、规则检查、生成和复检。");
+    }
+    if (session?.session_id) {
+      setManualResolutionSource({
+        sessionId: session.session_id,
+        token: sessionRequestToken(session.session_id),
+      });
+    } else {
+      setManualResolutionSource(null);
     }
     setWorkflowStage("upload", { manual: true, sessionId: session?.session_id ?? "" });
   }
@@ -1359,10 +1368,26 @@ export function useWorkflowController() {
     return [];
   }
 
-  async function startParseForDocument(document: DocumentRecord, actionId: string, label: string) {
+  function manualResolutionUploadPayload(source = manualResolutionSource) {
+    if (!source?.sessionId) return {};
+    return {
+      manual_resolution_source_session_id: source.sessionId,
+      manual_resolution_source_token: source.token,
+    };
+  }
+
+  async function startParseForDocument(
+    document: DocumentRecord,
+    actionId: string,
+    label: string,
+    options: { manualSource?: { sessionId: string; token: string } | null } = {}
+  ) {
     const token = document.share_token || documentHistoryShareToken(document.document_id);
     const parsed = await run(
-      () => apiPost<ApiResult<Record<string, unknown>>>(apiPathWithToken(`/api/documents/${document.document_id}/parse`, token)),
+      () => apiPost<ApiResult<Record<string, unknown>>>(
+        apiPathWithToken(`/api/documents/${document.document_id}/parse`, token),
+        manualResolutionUploadPayload(options.manualSource ?? null)
+      ),
       {
         actionId,
         label
@@ -1415,6 +1440,10 @@ export function useWorkflowController() {
       }
       const body = new FormData();
       body.append("file", file);
+      if (manualResolutionSource?.sessionId) {
+        body.append("manual_resolution_source_session_id", manualResolutionSource.sessionId);
+        body.append("manual_resolution_source_token", manualResolutionSource.token);
+      }
       const document = await apiPost<DocumentRecord>("/api/documents", body);
       return { document, duplicate: false, autoReport: document };
     }, {
@@ -1432,15 +1461,18 @@ export function useWorkflowController() {
         await startParseForDocument(
           uploaded,
           uploadResult.duplicate ? "upload.duplicate.auto_parse" : "upload.auto_parse",
-          uploadResult.duplicate ? "检测到重复文件，正在新建检查报告" : "正在新建检查报告"
+          uploadResult.duplicate ? "检测到重复文件，正在新建检查报告" : "正在新建检查报告",
+          { manualSource: manualResolutionSource }
         );
       }
+      setManualResolutionSource(null);
     }
   }
 
   async function startParse() {
     if (!documentRecord?.document_id) return;
     setUploadNotice("");
+    setManualResolutionSource(null);
     clearSessionArtifacts();
     await startParseForDocument(documentRecord, "upload.parse", "正在发起解析");
   }

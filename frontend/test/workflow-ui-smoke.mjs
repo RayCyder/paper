@@ -583,6 +583,9 @@ const checks = [
       assertIncludes(files.app, "onOpenUpload={workflow.openManualSourceUpload}");
       assertIncludes(files.controller, "function openManualSourceUpload()");
       assertIncludes(files.controller, "buildGeneratedManualResolutionPlan(comparison)");
+      assertIncludes(files.controller, "manual_resolution_source_session_id");
+      assertIncludes(files.controller, "manual_resolution_source_token");
+      assertIncludes(files.controller, "setManualResolutionSource");
       assertIncludes(files.controller, "当前正在处理生成复检人工整改");
       assertIncludes(files.controller, "上传修正后的源 DOCX 后会新建检查报告");
       assertIncludes(files.controller, "if (isMissingSessionError(err)) {\n          return null;\n        }\n        setError");

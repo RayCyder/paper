@@ -161,6 +161,202 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 rmtree(DOCUMENTS_DIR / payload["document_id"], ignore_errors=True)
                 rmtree(SESSIONS_DIR / payload["session_id"], ignore_errors=True)
 
+    def test_manual_generated_remediation_upload_persists_source_context(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import documents
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        source_document_id = f"manual-source-doc-{uuid4().hex[:8]}"
+        source_session_id = f"manual-source-session-{uuid4().hex[:8]}"
+        source_token = uuid4().hex
+        source_document_dir = DOCUMENTS_DIR / source_document_id
+        source_session_dir = SESSIONS_DIR / source_session_id
+        source_artifacts_dir = source_session_dir / "artifacts"
+        uploaded_payload = None
+
+        try:
+            write_json(
+                source_document_dir / "document.json",
+                {
+                    "document_id": source_document_id,
+                    "filename": "manual-source.docx",
+                    "sha256": "3" * 64,
+                    "path": str(source_document_dir / "manual-source.docx"),
+                    "created_at": now_iso(),
+                    "share_token": source_token,
+                },
+            )
+            write_json(
+                source_artifacts_dir / "generated-format-comparison.json",
+                {
+                    "generated_structure_issue_count": 0,
+                    "new_failed_rule_count": 0,
+                    "unresolved_rule_count": 5,
+                    "remaining_action_queue": [{"rule_id": f"manual.rule.{index}"} for index in range(5)],
+                    "manual_resolution_plan": {
+                        "schema_version": "generated-manual-resolution-plan.v1",
+                        "status": "manual_input_required",
+                        "manual_action_count": 5,
+                        "resolution_type_counts": {
+                            "manual_abstract_rewrite": 1,
+                            "signature_asset_import": 2,
+                            "signature_text_completion": 2,
+                        },
+                        "groups": [
+                            {
+                                "resolution_type": "manual_abstract_rewrite",
+                                "action_label": "人工改写摘要或关键词",
+                                "next_action": "人工确认后重新解析源 DOCX。",
+                                "action_count": 1,
+                                "rule_ids": ["abstract_en.content.keywords_in_abstract"],
+                                "post_checks": ["rerun_same_format_rule"],
+                                "allow_ai_suggestion": True,
+                            },
+                            {
+                                "resolution_type": "signature_asset_import",
+                                "action_label": "补齐签名图片资产",
+                                "next_action": "导入真实签名图片后重传。",
+                                "action_count": 2,
+                                "rule_ids": [
+                                    "copyright_authorization_signatures.images.complete",
+                                    "originality_commitment_signatures.images.complete",
+                                ],
+                                "post_checks": ["asset_present_after_manual_fix"],
+                                "allow_ai_suggestion": False,
+                            },
+                        ],
+                    },
+                },
+            )
+            write_json(
+                source_session_dir / "session.json",
+                {
+                    "session_id": source_session_id,
+                    "document_id": source_document_id,
+                    "status": "generated_rules_unresolved",
+                    "student": "manual-source",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(source_artifacts_dir),
+                },
+            )
+
+            task_id = f"manual-remediation-task-{uuid4().hex[:8]}"
+            accepted = {"accepted": True, "task_id": task_id, "status": "queued"}
+            with patch.object(
+                documents,
+                "submit_tracked_task",
+                return_value=SimpleNamespace(task={"task_id": task_id}, accepted=accepted),
+            ) as submit_task:
+                response = TestClient(app).post(
+                    "/api/documents",
+                    data={
+                        "manual_resolution_source_session_id": source_session_id,
+                        "manual_resolution_source_token": source_token,
+                    },
+                    files={
+                        "file": (
+                            f"manual-remediation-{uuid4().hex[:8]}.docx",
+                            b"fake corrected docx bytes",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        )
+                    },
+                )
+
+            self.assertEqual(response.status_code, 200, response.text)
+            uploaded_payload = response.json()
+            session = read_json(SESSIONS_DIR / uploaded_payload["session_id"] / "session.json")
+            source = session["manual_resolution_source"]
+            self.assertEqual(source["schema_version"], "source-docx-remediation.v1")
+            self.assertEqual(source["source_session_id"], source_session_id)
+            self.assertEqual(source["source_document_id"], source_document_id)
+            self.assertEqual(source["generated_comparison_status"], "generated_rules_unresolved")
+            self.assertEqual(source["manual_action_count"], 5)
+            self.assertEqual(source["resolution_type_counts"]["signature_asset_import"], 2)
+            self.assertEqual(source["groups"][0]["rule_ids"], ["abstract_en.content.keywords_in_abstract"])
+            task_context = submit_task.call_args.kwargs["context"]
+            self.assertEqual(task_context["trigger"], "manual_generated_remediation_reupload")
+            self.assertEqual(task_context["source_session_id"], source_session_id)
+            self.assertEqual(task_context["manual_action_count"], 5)
+            self.assertNotIn("share_token", task_context)
+        finally:
+            rmtree(source_document_dir, ignore_errors=True)
+            rmtree(source_session_dir, ignore_errors=True)
+            if uploaded_payload:
+                rmtree(DOCUMENTS_DIR / uploaded_payload["document_id"], ignore_errors=True)
+                rmtree(SESSIONS_DIR / uploaded_payload["session_id"], ignore_errors=True)
+
+    def test_manual_generated_remediation_parse_persists_source_context_for_duplicate_document(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import documents
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"manual-duplicate-doc-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        payload = None
+        source_context = {
+            "schema_version": "source-docx-remediation.v1",
+            "source": "generated_comparison_manual_resolution_plan",
+            "source_session_id": "source-session",
+            "source_document_id": "source-doc",
+            "generated_comparison_status": "generated_rules_unresolved",
+            "manual_action_count": 3,
+            "groups": [{"resolution_type": "signature_asset_import", "action_count": 2}],
+        }
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "manual-duplicate.docx",
+                    "sha256": "4" * 64,
+                    "path": str(document_dir / "manual-duplicate.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            task_id = f"manual-duplicate-task-{uuid4().hex[:8]}"
+            with (
+                patch.object(documents, "_manual_resolution_context", return_value=source_context) as context_from_source,
+                patch.object(
+                    documents,
+                    "submit_tracked_task",
+                    return_value=SimpleNamespace(task={"task_id": task_id}, accepted={"accepted": True, "task_id": task_id}),
+                ),
+            ):
+                response = TestClient(app).post(
+                    f"/api/documents/{document_id}/parse",
+                    params={"token": token},
+                    json={
+                        "manual_resolution_source_session_id": "source-session",
+                        "manual_resolution_source_token": "source-token",
+                    },
+                )
+
+            self.assertEqual(response.status_code, 200, response.text)
+            context_from_source.assert_called_once_with("source-session", "source-token")
+            payload = response.json()
+            session = read_json(SESSIONS_DIR / payload["session_id"] / "session.json")
+            self.assertEqual(session["manual_resolution_source"], source_context)
+        finally:
+            rmtree(document_dir, ignore_errors=True)
+            if payload:
+                rmtree(SESSIONS_DIR / payload["session_id"], ignore_errors=True)
+
     def test_parse_document_persists_stage_and_ai_provider_progress(self) -> None:
         try:
             from fastapi.testclient import TestClient

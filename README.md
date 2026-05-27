@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实人工整改重传上下文回归
+
+本轮继续回放 `paper_all/real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`。当前真实 preview/download 均返回 200，`download_block_reason=ready_with_warnings`，generated comparison 保持 5 项 manual resolution warning、0 个新增问题、0 个结构阻断；这些项仍是摘要/签名文本/签名图片的人工源稿输入，不在 Web 层自动改写正文或生成签名资产。
+
+发现：前端已有“上传修正后的源 DOCX”入口，但新上传或重复文件新建检查报告时，后端 session 没有持久化“这次重传来自哪个 generated comparison 的人工整改计划”。后续无法把修正后解析/规则/生成/复检结果和原人工整改组建立审计关系。
+
+处理：后端上传和 `document parse` 入口现在可接收只读 `manual_resolution_source_session_id` 上下文，验证源 session token 后，把 engine 输出的 `manual_resolution_plan` 压缩保存到新 session 的 `manual_resolution_source`；task context 只记录 source session 和人工项数量，不写入 token。前端从生成复检页进入重传时随上传/重复文件新建报告传递该上下文。边界保持：React 不解释规则语义，FastAPI 只做 session/task 持久化，engine contract 仍来自 `paper-formater`。
+
+验证：
+
+```bash
+python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_manual_generated_remediation_upload_persists_source_context backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_manual_generated_remediation_parse_persists_source_context_for_duplicate_document backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_upload_document_auto_starts_check_report_parse_task
+npm run smoke:workflow
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+真实 `a0acabcf...` 回放仍为 `item_count=226`、`preview_item_count=160`、`download_ready=true`、`ready_with_warnings`，下载返回 2410467 bytes。后续继续优先做修正后源 DOCX 的后验收闭环：用 `manual_resolution_source` 对照新会话的规则/生成复检结果，证明摘要/签名资产 post-check 被清理或继续提示。
+
 ## 2026-05-28 真实 warning-only 下载恢复回归
 
 本轮先按 `paper_all/real.txt` 回放 7 条真实 session。当前 preview/download 均返回 200；其中 `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 和 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 保持 `download_ready=true`、`download_block_reason=ready_with_warnings`，剩余项为人工源稿内容/资产 warning，不在 Web 层自动改写正文或生成签名资产。

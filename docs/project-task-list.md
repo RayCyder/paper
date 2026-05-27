@@ -5,7 +5,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Current real-session queue
 
 - [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
-- [ ] `real.txt:a0acabcf...` design a controlled source-DOCX reupload loop for manual abstract/signature remediation without editing thesis content in Web.
+- [x] `real.txt:a0acabcf...` persist controlled source-DOCX reupload context for manual abstract/signature remediation without editing thesis content in Web.
+- [ ] `real.txt:a0acabcf...` compare corrected-source rerun results against `manual_resolution_source` post-checks after a real reupload.
 - [x] `real.txt:a0acabcf...` add a backend regression for warning-only generated comparison staying downloadable after preview hydration.
 - [ ] `real.txt:0d7e88d8...` keep reference citation gap as manual source fix and verify UI wording when reopened from history.
 - [ ] `real.txt:5dc817de...` preserve formula caption normalization as a generation post-check fixture.
@@ -43,6 +44,6 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Documentation and governance
 
 - [ ] Keep README real-session logs concise and move reusable work items into this task list.
-- [ ] Document source-DOCX reupload acceptance gates before implementation.
+- [x] Document source-DOCX reupload acceptance gates before implementation.
 - [ ] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
 - [ ] Record every real replay command and observed blocker before changing the next layer.
