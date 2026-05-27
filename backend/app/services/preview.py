@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.api.session_utils import current_structure_tree_path
+from app.services.generated_delivery import generated_delivery_status
 from app.storage.filesystem import latest_generated_docx, read_json
 from paper_formater.structure_tree_queries import StructureTreeView
 
@@ -17,6 +18,7 @@ def build_session_preview(session: dict[str, Any]) -> dict[str, Any]:
     generation = session.get("generation") or {}
     validation = session.get("validation") or {}
     generated_docx = _generated_docx_path(session)
+    delivery = generated_delivery_status(session, has_generated_docx=bool(generated_docx))
     items = _preview_items(content_map)
     summary = {
         "student": content_map.get("student") or session.get("student"),
@@ -26,7 +28,10 @@ def build_session_preview(session: dict[str, Any]) -> dict[str, Any]:
         "generated_docx": str(generated_docx) if generated_docx else "",
         "generation_status": generation.get("status"),
         "validation_status": validation.get("status"),
-        "download_ready": bool(generated_docx),
+        "download_ready": bool(delivery.get("ready")),
+        "download_block_reason": delivery.get("reason"),
+        "generated_comparison_status": delivery.get("comparison_status"),
+        "generated_comparison_blocking_count": delivery.get("blocking_count"),
     }
     return {
         "status": "preview_ready",

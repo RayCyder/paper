@@ -26,6 +26,7 @@ from app.schemas.requests import (
 )
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import GenerationOptions, formatter_service
+from app.services.generated_delivery import generated_delivery_status
 from app.services.parse_tasks import (
     LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION,
     PARSE_DOCUMENT_ACTION,
@@ -1353,6 +1354,7 @@ def validate_document(session_id: str, token: str | None = None) -> dict[str, An
 @router.get("/{session_id}/preview")
 def preview_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    _hydrate_generated_rule_comparison(session)
     return {"session_id": session_id, "result": build_session_preview(session)}
 
 
@@ -1370,7 +1372,20 @@ def get_generated_comparison(session_id: str, token: str | None = None) -> dict[
 @router.get("/{session_id}/download")
 def download_generated_document(session_id: str, token: str | None = None) -> FileResponse:
     session = get_authorized_session(session_id, token=token)
+    _hydrate_generated_rule_comparison(session)
     docx = latest_generated_docx(session)
+    delivery = generated_delivery_status(session, has_generated_docx=True)
+    if not delivery.get("ready"):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "generated_comparison_not_clear",
+                "message": "generated document still has unresolved comparison risks",
+                "reason": delivery.get("reason"),
+                "comparison_status": delivery.get("comparison_status"),
+                "blocking_count": delivery.get("blocking_count"),
+            },
+        )
     return FileResponse(
         path=docx,
         filename=docx.name,
