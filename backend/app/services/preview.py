@@ -32,6 +32,7 @@ def build_session_preview(session: dict[str, Any]) -> dict[str, Any]:
         "download_block_reason": delivery.get("reason"),
         "generated_comparison_status": delivery.get("comparison_status"),
         "generated_comparison_blocking_count": delivery.get("blocking_count"),
+        "generated_comparison_warning_count": delivery.get("warning_count"),
     }
     return {
         "status": "preview_ready",

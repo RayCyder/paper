@@ -95,12 +95,13 @@ export function GeneratedWorkflowPanel({
   const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
   const blockingRiskCount = generationBlockedRows.length + structureRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
-  const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;
+  const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;
+  const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing;
   const manualResolutionPlan = buildGeneratedManualResolutionPlan(comparison);
   const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
-  const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);
+  const canDownloadDocx = Boolean(downloadReady && downloadUrl);
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
   const comparisonStatus = String(comparison?.status ?? "未验证");
   const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);
@@ -112,8 +113,10 @@ export function GeneratedWorkflowPanel({
       ? "已生成，源报告缺失"
       : generationBlockedRows.length > 0
         ? "生成受阻，需先处理前置问题"
+      : hasBlockingDeliveryRisk
+        ? `已生成，仍有 ${hardBlockingRiskCount} 个阻断风险`
       : blockingRiskCount > 0
-        ? `已生成，仍有 ${blockingRiskCount} 个风险`
+        ? `已生成，仍有 ${blockingRiskCount} 个提示`
         : "已生成，未发现新增风险";
   const readinessText =
     generationBlockedRows.length > 0
@@ -122,10 +125,12 @@ export function GeneratedWorkflowPanel({
       ? "生成后会自动重新解析和检查生成稿，用对比结果确认格式问题是否被模板生成消除。"
     : sourceReportMissing
       ? "源规则报告缺失，无法对比旧问题和新增问题。请先重新运行论文检查，再重新生成修复版论文。"
-    : blockingRiskCount === 0
+    : !hasBlockingDeliveryRisk && blockingRiskCount === 0
         ? "生成后规则对比没有发现未解决、新增或源稿未检查问题，可以结合验收结果下载。"
+    : !hasBlockingDeliveryRisk && blockingRiskCount > 0
+      ? "生成后仍有未解决、新增或源稿未检查提示；这些项不再阻断下载，下载后仍建议按提示继续核对。"
       : blockingRiskCount > 0
-        ? "生成后仍有结构错位、未解决、新增或源稿未检查问题，下载前需要回到源论文、结构解析或规则检查继续处理。"
+        ? "生成后仍有结构错位等阻断风险，下载前需要回到源论文、结构解析或规则检查继续处理。"
       : "生成后对比已完成。";
 
   useEffect(() => {
@@ -213,7 +218,7 @@ export function GeneratedWorkflowPanel({
             <span>新增 <strong>{newRows.length}</strong></span>
             <span>源稿未检查 <strong>{sourceUncheckedRows.length}</strong></span>
             <span>生成受阻 <strong>{generationBlockedRows.length}</strong></span>
-            <span>交付下载 <strong>{canDownloadDocx ? "是" : "否"}</strong></span>
+            <span>交付下载 <strong>{canDownloadDocx ? "可下载" : "未就绪"}</strong></span>
           </div>
           <div className="actions deliveryActions">
             <LoadingButton
@@ -237,7 +242,7 @@ export function GeneratedWorkflowPanel({
             <div>
               <h3>人工整改路径</h3>
               <p className="panelLead">
-                剩余 {manualResolutionPlan.manualActionCount} 项需要人工输入；处理后重新解析、规则检查、生成和复检。
+                剩余 {manualResolutionPlan.manualActionCount} 项建议人工输入；该提示不阻断下载，处理后可重新解析、规则检查、生成和复检。
               </p>
             </div>
             <span className="statusPill blocked">待人工处理</span>
@@ -401,7 +406,7 @@ function DownloadReadinessPanel({
   generationStatus: string;
   comparisonLabel: string;
 }) {
-  const downloadStatus = !downloadReady ? "等待生成" : hasBlockingDeliveryRisk ? "风险未清" : "可下载";
+  const downloadStatus = !downloadReady ? "等待生成" : hasBlockingDeliveryRisk ? "阻断风险未清" : "可下载";
   return (
     <section className="subpanel downloadReadinessPanel" aria-label="下载论文状态">
       <div className="panelHeader compactHeader">
@@ -429,7 +434,9 @@ function DownloadReadinessPanel({
       </div>
       <div className="notice">
         {canDownload
-          ? "修复版论文已生成，生成后对比未发现阻断风险，可以下载。"
+          ? hasBlockingDeliveryRisk
+            ? "修复版论文已生成，但生成后对比仍有结构或生成阻断风险。请先处理阻断项。"
+            : "修复版论文已生成，可以下载；人工整改和规则风险作为提示继续展示。"
           : downloadReady && hasBlockingDeliveryRisk
             ? "修复版论文已生成，但生成后对比仍有待处理风险。请先处理未解决、新增或源稿未检查问题。"
           : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。"}

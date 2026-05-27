@@ -562,11 +562,12 @@ const checks = [
       assertIncludes(files.controller, "function structureAiSuggestionForItem");
       assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
-      assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;");
+      assertIncludes(files.generatePage, "const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;");
+      assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing;");
       assertIncludes(files.generatePage, "buildGeneratedManualResolutionPlan(comparison)");
       assertIncludes(files.generationLib, "manual_resolution_plan");
       assertIncludes(files.generatePage, "人工整改路径");
-      assertIncludes(files.generatePage, "处理后重新解析、规则检查、生成和复检");
+      assertIncludes(files.generatePage, "该提示不阻断下载");
       assertIncludes(files.generatePage, "规则：{group.ruleIds.join");
       assertIncludes(files.generatePage, "复核：{group.postChecks.join");
       assertIncludes(files.generatePage, "上传修正后的源 DOCX");
@@ -577,8 +578,8 @@ const checks = [
       assertIncludes(files.controller, "buildGeneratedManualResolutionPlan(comparison)");
       assertIncludes(files.controller, "当前正在处理生成复检人工整改");
       assertIncludes(files.controller, "上传修正后的源 DOCX 后会新建检查报告");
-      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);");
-      assertIncludes(files.generatePage, "修复版论文已生成，但生成后对比仍有待处理风险");
+      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
+      assertIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
       assertIncludes(files.generatePage, "Object.values(results).filter(isRecord)");

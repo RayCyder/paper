@@ -667,6 +667,10 @@ export type PreviewPayload = {
     generation_status?: string;
     validation_status?: string;
     download_ready?: boolean;
+    download_block_reason?: string;
+    generated_comparison_status?: string;
+    generated_comparison_blocking_count?: number;
+    generated_comparison_warning_count?: number;
   };
   html?: string;
 };

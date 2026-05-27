@@ -5488,6 +5488,25 @@ backend/scripts/setup_backend.sh --check
 
 ## 2026-05-27 Web 编排阶段（与引擎协议对齐）
 
+### 2026-05-27 人工整改改为下载提示
+
+目标：生成稿复检中的人工整改项只作为下载前提示，不再阻断 DOCX 下载。
+
+处理结果：
+
+1. 交付门禁只保留硬阻断：未生成 DOCX、缺少生成复检 artifact、生成结构阻断或结构错位。
+2. `new_failed_rule_count`、`unresolved_rule_count`、`source_unchecked_failed_rule_count` 和 `remaining_action_queue` 改计入 `generated_comparison_warning_count`，不再计入 `generated_comparison_blocking_count`。
+3. 下载接口继续返回真实 DOCX；preview 摘要用 `ready_with_warnings` 表达“可下载但有提示”。
+
+验证：
+
+```bash
+conda run -n base python -m pytest backend/test/test_generated_delivery_contract.py backend/test/test_fixes_contract.py -q
+backend/scripts/setup_backend.sh --check
+```
+
+结果：后端交付契约测试 4 项通过；setup check 通过。真实 session `62d5ce0e-d2bd-444f-bfbe-433f87df1b0e` preview 返回 `download_ready=true`、`blocking_count=0`、`warning_count=1`，下载接口返回 `200`。
+
 ### 2026-05-27 fixes 恢复接口 generated comparison 水合
 
 目标：修复真实 session `62d5ce0e-d2bd-444f-bfbe-433f87df1b0e` 中 `/generated-comparison` 已刷新、但 `/fixes` 返回的 session 摘要仍携带旧签名人工整改队列的问题。

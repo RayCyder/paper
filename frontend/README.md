@@ -8536,3 +8536,10 @@ npm run build
 - 处理：移除前端本地-only 的 `updateStructureDecision()` 出口；结构页单项按钮统一调用 `saveStructureReviewDecision()`，后续阶段锁定后禁用再次操作。
 - 验证：`npm run smoke:workflow`、`npm run build`。
 - 结果：workflow smoke 11 项通过；TypeScript/Vite build 通过。
+
+### 2026-05-27 人工整改降级为下载提示
+
+- 目标：人工整改路径保留提示和回路入口，但不再禁用 DOCX 下载。
+- 处理：下载按钮只跟随后端 `download_ready`；未解决/新增/源稿未检查规则项继续展示为提示，只有生成受阻和结构错位作为阻断风险文案。
+- 验证：`npm run smoke:workflow`、`npm run build`。
+- 结果：workflow smoke 11 项通过；TypeScript/Vite build 通过。
