@@ -157,8 +157,8 @@ export default function App() {
             canConfirm={workflow.canUseSession}
             onReload={() => workflow.loadStructure()}
             onResumeParse={workflow.resumeParse}
-            onSelectKeepItems={workflow.selectStructureItems}
-            onSelectAiItems={workflow.selectStructureAiItems}
+            onSelectKeepItems={workflow.confirmBulkKeepStructureAndRunRules}
+            onSelectAiItems={workflow.confirmBulkAiStructureAndRunRules}
             onConfirmStructure={workflow.confirmStructureAndRunRules}
             onExportRevisionMarks={workflow.exportStructureRevisionMarks}
             onDraftMark={workflow.draftRuleUserMark}

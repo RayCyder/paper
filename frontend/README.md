@@ -33,6 +33,7 @@
 
 - 2026-05-27：补齐前端文档主流程与边界说明，统一前端三主线表达，并标注 `rule_fix/ai_fix` 与 `user mark` 的展示策略。  
 - 2026-05-27 复盘：本轮未改功能逻辑，仅补充文档；同步记录后端 `setup check` 已通过（`backend setup ok` / `engine contract: ok`），为下一步前端 smoke 清单提供基础。
+- 2026-05-27：结构解析页“一键保留原结构 / 一键采用 AI 结构”改为自动提交结构确认并进入规则检查；已进入 `rules/fixes` 或结构应用已 ready/applied 时锁定结构决策按钮。验证：`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check` 均通过。
 
 # web frontend
 

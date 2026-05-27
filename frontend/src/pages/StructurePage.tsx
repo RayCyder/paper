@@ -168,6 +168,17 @@ export function StructurePage({
     && acceptance?.gate_status !== "ready"
     && application?.gate_status !== "ready"
     && application?.gate_status !== "applied";
+  const workflowStageState = structure?.workflow_stage_state ?? structure?.session.workflow_stage_state ?? null;
+  const backendCurrentStage = workflowStageState?.current_stage ?? "";
+  const backendRecommendedStage = workflowStageState?.recommended_stage ?? "";
+  const structureAlreadyAdvanced = application?.gate_status === "ready"
+    || application?.gate_status === "applied"
+    || workflowStageState?.facts?.rules_ready === true
+    || workflowStageState?.facts?.fixes_ready === true
+    || backendCurrentStage === "rules"
+    || backendCurrentStage === "fixes"
+    || backendRecommendedStage === "rules"
+    || backendRecommendedStage === "fixes";
   const totalReviewCount = displayedWorkspaceItems.length;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)
@@ -179,11 +190,10 @@ export function StructurePage({
   const canFinalizeStructure = canConfirm
     && chapterGateReady
     && allConfirmableItems.length > 0
-    && application?.gate_status !== "ready"
-    && application?.gate_status !== "applied";
+    && !structureAlreadyAdvanced;
   const canExportRevisionMarks = canConfirm && Boolean(acceptance) && needsRevisionCount > 0;
-  const canBulkKeepCurrent = canConfirm && blockingReviewItems.length > 0;
-  const canBulkAdoptAi = canConfirm && aiCandidateReviewItems.length > 0;
+  const canBulkKeepCurrent = canConfirm && blockingReviewItems.length > 0 && !structureAlreadyAdvanced;
+  const canBulkAdoptAi = canConfirm && aiCandidateReviewItems.length > 0 && !structureAlreadyAdvanced;
   const selectedReviewCount = allConfirmableItems.filter((item) => decisions[item.review_id]?.review_status === "accepted").length;
   const pendingReviewCount = Math.max(0, allConfirmableItems.length - selectedReviewCount);
   const nonAdoptableAiCount = structureWorkspaceItems.filter((item) => !item.canAdoptAi && item.aiStructureSummary.length > 0).length;
@@ -339,7 +349,9 @@ export function StructurePage({
               一键采用 AI 结构
             </button>
             <span className="issueMeta">
-              已选择 {selectedReviewCount} 项；未选择 {pendingReviewCount} 项将默认保留原结构
+              {structureAlreadyAdvanced
+                ? "结构已确认并进入后续阶段，结构决策按钮已锁定。"
+                : `已选择 ${selectedReviewCount} 项；未选择 ${pendingReviewCount} 项将默认保留原结构`}
               {nonAdoptableAiCount > 0 ? `；${nonAdoptableAiCount} 项 AI 结构不可采纳` : ""}
             </span>
           </div>

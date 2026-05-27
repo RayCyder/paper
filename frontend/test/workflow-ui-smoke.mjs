@@ -636,10 +636,17 @@ const checks = [
       assertIncludes(files.structurePage, "const visibleText = mergeVisibleNumberAndTitle(visibleNumber, title) || path;");
       assertIncludes(files.structurePage, "onSelectAiItems");
       assertIncludes(files.structurePage, "确认结构并进入规则检查");
-      assertIncludes(files.controller, "selectStructureAiItems");
+      assertIncludes(files.app, "onSelectKeepItems={workflow.confirmBulkKeepStructureAndRunRules}");
+      assertIncludes(files.app, "onSelectAiItems={workflow.confirmBulkAiStructureAndRunRules}");
+      assertIncludes(files.controller, "confirmBulkKeepStructureAndRunRules");
+      assertIncludes(files.controller, "confirmBulkAiStructureAndRunRules");
       assertIncludes(files.controller, "confirmStructureAndRunRules");
       assertIncludes(files.controller, 'actionId: "structure.confirm.finalize"');
+      assertIncludes(files.controller, 'actionId: "structure.confirm.keepAndRun"');
+      assertIncludes(files.controller, 'actionId: "structure.confirm.aiAndRun"');
       assertIncludes(files.controller, "decision.notes = \"一键保留原结构\";");
+      assertIncludes(files.structurePage, "structureAlreadyAdvanced");
+      assertIncludes(files.structurePage, "结构已确认并进入后续阶段，结构决策按钮已锁定。");
       assertIncludes(files.controller, "options: { token?: string } = {}");
       assertIncludes(files.controller, "const task = await loadTask(taskId, { token: options.token });");
       assertIncludes(files.controller, "await loadTaskHistory(sessionId || contextSessionId, { token: options.token });");

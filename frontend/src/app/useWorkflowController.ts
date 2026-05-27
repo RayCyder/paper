@@ -1582,6 +1582,60 @@ export function useWorkflowController() {
     setStructureDecisions(mergedDecisions);
   }
 
+  async function confirmBulkKeepStructureAndRunRules(itemsToKeep: StructureReviewItem[] = []) {
+    if (!session || !structure) return null;
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToKeep) {
+      const decision = buildStructureDecision(item, "accepted");
+      decision.notes = "一键保留原结构";
+      mergedDecisions[item.review_id] = decision;
+    }
+    for (const item of allStructureConfirmableItems(structure)) {
+      if (!mergedDecisions[item.review_id]) {
+        const decision = buildStructureDecision(item, "accepted");
+        decision.notes = "未单独选择，默认保留原结构";
+        mergedDecisions[item.review_id] = decision;
+      }
+    }
+    setStructureDecisions(mergedDecisions);
+    const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
+      actionId: "structure.confirm.keepAndRun",
+      label: "正在保留原结构并进入规则检查"
+    });
+    if (!accepted || accepted.gate_status !== "ready") return accepted;
+    return applyAcceptedStructureItems();
+  }
+
+  async function confirmBulkAiStructureAndRunRules(itemsToAccept: StructureReviewItem[] = []) {
+    if (!session || !structure) return null;
+    const mergedDecisions = { ...structureDecisions };
+    for (const item of itemsToAccept) {
+      const decision = buildStructureDecision(item, "accepted");
+      const suggestion = structureAiSuggestionForItem(item);
+      if (suggestion) {
+        decision.ai_review_suggestion = suggestion;
+        decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
+      } else {
+        decision.notes = "一键采用 AI 结构";
+      }
+      mergedDecisions[item.review_id] = decision;
+    }
+    for (const item of allStructureConfirmableItems(structure)) {
+      if (!mergedDecisions[item.review_id]) {
+        const decision = buildStructureDecision(item, "accepted");
+        decision.notes = "未单独选择，默认保留原结构";
+        mergedDecisions[item.review_id] = decision;
+      }
+    }
+    setStructureDecisions(mergedDecisions);
+    const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
+      actionId: "structure.confirm.aiAndRun",
+      label: "正在采用 AI 结构并进入规则检查"
+    });
+    if (!accepted || accepted.gate_status !== "ready") return accepted;
+    return applyAcceptedStructureItems();
+  }
+
   async function confirmStructureAndRunRules(itemsToConfirm: StructureReviewItem[] = []) {
     if (!session) return null;
     const mergedDecisions = { ...structureDecisions };
@@ -2484,6 +2538,8 @@ export function useWorkflowController() {
     loadingActions,
     uploadNotice,
     loadStructure,
+    confirmBulkAiStructureAndRunRules,
+    confirmBulkKeepStructureAndRunRules,
     selectStructureAiItems,
     selectStructureItems,
     loadDocumentSessions,
