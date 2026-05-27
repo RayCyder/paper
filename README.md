@@ -69,6 +69,18 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 3. 会话和产物先保存到本地文件系统，后续再替换为数据库和对象存储。
 4. 暂不实现真实在线协同编辑；修复审批和下载在第二阶段完成。
 
+## 2026-05-27 真实结构复核回归
+
+本轮用 `paper_all/real.txt` 的 3 条 structure 会话重新触发结构复核重跑。三个后台任务均完成且仍停在 structure gate，说明剩余问题来自 engine 内容结构复核结论，不是 FastAPI 任务队列或前端恢复状态。
+
+发现：
+
+1. 剩余阻塞混合了媒体拆分、`source_refs` 标注、无序号列表建议和真实章节归属错误。
+2. 已在 `paper-formater` 修正 `default_review_action=accept_current` 的误标边界，避免 Web 把仍有其它结构 diff 的 `regex_only_diff` 误读成可自动保留当前。
+3. 下一轮应继续按类别拆分真实阻塞；FastAPI/React 仍只消费 engine contract，不在 Web 层补论文语义。
+
+验证：`backend/scripts/setup_backend.sh --check` 通过，`engine contract: ok`。
+
 ## 第二阶段目标
 
 1. 支持 AI/规则修复候选队列。
