@@ -71,6 +71,14 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿人工整改入口回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 API 回放确认 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，预览仍为 `download_ready=false`。
+2. 剩余问题都需要人工改源稿或补签名资产；前端人工整改路径现在提供“上传修正后的源 DOCX”和“回到源规则检查”两个受控入口，用户处理后进入既有上传/解析/规则/生成/复检链路。
+3. React 仍只读消费 engine `manual_resolution_plan`，不解释签名或摘要规则，不自动生成签名图片，也不静默改写论文正文。
+
+验证：真实 session API 回放通过；`npm run smoke:workflow`、`npm run build`、`backend.test.test_generated_delivery_contract` 和 `backend/scripts/setup_backend.sh --check` 均通过。后续继续优先做真正的签名资产导入/摘要改写审批细化；当前下载门禁保持阻断。
+
 本轮生成稿人工整改路径回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-format artifact 仍为 `unresolved_rule_count=5`、`new_failed_rule_count=0`，剩余项均需要人工输入。

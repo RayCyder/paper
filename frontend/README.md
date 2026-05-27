@@ -33,6 +33,7 @@
 
 - 2026-05-27：补齐前端文档主流程与边界说明，统一前端三主线表达，并标注 `rule_fix/ai_fix` 与 `user mark` 的展示策略。  
 - 2026-05-27 复盘：本轮未改功能逻辑，仅补充文档；同步记录后端 `setup check` 已通过（`backend setup ok` / `engine contract: ok`），为下一步前端 smoke 清单提供基础。
+- 2026-05-27：继续真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的人工整改门禁链路。真实 API 回放仍为 5 个人工项、0 个新增问题、下载阻断；生成复检页的“人工整改路径”现在提供“上传修正后的源 DOCX”和“回到源规则检查”入口，引导用户把签名资产/签名文本/摘要改写带回既有上传解析和规则复检流程，不在 React 层解释或自动修复语义。验证：`npm run smoke:workflow`、`npm run build`、`backend.test.test_generated_delivery_contract`、`backend/scripts/setup_backend.sh --check` 均通过。后续继续细化签名资产导入和摘要改写审批闭环。
 - 2026-05-27：继续真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的生成稿复检链路。前端现在只读展示 engine `manual_resolution_plan`，把剩余 5 个人工项分成“人工改写摘要或关键词”“补齐签名图片资产”“补齐签名区固定文本”，并保留下载风险未清状态。验证：`npm run smoke:workflow`、`npm run smoke:generation`、`npm run build`、`backend/scripts/setup_backend.sh --check` 通过；真实 API hydration 返回 manual plan 5 项、preview `download_ready=false`。
 - 2026-05-27：结构解析页“一键保留原结构 / 一键采用 AI 结构”改为自动提交结构确认并进入规则检查；已进入 `rules/fixes` 或结构应用已 ready/applied 时锁定结构决策按钮。验证：`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check` 均通过。
 - 2026-05-27：修复真实结构页进入后续阶段后看不出最终采用方案的问题。后端 `/structure` 现在会从 `structure-confirmation.json` 回填 decisions，前端按已持久化 decision 显示“最终采用：原结构 / AI 结构 / 默认”，并让两个锁定按钮的选中态互斥。验证：`npm run smoke:workflow`、`npm run build`、后端结构恢复回归测试、`backend/scripts/setup_backend.sh --check` 通过；浏览器复测真实 session 显示 2 条“最终采用：AI 结构”。

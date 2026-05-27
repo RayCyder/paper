@@ -2033,6 +2033,13 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.manualResolutionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .deliveryCounters strong {
   color: #172b3d;
 }

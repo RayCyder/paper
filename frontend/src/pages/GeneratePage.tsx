@@ -25,6 +25,7 @@ type GeneratePageProps = {
   onOpenDownload?: () => void;
   onOpenCompare?: () => void;
   onOpenRules?: () => void;
+  onOpenUpload?: () => void;
   loadingActions: Record<string, boolean>;
 };
 
@@ -45,6 +46,7 @@ export function GeneratedWorkflowPanel({
   onOpenDownload,
   onOpenCompare,
   onOpenRules,
+  onOpenUpload,
   loadingActions,
   embedded = false
 }: GeneratePageProps & { embedded?: boolean }) {
@@ -249,6 +251,20 @@ export function GeneratedWorkflowPanel({
               </div>
             ))}
           </div>
+          {(onOpenUpload || onOpenRules) && (
+            <div className="manualResolutionActions" aria-label="人工整改后续动作">
+              {onOpenUpload && (
+                <button type="button" onClick={onOpenUpload}>
+                  上传修正后的源 DOCX
+                </button>
+              )}
+              {onOpenRules && (
+                <button type="button" onClick={onOpenRules}>
+                  回到源规则检查
+                </button>
+              )}
+            </div>
+          )}
         </section>
       )}
       {showDownloadOnly ? (
