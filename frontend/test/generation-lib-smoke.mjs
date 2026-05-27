@@ -848,6 +848,51 @@ assert(queueAbstractIssue, "missing queue-backed abstract consistency issue");
 assertIncludes(queueAbstractIssue.location, "位置：块 51");
 assertIncludes(queueAbstractIssue.description, "长度比例为 7.29");
 
+const signatureRows = buildGeneratedVerificationRows({
+  status: "generated_rules_unresolved",
+  summary: {
+    unresolved_rule_count: 4,
+    remaining_action_queue: [
+      {
+        student: "基于Python的教研室教学任务管理系统设计与实现5.9",
+        status: "unresolved",
+        rule_id: "copyright_authorization_signatures.images.complete",
+        rule_description: "版权使用授权书签名区必须包含 3 个图片签名槽：作者签名、指导教师签名 1、指导教师签名 2。",
+        node_id: "copyright_authorization_signatures",
+        failure_count: 2,
+        failures: [
+          "missing_signature_image_slot:advisor_signature_image_1",
+          "missing_signature_image_slot:advisor_signature_image_2"
+        ],
+        recommended_action: "补齐缺失签名图片资产；不得用自动生成内容绕过交付门禁。"
+      },
+      {
+        student: "基于Python的教研室教学任务管理系统设计与实现5.9",
+        status: "unresolved",
+        rule_id: "originality_commitment_signatures.complete",
+        rule_description: "独创性承诺签名区包含作者签名、指导教师确认签名和两个日期。",
+        node_id: "originality_commitment_signatures",
+        failure_count: 1,
+        failures: ["missing_signature_fragment:指导教师确认签名"],
+        recommended_action: "补齐缺失签名文本；签名页固定资产需要人工确认。"
+      }
+    ]
+  }
+});
+assert(signatureRows.length === 3, `expected signature rows to expand to 3 issues, got ${signatureRows.length}`);
+const copyrightSignatureImage = signatureRows.find((item) => item.ruleId === "copyright_authorization_signatures.images.complete");
+assert(copyrightSignatureImage, "missing copyright signature image issue");
+assert(copyrightSignatureImage.status === "仍未解决", "signature assets should stay unresolved");
+assertIncludes(copyrightSignatureImage.location, "版权使用授权书签名区");
+assert(!copyrightSignatureImage.location.includes("块 0"), "signature issue without block evidence must not fake block 0");
+assertIncludes(copyrightSignatureImage.target, "指导教师签名图片 1");
+assertIncludes(copyrightSignatureImage.description, "不得用自动生成内容绕过交付门禁");
+
+const originalitySignatureText = signatureRows.find((item) => item.ruleId === "originality_commitment_signatures.complete");
+assert(originalitySignatureText, "missing originality signature text issue");
+assertIncludes(originalitySignatureText.location, "独创性承诺签名区");
+assertIncludes(originalitySignatureText.target, "指导教师确认签名");
+
 const queueResolvedIssue = queueBackedRows.find((item) => item.ruleId === "abstract_en_body.style.en_abstract_body");
 assert(!queueResolvedIssue, "repair report summary should not appear when comparison or action queue rows exist");
 

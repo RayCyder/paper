@@ -562,7 +562,9 @@ const checks = [
       assertIncludes(files.controller, "function structureAiSuggestionForItem");
       assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
-      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
+      assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;");
+      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);");
+      assertIncludes(files.generatePage, "修复版论文已生成，但生成后对比仍有待处理风险");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
       assertIncludes(files.generatePage, "Object.values(results).filter(isRecord)");

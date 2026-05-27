@@ -573,8 +573,11 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   const text = firstStringFromRecords(details, ["text"]) || textFromFailures(failures);
   const blockIndexes = buildIssueBlockIndexes(item, failures);
   const missingChildren = failures.map(missingStructureChildLabel).filter(Boolean);
+  const missingSignatureAssets = failures.map(signatureFailureLabel).filter(Boolean);
   const fallbackChapter = ruleId === "reference_entries.content.cited_in_body"
     ? ""
+    : signatureScopeLabel(ruleId, nodeId)
+      ? signatureScopeLabel(ruleId, nodeId)
     : missingChildren.length > 0
       ? `结构范围：${structuralNodeLabel(nodeId) || "全局结构节点"}`
       : blockIndexes.length > 0
@@ -584,6 +587,7 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
     ruleId === "reference_entries.content.cited_in_body" ? "参考文献引用关系" : "",
     chapterPath || fallbackChapter,
     missingChildren.length > 0 ? `缺失节点：${missingChildren.join("、")}` : "",
+    missingSignatureAssets.length > 0 ? `缺失签名项：${missingSignatureAssets.join("、")}` : "",
     caption ? `题注：${caption}` : "",
     text && text !== caption ? `片段：${text}` : "",
     role ? `角色：${role}` : "",
@@ -612,8 +616,9 @@ function buildIssueDescription(item: Record<string, unknown>, failures: string[]
   const diagnosis = failureDiagnosis(item, failures);
   const aiEvidence = buildAiEvidence(item);
   const comparison = comparisonEvidence(item);
+  const recommendedAction = firstString(item, ["recommended_action", "suggested_action"]);
   const normalizedRuleDescription = ruleDescription.replace(/[。；;,\s]+$/g, "");
-  return [normalizedRuleDescription, diagnosis, evidence, aiEvidence, comparison].filter(Boolean).join("。");
+  return [normalizedRuleDescription, diagnosis, evidence, recommendedAction, aiEvidence, comparison].filter(Boolean).join("。");
 }
 
 function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
@@ -689,6 +694,8 @@ function textFromFailures(failures: string[]) {
 function failureEvidence(failures: string[]) {
   const missingChildren = failures.map(missingStructureChildLabel).filter(Boolean);
   if (missingChildren.length > 0) return `缺失结构节点：${missingChildren.join("、")}`;
+  const signatureFailures = failures.map(signatureFailureLabel).filter(Boolean);
+  if (signatureFailures.length > 0) return `签名页缺失：${signatureFailures.join("、")}`;
   const missingCitations = failures.map(missingBodyCitationLabel).filter(Boolean);
   if (missingCitations.length > 0) return `未引用序号：${missingCitations.join("、")}`;
   const outOfRangeCitations = failures.map(citationWithoutReferenceLabel).filter(Boolean);
@@ -899,6 +906,10 @@ function structuralNodeLabel(nodeId: string) {
     chapter: "章节",
     abstract_zh: "中文摘要",
     abstract_en: "英文摘要",
+    originality_commitment: "独创性承诺",
+    originality_commitment_signatures: "独创性承诺签名区",
+    copyright_authorization: "版权使用授权书",
+    copyright_authorization_signatures: "版权使用授权书签名区",
   };
   return labels[nodeId] ?? nodeId;
 }
@@ -906,10 +917,43 @@ function structuralNodeLabel(nodeId: string) {
 function structuralScopeLabel(ruleId: string, nodeId: string, failures: string[]) {
   const label = structuralNodeLabel(nodeId);
   if (!label) return "";
+  if (signatureScopeLabel(ruleId, nodeId)) {
+    return `位置：${label}`;
+  }
   if (ruleId.endsWith(".structure.required_children") || failures.some((failure) => failure.includes("missing_child:"))) {
     return `位置：${label}`;
   }
   return "";
+}
+
+function signatureScopeLabel(ruleId: string, nodeId: string) {
+  if (!ruleId.includes("signature") && !nodeId.includes("signature")) return "";
+  return structuralNodeLabel(nodeId) || "签名页";
+}
+
+function signatureFailureLabel(failure: string) {
+  const imageSlot = firstMatch([failure], /^missing_signature_image_slot:(.+)$/);
+  if (imageSlot) return signatureSlotLabel(imageSlot);
+  const fragment = firstMatch([failure], /^missing_signature_fragment:(.+)$/);
+  if (fragment) return fragment;
+  const imageCount = failure.match(/^signature_image_count:(\d+)<min:(\d+)$/);
+  if (imageCount) return `签名图片 ${imageCount[1]}/${imageCount[2]}`;
+  const dateCount = failure.match(/^signature_date_count:(\d+)<min:(\d+)$/);
+  if (dateCount) return `签名日期 ${dateCount[1]}/${dateCount[2]}`;
+  return "";
+}
+
+function signatureSlotLabel(value: string) {
+  const labels: Record<string, string> = {
+    author_signature_image: "作者签名图片",
+    advisor_signature_image: "指导教师签名图片",
+    advisor_signature_image_1: "指导教师签名图片 1",
+    advisor_signature_image_2: "指导教师签名图片 2",
+    advisor_confirm_signature_image: "指导教师确认签名图片",
+    advisor_confirm_signature_image_1: "指导教师确认签名图片 1",
+    advisor_confirm_signature_image_2: "指导教师确认签名图片 2",
+  };
+  return labels[value] ?? value.replace(/_/g, " ");
 }
 
 function missingStructureChildLabel(failure: string) {
@@ -935,6 +979,7 @@ function unique(values: string[]) {
 
 function uniqueNumbers(values: unknown[]) {
   const numbers = values
+    .filter((value) => value !== undefined && value !== null && String(value).trim() !== "")
     .map((value) => Number(value))
     .filter((value) => Number.isInteger(value) && value >= 0);
   return Array.from(new Set(numbers));

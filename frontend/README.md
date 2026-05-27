@@ -35,6 +35,7 @@
 - 2026-05-27 复盘：本轮未改功能逻辑，仅补充文档；同步记录后端 `setup check` 已通过（`backend setup ok` / `engine contract: ok`），为下一步前端 smoke 清单提供基础。
 - 2026-05-27：结构解析页“一键保留原结构 / 一键采用 AI 结构”改为自动提交结构确认并进入规则检查；已进入 `rules/fixes` 或结构应用已 ready/applied 时锁定结构决策按钮。验证：`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check` 均通过。
 - 2026-05-27：修复真实结构页进入后续阶段后看不出最终采用方案的问题。后端 `/structure` 现在会从 `structure-confirmation.json` 回填 decisions，前端按已持久化 decision 显示“最终采用：原结构 / AI 结构 / 默认”，并让两个锁定按钮的选中态互斥。验证：`npm run smoke:workflow`、`npm run build`、后端结构恢复回归测试、`backend/scripts/setup_backend.sh --check` 通过；浏览器复测真实 session 显示 2 条“最终采用：AI 结构”。
+- 2026-05-27：继续验证真实 fixes 阶段 session `d7ef3b03-4e21-428b-b375-c64163128077` 的生成后对比/下载链路。生成稿结构已对齐，但剩余 4 个签名文本/签名图片规则组合需要人工补齐；前端对比报告现在把缺失签名项定位到“独创性承诺签名区 / 版权使用授权书签名区”，不再伪造“块 0”，并把推荐处理动作显示给用户。下载入口改为同时满足 DOCX 产物存在和生成后对比无阻断风险才可交付下载；真实 artifact 离线复核显示 8 个具体签名缺失项均可见。验证：`npm run smoke:generation`、`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check`、`git diff --check` 均通过。
 
 # web frontend
 

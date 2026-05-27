@@ -92,9 +92,10 @@ export function GeneratedWorkflowPanel({
   const paperBlockRefs = useRef<Record<string, HTMLElement | null>>({});
   const blockingRiskCount = generationBlockedRows.length + structureRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
+  const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
-  const canDownloadDocx = Boolean(downloadReady && downloadUrl);
+  const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
   const comparisonStatus = String(comparison?.status ?? "未验证");
   const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);
@@ -207,7 +208,7 @@ export function GeneratedWorkflowPanel({
             <span>新增 <strong>{newRows.length}</strong></span>
             <span>源稿未检查 <strong>{sourceUncheckedRows.length}</strong></span>
             <span>生成受阻 <strong>{generationBlockedRows.length}</strong></span>
-            <span>可下载 <strong>{downloadReady ? "是" : "否"}</strong></span>
+            <span>交付下载 <strong>{canDownloadDocx ? "是" : "否"}</strong></span>
           </div>
           <div className="actions deliveryActions">
             <LoadingButton
@@ -228,6 +229,8 @@ export function GeneratedWorkflowPanel({
       {showDownloadOnly ? (
         <DownloadReadinessPanel
           downloadReady={downloadReady}
+          canDownload={canDownloadDocx}
+          hasBlockingDeliveryRisk={hasBlockingDeliveryRisk}
           generationStatus={generationStatus}
           comparisonLabel={comparisonLabel}
         />
@@ -339,13 +342,18 @@ export function GeneratedWorkflowPanel({
 
 function DownloadReadinessPanel({
   downloadReady,
+  canDownload,
+  hasBlockingDeliveryRisk,
   generationStatus,
   comparisonLabel
 }: {
   downloadReady: boolean;
+  canDownload: boolean;
+  hasBlockingDeliveryRisk: boolean;
   generationStatus: string;
   comparisonLabel: string;
 }) {
+  const downloadStatus = !downloadReady ? "等待生成" : hasBlockingDeliveryRisk ? "风险未清" : "可下载";
   return (
     <section className="subpanel downloadReadinessPanel" aria-label="下载论文状态">
       <div className="panelHeader compactHeader">
@@ -353,8 +361,8 @@ function DownloadReadinessPanel({
           <h3>下载状态</h3>
           <p className="panelLead">下载入口只展示修复版论文产物状态；风险判断以对比报告为准。</p>
         </div>
-        <span className={downloadReady ? "statusPill ok" : "statusPill blocked"}>
-          {downloadReady ? "可下载" : "等待生成"}
+        <span className={canDownload ? "statusPill ok" : "statusPill blocked"}>
+          {downloadStatus}
         </span>
       </div>
       <div className="metrics compactMetrics">
@@ -368,12 +376,14 @@ function DownloadReadinessPanel({
         </div>
         <div className="metric">
           <span>下载状态</span>
-          <strong>{downloadReady ? "可下载" : "不可下载"}</strong>
+          <strong>{downloadStatus}</strong>
         </div>
       </div>
       <div className="notice">
-        {downloadReady
-          ? "修复版论文已生成。下载前如需确认风险，先查看未解决和新增问题。"
+        {canDownload
+          ? "修复版论文已生成，生成后对比未发现阻断风险，可以下载。"
+          : downloadReady && hasBlockingDeliveryRisk
+            ? "修复版论文已生成，但生成后对比仍有待处理风险。请先处理未解决、新增或源稿未检查问题。"
           : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。"}
       </div>
     </section>
