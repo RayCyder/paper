@@ -16,6 +16,78 @@ def _read_generated_structure_mismatch_summary() -> dict:
 
 
 class WorkflowAtomicityContractTests(unittest.TestCase):
+    def test_ready_engine_structure_state_refreshes_stale_public_status(self) -> None:
+        try:
+            from app.api import sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session = {
+            "session_id": f"ready-structure-{uuid4().hex[:8]}",
+            "status": "structure_ai_review_blocked",
+        }
+        stage_state = {
+            "facts": {"structure_ready": True},
+            "gates": {"structure": {"ready": True, "status": "ready", "blockers": []}},
+        }
+
+        with patch("app.api.sessions.save_session") as save_session:
+            refreshed = sessions._refresh_ready_structure_session_status(session, stage_state)
+
+        self.assertTrue(refreshed)
+        self.assertEqual(session["status"], "structure_ready")
+        save_session.assert_called_once_with(session)
+
+    def test_ready_engine_structure_state_keeps_active_review_running_status(self) -> None:
+        try:
+            from app.api import sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session = {
+            "session_id": f"active-structure-{uuid4().hex[:8]}",
+            "status": "structure_ai_review_running",
+        }
+        stage_state = {
+            "facts": {"structure_ready": True},
+            "gates": {"structure": {"ready": True, "status": "ready", "blockers": []}},
+        }
+
+        with (
+            patch("app.api.sessions.find_active_session_task_in", return_value={"task_id": "active-review"}),
+            patch("app.api.sessions.save_session") as save_session,
+        ):
+            refreshed = sessions._refresh_ready_structure_session_status(session, stage_state)
+
+        self.assertFalse(refreshed)
+        self.assertEqual(session["status"], "structure_ai_review_running")
+        save_session.assert_not_called()
+
+    def test_ready_engine_structure_state_ignores_interrupted_review_task(self) -> None:
+        try:
+            from app.api import sessions
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        session = {
+            "session_id": f"interrupted-structure-{uuid4().hex[:8]}",
+            "status": "structure_ai_review_running",
+        }
+        stage_state = {
+            "facts": {"structure_ready": True},
+            "gates": {"structure": {"ready": True, "status": "ready", "blockers": []}},
+        }
+
+        with (
+            patch("app.api.sessions.find_active_session_task_in", return_value=None),
+            patch("app.api.sessions.save_session") as save_session,
+        ):
+            refreshed = sessions._refresh_ready_structure_session_status(session, stage_state)
+
+        self.assertTrue(refreshed)
+        self.assertEqual(session["status"], "structure_ready")
+        save_session.assert_called_once_with(session)
+
     def test_workspace_task_registry_covers_main_long_running_tasks(self) -> None:
         try:
             from app.services.tasks import SESSION_WORKSPACE_TASK_KINDS

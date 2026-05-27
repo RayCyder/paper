@@ -71,6 +71,14 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮真实任务状态恢复回归：
+
+1. 先按 `real.txt` 复跑第一条真实 fixes session `d7ef3b03-4e21-428b-b375-c64163128077` 的 generated-format comparison；当前 engine 重跑后生成稿复检清空为 `unresolved_rule_count=0`、`new_failed_rule_count=0`、`remaining_action_queue=0`，预览/下载 API 返回 `download_ready=true`、`generated_rules_compared`。
+2. 继续检查后两条 structure session，发现 `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 与 `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 的 engine workflow 已是 `structure_ready=true`，但公开 session status 仍可能停在旧的 `structure_ai_review_blocked/running`。
+3. 后端恢复层现在在 engine structure gate 已 ready 且无真实 queued/running 复核任务时，把旧结构复核状态刷新为 `structure_ready`；已中断的旧任务不再阻止恢复，真正仍在 queued/running 的任务仍保留运行态。
+
+验证：目标 workflow atomicity 单测 4 项通过；真实 `0d7e88d8...` 与 `a5c23c19...` API 回放均返回 `status=structure_ready`、`structure_ready=true`、`allowed_stages=["structure","rules"]`。后续优先继续 `a0acabcf...` 的 5 个人工摘要/签名资产门禁，或在用户补源 DOCX 后重跑完整生成复检。
+
 本轮生成稿人工整改上传回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-comparison API 仍为 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，预览 `download_ready=false`，直接下载返回 409。

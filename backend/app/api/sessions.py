@@ -48,6 +48,7 @@ from app.services.tasks import (
     session_task_lock,
     submit_tracked_task,
     update_task_progress,
+    find_active_session_task_in,
 )
 from app.storage.filesystem import (
     get_document,
@@ -66,6 +67,11 @@ router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 GENERATE_DOCUMENT_ACTION = "generate_document"
 REVIEW_GENERATED_DOCUMENT_ACTION = "review_generated_document"
 VALIDATE_DOCUMENT_ACTION = "validate_document"
+STALE_STRUCTURE_REVIEW_STATUSES = {
+    "structure_ai_review_blocked",
+    "structure_ai_review_running",
+    "structure_ai_review_queued",
+}
 
 
 def _structure_application_succeeded(result: dict[str, Any], *, expected_status: str) -> bool:
@@ -451,6 +457,28 @@ def _hydrate_generated_rule_comparison(session: dict[str, Any]) -> None:
     save_session(session)
 
 
+def _refresh_ready_structure_session_status(session: dict[str, Any], stage_state: dict[str, Any]) -> bool:
+    status = str(session.get("status") or "").strip()
+    if status not in STALE_STRUCTURE_REVIEW_STATUSES:
+        return False
+    facts = stage_state.get("facts") if isinstance(stage_state.get("facts"), dict) else {}
+    gates = stage_state.get("gates") if isinstance(stage_state.get("gates"), dict) else {}
+    structure_gate = gates.get("structure") if isinstance(gates.get("structure"), dict) else {}
+    if not facts.get("structure_ready") or not structure_gate.get("ready"):
+        return False
+    if status in {"structure_ai_review_running", "structure_ai_review_queued"}:
+        session_id = str(session.get("session_id") or "").strip()
+        if session_id and find_active_session_task_in(
+            session_id,
+            (RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION),
+            statuses=("queued", "running"),
+        ):
+            return False
+    session["status"] = "structure_ready"
+    save_session(session)
+    return True
+
+
 @router.get("/{session_id}")
 def get_session_summary(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
@@ -458,6 +486,8 @@ def get_session_summary(session_id: str, token: str | None = None) -> dict[str, 
     _refresh_structure_ai_review_regex_summary(session)
     _hydrate_generated_rule_comparison(session)
     stage_state = workflow_stage_state(session)
+    if _refresh_ready_structure_session_status(session, stage_state):
+        stage_state = workflow_stage_state(session)
     public_session = _session_restore_summary(session, stage_state)
     return {
         "session": public_session,
