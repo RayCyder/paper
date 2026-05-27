@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实人工整改重传后验收回归
+
+本轮先按 `paper_all/real.txt` 回放 7 条真实 session：preview/download 均返回 200。`0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 仍为 5 个摘要/签名人工 warning；两者 `generated_comparison_blocking_count=0`，后端按 `ready_with_warnings` 放行下载。没有修正后源 DOCX 或签名资产前，Web 不自动改正文或生成签名。
+
+选择任务：补齐修正后源 DOCX 重传的后端后验收摘要。上传/重复文件新建检查报告时已持久化 `manual_resolution_source`，现在 `/api/sessions/{session_id}` 恢复新 session 时会只读输出 `manual_resolution_source` 和 `manual_resolution_followup`：用源人工整改组的 `rule_ids` / `post_checks` 对照当前 generated comparison，标记 `clear`、`manual_actions_remaining`、`generated_rules_new_failures` 或结构不一致。FastAPI 只做 session/artifact 状态对比，不解释摘要、签名或参考文献规则语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_manual_resolution_followup_contract backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_session_endpoint_preserves_manual_resolution_rules_and_post_checks
+python -m py_compile backend/app/api/sessions.py backend/test/test_manual_resolution_followup_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：目标后端恢复契约 3 项通过，真实 `a0acabcf...` 恢复仍无 `manual_resolution_source`（尚未真实重传修正稿），preview 为 `preview_item_count=160`、`download_ready=true`、`ready_with_warnings`。下次若有修正后源 DOCX，应优先用该 `manual_resolution_followup` 对照原人工整改规则号和 post-check，判断摘要/签名/引用整改是否已清理。
+
 ## 2026-05-28 真实预览块数恢复 smoke 回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session：session/preview/generated-comparison/download 均返回可用。`0d7e88d8...` 保持 1 个参考文献正文引用人工 warning，`a0acabcf...` 保持 5 个摘要/签名人工 warning；二者 `new_failed_rule_count=0` 且后端按 `ready_with_warnings` 允许下载。这些剩余项需要修正源 DOCX 或导入签名资产，不在 Web 层静默改正文或生成资产。

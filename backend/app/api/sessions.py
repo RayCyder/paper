@@ -433,6 +433,89 @@ def _generated_rule_comparison_restore_summary(summary: dict[str, Any]) -> dict[
     return result
 
 
+def _manual_resolution_source_restore_summary(source: Any) -> dict[str, Any] | None:
+    if not isinstance(source, dict) or not source:
+        return None
+    result = _scalar_summary(source)
+    if not isinstance(result, dict):
+        result = {}
+    groups = _limited_records(source.get("groups"))
+    if groups:
+        result["groups"] = [_generated_comparison_display_item(item) for item in groups]
+    return {key: value for key, value in result.items() if value not in (None, "", {}, [])}
+
+
+def _text_set(values: Any) -> set[str]:
+    if not isinstance(values, list):
+        return set()
+    return {str(item).strip() for item in values if str(item).strip()}
+
+
+def _manual_resolution_source_rules(source: dict[str, Any]) -> tuple[set[str], set[str]]:
+    rule_ids: set[str] = set()
+    post_checks: set[str] = set()
+    for group in _limited_records(source.get("groups"), limit=200):
+        rule_ids.update(_text_set(group.get("rule_ids")))
+        post_checks.update(_text_set(group.get("post_checks")))
+    return rule_ids, post_checks
+
+
+def _generated_remaining_rule_ids(summary: dict[str, Any]) -> set[str]:
+    rule_ids: set[str] = set()
+    for item in _limited_records(summary.get("remaining_action_queue"), limit=500):
+        rule_id = str(item.get("rule_id") or "").strip()
+        if rule_id:
+            rule_ids.add(rule_id)
+    plan = summary.get("manual_resolution_plan") if isinstance(summary.get("manual_resolution_plan"), dict) else {}
+    for group in _limited_records(plan.get("groups"), limit=200):
+        rule_ids.update(_text_set(group.get("rule_ids")))
+    return rule_ids
+
+
+def _manual_resolution_followup_summary(
+    source: Any,
+    generated_comparison: Any,
+) -> dict[str, Any] | None:
+    if not isinstance(source, dict) or not source:
+        return None
+    source_rule_ids, post_checks = _manual_resolution_source_rules(source)
+    result: dict[str, Any] = {
+        "schema_version": "source-docx-remediation-followup.v1",
+        "source_session_id": source.get("source_session_id"),
+        "source_manual_action_count": source.get("manual_action_count"),
+        "source_rule_ids": sorted(source_rule_ids),
+        "post_checks": sorted(post_checks),
+    }
+    if not isinstance(generated_comparison, dict) or not isinstance(generated_comparison.get("summary"), dict):
+        return {**result, "status": "pending_generated_comparison"}
+
+    summary = generated_comparison["summary"]
+    remaining_rule_ids = _generated_remaining_rule_ids(summary)
+    generated_status = generated_comparison.get("status") or _generated_comparison_status(summary)
+    generated_new_failed_count = int(summary.get("new_failed_rule_count") or 0)
+    generated_structure_issue_count = int(summary.get("generated_structure_issue_count") or 0)
+    remaining_source_rule_ids = sorted(source_rule_ids & remaining_rule_ids)
+    cleared_source_rule_ids = sorted(source_rule_ids - remaining_rule_ids)
+    status = "clear"
+    if generated_structure_issue_count:
+        status = "generated_structure_mismatch"
+    elif generated_new_failed_count:
+        status = "generated_rules_new_failures"
+    elif remaining_source_rule_ids:
+        status = "manual_actions_remaining"
+
+    return {
+        **result,
+        "status": status,
+        "generated_comparison_status": generated_status,
+        "generated_unresolved_rule_count": int(summary.get("unresolved_rule_count") or 0),
+        "generated_new_failed_rule_count": generated_new_failed_count,
+        "generated_structure_issue_count": generated_structure_issue_count,
+        "cleared_source_rule_ids": cleared_source_rule_ids,
+        "remaining_source_rule_ids": remaining_source_rule_ids,
+    }
+
+
 def _summarize_generated_rule_comparison(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict) or not value:
         return None
@@ -495,6 +578,15 @@ def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any
     generated = _summarize_generated_rule_comparison(session.get("generated_rule_comparison"))
     if generated:
         result["generated_rule_comparison"] = generated
+    manual_source = _manual_resolution_source_restore_summary(session.get("manual_resolution_source"))
+    if manual_source:
+        result["manual_resolution_source"] = manual_source
+        followup = _manual_resolution_followup_summary(
+            session.get("manual_resolution_source"),
+            session.get("generated_rule_comparison"),
+        )
+        if followup:
+            result["manual_resolution_followup"] = followup
     return {key: value for key, value in result.items() if value not in (None, "", {}, [])}
 
 

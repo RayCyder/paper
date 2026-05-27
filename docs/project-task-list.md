@@ -6,6 +6,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
 - [x] `real.txt:a0acabcf...` persist controlled source-DOCX reupload context for manual abstract/signature remediation without editing thesis content in Web.
+- [x] `real.txt:a0acabcf...` expose backend follow-up status for corrected-source reruns by comparing `manual_resolution_source` rule IDs with the new generated comparison.
 - [ ] `real.txt:a0acabcf...` compare corrected-source rerun results against `manual_resolution_source` post-checks after a real reupload.
 - [x] `real.txt:a0acabcf...` add a backend regression for warning-only generated comparison staying downloadable after preview hydration.
 - [x] `real.txt:0d7e88d8...` keep reference citation gap as manual source fix and verify UI wording when reopened from history.
@@ -28,6 +29,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.
 - [x] Add a session recovery regression for confirmed tree fallback when `source_refs` are absent but `range` exists.
+- [x] Add a session recovery regression for manual remediation follow-up status after source-DOCX reupload.
 - [ ] Add a task-state regression that interrupted historical structure-review tasks cannot override engine-ready artifacts.
 - [x] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
 - [ ] Add a history endpoint regression for document-level links with token and selected `session_id`.
