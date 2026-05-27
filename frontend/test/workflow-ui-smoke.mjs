@@ -570,8 +570,13 @@ const checks = [
       assertIncludes(files.generatePage, "const deliveryBlockedByBackend = generatedReady && Boolean(preview?.summary) && !backendDownloadReady;");
       assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = hardBlockingRiskCount > 0 || sourceReportMissing || deliveryBlockingCount > 0 || deliveryBlockedByBackend;");
       assertIncludes(files.generatePage, "buildGeneratedManualResolutionPlan(comparison)");
+      assertIncludes(files.generatePage, "buildManualResolutionFollowupSummary(generated?.manual_resolution_followup)");
       assertIncludes(files.generationLib, "manual_resolution_plan");
+      assertIncludes(files.generationLib, "manualResolutionFollowupStatusLabel");
       assertIncludes(files.generatePage, "人工整改路径");
+      assertIncludes(files.generatePage, "人工整改后验收");
+      assertIncludes(files.generatePage, "后端按源会话人工整改规则号和 post-check 对照当前生成稿复检");
+      assertIncludes(files.generatePage, "ManualResolutionFollowupList");
       assertIncludes(files.generatePage, "后端下载门禁会保持未就绪");
       assertIncludes(files.generatePage, "当前后端允许下载");
       assertNotIncludes(files.generatePage, "该提示不阻断下载");
@@ -611,8 +616,12 @@ const checks = [
       assertIncludes(files.styles, ".manualResolutionPanel");
       assertIncludes(files.styles, ".manualResolutionGrid");
       assertIncludes(files.styles, ".manualResolutionActions");
+      assertIncludes(files.styles, ".manualResolutionFollowupPanel");
+      assertIncludes(files.styles, ".manualResolutionFollowupGrid");
       assertIncludes(files.styles, ".statusPill.advisory");
       assertIncludes(files.workflowTypes, "manual_resolution_plan");
+      assertIncludes(files.workflowTypes, "manual_resolution_followup");
+      assertIncludes(files.controller, "manual_resolution_followup: session.manual_resolution_followup");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(restored.session));");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(normalized.session));");
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");

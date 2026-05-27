@@ -121,7 +121,8 @@ function generatedWorkflowFromSession(session: SessionState): GeneratedWorkflowP
     status: session.generated_rule_comparison?.status ?? session.status,
     generation: session.generation,
     validation: session.validation,
-    comparison: session.generated_rule_comparison
+    comparison: session.generated_rule_comparison,
+    manual_resolution_followup: session.manual_resolution_followup
   };
 }
 

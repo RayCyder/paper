@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实人工整改后验收展示回归
+
+本轮先用本地 TestClient 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。`a0acabcf...` 仍是 5 个摘要/签名源稿或资产 warning，当前没有修正后源 DOCX 可继续真实重传；其它 session 均可恢复并下载。
+
+选择任务：补齐修正后源 DOCX 重传后的前端后验收展示。后端已在 `/api/sessions/{session_id}` 暴露 `manual_resolution_followup`，前端现在把该只读 contract 带入生成/下载 workflow，并显示源人工项数量、已清理/仍剩余规则、生成稿新增规则/结构计数和 post-check 列表。React 不解释摘要、签名、参考文献规则语义，只展示后端对照结果。
+
+验证：
+
+```bash
+node frontend/test/generation-lib-smoke.mjs
+node frontend/test/workflow-ui-smoke.mjs
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_manual_resolution_followup_contract
+npm run build
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python <real.txt TestClient replay>
+```
+
+结果：generation-lib smoke、workflow UI smoke 11 项、manual resolution follow-up 后端契约 2 项、React/Vite build 和真实 7 session 回放通过。后续若仍没有修正后源 DOCX/签名资产，继续优先处理真实恢复链路中不需要人工内容输入的小型契约回归。
+
 ## 2026-05-28 真实人工整改 warning 展示回归
 
 本轮先用本地 TestClient 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。`0d7e88d8...` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍为 5 个摘要/签名人工 warning；两者 `download_ready=true`、`download_block_reason=ready_with_warnings`，其余 session 为 ready。

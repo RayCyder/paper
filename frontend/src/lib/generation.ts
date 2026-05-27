@@ -1,4 +1,4 @@
-import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload } from "../types/workflow";
+import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload, ManualResolutionFollowupPayload } from "../types/workflow";
 
 export type GeneratedVerificationStatus = "已自动解决" | "仍未解决" | "新增问题" | "源稿未检查" | "生成受阻" | "结构未对齐";
 
@@ -32,6 +32,21 @@ export type ManualResolutionPlan = {
   groups: ManualResolutionGroup[];
 };
 
+export type ManualResolutionFollowupSummary = {
+  status: string;
+  statusLabel: string;
+  sourceSessionId: string;
+  sourceManualActionCount: number;
+  generatedComparisonStatus: string;
+  generatedUnresolvedRuleCount: number;
+  generatedNewFailedRuleCount: number;
+  generatedStructureIssueCount: number;
+  sourceRuleIds: string[];
+  clearedSourceRuleIds: string[];
+  remainingSourceRuleIds: string[];
+  postChecks: string[];
+};
+
 export function buildGeneratedManualResolutionPlan(comparison: GeneratedRuleComparisonPayload | null): ManualResolutionPlan {
   const summary = comparisonSummary(comparison);
   const plan = firstRecord(summary.manual_resolution_plan);
@@ -44,6 +59,28 @@ export function buildGeneratedManualResolutionPlan(comparison: GeneratedRuleComp
   return {
     manualActionCount: Number(plan.manual_action_count ?? groups.reduce((total, group) => total + group.actionCount, 0)),
     groups
+  };
+}
+
+export function buildManualResolutionFollowupSummary(
+  followup: ManualResolutionFollowupPayload | null | undefined
+): ManualResolutionFollowupSummary | null {
+  const record = firstRecord(followup);
+  const status = String(record.status ?? "");
+  if (!status) return null;
+  return {
+    status,
+    statusLabel: manualResolutionFollowupStatusLabel(status),
+    sourceSessionId: String(record.source_session_id ?? ""),
+    sourceManualActionCount: Number(record.source_manual_action_count ?? 0),
+    generatedComparisonStatus: String(record.generated_comparison_status ?? ""),
+    generatedUnresolvedRuleCount: Number(record.generated_unresolved_rule_count ?? 0),
+    generatedNewFailedRuleCount: Number(record.generated_new_failed_rule_count ?? 0),
+    generatedStructureIssueCount: Number(record.generated_structure_issue_count ?? 0),
+    sourceRuleIds: stringList(record.source_rule_ids),
+    clearedSourceRuleIds: stringList(record.cleared_source_rule_ids),
+    remainingSourceRuleIds: stringList(record.remaining_source_rule_ids),
+    postChecks: stringList(record.post_checks)
   };
 }
 
@@ -242,6 +279,17 @@ function groupStructureIssues(items: Record<string, unknown>[]) {
     }
   }
   return grouped;
+}
+
+function manualResolutionFollowupStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    clear: "人工整改已清理",
+    manual_actions_remaining: "仍有人工整改项",
+    generated_rules_new_failures: "出现新增规则问题",
+    generated_structure_mismatch: "生成结构需复核",
+    pending_generated_comparison: "等待生成稿复检"
+  };
+  return labels[status] ?? status;
 }
 
 function queueStatusLabel(value: string): GeneratedVerificationStatus | null {

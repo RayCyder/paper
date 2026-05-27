@@ -7,6 +7,7 @@ import {
   buildGeneratedVerificationRows,
   buildGenerationBlockedRows,
   buildGeneratedManualResolutionPlan,
+  buildManualResolutionFollowupSummary,
   hasSourceReportMissing,
   labelComparisonStatus
 } from "../lib/generation";
@@ -98,6 +99,7 @@ export function GeneratedWorkflowPanel({
   const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;
   const manualResolutionPlan = buildGeneratedManualResolutionPlan(comparison);
   const manualResolutionGroups = manualResolutionPlan.groups;
+  const manualResolutionFollowup = buildManualResolutionFollowupSummary(generated?.manual_resolution_followup);
   const generatedReady = Boolean(generated);
   const backendDownloadReady = Boolean(preview?.summary?.download_ready);
   const manualResolutionBlocksDownload = manualResolutionGroups.length > 0 && !backendDownloadReady;
@@ -294,6 +296,34 @@ export function GeneratedWorkflowPanel({
           )}
         </section>
       )}
+      {manualResolutionFollowup && (
+        <section className="subpanel manualResolutionFollowupPanel" aria-label="人工整改后验收">
+          <div className="panelHeader compactHeader">
+            <div>
+              <h3>人工整改后验收</h3>
+              <p className="panelLead">
+                后端按源会话人工整改规则号和 post-check 对照当前生成稿复检；前端只展示结果，不判断规则语义。
+              </p>
+            </div>
+            <span className={manualResolutionFollowup.status === "clear" ? "statusPill ok" : "statusPill advisory"}>
+              {manualResolutionFollowup.statusLabel}
+            </span>
+          </div>
+          <div className="manualResolutionFollowupSummary" aria-label="人工整改后验收摘要">
+            <span>源人工项 <strong>{manualResolutionFollowup.sourceManualActionCount}</strong></span>
+            <span>已清理 <strong>{manualResolutionFollowup.clearedSourceRuleIds.length}</strong></span>
+            <span>仍剩余 <strong>{manualResolutionFollowup.remainingSourceRuleIds.length}</strong></span>
+            <span>新增规则 <strong>{manualResolutionFollowup.generatedNewFailedRuleCount}</strong></span>
+            <span>结构问题 <strong>{manualResolutionFollowup.generatedStructureIssueCount}</strong></span>
+          </div>
+          <div className="manualResolutionFollowupGrid">
+            <ManualResolutionFollowupList title="源整改规则" items={manualResolutionFollowup.sourceRuleIds} />
+            <ManualResolutionFollowupList title="已清理规则" items={manualResolutionFollowup.clearedSourceRuleIds} />
+            <ManualResolutionFollowupList title="仍需处理规则" items={manualResolutionFollowup.remainingSourceRuleIds} />
+            <ManualResolutionFollowupList title="后验收检查" items={manualResolutionFollowup.postChecks} />
+          </div>
+        </section>
+      )}
       {showDownloadOnly ? (
         <DownloadReadinessPanel
           downloadReady={downloadReady}
@@ -464,6 +494,29 @@ function DownloadReadinessPanel({
           : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。"}
       </div>
     </section>
+  );
+}
+
+function ManualResolutionFollowupList({
+  title,
+  items
+}: {
+  title: string;
+  items: string[];
+}) {
+  return (
+    <div className="manualResolutionFollowupList">
+      <span>{title}</span>
+      {items.length > 0 ? (
+        <ul>
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>无</p>
+      )}
+    </div>
   );
 }
 

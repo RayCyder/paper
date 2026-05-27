@@ -23,6 +23,7 @@ const {
   buildGeneratedVerificationRows,
   buildGenerationBlockedRows,
   buildGeneratedManualResolutionPlan,
+  buildManualResolutionFollowupSummary,
   labelComparisonStatus
 } = await import(`file://${modulePath}?t=${Date.now()}`);
 
@@ -308,6 +309,28 @@ assert(referenceManualPlan.groups.length === 1, "reference citation manual plan 
 assert(referenceManualPlan.groups[0].actionLabel === "人工补齐正文引用", "reference citation group should keep engine wording");
 assert(referenceManualPlan.groups[0].ruleIds.includes("reference_entries.content.cited_in_body"), "reference citation group should expose rule id after restore");
 assert(referenceManualPlan.groups[0].postChecks.includes("body_citation_present_after_manual_fix"), "reference citation group should expose post-check gates after restore");
+
+const manualFollowup = buildManualResolutionFollowupSummary({
+  status: "manual_actions_remaining",
+  source_session_id: "a0acabcf-9eb3-48d9-854f-4f429cad8f8e",
+  source_manual_action_count: 5,
+  source_rule_ids: [
+    "abstract_en.content.keywords_in_abstract",
+    "originality_commitment_signatures.images.complete"
+  ],
+  cleared_source_rule_ids: ["abstract_en.content.keywords_in_abstract"],
+  remaining_source_rule_ids: ["originality_commitment_signatures.images.complete"],
+  post_checks: ["asset_present_after_manual_fix", "rerun_same_format_rule"],
+  generated_comparison_status: "generated_rules_unresolved",
+  generated_unresolved_rule_count: 1,
+  generated_new_failed_rule_count: 0,
+  generated_structure_issue_count: 0
+});
+assert(manualFollowup?.statusLabel === "仍有人工整改项", "manual followup should label backend status without rule semantics");
+assert(manualFollowup?.sourceManualActionCount === 5, "manual followup should preserve source action count");
+assert(manualFollowup?.clearedSourceRuleIds.includes("abstract_en.content.keywords_in_abstract"), "manual followup should expose cleared source rules");
+assert(manualFollowup?.remainingSourceRuleIds.includes("originality_commitment_signatures.images.complete"), "manual followup should expose remaining source rules");
+assert(manualFollowup?.postChecks.includes("asset_present_after_manual_fix"), "manual followup should expose backend post-checks");
 
 const structureMismatch = rows.find((item) => item.status === "结构未对齐");
 assert(structureMismatch, "missing structure mismatch row");

@@ -38,10 +38,10 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Frontend-owned slices
 
 - [x] Add a UI smoke check for preview content count after restoring a real generated session.
-- [ ] Add a UI smoke check that download buttons require backend `preview.summary.download_ready`.
+- [x] Add a UI smoke check that download buttons require backend `preview.summary.download_ready`.
 - [x] Add a UI smoke check for warning-only manual remediation copy versus blocking remediation copy.
 - [ ] Add a history restore smoke check that hides stale `session not found` errors after preview recovery.
-- [ ] Add a compact report view for manual remediation groups without interpreting rule semantics.
+- [x] Add a compact report view for manual remediation groups without interpreting rule semantics.
 
 ## Documentation and governance
 
@@ -52,6 +52,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt:a0acabcf...` manual remediation follow-up UI: corrected-source rerun sessions can now carry backend `manual_resolution_followup` into the generated workflow and render source rule IDs, cleared/remaining rule IDs, counts, and post-checks without React interpreting abstract/signature/reference rule semantics.
 - [x] `real.txt:5dc817de...` formula-caption generation follow-up: template-fill draft now records a post-check plan when generation normalizes `formula_caption` numbering, including `formula_caption.numbering.chapter_sequence` and `generated-format-comparison`.
 - [x] `real.txt` task-state recovery: a real interrupted `run_structure_ai_review_batch` task record no longer counts as active when engine workflow artifacts are structure-ready, so rules can reopen from recovered sessions.
 - [x] `real.txt` document-level restore links: `/api/documents/{document_id}/sessions` now accepts `selected_session_id`, validates that it belongs to the requested document, and returns tokenized document/session links for restoring shared real-session URLs.

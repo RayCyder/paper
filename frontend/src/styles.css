@@ -2040,6 +2040,65 @@ button.selectedAction {
   margin-top: 10px;
 }
 
+.manualResolutionFollowupPanel {
+  border-color: #9fb7d7;
+  background: #f7fbff;
+}
+
+.manualResolutionFollowupSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.manualResolutionFollowupSummary span {
+  border: 1px solid #d8e0e8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #40566c;
+  font-size: 12px;
+  padding: 6px 9px;
+}
+
+.manualResolutionFollowupGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.manualResolutionFollowupList {
+  border: 1px solid #d8e0e8;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  min-width: 0;
+}
+
+.manualResolutionFollowupList span {
+  display: block;
+  color: #607286;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.manualResolutionFollowupList ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manualResolutionFollowupList li,
+.manualResolutionFollowupList p {
+  margin: 0;
+  color: #40566c;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .deliveryCounters strong {
   color: #172b3d;
 }

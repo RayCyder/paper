@@ -75,6 +75,7 @@ export type SessionState = {
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   generated_rule_comparison?: GeneratedRuleComparisonPayload;
+  manual_resolution_followup?: ManualResolutionFollowupPayload;
   fix_post_check_plan?: FixPostCheckPlanPayload;
 };
 
@@ -648,11 +649,27 @@ export type GeneratedRuleComparisonPayload = {
   };
 };
 
+export type ManualResolutionFollowupPayload = {
+  schema_version?: string;
+  status?: string;
+  source_session_id?: string;
+  source_manual_action_count?: number;
+  source_rule_ids?: Array<string>;
+  post_checks?: Array<string>;
+  generated_comparison_status?: string;
+  generated_unresolved_rule_count?: number;
+  generated_new_failed_rule_count?: number;
+  generated_structure_issue_count?: number;
+  cleared_source_rule_ids?: Array<string>;
+  remaining_source_rule_ids?: Array<string>;
+};
+
 export type GeneratedWorkflowPayload = {
   status?: string;
   generation?: Record<string, unknown>;
   validation?: Record<string, unknown>;
   comparison?: GeneratedRuleComparisonPayload;
+  manual_resolution_followup?: ManualResolutionFollowupPayload;
   review_task_id?: string;
   review_task?: Record<string, unknown>;
 };
