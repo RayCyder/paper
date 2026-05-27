@@ -446,6 +446,83 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertNotIn("content_review", structure_gate["summary"])
         self.assertIn("rules", state["allowed_stages"])
 
+    def test_engine_ready_structure_state_ignores_interrupted_review_task_record(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+        from app.services.tasks import create_task
+        from app.storage.filesystem import task_message_path, task_record_path
+
+        session_id = f"s-interrupted-review-{uuid4().hex[:8]}"
+        task = create_task(
+            "run_structure_ai_review_batch",
+            context={"session_id": session_id},
+            phase="task_lease_expired",
+            status="interrupted",
+        )
+        try:
+            with TemporaryDirectory() as temp_dir:
+                session = {
+                    "session_id": session_id,
+                    "status": "structure_ai_review_running",
+                    "artifacts_dir": temp_dir,
+                    "structure_ai_review_gate": {
+                        "gate_status": "blocked",
+                        "summary": {
+                            "issue_count": 1,
+                            "content_issue_count": 1,
+                            "content_review": {"issue_count": 1},
+                        },
+                        "review_path": "/tmp/interrupted-chapter-structure-ai-review.json",
+                    },
+                }
+                engine_state = {
+                    "artifact": "paper-workflow-state",
+                    "version": "v1",
+                    "current_stage": "structure",
+                    "recommended_stage": "structure",
+                    "allowed_stages": ["structure", "rules"],
+                    "aliases": {"generate": "fixes", "download": "fixes"},
+                    "blockers": {"structure": [], "rules": ["rule_report_pending"], "fixes": ["rule_report_pending"]},
+                    "facts": {
+                        "parse_ready": True,
+                        "structure_ready": True,
+                        "rules_ready": False,
+                        "fixes_ready": False,
+                        "chapter_review_issue_count": 0,
+                        "chapter_content_review_issue_count": 0,
+                    },
+                    "gates": {
+                        "structure": {
+                            "status": "ready",
+                            "ready": True,
+                            "blockers": [],
+                            "source": {
+                                "chapter_review_gate_status": "ready",
+                                "chapter_content_review_gate_status": "ready",
+                            },
+                            "summary": {
+                                "chapter_review_issue_count": 0,
+                                "chapter_content_review_issue_count": 0,
+                                "chapter_content_review_target_count": 44,
+                                "chapter_content_review_reviewed_count": 44,
+                            },
+                        }
+                    },
+                    "artifacts": {"results_dir": temp_dir},
+                }
+                with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                    state = workflow_stage_state(session)
+        finally:
+            task_record_path(task["task_id"]).unlink(missing_ok=True)
+            task_message_path(task["task_id"]).unlink(missing_ok=True)
+
+        structure_gate = state["gates"]["structure"]
+        self.assertTrue(state["facts"]["structure_ready"])
+        self.assertTrue(structure_gate["ready"])
+        self.assertEqual(structure_gate["status"], "ready")
+        self.assertEqual(structure_gate["summary"]["chapter_content_review_issue_count"], 0)
+        self.assertNotIn("content_review", structure_gate["summary"])
+        self.assertIn("rules", state["allowed_stages"])
+
     def test_engine_ready_structure_state_removes_stale_nested_review_issues(self) -> None:
         from app.api.session_utils import workflow_stage_state
 

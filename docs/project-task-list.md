@@ -30,7 +30,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.
 - [x] Add a session recovery regression for confirmed tree fallback when `source_refs` are absent but `range` exists.
 - [x] Add a session recovery regression for manual remediation follow-up status after source-DOCX reupload.
-- [ ] Add a task-state regression that interrupted historical structure-review tasks cannot override engine-ready artifacts.
+- [x] Add a task-state regression that interrupted historical structure-review tasks cannot override engine-ready artifacts.
 - [x] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
 - [x] Add a history endpoint regression for document-level links with token and selected `session_id`.
 - [ ] Keep `/api/engine-contract` read-only and fail-fast when engine contract hashes drift.
@@ -52,4 +52,5 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt` task-state recovery: a real interrupted `run_structure_ai_review_batch` task record no longer counts as active when engine workflow artifacts are structure-ready, so rules can reopen from recovered sessions.
 - [x] `real.txt` document-level restore links: `/api/documents/{document_id}/sessions` now accepts `selected_session_id`, validates that it belongs to the requested document, and returns tokenized document/session links for restoring shared real-session URLs.

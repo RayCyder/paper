@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 interrupted 结构复核任务恢复回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 恢复均返回可用。`0d7e88d8...` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍为 5 个摘要/签名人工 warning；两者均是源 DOCX/签名资产人工输入问题，后端按 `ready_with_warnings` 放行下载，未发现新的生成稿阻断。
+
+选择任务：固化历史结构复核 worker 被 lease 标记为 `interrupted` 后不能继续覆盖 engine-ready artifact 的恢复契约。新增后端回归创建真实 `run_structure_ai_review_batch` interrupted task record，并验证 `/api/session_utils.workflow_stage_state` 仍信任 engine workflow 的 clean structure gate、开放 rules 阶段。FastAPI 只做任务状态和 engine artifact 合并，不解释结构语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_workflow_stage_state_contract.WorkflowStageStateContractTests.test_engine_ready_structure_state_ignores_interrupted_review_task_record
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python <real.txt TestClient replay>
+```
+
+结果：目标回归通过；真实 7 session 回放均可恢复、预览和下载。后续若仍没有修正后源 DOCX/签名资产，继续优先选择真实恢复链路中可验证的后端/前端小契约。
+
 ## 2026-05-28 真实历史恢复链接回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session：session/preview/generated-comparison/download 均返回可用；`0d7e88d8...` 仍为 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍为 5 个摘要/签名人工 warning，均按 `ready_with_warnings` 放行下载，未发现新的生成稿阻断。
