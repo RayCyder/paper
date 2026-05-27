@@ -71,6 +71,16 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+补充回归：
+
+1. 重启本地 `paper-backend` 后重跑 `real.txt` 中 `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 的 structure 复核任务。
+2. 本轮 engine 修复后，表题/表格相关阻断从 3 个归零，该会话 structure gate 从 4 个阻断降到 1 个。
+3. Web 仍只触发 `/api/sessions/{session_id}/structure/ai-review/retry` 并消费 engine 返回的 gate；没有在 FastAPI 或 React 中新增论文语义判断。
+
+验证：`paper-formater` 结构复核测试 94 项通过，`backend/scripts/setup_backend.sh --check` 通过。
+
+后续：继续处理剩余媒体拆分问题，优先看图片节点 role/source_refs 和图题文字截断。
+
 本轮用 `paper_all/real.txt` 的 3 条 structure 会话重新触发结构复核重跑。三个后台任务均完成且仍停在 structure gate，说明剩余问题来自 engine 内容结构复核结论，不是 FastAPI 任务队列或前端恢复状态。
 
 发现：
