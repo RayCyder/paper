@@ -71,6 +71,16 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿复检补充回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，由 `paper-formater` 修正中文摘要关键词 AI 判定边界后重跑 generated-format comparison。
+2. 真实 comparison 从 `new_failed_rule_count=1` 降为 `0`；结构仍对齐，生成稿失败规则数从 7 降为 6。
+3. FastAPI 继续只读消费 engine comparison：预览摘要显示 `download_ready=false`、`generated_comparison_status=generated_rules_unresolved`、`generated_comparison_blocking_count=6`；直接下载仍返回 409 `generated_comparison_not_clear`。
+
+验证：`compare-generated-format --use-ai --providers deepseek-api` 真实重跑通过，`backend/scripts/setup_backend.sh --check` 通过。
+
+后续：同一 session 下一轮优先分析剩余 `abstract_en.content.keywords_in_abstract` unresolved；签名文本/图片和续表题绑定仍保持阻断，不在 Web 层绕过。
+
 本轮生成稿复检回归：
 
 1. 对 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 重启 backend 后重跑 structure retry，engine 当前 prompt 返回 `content_review.issue_count=0`，后端继续推进 rules、generate 与 generated-review。
