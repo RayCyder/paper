@@ -71,6 +71,14 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿人工整改上传回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-comparison API 仍为 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，预览 `download_ready=false`，直接下载返回 409。
+2. 复查完整链路后确认后端下载门禁没有绕过；当前缺口在人工整改入口：从生成复检页点击“上传修正后的源 DOCX”后，上传页没有保留本轮 engine `manual_resolution_plan` 的整改上下文。
+3. 前端现在在进入上传页时只读携带人工整改摘要，展示本轮需要处理的人工项数量和 engine 分组，提醒重传后会新建检查报告并重新进入解析、规则检查、生成和复检；React 仍不解释签名/摘要规则，不自动生成签名或改写正文。
+
+验证：真实 session API 回放通过，下载继续阻断；`npm run smoke:workflow`、`npm run smoke:generation`、`npm run build`、后端 generated delivery 回归和 `backend/scripts/setup_backend.sh --check` 均通过。后续继续优先做更细的受控签名资产导入/摘要改写审批闭环。
+
 本轮生成稿人工整改复核门禁回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 API 回放仍为 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，下载继续阻断。

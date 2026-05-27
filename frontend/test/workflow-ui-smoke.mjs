@@ -572,7 +572,11 @@ const checks = [
       assertIncludes(files.generatePage, "上传修正后的源 DOCX");
       assertIncludes(files.generatePage, "回到源规则检查");
       assertIncludes(files.generatePage, "manualResolutionActions");
-      assertIncludes(files.app, 'onOpenUpload={() => workflow.setStage("upload")}');
+      assertIncludes(files.app, "onOpenUpload={workflow.openManualSourceUpload}");
+      assertIncludes(files.controller, "function openManualSourceUpload()");
+      assertIncludes(files.controller, "buildGeneratedManualResolutionPlan(comparison)");
+      assertIncludes(files.controller, "当前正在处理生成复检人工整改");
+      assertIncludes(files.controller, "上传修正后的源 DOCX 后会新建检查报告");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);");
       assertIncludes(files.generatePage, "修复版论文已生成，但生成后对比仍有待处理风险");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');

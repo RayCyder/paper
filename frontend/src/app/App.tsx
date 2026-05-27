@@ -274,7 +274,7 @@ export default function App() {
             onTogglePreview={workflow.togglePreview}
             onGenerate={workflow.generate}
             onOpenRules={() => workflow.setStage("rules")}
-            onOpenUpload={() => workflow.setStage("upload")}
+            onOpenUpload={workflow.openManualSourceUpload}
             canGenerate={canOpenMainStage("fixes", workflow)}
             loadingActions={workflow.loadingActions}
           />

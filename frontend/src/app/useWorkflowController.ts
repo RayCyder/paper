@@ -30,6 +30,7 @@ import {
   extractStructureReviewItems,
   structureAiReviewForItem
 } from "../lib/structure";
+import { buildGeneratedManualResolutionPlan } from "../lib/generation";
 import {
   clearWorkflowCache,
   documentPathWithToken,
@@ -408,6 +409,20 @@ export function useWorkflowController() {
 
   function setStage(nextStage: Stage) {
     setWorkflowStage(nextStage, { manual: true });
+  }
+
+  function openManualSourceUpload() {
+    const comparison = generated?.comparison ?? session?.generated_rule_comparison ?? null;
+    const plan = comparison ? buildGeneratedManualResolutionPlan(comparison) : null;
+    if (plan && plan.groups.length > 0) {
+      const groupSummary = plan.groups.map((group) => `${group.actionLabel} ${group.actionCount} 项`).join("；");
+      setUploadNotice(
+        `当前正在处理生成复检人工整改：${plan.manualActionCount} 项；${groupSummary}。上传修正后的源 DOCX 后会新建检查报告，并重新进入解析、规则检查、生成和复检。`
+      );
+    } else {
+      setUploadNotice("上传修正后的源 DOCX 后会新建检查报告，并重新进入解析、规则检查、生成和复检。");
+    }
+    setWorkflowStage("upload", { manual: true, sessionId: session?.session_id ?? "" });
   }
 
   function sessionRequestToken(sessionId = session?.session_id, explicitToken?: string): string {
@@ -2589,6 +2604,7 @@ export function useWorkflowController() {
     session,
     sessionShareUrl,
     setStage,
+    openManualSourceUpload,
     sharedStage: sharedWorkflow.stage,
     stage,
     structure,
