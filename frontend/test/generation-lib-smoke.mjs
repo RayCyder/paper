@@ -19,7 +19,12 @@ mkdirSync(outDir, { recursive: true });
 const modulePath = join(outDir, "generation.mjs");
 writeFileSync(modulePath, compiled);
 
-const { buildGeneratedVerificationRows, buildGenerationBlockedRows, labelComparisonStatus } = await import(`file://${modulePath}?t=${Date.now()}`);
+const {
+  buildGeneratedVerificationRows,
+  buildGenerationBlockedRows,
+  buildGeneratedManualResolutionPlan,
+  labelComparisonStatus
+} = await import(`file://${modulePath}?t=${Date.now()}`);
 
 const rows = buildGeneratedVerificationRows({
   status: "generated_rules_new_failures",
@@ -233,6 +238,48 @@ const rows = buildGeneratedVerificationRows({
 });
 
 assert(rows.length === 9, `expected 9 verification rows, got ${rows.length}`);
+
+const manualPlan = buildGeneratedManualResolutionPlan({
+  status: "generated_rules_unresolved",
+  summary: {
+    manual_resolution_plan: {
+      manual_action_count: 3,
+      groups: [
+        {
+          resolution_type: "signature_asset_import",
+          action_label: "补齐签名图片资产",
+          next_action: "导入或重传包含真实签名图片的源 DOCX，再重新生成并复跑生成稿复检。",
+          action_count: 2,
+          rule_ids: [
+            "copyright_authorization_signatures.images.complete",
+            "originality_commitment_signatures.images.complete"
+          ],
+          post_checks: ["asset_present_after_manual_fix"],
+          allow_ai_suggestion: false
+        },
+        {
+          resolution_type: "manual_abstract_rewrite",
+          action_label: "人工改写摘要或关键词",
+          next_action: "人工确认摘要正文或关键词改写后，重新解析源 DOCX 并复跑规则与生成稿复检。",
+          action_count: 1,
+          rule_ids: ["abstract_en.content.keywords_in_abstract"],
+          post_checks: [
+            "compare_generated_format_new_failed_zero",
+            "keywords_present_in_after",
+            "rerun_same_format_rule"
+          ],
+          allow_ai_suggestion: true
+        }
+      ]
+    }
+  }
+});
+
+assert(manualPlan.manualActionCount === 3, "manual plan should preserve engine action count");
+assert(manualPlan.groups.length === 2, "manual plan should keep grouped action paths");
+assert(manualPlan.groups[0].ruleIds.includes("copyright_authorization_signatures.images.complete"), "manual plan should expose grouped rule ids");
+assert(manualPlan.groups[0].postChecks.includes("asset_present_after_manual_fix"), "manual plan should expose post-check gates");
+assert(manualPlan.groups[1].allowAiSuggestion === true, "manual abstract group should preserve AI suggestion allowance");
 
 const structureMismatch = rows.find((item) => item.status === "结构未对齐");
 assert(structureMismatch, "missing structure mismatch row");

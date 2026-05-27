@@ -6,6 +6,7 @@ import { PaperMarkdownPreview } from "../components/structure/PaperMarkdownPrevi
 import {
   buildGeneratedVerificationRows,
   buildGenerationBlockedRows,
+  buildGeneratedManualResolutionPlan,
   hasSourceReportMissing,
   labelComparisonStatus
 } from "../lib/generation";
@@ -95,7 +96,7 @@ export function GeneratedWorkflowPanel({
   const blockingRiskCount = generationBlockedRows.length + structureRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;
-  const manualResolutionPlan = generatedManualResolutionPlan(comparison);
+  const manualResolutionPlan = buildGeneratedManualResolutionPlan(comparison);
   const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
@@ -247,6 +248,12 @@ export function GeneratedWorkflowPanel({
                 <span>{group.actionLabel}</span>
                 <strong>{group.actionCount} 项</strong>
                 <p>{group.nextAction}</p>
+                {group.ruleIds.length > 0 && (
+                  <small>规则：{group.ruleIds.join("、")}</small>
+                )}
+                {group.postChecks.length > 0 && (
+                  <small>复核：{group.postChecks.join("、")}</small>
+                )}
                 {group.allowAiSuggestion ? <small>可先生成 AI 建议，最终写入必须人工批准。</small> : null}
               </div>
             ))}
@@ -453,40 +460,6 @@ function generatedComparisonResults(comparison: GeneratedRuleComparisonPayload |
     return Object.values(results).filter(isRecord);
   }
   return [];
-}
-
-function generatedManualResolutionPlan(comparison: GeneratedRuleComparisonPayload | null) {
-  const plan = comparison?.summary?.manual_resolution_plan;
-  if (!isRecord(plan)) {
-    return { manualActionCount: 0, groups: [] as ManualResolutionGroup[] };
-  }
-  const groups = Array.isArray(plan.groups)
-    ? plan.groups.filter(isRecord).map(toManualResolutionGroup).filter((group): group is ManualResolutionGroup => Boolean(group))
-    : [];
-  return {
-    manualActionCount: Number(plan.manual_action_count ?? groups.reduce((total, group) => total + group.actionCount, 0)),
-    groups: groups as ManualResolutionGroup[]
-  };
-}
-
-type ManualResolutionGroup = {
-  resolutionType: string;
-  actionLabel: string;
-  nextAction: string;
-  actionCount: number;
-  allowAiSuggestion: boolean;
-};
-
-function toManualResolutionGroup(group: Record<string, unknown>): ManualResolutionGroup | null {
-  const resolutionType = String(group.resolution_type ?? "");
-  if (!resolutionType) return null;
-  return {
-    resolutionType,
-    actionLabel: String(group.action_label ?? resolutionType),
-    nextAction: String(group.next_action ?? ""),
-    actionCount: Number(group.action_count ?? 0),
-    allowAiSuggestion: Boolean(group.allow_ai_suggestion)
-  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

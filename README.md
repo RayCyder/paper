@@ -71,6 +71,14 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿人工整改复核门禁回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 API 回放仍为 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，下载继续阻断。
+2. 发现前端人工整改卡片只给动作分组和下一步，未把 engine `manual_resolution_plan.groups[].rule_ids/post_checks` 展示给用户；人工重传源 DOCX 前无法直接看到本轮成功标准。
+3. 前端现在把人工整改计划解析迁到 `lib/generation`，只读展示每组对应规则和复核门禁：摘要关键词检查、签名图片资产检查、签名区文本检查；React 仍不解释签名或摘要语义，不生成签名图片，不改写正文。
+
+验证：真实 session API 回放通过；本地 Browser 回放确认人工整改卡片展示 rule id 与 post-check，点击“回到源规则检查”能切换到规则页且 console 无错误；`npm run smoke:generation`、`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check`、`git diff --check` 均通过。后续继续优先做真正的受控源 DOCX 重传/签名资产导入或摘要改写审批闭环。
+
 本轮生成稿人工整改入口回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 API 回放确认 `generated_rules_unresolved`、`unresolved_rule_count=5`、`new_failed_rule_count=0`、`manual_action_count=5`，预览仍为 `download_ready=false`。

@@ -17,6 +17,36 @@ export type GeneratedVerificationRow = {
   aiEvidence?: string;
 };
 
+export type ManualResolutionGroup = {
+  resolutionType: string;
+  actionLabel: string;
+  nextAction: string;
+  actionCount: number;
+  allowAiSuggestion: boolean;
+  ruleIds: string[];
+  postChecks: string[];
+};
+
+export type ManualResolutionPlan = {
+  manualActionCount: number;
+  groups: ManualResolutionGroup[];
+};
+
+export function buildGeneratedManualResolutionPlan(comparison: GeneratedRuleComparisonPayload | null): ManualResolutionPlan {
+  const summary = comparisonSummary(comparison);
+  const plan = firstRecord(summary.manual_resolution_plan);
+  if (!Object.keys(plan).length) {
+    return { manualActionCount: 0, groups: [] };
+  }
+  const groups = queueItems(plan.groups)
+    .map(toManualResolutionGroup)
+    .filter((group): group is ManualResolutionGroup => Boolean(group));
+  return {
+    manualActionCount: Number(plan.manual_action_count ?? groups.reduce((total, group) => total + group.actionCount, 0)),
+    groups
+  };
+}
+
 export function buildGeneratedVerificationRows(comparison: GeneratedRuleComparisonPayload | null) {
   const rows: GeneratedVerificationRow[] = [];
   const summary = comparisonSummary(comparison);
@@ -255,6 +285,24 @@ function dedupeVerificationRows(rows: GeneratedVerificationRow[]) {
 
 function firstRecord(...values: unknown[]): Record<string, unknown> {
   return values.find((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value)) ?? {};
+}
+
+function toManualResolutionGroup(group: Record<string, unknown>): ManualResolutionGroup | null {
+  const resolutionType = String(group.resolution_type ?? "");
+  if (!resolutionType) return null;
+  return {
+    resolutionType,
+    actionLabel: String(group.action_label ?? resolutionType),
+    nextAction: String(group.next_action ?? ""),
+    actionCount: Number(group.action_count ?? 0),
+    allowAiSuggestion: Boolean(group.allow_ai_suggestion),
+    ruleIds: stringList(group.rule_ids),
+    postChecks: stringList(group.post_checks)
+  };
+}
+
+function stringList(value: unknown) {
+  return Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : [];
 }
 
 function labelMissingParseField(value: string) {

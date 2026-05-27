@@ -563,10 +563,12 @@ const checks = [
       assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
       assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;");
-      assertIncludes(files.generatePage, "generatedManualResolutionPlan(comparison)");
-      assertIncludes(files.generatePage, "manual_resolution_plan");
+      assertIncludes(files.generatePage, "buildGeneratedManualResolutionPlan(comparison)");
+      assertIncludes(files.generationLib, "manual_resolution_plan");
       assertIncludes(files.generatePage, "人工整改路径");
       assertIncludes(files.generatePage, "处理后重新解析、规则检查、生成和复检");
+      assertIncludes(files.generatePage, "规则：{group.ruleIds.join");
+      assertIncludes(files.generatePage, "复核：{group.postChecks.join");
       assertIncludes(files.generatePage, "上传修正后的源 DOCX");
       assertIncludes(files.generatePage, "回到源规则检查");
       assertIncludes(files.generatePage, "manualResolutionActions");
