@@ -127,7 +127,14 @@ const checks = [
       assertNotIncludes(files.structurePage, "<strong>规则结构</strong>");
       assertIncludes(files.structurePage, "推荐 {workspaceItem.preferredCandidateLabel}");
       assertIncludes(files.structurePage, "共识 {workspaceItem.consensusLabel}");
+      assertIncludes(files.structurePage, "最终采用：AI 结构");
+      assertIncludes(files.structurePage, "最终采用：原结构（默认）");
+      assertIncludes(files.structurePage, "decisionStatus === \"accepted\" && !currentDecision?.ai_review_suggestion");
+      assertIncludes(files.structurePage, "decisionStatus === \"accepted\" && currentDecision?.ai_review_suggestion");
       assertNotIncludes(files.structurePage, "规则侧没有返回候选子结构");
+      assertIncludes(files.controller, "restoredStructureAcceptance(loaded)");
+      assertIncludes(files.controller, "hasStructureDecisions(detailed)");
+      assertIncludes(files.controller, "structureReviewDecisionKeys(reviewId)");
       assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
     }
   },

@@ -40,6 +40,7 @@
 
 - 2026-05-27：补齐后端主读我文档三主线、接口切片与用户标记候选生命周期说明，并与现有 `/api/engine-contract` 校验策略对齐。  
 - 2026-05-27 复盘：`cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check` 通过；`backend setup ok` 与 `engine contract: ok`。  
+- 2026-05-27：修复 `/api/sessions/{session_id}/structure` 恢复结构确认时只返回 session 摘要、不回填 `structure-confirmation.json` decisions 的问题；已加回归覆盖“session 只有 confirmation 摘要但 artifact 保存完整 decisions”的旧会话。验证：`pytest backend/test/test_parse_progress_contract.py -q -k test_structure_endpoint_uses_applied_structure_overrides` 通过。
 - 下次动作：补齐 `user-marks` API 与 `fix-plan` / `approval` 的 schema 与烟雾测试。
 
 # web backend

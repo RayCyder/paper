@@ -145,6 +145,7 @@ export type StructurePayload = {
   session: SessionState;
   workflow_stage_state?: WorkflowStageState;
   structure_tree?: Record<string, unknown> | null;
+  structure_confirmation?: StructureAcceptancePayload;
   chapter_structure_phase?: {
     stage?: "chaptermap_review" | "detailed_structure_review";
     gate_status?: string;

@@ -2479,6 +2479,13 @@ class BackendParseProgressContractTests(unittest.TestCase):
                         "gate_status": "ready",
                         "paper_structure_tree_path": str(applied_tree_path),
                     },
+                    "structure_confirmation": {
+                        "gate_status": "ready",
+                        "confirmation_path": str(confirmation_path),
+                        "confirmation_markdown_path": str(confirmation_markdown_path),
+                        "summary": {"decision_count": 1},
+                        "blockers": [],
+                    },
                 },
             )
 

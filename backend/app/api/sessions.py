@@ -379,13 +379,20 @@ def _chapter_structure_phase_summary(session: dict[str, Any]) -> dict[str, Any]:
 
 def _structure_confirmation_payload(session: dict[str, Any]) -> dict[str, Any]:
     confirmation = session.get("structure_confirmation")
-    if isinstance(confirmation, dict) and confirmation:
-        return confirmation
     artifacts_dir = Path(str(session.get("artifacts_dir") or ""))
-    confirmation_path = artifacts_dir / "structure-confirmation.json"
+    confirmation_path = (
+        Path(str(confirmation.get("confirmation_path")))
+        if isinstance(confirmation, dict) and confirmation.get("confirmation_path")
+        else artifacts_dir / "structure-confirmation.json"
+    )
     if confirmation_path.exists():
         payload = read_json(confirmation_path)
-        return payload if isinstance(payload, dict) else {}
+        if isinstance(payload, dict):
+            if isinstance(confirmation, dict) and confirmation:
+                return {**payload, **confirmation}
+            return payload
+    if isinstance(confirmation, dict) and confirmation:
+        return confirmation
     return {}
 
 

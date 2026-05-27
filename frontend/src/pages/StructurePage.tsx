@@ -382,6 +382,7 @@ export function StructurePage({
           {displayedWorkspaceItems.map((workspaceItem, index) => {
             const currentDecision = decisions[workspaceItem.reviewId];
             const decisionStatus = currentDecision?.review_status ?? "pending";
+            const decisionOutcome = structureDecisionOutcome(currentDecision, structureAlreadyAdvanced);
             return (
               <article key={workspaceItem.reviewId} className="structureIssueCard">
                 <header className="structureIssueHeader">
@@ -404,6 +405,9 @@ export function StructurePage({
                       </>
                     )}
                     <span>状态 {workspaceItem.decisionLabel}</span>
+                    <span className={`structureDiffStatus tone-${decisionOutcome.tone}`}>
+                      {decisionOutcome.label}
+                    </span>
                   </div>
                 </header>
 
@@ -449,7 +453,7 @@ export function StructurePage({
                     <button type="button" onClick={() => onAiReview(workspaceItem.item)}>查看详情</button>
                     <button
                       type="button"
-                      className={decisionStatus === "accepted" ? "selectedAction" : ""}
+                      className={decisionStatus === "accepted" && !currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
                       disabled={structureAlreadyAdvanced}
                       onClick={() => {
                         void onDecisionChange(workspaceItem.item, "accepted", { notes: "保留原结构" });
@@ -460,7 +464,7 @@ export function StructurePage({
                     {workspaceItem.displayKind !== "review_error" && workspaceItem.aiStructureSummary.length > 0 ? (
                       <button
                         type="button"
-                        className={currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
+                        className={decisionStatus === "accepted" && currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
                         disabled={!workspaceItem.canAdoptAi || structureAlreadyAdvanced}
                         title={
                           structureAlreadyAdvanced
@@ -614,6 +618,25 @@ function buildStructureWorkspaceItems(
 
 function normalizeStructureReviewId(reviewId: string) {
   return reviewId.startsWith("content:") ? reviewId.slice("content:".length) : reviewId;
+}
+
+function structureDecisionOutcome(
+  decision: StructureDecision | undefined,
+  structureAlreadyAdvanced: boolean
+): { label: string; tone: "neutral" | "attention" | "confirmed" } {
+  if (decision?.review_status === "needs_revision") {
+    return { label: "最终状态：待回退", tone: "attention" };
+  }
+  if (decision?.review_status === "accepted" && decision.ai_review_suggestion) {
+    return { label: "最终采用：AI 结构", tone: "confirmed" };
+  }
+  if (decision?.review_status === "accepted") {
+    return { label: "最终采用：原结构", tone: "confirmed" };
+  }
+  if (structureAlreadyAdvanced) {
+    return { label: "最终采用：原结构（默认）", tone: "confirmed" };
+  }
+  return { label: "待选择方案", tone: "neutral" };
 }
 
 function reviewAiPromptText(

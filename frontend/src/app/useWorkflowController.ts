@@ -173,9 +173,29 @@ function structureDecisionsByReviewId(
   const decisions: Record<string, StructureDecision> = {};
   for (const decision of acceptance?.decisions ?? []) {
     const reviewId = String(decision.target?.review_id ?? "");
-    if (reviewId) decisions[reviewId] = decision;
+    for (const key of structureReviewDecisionKeys(reviewId)) {
+      decisions[key] = decision;
+    }
   }
   return decisions;
+}
+
+function restoredStructureAcceptance(loaded: StructurePayload): StructureAcceptancePayload | null {
+  const detailed = loaded.structure_confirmation ?? null;
+  const sessionSummary = loaded.session.structure_confirmation ?? null;
+  if (hasStructureDecisions(detailed)) return detailed;
+  if (hasStructureDecisions(sessionSummary)) return sessionSummary;
+  return detailed ?? sessionSummary ?? null;
+}
+
+function hasStructureDecisions(acceptance: StructureAcceptancePayload | null | undefined): boolean {
+  return Array.isArray(acceptance?.decisions) && acceptance.decisions.length > 0;
+}
+
+function structureReviewDecisionKeys(reviewId: string): string[] {
+  if (!reviewId) return [];
+  const normalized = reviewId.startsWith("content:") ? reviewId.slice("content:".length) : reviewId;
+  return Array.from(new Set([reviewId, normalized, `content:${normalized}`]));
 }
 
 function isTaskActive(task: TaskRecord | null): boolean {
@@ -1439,7 +1459,7 @@ export function useWorkflowController() {
           ? { ...loaded.session, workflow_stage_state: loaded.workflow_stage_state }
           : loaded.session
       );
-      const sessionAcceptance = loaded.session.structure_confirmation ?? null;
+      const sessionAcceptance = restoredStructureAcceptance(loaded);
       setStructureAcceptance(sessionAcceptance);
       setStructureDecisions(structureDecisionsByReviewId(sessionAcceptance));
       setStructureApplication(loaded.session.structure_application ?? null);
