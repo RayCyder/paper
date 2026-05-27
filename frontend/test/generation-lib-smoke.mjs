@@ -514,6 +514,56 @@ assert(summaryQueueUnresolved, "queue-backed unresolved row should survive when 
 assertIncludes(summaryQueueUnresolved.target, "题注：5.1 系统测试结果图");
 const summaryQueueUnchecked = summaryAndQueueRows.find((item) => item.status === "源稿未检查");
 assert(summaryQueueUnchecked, "source_unchecked_failed should map to 源稿未检查");
+
+const autoFixOnlyRows = buildGeneratedVerificationRows({
+  status: "generated_rules_unresolved",
+  summary: {
+    unresolved_rule_count: 1,
+    new_failed_rule_count: 0,
+    remaining_action_queue: [
+      {
+        student: "论文",
+        status: "unresolved",
+        rule_id: "formula_caption.numbering.chapter_sequence",
+        rule_description: "公式标题文本必须使用 `公式章号.本章公式序号 标题` 格式。",
+        failure_count: 1,
+        failures: [
+          "block:108:formula_caption_number_format_invalid:expected=公式2.1 皮尔逊公式:actual=公式2.1皮尔逊公式"
+        ],
+        failure_details: [
+          {
+            block_index: 108,
+            chapter_title: "第2章 相关技术",
+            caption_text: "公式2.1皮尔逊公式",
+            text: "公式2.1皮尔逊公式",
+            role: "formula_caption"
+          }
+        ],
+        fix_gate: {
+          disposition: "auto_apply",
+          fix_strategy: "rewrite_caption_prefix",
+          approval_required: false,
+          auto_apply: true
+        },
+        fix_strategy: "rewrite_caption_prefix",
+        auto_apply_fix: true,
+        requires_human_approval: false
+      }
+    ],
+    manual_resolution_plan: {
+      schema_version: "generated-manual-resolution-plan.v1",
+      status: "clear",
+      manual_action_count: 0,
+      groups: []
+    }
+  }
+});
+const autoFixFormulaIssue = autoFixOnlyRows.find((item) => item.ruleId === "formula_caption.numbering.chapter_sequence");
+assert(autoFixFormulaIssue, "auto-fixable generated issue should still appear in issue list");
+assert(autoFixFormulaIssue.status === "仍未解决", "auto-fixable generated issue remains unresolved until rerun clears it");
+assertIncludes(autoFixFormulaIssue.fixGateLabel, "可自动修复");
+assertIncludes(autoFixFormulaIssue.location, "题注：公式2.1皮尔逊公式");
+assertIncludes(autoFixFormulaIssue.description, "实际「公式2.1皮尔逊公式」");
 assertIncludes(created.target, "小节：4.1 登录实现");
 assertIncludes(created.target, "题注：图4-1 登录流程图");
 assertIncludes(created.target, "角色：图标题");

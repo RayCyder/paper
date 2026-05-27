@@ -8544,3 +8544,10 @@ npm run build
 - 处理：下载按钮只跟随后端 `download_ready`；未解决/新增/源稿未检查规则项继续展示为提示，只有生成受阻和结构错位作为阻断风险文案。
 - 验证：`npm run smoke:workflow`、`npm run build`。
 - 结果：workflow smoke 11 项通过；TypeScript/Vite build 通过。
+
+### 2026-05-28 生成稿自动修复队列可见性回归
+
+- 目标：真实 fixes 链接中生成稿仍有公式题注编号问题，但人工整改计划为 clear；页面不能只看人工整改计划而隐藏生成稿复检问题。
+- 处理：刷新 fixes 队列时同步后端返回的完整 session 到 `generated` 状态；生成稿问题列表继续消费 `remaining_action_queue`，自动修复项显示为“仍未解决 / 可自动修复”，不阻断下载但必须可见。
+- 验证：`npm run smoke:generation`、`npm run build`。
+- 结果：generation smoke 通过，新增覆盖 `formula_caption.numbering.chapter_sequence` + `manual_resolution_plan.clear` 的问题行；TypeScript/Vite build 通过。

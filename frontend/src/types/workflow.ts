@@ -484,6 +484,7 @@ export type EngineContractPayload = {
 };
 
 export type FixQueuePayload = {
+  session?: SessionState;
   queue: {
     queue_count?: number;
     pending_ai_suggestion_count?: number;

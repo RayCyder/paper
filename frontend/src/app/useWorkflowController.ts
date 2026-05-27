@@ -2086,6 +2086,10 @@ export function useWorkflowController() {
       try {
         const queue = await apiGet<FixQueuePayload>(queuePath);
         setFixQueue(queue);
+        if (queue.session) {
+          setSession(queue.session);
+          setGenerated(generatedWorkflowFromSession(queue.session));
+        }
         return queue;
       } catch {
         return null;
@@ -2095,7 +2099,13 @@ export function useWorkflowController() {
       actionId: "fixes.queue.reload",
       label: "正在刷新修复队列"
     });
-    if (queue) setFixQueue(queue);
+    if (queue) {
+      setFixQueue(queue);
+      if (queue.session) {
+        setSession(queue.session);
+        setGenerated(generatedWorkflowFromSession(queue.session));
+      }
+    }
     return queue;
   }
 

@@ -8811,3 +8811,26 @@ npm run build
 ```
 
 结果：后端性能契约测试 `3 passed`，timeline 契约测试 `1 passed`，后端 setup/engine contract 检查通过，前端 smoke `11 workflow smoke checks passed`，前端 build 通过。本地复测大 session `910d5706-2565-4645-a92b-541e4f08228e`：session summary 约 `9.3MB -> 24KB`，structure 约 `14.1MB -> 341KB`，完整 generated comparison 详情接口约 `2.26MB` 且只在需要时加载。
+
+### 2026-05-28 生成稿复检问题列表恢复
+
+回归 `real.txt` 新增 fixes 链接 `5dc817de-92c9-49d8-b265-831a309425ef` 后确认：生成稿规则复检本身已发现 `formula_caption.numbering.chapter_sequence`，但 session 恢复摘要把 `remaining_action_queue` 压缩为计数，导致修复页首屏可能看不到“自动修复但仍未解决”的生成稿问题。
+
+已完成：
+
+1. 后端 session summary 在继续保持轻量化的同时，保留 generated comparison 的展示必要明细。
+2. 前端 fixes 队列刷新时同步完整 session 到 `generated` 状态，避免只使用压缩摘要。
+3. 前端 smoke 固定 `manual_resolution_plan.clear` + 自动修复型 unresolved 问题仍显示为问题行。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend
+npm run smoke:generation
+npm run build
+cd /Volumes/Apple/code/tools/paper
+conda run -n base python -m unittest backend.test.test_history_restore_performance_contract backend.test.test_fixes_contract
+backend/scripts/setup_backend.sh --check
+```
+
+结果：前端 generation smoke 和 build 通过；后端 5 项契约测试通过；后端 setup/engine contract 检查通过。

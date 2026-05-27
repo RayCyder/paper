@@ -80,6 +80,24 @@ class HistoryRestorePerformanceContractTests(unittest.TestCase):
                         "summary": {
                             "new_failed_rule_count": 2,
                             "issues": [{"large": "z" * 100_000}],
+                            "remaining_action_queue": [
+                                {
+                                    "status": "unresolved",
+                                    "rule_id": "formula_caption.numbering.chapter_sequence",
+                                    "rule_description": "公式标题编号应连续。",
+                                    "failure_count": 1,
+                                    "failures": ["block:108:formula_caption_number_format_invalid"],
+                                    "failure_details": [
+                                        {
+                                            "block_index": 108,
+                                            "caption_text": "公式2.1皮尔逊公式",
+                                            "role": "formula_caption",
+                                        }
+                                    ],
+                                    "fix_gate": {"auto_apply": True, "fix_strategy": "rewrite_caption_prefix"},
+                                    "auto_apply_fix": True,
+                                }
+                            ],
                         },
                     },
                     "generation": {
@@ -103,6 +121,10 @@ class HistoryRestorePerformanceContractTests(unittest.TestCase):
             self.assertNotIn("raw", session_payload["structure_ai_review_gate"]["issues"][0])
             self.assertEqual(session_payload["generated_rule_comparison"]["summary"]["new_failed_rule_count"], 2)
             self.assertEqual(session_payload["generated_rule_comparison"]["summary"]["issues"], {"count": 1})
+            queue = session_payload["generated_rule_comparison"]["summary"]["remaining_action_queue"]
+            self.assertEqual(queue[0]["rule_id"], "formula_caption.numbering.chapter_sequence")
+            self.assertEqual(queue[0]["failure_details"][0]["block_index"], 108)
+            self.assertEqual(queue[0]["fix_gate"]["auto_apply"], True)
             self.assertEqual(session_payload["generation"]["summary"]["generated_count"], 1)
             self.assertEqual(session_payload["generation"]["summary"]["students"], {"count": 1})
 

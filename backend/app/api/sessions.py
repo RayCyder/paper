@@ -309,6 +309,89 @@ def _summarize_structure_gate(gate: Any, *, issue_limit: int = 50) -> dict[str, 
     return {key: value for key, value in result.items() if value not in (None, "", [], {})}
 
 
+GENERATED_COMPARISON_DISPLAY_LIMIT = 50
+
+
+def _limited_records(value: Any, *, limit: int = GENERATED_COMPARISON_DISPLAY_LIMIT) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    records = [item for item in value if isinstance(item, dict)]
+    return records[:limit]
+
+
+def _generated_comparison_display_item(item: Any) -> dict[str, Any]:
+    if not isinstance(item, dict):
+        return {}
+    result: dict[str, Any] = {}
+    for key, child in item.items():
+        if isinstance(child, (str, int, float, bool)) or child is None:
+            result[key] = child
+        elif isinstance(child, list):
+            if key in {"failures", "failure_details"}:
+                result[key] = _limited_records(child) if key == "failure_details" else child[:GENERATED_COMPARISON_DISPLAY_LIMIT]
+            else:
+                result[key] = {"count": len(child)}
+        elif isinstance(child, dict):
+            if key in {"source", "generated"}:
+                result[key] = _generated_comparison_display_item(child)
+            elif key in {"fix_gate", "source_unit", "generated_unit", "source_binding", "generated_binding"}:
+                result[key] = _scalar_summary(child)
+            else:
+                nested = _scalar_summary(child)
+                if isinstance(nested, dict) and nested:
+                    result[key] = nested
+    return {key: child for key, child in result.items() if child not in (None, "", {}, [])}
+
+
+def _generated_comparison_result_summary(result: Any) -> dict[str, Any]:
+    if not isinstance(result, dict):
+        return {}
+    output: dict[str, Any] = {
+        key: result.get(key)
+        for key in ("student", "skipped", "reason", "source_report_path")
+        if result.get(key) not in (None, "", [], {})
+    }
+    structure = result.get("structure_comparison") if isinstance(result.get("structure_comparison"), dict) else {}
+    if structure:
+        output["structure_comparison"] = {
+            key: child
+            for key, child in {
+                "aligned": structure.get("aligned"),
+                "summary": _scalar_summary(structure.get("summary")),
+                "issues": [_generated_comparison_display_item(item) for item in _limited_records(structure.get("issues"))],
+            }.items()
+            if child not in (None, "", {}, [])
+        }
+    comparison = result.get("comparison") if isinstance(result.get("comparison"), dict) else {}
+    if comparison:
+        output["comparison"] = {
+            key: [_generated_comparison_display_item(item) for item in _limited_records(comparison.get(key))]
+            for key in ("resolved_rules", "unresolved_rules", "new_failed_rules", "source_unchecked_failed_rules")
+            if _limited_records(comparison.get(key))
+        }
+    return output
+
+
+def _generated_rule_comparison_restore_summary(summary: dict[str, Any]) -> dict[str, Any]:
+    result = _scalar_summary(summary)
+    if not isinstance(result, dict):
+        result = {}
+    queue = _limited_records(summary.get("remaining_action_queue"))
+    if queue:
+        result["remaining_action_queue"] = [_generated_comparison_display_item(item) for item in queue]
+    plan = summary.get("manual_resolution_plan") if isinstance(summary.get("manual_resolution_plan"), dict) else {}
+    if plan:
+        plan_summary = _scalar_summary(plan)
+        result["manual_resolution_plan"] = {
+            **(plan_summary if isinstance(plan_summary, dict) else {}),
+            "groups": [_generated_comparison_display_item(item) for item in _limited_records(plan.get("groups"))],
+        }
+    results = _limited_records(summary.get("results"))
+    if results:
+        result["results"] = [_generated_comparison_result_summary(item) for item in results]
+    return result
+
+
 def _summarize_generated_rule_comparison(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict) or not value:
         return None
@@ -319,7 +402,7 @@ def _summarize_generated_rule_comparison(value: Any) -> dict[str, Any] | None:
         "comparison_markdown_path": value.get("comparison_markdown_path"),
         "repair_report_path": value.get("repair_report_path"),
         "repair_report_markdown_path": value.get("repair_report_markdown_path"),
-        "summary": _scalar_summary(summary),
+        "summary": _generated_rule_comparison_restore_summary(summary),
     }
     return {key: child for key, child in result.items() if child not in (None, "", {}, [])}
 

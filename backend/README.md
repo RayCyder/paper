@@ -5598,3 +5598,10 @@ backend/scripts/setup_backend.sh --check
 - 处理：补充后端契约测试，覆盖“单项 AI apply 后仍有其他结构复核项时不提交规则检查”的场景。
 - 验证：`PYTHONPYCACHEPREFIX=/tmp/paper-parse-progress-pycache conda run -n base python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_keeps_structure_stage_when_other_reviews_remain backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_confirmation_auto_submits_rules_when_gate_ready`
 - 结果：3 项通过；后端 gate 仍是唯一的规则检查放行依据。
+
+### 2026-05-28 生成稿自动修复问题恢复展示
+
+- 目标：回归真实 fixes 链接 `5dc817de-92c9-49d8-b265-831a309425ef`，生成稿复检 artifact 已有 `formula_caption.numbering.chapter_sequence` 未解决项，但会话恢复摘要把 `remaining_action_queue` 压缩成 `{count: 1}`，前端首屏可能显示“暂无问题”。
+- 处理：`/api/sessions/{session_id}` 仍保持轻量化，但对 generated comparison 的展示必要字段保留有限明细：`remaining_action_queue`、`manual_resolution_plan.groups`、结构对比 issue 和规则对比 display item。规则语义不在后端解释，仍只透传 artifact 中的复检结果。
+- 验证：`conda run -n base python -m unittest backend.test.test_history_restore_performance_contract backend.test.test_fixes_contract`、`backend/scripts/setup_backend.sh --check`。
+- 结果：5 项后端契约测试通过；setup check 与 engine contract 均通过。真实远端 API 已确认 `/generated-comparison` 和 `/fixes` 都含 1 个 `formula_caption.numbering.chapter_sequence` 待处理项。
