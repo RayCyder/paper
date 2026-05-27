@@ -3753,7 +3753,13 @@ button.selectedAction {
 }
 
 .issueStatusText {
+  display: block;
   font-weight: 800;
+}
+
+.issueGateText {
+  color: #7a4a17;
+  font-weight: 700;
 }
 
 .unresolvedIssueRow {

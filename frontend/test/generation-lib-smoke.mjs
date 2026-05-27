@@ -864,6 +864,16 @@ const signatureRows = buildGeneratedVerificationRows({
           "missing_signature_image_slot:advisor_signature_image_1",
           "missing_signature_image_slot:advisor_signature_image_2"
         ],
+        fix_gate: {
+          disposition: "manual_approval_required",
+          fix_strategy: "block_for_asset",
+          approval_required: true,
+          auto_apply: false,
+          allow_ai_suggestion: false
+        },
+        fix_strategy: "block_for_asset",
+        auto_apply_fix: false,
+        requires_human_approval: true,
         recommended_action: "补齐缺失签名图片资产；不得用自动生成内容绕过交付门禁。"
       },
       {
@@ -874,12 +884,41 @@ const signatureRows = buildGeneratedVerificationRows({
         node_id: "originality_commitment_signatures",
         failure_count: 1,
         failures: ["missing_signature_fragment:指导教师确认签名"],
+        fix_gate: {
+          disposition: "manual_approval_required",
+          fix_strategy: "none",
+          approval_required: true,
+          auto_apply: false,
+          allow_ai_suggestion: false
+        },
+        auto_apply_fix: false,
+        requires_human_approval: true,
         recommended_action: "补齐缺失签名文本；签名页固定资产需要人工确认。"
+      },
+      {
+        student: "基于Python的教研室教学任务管理系统设计与实现5.9",
+        status: "unresolved",
+        rule_id: "abstract_en.content.keywords_in_abstract",
+        rule_description: "英文摘要关键词应在摘要正文中有支撑。",
+        node_id: "abstract_en",
+        failure_count: 1,
+        failures: ["block:50:keyword_not_in_abstract:Visual Analysis"],
+        fix_gate: {
+          disposition: "manual_approval_required",
+          fix_strategy: "manual_rewrite_abstract_or_keywords",
+          approval_required: true,
+          auto_apply: false,
+          allow_ai_suggestion: true
+        },
+        fix_strategy: "manual_rewrite_abstract_or_keywords",
+        auto_apply_fix: false,
+        requires_human_approval: true,
+        recommended_action: "调整摘要正文或关键词，使每个关键词在摘要中有明确表述。"
       }
     ]
   }
 });
-assert(signatureRows.length === 3, `expected signature rows to expand to 3 issues, got ${signatureRows.length}`);
+assert(signatureRows.length === 4, `expected signature/manual rows to expand to 4 issues, got ${signatureRows.length}`);
 const copyrightSignatureImage = signatureRows.find((item) => item.ruleId === "copyright_authorization_signatures.images.complete");
 assert(copyrightSignatureImage, "missing copyright signature image issue");
 assert(copyrightSignatureImage.status === "仍未解决", "signature assets should stay unresolved");
@@ -887,11 +926,20 @@ assertIncludes(copyrightSignatureImage.location, "版权使用授权书签名区
 assert(!copyrightSignatureImage.location.includes("块 0"), "signature issue without block evidence must not fake block 0");
 assertIncludes(copyrightSignatureImage.target, "指导教师签名图片 1");
 assertIncludes(copyrightSignatureImage.description, "不得用自动生成内容绕过交付门禁");
+assertIncludes(copyrightSignatureImage.fixGateLabel, "需人工批准");
+assertIncludes(copyrightSignatureImage.fixGateLabel, "补齐签名资产");
 
 const originalitySignatureText = signatureRows.find((item) => item.ruleId === "originality_commitment_signatures.complete");
 assert(originalitySignatureText, "missing originality signature text issue");
 assertIncludes(originalitySignatureText.location, "独创性承诺签名区");
 assertIncludes(originalitySignatureText.target, "指导教师确认签名");
+assertIncludes(originalitySignatureText.fixGateLabel, "需人工批准");
+
+const manualAbstractRewrite = signatureRows.find((item) => item.ruleId === "abstract_en.content.keywords_in_abstract");
+assert(manualAbstractRewrite, "missing manual abstract keyword issue");
+assertIncludes(manualAbstractRewrite.fixGateLabel, "需人工批准");
+assertIncludes(manualAbstractRewrite.fixGateLabel, "人工改写摘要/关键词");
+assertIncludes(manualAbstractRewrite.fixGateLabel, "可由 AI 给出建议");
 
 const queueResolvedIssue = queueBackedRows.find((item) => item.ruleId === "abstract_en_body.style.en_abstract_body");
 assert(!queueResolvedIssue, "repair report summary should not appear when comparison or action queue rows exist");

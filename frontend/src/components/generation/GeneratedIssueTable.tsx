@@ -51,7 +51,10 @@ export function GeneratedIssueTable({
             }
           }}
         >
-          <span className="issueStatusText">{item.status}</span>
+          <span className="issueStatusText">
+            {item.status}
+            {item.fixGateLabel ? <small className="issueGateText">{item.fixGateLabel}</small> : null}
+          </span>
           <span>{item.location}</span>
           <span>{item.target}</span>
           <span>

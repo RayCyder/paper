@@ -71,6 +71,14 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿人工门禁展示回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-format artifact 当前为 `unresolved_rule_count=5`、`new_failed_rule_count=0`，剩余项均需要人工批准。
+2. 前端对比报告现在从 engine 透出的 `fix_gate`/`requires_human_approval` 只读生成行级门禁标签；签名图片显示“需人工批准 / 补齐签名资产”，英文摘要关键词显示“需人工批准 / 人工改写摘要/关键词 / 可由 AI 给出建议”。
+3. React 不解释规则语义、不自动改写摘要、不生成签名资产；下载门禁继续由 generated comparison 风险决定。
+
+验证：`npm run smoke:generation`、`npm run smoke:workflow`、`npm run build` 通过；真实 session 浏览器回放显示 10 个展开后的人工处理行均带门禁标签，console 无错误。后续继续优先补人工导入/重传闭环，而不是绕过这些人工门禁。
+
 本轮生成稿复检 session 恢复回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-format artifact 已更新为 5 个 remaining action：英文摘要关键词、两类签名文本和两类签名图片，且 `new_failed_rule_count=0`。

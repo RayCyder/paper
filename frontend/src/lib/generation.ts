@@ -7,6 +7,7 @@ export type GeneratedVerificationRow = {
   status: GeneratedVerificationStatus;
   source: string;
   ruleId: string;
+  fixGateLabel?: string;
   failureCount: string;
   blockIndexes: number[];
   structureNodeId?: string;
@@ -329,11 +330,13 @@ function toVerificationRow(status: GeneratedVerificationStatus, student: string,
   const blockIndexes = buildIssueBlockIndexes(item, failures);
   const location = buildIssueLocation(student, item, failures);
   const target = buildIssueTarget(item, failures, failureCount);
+  const fixGateLabel = buildFixGateLabel(item);
   return {
-    id: `${status}:${student}:${ruleId}:${blockIndexes.join(",")}:${location}:${target}:${description}:${failureCount}`,
+    id: `${status}:${student}:${ruleId}:${blockIndexes.join(",")}:${location}:${target}:${description}:${failureCount}:${fixGateLabel}`,
     status,
     source: student,
     ruleId,
+    fixGateLabel,
     failureCount,
     blockIndexes,
     structureNodeId: undefined,
@@ -621,6 +624,26 @@ function buildIssueDescription(item: Record<string, unknown>, failures: string[]
   return [normalizedRuleDescription, diagnosis, evidence, recommendedAction, aiEvidence, comparison].filter(Boolean).join("。");
 }
 
+function buildFixGateLabel(item: Record<string, unknown>) {
+  const fixGate = firstRecord(item.fix_gate);
+  const strategy = firstString(item, ["fix_strategy"]) || firstString(fixGate, ["fix_strategy"]);
+  const disposition = firstString(fixGate, ["disposition"]);
+  const requiresHumanApproval = booleanField(item, "requires_human_approval")
+    || booleanField(fixGate, "approval_required")
+    || disposition === "manual_approval_required";
+  const autoApply = booleanField(item, "auto_apply_fix") || booleanField(fixGate, "auto_apply");
+  const allowAiSuggestion = booleanField(fixGate, "allow_ai_suggestion");
+  if (!requiresHumanApproval && !autoApply && !strategy && !allowAiSuggestion) return "";
+  const labels = [
+    requiresHumanApproval ? "需人工批准" : autoApply ? "可自动修复" : "",
+    strategy === "block_for_asset" ? "补齐签名资产" : "",
+    strategy === "manual_rewrite_abstract_or_keywords" ? "人工改写摘要/关键词" : "",
+    allowAiSuggestion ? "可由 AI 给出建议" : "",
+  ].filter(Boolean);
+  if (labels.length > 0) return unique(labels).join(" / ");
+  return strategy ? `策略：${strategy}` : "";
+}
+
 function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
   const details = readFailureDetails(item);
   const values = [
@@ -647,6 +670,13 @@ function firstStringFromRecords(items: Array<Record<string, unknown>>, keys: str
     if (value) return value;
   }
   return "";
+}
+
+function booleanField(item: Record<string, unknown>, key: string) {
+  const value = item[key];
+  if (value === true) return true;
+  if (typeof value === "string") return value.toLowerCase() === "true";
+  return false;
 }
 
 function readFailureDetails(item: Record<string, unknown>) {

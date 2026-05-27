@@ -38,6 +38,7 @@
 - 2026-05-27：继续验证真实 fixes 阶段 session `d7ef3b03-4e21-428b-b375-c64163128077` 的生成后对比/下载链路。生成稿结构已对齐，但剩余 4 个签名文本/签名图片规则组合需要人工补齐；前端对比报告现在把缺失签名项定位到“独创性承诺签名区 / 版权使用授权书签名区”，不再伪造“块 0”，并把推荐处理动作显示给用户。下载入口改为同时满足 DOCX 产物存在和生成后对比无阻断风险才可交付下载；真实 artifact 离线复核显示 8 个具体签名缺失项均可见。验证：`npm run smoke:generation`、`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check`、`git diff --check` 均通过。
 - 2026-05-27：同一真实 session 的下载门禁下沉到后端 `/preview` 与 `/download` 授权；前端仍只消费后端 preview 与 generated comparison 状态，不新增签名规则语义。真实本地 API 复核显示后端预览 `download_ready=false`，直接下载返回 `409`，与页面“风险未清”一致。
 - 2026-05-27：真实 structure session `0d7e88d8-6331-40f2-90bf-5c45fa9caeb0` 的后端 workflow state 恢复摘要修正后，前端继续只读消费 `workflow_stage_state`，不在 React 层判断旧 artifact 是否过期。验证：`npm run smoke:workflow`、`npm run build`、`backend/scripts/setup_backend.sh --check` 通过；真实 API 不再返回 content review issue `0/2` 矛盾摘要。
+- 2026-05-27：继续真实 session `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的生成稿复检链路；当前 artifact 已收敛到 5 个人工门禁规则，但对比表只显示“仍未解决”，没有把 engine-owned `fix_gate` 明确呈现。前端现在只读展示行级门禁标签：签名图片为“需人工批准 / 补齐签名资产”，英文摘要关键词为“需人工批准 / 人工改写摘要/关键词 / 可由 AI 给出建议”，不在 React 层自动生成正文或签名资产。验证：`npm run smoke:generation`、`npm run smoke:workflow`、`npm run build` 通过；真实 session 浏览器回放显示 10 个展开后的人工处理行均带门禁标签且 console 无错误。后续：补齐真正的人工导入/重传闭环前，生成稿下载仍必须保持风险未清。
 
 # web frontend
 
