@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实确认结构树 range 预览恢复回归
+
+本轮先回放 `paper_all/real.txt` 7 条真实 session：preview/download 均返回 200。`0d7e88d8...` 保持 1 个参考文献正文引用人工 warning，`a0acabcf...` 保持 5 个摘要/签名人工 warning；这些仍需要人工修正源 DOCX 或导入签名资产，Web 层不自动改正文或生成资产。
+
+选择任务：固化 `a0acabcf...` 已暴露过的确认结构树预览恢复路径。后端新增回归覆盖历史 session 只持久化 `structure_application.paper_structure_tree_path`，结构树节点没有 `source_refs`、仅有 `range.start_block/end_block` 时，preview 仍用确认后结构树恢复内容和块号，并保持下载门禁由 generated DOCX 状态决定。FastAPI 只做 session/artifact 恢复展示，不解释论文结构语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_preview_recovery_contract
+```
+
+结果：新增 preview recovery 回归 1 项通过。后续继续 `real.txt:a0acabcf...` 的修正后源 DOCX 重传/签名资产导入闭环；没有修正后源稿前，优先处理真实路径中可固化的恢复、交付和展示契约小任务。
+
 ## 2026-05-28 真实下载门禁缺失产物回归
 
 本轮先回放 `paper_all/real.txt` 7 条真实 session：preview/download 均返回 200。`0d7e88d8...` 保持 1 个正文引用人工整改 warning，`a0acabcf...` 保持 5 个摘要/签名人工整改 warning；二者均为源稿内容/资产输入，不在 Web 层自动改正文或生成签名。
