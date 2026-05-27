@@ -618,6 +618,13 @@ export type GeneratedRuleComparisonPayload = {
       items?: Array<Record<string, unknown>>;
     };
     remaining_action_queue?: Array<Record<string, unknown>>;
+    manual_resolution_plan?: {
+      schema_version?: string;
+      status?: string;
+      manual_action_count?: number;
+      resolution_type_counts?: Record<string, number>;
+      groups?: Array<Record<string, unknown>>;
+    };
     results?: Array<{
       student?: string;
       skipped?: boolean;

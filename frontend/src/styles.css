@@ -1993,6 +1993,46 @@ button.selectedAction {
   white-space: nowrap;
 }
 
+.manualResolutionPanel {
+  border-color: #d8b16a;
+  background: #fffaf2;
+}
+
+.manualResolutionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.manualResolutionItem {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #ead7b6;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  min-width: 0;
+}
+
+.manualResolutionItem span,
+.manualResolutionItem small {
+  color: #607286;
+  font-size: 12px;
+}
+
+.manualResolutionItem strong {
+  color: #172b3d;
+  font-size: 16px;
+}
+
+.manualResolutionItem p {
+  margin: 0;
+  color: #40566c;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .deliveryCounters strong {
   color: #172b3d;
 }

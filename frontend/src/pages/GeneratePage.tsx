@@ -93,6 +93,8 @@ export function GeneratedWorkflowPanel({
   const blockingRiskCount = generationBlockedRows.length + structureRows.length + unresolvedRows.length + newRows.length + sourceUncheckedRows.length;
   const sourceReportMissing = hasSourceReportMissing(comparison);
   const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;
+  const manualResolutionPlan = generatedManualResolutionPlan(comparison);
+  const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
   const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
   const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);
@@ -223,6 +225,29 @@ export function GeneratedWorkflowPanel({
             <a className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"} href={canDownloadDocx ? downloadUrl : undefined}>
               下载 DOCX
             </a>
+          </div>
+        </section>
+      )}
+      {manualResolutionGroups.length > 0 && (
+        <section className="subpanel manualResolutionPanel" aria-label="人工整改路径">
+          <div className="panelHeader compactHeader">
+            <div>
+              <h3>人工整改路径</h3>
+              <p className="panelLead">
+                剩余 {manualResolutionPlan.manualActionCount} 项需要人工输入；处理后重新解析、规则检查、生成和复检。
+              </p>
+            </div>
+            <span className="statusPill blocked">待人工处理</span>
+          </div>
+          <div className="manualResolutionGrid">
+            {manualResolutionGroups.map((group) => (
+              <div className="manualResolutionItem" key={group.resolutionType}>
+                <span>{group.actionLabel}</span>
+                <strong>{group.actionCount} 项</strong>
+                <p>{group.nextAction}</p>
+                {group.allowAiSuggestion ? <small>可先生成 AI 建议，最终写入必须人工批准。</small> : null}
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -412,6 +437,40 @@ function generatedComparisonResults(comparison: GeneratedRuleComparisonPayload |
     return Object.values(results).filter(isRecord);
   }
   return [];
+}
+
+function generatedManualResolutionPlan(comparison: GeneratedRuleComparisonPayload | null) {
+  const plan = comparison?.summary?.manual_resolution_plan;
+  if (!isRecord(plan)) {
+    return { manualActionCount: 0, groups: [] as ManualResolutionGroup[] };
+  }
+  const groups = Array.isArray(plan.groups)
+    ? plan.groups.filter(isRecord).map(toManualResolutionGroup).filter((group): group is ManualResolutionGroup => Boolean(group))
+    : [];
+  return {
+    manualActionCount: Number(plan.manual_action_count ?? groups.reduce((total, group) => total + group.actionCount, 0)),
+    groups: groups as ManualResolutionGroup[]
+  };
+}
+
+type ManualResolutionGroup = {
+  resolutionType: string;
+  actionLabel: string;
+  nextAction: string;
+  actionCount: number;
+  allowAiSuggestion: boolean;
+};
+
+function toManualResolutionGroup(group: Record<string, unknown>): ManualResolutionGroup | null {
+  const resolutionType = String(group.resolution_type ?? "");
+  if (!resolutionType) return null;
+  return {
+    resolutionType,
+    actionLabel: String(group.action_label ?? resolutionType),
+    nextAction: String(group.next_action ?? ""),
+    actionCount: Number(group.action_count ?? 0),
+    allowAiSuggestion: Boolean(group.allow_ai_suggestion)
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

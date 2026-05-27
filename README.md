@@ -71,6 +71,14 @@ user mark -> AI candidate rule/fix -> review -> patch preview
 
 ## 2026-05-27 真实结构复核回归
 
+本轮生成稿人工整改路径回归：
+
+1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-format artifact 仍为 `unresolved_rule_count=5`、`new_failed_rule_count=0`，剩余项均需要人工输入。
+2. `paper-formater` 现在在 comparison summary 中输出 engine-owned `manual_resolution_plan`：摘要人工改写 1 项、签名图片资产导入 2 项、签名区固定文本补齐 2 项。
+3. 前端生成复检页只读展示“人工整改路径”分组，提示这些项处理后必须重新解析、规则检查、生成和复检；React/FastAPI 不解释规则语义，也不自动生成签名或改写正文。
+
+验证：真实 `compare-generated-format --use-ai --providers deepseek-api` 重跑保持 5/0/5 计数并写入人工路径；`npm run smoke:workflow`、`npm run smoke:generation`、`npm run build`、backend generated delivery/恢复目标测试和 `backend/scripts/setup_backend.sh --check` 均通过。后续优先做受控源 DOCX 重传/签名资产导入闭环。
+
 本轮生成稿人工门禁展示回归：
 
 1. 继续 `real.txt` 中 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e`，真实 generated-format artifact 当前为 `unresolved_rule_count=5`、`new_failed_rule_count=0`，剩余项均需要人工批准。

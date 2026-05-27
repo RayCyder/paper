@@ -563,11 +563,18 @@ const checks = [
       assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
       assertIncludes(files.generatePage, "const hasBlockingDeliveryRisk = blockingRiskCount > 0 || sourceReportMissing;");
+      assertIncludes(files.generatePage, "generatedManualResolutionPlan(comparison)");
+      assertIncludes(files.generatePage, "manual_resolution_plan");
+      assertIncludes(files.generatePage, "人工整改路径");
+      assertIncludes(files.generatePage, "处理后重新解析、规则检查、生成和复检");
       assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl && !hasBlockingDeliveryRisk);");
       assertIncludes(files.generatePage, "修复版论文已生成，但生成后对比仍有待处理风险");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");
       assertIncludes(files.generatePage, "Object.values(results).filter(isRecord)");
+      assertIncludes(files.styles, ".manualResolutionPanel");
+      assertIncludes(files.styles, ".manualResolutionGrid");
+      assertIncludes(files.workflowTypes, "manual_resolution_plan");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(restored.session));");
       assertIncludes(files.controller, "setGenerated(generatedWorkflowFromSession(normalized.session));");
       assertOrder(files.fixesPage, "生成修复版论文", "内容修复建议");
