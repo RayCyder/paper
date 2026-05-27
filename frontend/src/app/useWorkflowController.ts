@@ -512,6 +512,9 @@ export function useWorkflowController() {
           setLastTaskId((current) => (current === taskId ? "" : current));
           return null;
         }
+        if (isMissingSessionError(err)) {
+          return null;
+        }
         setError(err instanceof Error ? err.message : String(err));
         return null;
       }
@@ -547,6 +550,9 @@ export function useWorkflowController() {
         setTaskHistory(history.tasks ?? []);
         return history.tasks ?? [];
       } catch (err) {
+        if (isMissingSessionError(err)) {
+          return [];
+        }
         setError(err instanceof Error ? err.message : String(err));
         return [];
       }
@@ -2300,7 +2306,10 @@ export function useWorkflowController() {
           actionId: "generate.preview.reload",
           label: "正在刷新预览"
         });
-    if (loaded) setPreview(loaded.result);
+    if (loaded) {
+      setPreview(loaded.result);
+      setError("");
+    }
   }
 
   async function createUserMark(payload: UserMarkCreateRequest) {

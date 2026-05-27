@@ -31,6 +31,7 @@
 
 ## 本轮执行日志
 
+- 2026-05-28：继续真实全流程下载就绪回归。`a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 当前仍有 5 个人工整改提示但无新增问题/结构阻断；前端原先会用 `workflow.generated` 兜底启用下载按钮，可能绕过后端 `preview.summary.download_ready`，且刷新预览成功后仍可能残留旧 `session not found or expired` notice。现在 `App.tsx` 和 `GeneratePage` 都只按后端 preview 下载授权启用 DOCX 链接，已有当前 session 时隐藏 stale missing-session 噪声，人工整改项继续只读展示。验证：`npm run smoke:workflow`、`npm run smoke:generation`、`npm run build`、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-27：修复真实 session `b75f7cc2-51be-4c24-94d6-b6c03b574f62` 的结构复核列表文案不清问题。前端现在把 `review_overlay`/`regex_only_diff` 等内部字段转换为“局部结构候选对比”“图/表/题注结构”“当前结构与 AI 候选存在差异/与规则候选一致”等可决策摘要，并在 tree-first 与 overlay 两条恢复路径中统一处理；列表不再暴露 `source_markdown`、`field_changed`、`regex_only_diff` 或 `review_overlay`。验证：真实 URL Browser 回放通过，console 无相关错误；`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-27：补齐前端文档主流程与边界说明，统一前端三主线表达，并标注 `rule_fix/ai_fix` 与 `user mark` 的展示策略。  
 - 2026-05-27 复盘：本轮未改功能逻辑，仅补充文档；同步记录后端 `setup check` 已通过（`backend setup ok` / `engine contract: ok`），为下一步前端 smoke 清单提供基础。

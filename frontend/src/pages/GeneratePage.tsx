@@ -100,8 +100,9 @@ export function GeneratedWorkflowPanel({
   const manualResolutionPlan = buildGeneratedManualResolutionPlan(comparison);
   const manualResolutionGroups = manualResolutionPlan.groups;
   const generatedReady = Boolean(generated);
-  const downloadReady = Boolean(preview?.summary?.download_ready || canDownload);
-  const canDownloadDocx = Boolean(downloadReady && downloadUrl);
+  const backendDownloadReady = Boolean(preview?.summary?.download_ready);
+  const downloadReady = backendDownloadReady;
+  const canDownloadDocx = Boolean(backendDownloadReady && canDownload && downloadUrl);
   const generationStatus = String(generated?.status ?? (generatedReady ? "已生成" : "未生成"));
   const comparisonStatus = String(comparison?.status ?? "未验证");
   const comparisonLabel = labelComparisonStatus(comparisonStatus, blockingRiskCount);

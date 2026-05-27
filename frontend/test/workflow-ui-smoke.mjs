@@ -38,6 +38,9 @@ const checks = [
     name: "top task Gantt remains global",
     run: () => {
       assertIncludes(files.app, "<TaskStatusPanel");
+      assertIncludes(files.app, 'const visibleError = workflow.error === "session not found or expired" && workflow.session?.session_id');
+      assertIncludes(files.app, "{visibleError && <div className=\"error\">{visibleError}</div>}");
+      assertNotIncludes(files.app, "{workflow.error && <div className=\"error\">{workflow.error}</div>}");
       assertOrder(files.app, "<TaskStatusPanel", '<nav className="workflowNav"');
       assertIncludes(files.taskStatusPanel, '<details className="taskStatus"');
       assertIncludes(files.taskStatusPanel, '<summary className="taskStatusCurrent">');
@@ -578,7 +581,14 @@ const checks = [
       assertIncludes(files.controller, "buildGeneratedManualResolutionPlan(comparison)");
       assertIncludes(files.controller, "当前正在处理生成复检人工整改");
       assertIncludes(files.controller, "上传修正后的源 DOCX 后会新建检查报告");
-      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(downloadReady && downloadUrl);");
+      assertIncludes(files.controller, "if (isMissingSessionError(err)) {\n          return null;\n        }\n        setError");
+      assertIncludes(files.controller, "if (isMissingSessionError(err)) {\n          return [];\n        }\n        setError");
+      assertIncludes(files.app, "canDownload={Boolean(workflow.preview?.summary?.download_ready)}");
+      assertNotIncludes(files.app, "workflow.preview?.summary?.download_ready || workflow.generated");
+      assertIncludes(files.generatePage, "const backendDownloadReady = Boolean(preview?.summary?.download_ready);");
+      assertIncludes(files.generatePage, "const canDownloadDocx = Boolean(backendDownloadReady && canDownload && downloadUrl);");
+      assertNotIncludes(files.generatePage, "preview?.summary?.download_ready || canDownload");
+      assertIncludes(files.controller, "setPreview(loaded.result);\n      setError(\"\");");
       assertIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");
       assertIncludes(files.generatePage, 'className={canDownloadDocx ? "buttonLink" : "buttonLink disabled"}');
       assertIncludes(files.generatePage, "generatedComparisonResults(comparison)");

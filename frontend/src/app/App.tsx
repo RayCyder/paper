@@ -22,6 +22,9 @@ export default function App() {
   const workflow = useWorkflowController();
   const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
   const [supportOpen, setSupportOpen] = useState(currentStage.group === "support");
+  const visibleError = workflow.error === "session not found or expired" && workflow.session?.session_id
+    ? ""
+    : workflow.error;
 
   useEffect(() => {
     if (currentStage.group === "support") {
@@ -130,7 +133,7 @@ export default function App() {
         </details>
       </nav>
 
-      {workflow.error && <div className="error">{workflow.error}</div>}
+      {visibleError && <div className="error">{visibleError}</div>}
 
       <section className="workspace">
         {workflow.stage === "upload" && (
@@ -263,7 +266,7 @@ export default function App() {
             generatedPreview={workflow.preview}
             structure={workflow.structure}
             downloadUrl={workflow.downloadUrl}
-            canDownload={Boolean(workflow.preview?.summary?.download_ready || workflow.generated)}
+            canDownload={Boolean(workflow.preview?.summary?.download_ready)}
             onPreview={workflow.previewFixes}
             onGeneratedPreview={workflow.loadPreview}
             onReloadCatalog={() => {

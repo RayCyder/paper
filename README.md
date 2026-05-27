@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实下载就绪回归
+
+本轮继续按 `paper_all/real.txt` 回归真实全流程。当前 `a0acabcf-9eb3-48d9-854f-4f429cad8f8e` 的 generated-format comparison 仍有 5 个人工整改提示、0 个新增问题、0 个结构阻断；后端交付策略已把这类人工项作为 warning 展示。
+
+发现：前端 `App.tsx` 仍把 `workflow.generated` 当作 `canDownload` 兜底，`GeneratePage` 又用 `preview.summary.download_ready || canDownload` 计算下载状态。这样在预览未刷新或后端明确未授权下载时，页面可能仅凭“已生成”状态把 DOCX 按钮显示为可下载。浏览器真实回放还发现，刷新预览成功后，后台恢复/轮询中的旧 `session not found or expired` 可能残留在全局错误栏。
+
+处理：下载按钮现在只跟随后端 `preview.summary.download_ready`，`GeneratedWorkflowPanel` 也要求 backend ready 与 `canDownload` 同时为真才启用链接；已有当前 session 时隐藏 stale missing-session 噪声。人工整改和规则风险仍作为 engine/backend 已透出的提示展示，React 不解释规则语义。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run smoke:generation
+npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+后续：继续沿 `real.txt` 检查下一条真实任务；若只有人工源稿内容/资产提示且后端返回 `ready_with_warnings`，下一轮切到任务池中的结构树/模板扩充小任务。
+
 ## 产品化架构原则
 
 后续 Web 产品按“引擎事实层、后端编排层、前端确认层”分工：
