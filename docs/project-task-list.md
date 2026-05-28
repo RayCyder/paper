@@ -21,7 +21,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Add a chaptermap.v2 heading candidate compression summary for 1/2/3 heading candidates without body text.
 - [x] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
-- [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
+- [x] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
 - [x] Add a structure-tree projection regression that `Key Words:` remains an `abstract_en_keywords` rule target.
 - [x] Add a rule-engine regression that Chinese abstract Latin font issues report exact character spans instead of whole paragraphs.
@@ -76,6 +76,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Four-level display heading demotion fixture: `paper-formater` now treats `2.1.1.1` / `2.1.1.2` under a third-level heading as `body_list_group` with `inline_subheading_level4` evidence, not as another chapter heading. Web remains read-only over engine artifacts and contract summaries.
 - [x] `chaptermap.v2` heading candidate compression summary: `paper-formater` now emits `heading_candidate_compression` for 1/2/3 heading candidates and passes it into chapter-structure AI tasks/prompts. The summary contains only heading metadata and counts, not body paragraph lists or正文 text; Web remains read-only over engine artifacts.
 - [x] `paragraph_units` media/caption separation fixture: `paper-formater` now has one regression that runs body prose, figure/figure-caption, table/table-caption, and formula/formula-caption through the same paragraph-unit payload. It locks body prose as independent `prose`, media as object/table units, and adjacency only as `media_boundary_facts`; Web remains read-only over engine summaries.
 - [x] Chapter-structure AI body-boundary drift check: `paper-formater` now exports and compares `chapter-structure-ai-body-boundary.v1`, while Web `/api/engine-contract` only exposes schema/count/hash/checksum fields. `backend/scripts/setup_backend.sh --check` runs the engine-owned compare; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
