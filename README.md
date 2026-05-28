@@ -20,6 +20,30 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 451674ba 刷新闭环
+
+本轮继续 `paper_all/real.txt` 真实回归，优先处理旧 session `451674ba-e796-4de6-870a-286665453874`：它仍停在 structure，旧 `chapter-structure-ai-review.json` 保留两个章节编号 blocker，但之前的 engine 修复已经证明同一 DOCX 用当前解析逻辑可得到正确第 4 章结构。
+
+处理方式不是手工改旧 artifact，而是通过 FastAPI 编排重新提交同一 document `c6a8e73af579a6c1` 的 parse，生成新 session `b0fbe6a5-dec2-49d4-a02c-b957069b7b80`。新 session 使用当前 `paper-formater` 与真实 DeepSeek 结构复核，随后自动跑 rules、generate 和 generated-review；Web 侧没有新增章节语义解析。
+
+结果：新 session 已进入 `current_stage=fixes` / `recommended_stage=fixes`；结构 gate ready，章节整体复核 `issue_count=0`，内容结构复核 44/44 `keep_current`；第 4 章结构为 `4.1 -> 4.1.1/4.1.2`、`4.2 -> 4.2.1...4.2.7`、`4.3 -> 4.3.1...4.3.3`；generated comparison 为 `unresolved_rule_count=0`、`new_failed_rule_count=0`，预览 `download_ready=true`，下载接口返回 200。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_PARSE_AI_ENABLED=0 PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED=1 python - <<'PY'
+from fastapi.testclient import TestClient
+from app.main import app
+client = TestClient(app)
+resp = client.post('/api/documents/c6a8e73af579a6c1/parse', params={'token': 'qd2E4ASMWBNkCJLX_d9LUcvOdxu69JhM'})
+print(resp.status_code, resp.json()['session_id'])
+PY
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+backend/scripts/setup_backend.sh --check
+```
+
+`paper_all/real.txt` 已改为指向新 session `b0fbe6a5...&stage=fixes`，避免后续自动化继续围绕旧 structure artifact 重复排查。
+
 ## 2026-05-28 真实章节编号解析回归
 
 本轮继续回归 `paper_all/real.txt`，选择 `451674ba-e796-4de6-870a-286665453874` 的 structure 阶段阻断。真实回放仍为 `failure_count=0`，但该 session 保留旧 `chapter-structure-ai-review.json`，当前页面仍停在 structure，未生成 DOCX 属于预期状态。

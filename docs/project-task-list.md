@@ -4,7 +4,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Current real-session queue
 
-- [ ] `real.txt:451674ba...` rerun structure parse/review with current engine, persist the refreshed artifacts, then run rules/generate after the structure gate is clear.
+- [x] `real.txt:451674ba...` rerun structure parse/review with current engine, persist the refreshed artifacts, then run rules/generate after the structure gate is clear.
 - [x] `real.txt:451674ba...` verify `holistic:para-0304` blocker detail against current engine replay; fix engine diff metadata so unchanged heading roles are not reported as `changed_fields: role`.
 - [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
 - [x] `real.txt:a0acabcf...` persist controlled source-DOCX reupload context for manual abstract/signature remediation without editing thesis content in Web.
@@ -70,6 +70,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt:451674ba...` refreshed as new session `b0fbe6a5-dec2-49d4-a02c-b957069b7b80`: TestClient parse used current `paper-formater` with real DeepSeek structure review, then auto-ran rules/generation/generated review. The new session is `current_stage=fixes`, structure gate ready, chapter review `issue_count=0`, content review 44/44 `keep_current`, generated comparison has `unresolved_rule_count=0`, `new_failed_rule_count=0`, and download returns 200. `paper_all/real.txt` now points the document link at this refreshed session so later automation does not rediscover the stale `451674ba...` artifact.
 - [x] `real.txt:451674ba...` chapter heading numbering parse root cause: `paper-formater` now trusts explicit dotted heading text over wrong Word heading styles and accepts `4.2.` followed by title text as section number `4.2` without truncating real `4.1.1` subsection numbers. Isolated real DOCX `build-structure` now produces chapter 4 as `4.1 -> 4.1.1/4.1.2`, `4.2`, `4.3`; live session artifacts were not overwritten.
 - [x] `real.txt:451674ba...` holistic structure blocker diff display: added the new structure link to `real.txt`, verified the two chapter blockers are true `needs_human_review` diffs, rendered holistic `structure_tree_compare.before/after/diffs` in the frontend, and made real replay treat structure-stage missing generated delivery as expected.
 - [x] `real.txt` task timeline replay coverage: `backend/scripts/replay_real_sessions.py` now calls `/api/sessions/{id}/tasks`, reports task counts plus latest task phase, fails on queued/running active tasks, and records interrupted historical tasks separately. Current 7-session replay remains `failure_count=0`; `a5c23c19...` has one old `interrupted/task_lease_expired` structure-review task but no active task.
