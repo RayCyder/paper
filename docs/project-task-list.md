@@ -58,7 +58,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Add an engine fixture proving `paragraph_units` separates display formulas from adjacent body text before structure inference.
 - [x] Add an engine fixture proving generic Markdown-like nodes and thesis media labels remain distinct in `paper_structure_tree`.
-- [ ] Add an engine AI payload regression that compressed structure candidates never include full document body text.
+- [x] Add an engine AI payload regression that compressed structure candidates never include full document body text.
 - [ ] Add a backend/frontend contract smoke for `manual_resolution_followup.post_checks` display after corrected-source reruns.
 - [x] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
 - [ ] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
@@ -72,6 +72,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Chapter-structure AI payload compression contract: `paper-formater` holistic chapter review prompts now include `holistic-prompt-compression.v1` with body context policy, first-line-only body text policy, and selected/omitted body paragraph counts. The regression proves middle body paragraphs are omitted from the AI prompt while structure candidates remain reviewable; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
 - [x] `paper_structure_tree` semantic layer boundary: engine now reports thesis-specific media labels (`figure_body`, `figure_caption`, `table_caption`, `formula_body`, `formula_caption`) under `thesis_media_label` instead of `generic_structure`, while Markdown-like chapter/section/paragraph/list/table/code nodes remain generic. Web/backend semantics unchanged; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
 - [x] `real.txt` stage drift hygiene: real replay now reports `stage_mismatch_sessions` when a saved URL stage differs from the backend-restored `current_stage`, without treating warning-only manual remediation as a failure. The wrapper `real.txt` links for `a0acabcf...` and `47107fee...` now use `stage=fixes`, matching current backend recovery. Current 8-session replay has `failure_count=0`, `stage_mismatch_sessions=[]`; remaining warning-only items are still `0d7e88d8...` reference citation source edit and `a0acabcf...` abstract/signature manual actions.
 - [x] `paragraph_units` display-formula split fixture: public normalized-facts now preserves `object_kind=formula` through media atom projection, so a body-text plus display-formula paragraph becomes separate prose and formula object units before structure inference. Verification covered paragraph unit tests, structure contract/tree tests, backend setup/engine drift checks, and the current 8-session real replay.
