@@ -179,6 +179,9 @@ const checks = [
       assertIncludes(files.structurePage, "naturalStructureDiffText(diff.after ?? diff.ai, sourceText, \"after\")");
       assertIncludes(files.structurePage, "record.numbering_raw");
       assertIncludes(files.structurePage, "stripLeadingHeadingNumber(baseText)");
+      assertIncludes(files.structurePage, "shouldExposeStructureRoleInDiff(role)");
+      assertIncludes(files.structurePage, "formula_caption: \"公式标题\"");
+      assertIncludes(files.structurePage, "figure_caption: \"图标题\"");
       assertIncludes(files.structurePage, "lineNumber?: string");
       assertIncludes(files.structurePage, "className=\"structureCodeDiffLineNumber\"");
       assertIncludes(files.structurePage, "structureCodeDiffSign");

@@ -1276,9 +1276,12 @@ function naturalStructureDiffText(value: unknown, sourceText: string, side: "bef
   if (!record) return normalizedSourceText || fallback;
   const explicitText = truncateStructureTreeText(firstText(record.display_line, record.display_text, record.visible_text, record.text));
   const baseText = explicitText || normalizedSourceText || fallback;
-  if (side === "before") return baseText;
   const role = firstText(record.role);
   const roleLabel = structureRoleLabel(role);
+  if (baseText && shouldExposeStructureRoleInDiff(role) && roleLabel && !textAlreadyIncludesRoleLabel(baseText, roleLabel)) {
+    return `${baseText}（${roleLabel}）`;
+  }
+  if (side === "before") return baseText;
   const headingNumber = firstText(record.heading_number, record.number, record.numbering_raw);
   if (headingNumber && baseText && !startsWithHeadingNumber(baseText, headingNumber)) {
     return `${headingNumber} ${stripLeadingHeadingNumber(baseText)}`.trim();
@@ -1291,6 +1294,22 @@ function naturalStructureDiffText(value: unknown, sourceText: string, side: "bef
 
 function isHeadingRole(role: string) {
   return role === "chapter_heading" || role === "section_heading" || role === "subsection_heading";
+}
+
+function shouldExposeStructureRoleInDiff(role: string) {
+  return role === "figure_caption"
+    || role === "table_caption"
+    || role === "formula_caption"
+    || role === "figure"
+    || role === "table"
+    || role === "formula"
+    || role === "figure_body"
+    || role === "table_body"
+    || role === "formula_body";
+}
+
+function textAlreadyIncludesRoleLabel(text: string, roleLabel: string) {
+  return text.includes(`（${roleLabel}）`) || text.includes(`(${roleLabel})`);
 }
 
 function startsWithHeadingNumber(text: string, number: string) {
@@ -1403,11 +1422,14 @@ function structureRoleLabel(role: string) {
     body_list: "正文列表",
     body_list_group: "正文列表",
     figure: "图",
-    figure_caption: "图题",
+    figure_body: "图",
+    figure_caption: "图标题",
     table: "表",
-    table_caption: "表题",
+    table_body: "表",
+    table_caption: "表标题",
     formula: "公式",
-    formula_caption: "公式题名",
+    formula_body: "公式",
+    formula_caption: "公式标题",
   };
   return labels[role] ?? role;
 }

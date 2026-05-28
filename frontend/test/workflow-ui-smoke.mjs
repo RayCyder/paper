@@ -172,6 +172,11 @@ const checks = [
       assertIncludes(files.structurePage, "record.numbering_raw");
       assertIncludes(files.structurePage, "startsWithHeadingNumber");
       assertIncludes(files.structurePage, "isHeadingRole(role)");
+      assertIncludes(files.structurePage, "shouldExposeStructureRoleInDiff(role)");
+      assertIncludes(files.structurePage, "textAlreadyIncludesRoleLabel(baseText, roleLabel)");
+      assertIncludes(files.structurePage, "formula_caption: \"公式标题\"");
+      assertIncludes(files.structurePage, "figure_caption: \"图标题\"");
+      assertIncludes(files.structurePage, "table_caption: \"表标题\"");
       assertIncludes(files.structurePage, "lineNumber?: string");
       assertIncludes(files.structurePage, "const lineNumber = blocks.length > 0 ? blocks.join(\",\") : \"\"");
       assertIncludes(files.structurePage, "className=\"structureCodeDiffLineNumber\"");

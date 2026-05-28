@@ -48,6 +48,8 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 移动端补充：`mobile-layout-smoke` 已覆盖结构 diff 在 760px 以下保持自然文本展示、块号 gutter、取消“当前差异块/上一段/下一段”和“查看详情”。同一真实 session 在 390px 手机视口下用 Browser 验证，gutter 112/116、红/绿 diff 和决策按钮均可见。
 
+真实 session `8f6ebab17b8321a7 / 5326b33f... stage=structure` 暴露另一类结构阻断：块 166 的原文 `图2.1皮尔逊公式图` 没有文字变化，AI 只建议把 role 从 `formula_caption` 改成 `figure_caption`。由于 Markdown 本身没有公式/题注对象概念，Web 现在在自然 diff 中对图/表/公式及其标题这类论文扩展结构补充角色标签，例如 `166 - 图2.1皮尔逊公式图（公式标题）` / `166 + 图2.1皮尔逊公式图（图标题）`。React 仍只消费 engine/backend 返回的 role 和块文本，不判断该建议是否应采纳。
+
 验证：
 
 ```bash
