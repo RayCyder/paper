@@ -176,8 +176,10 @@ export function StructurePage({
   const workflowStageState = structure?.workflow_stage_state ?? structure?.session.workflow_stage_state ?? null;
   const backendCurrentStage = workflowStageState?.current_stage ?? "";
   const backendRecommendedStage = workflowStageState?.recommended_stage ?? "";
-  const structureAlreadyAdvanced = application?.gate_status === "ready"
-    || application?.gate_status === "applied"
+  const workflowStructureGate = workflowStageState?.gates?.structure;
+  const workflowStructureBlocked = workflowStructureGate?.ready === false || workflowStructureGate?.status === "blocked";
+  const applicationReady = application?.gate_status === "ready" || application?.gate_status === "applied";
+  const structureAlreadyAdvanced = (applicationReady && !workflowStructureBlocked)
     || workflowStageState?.facts?.rules_ready === true
     || workflowStageState?.facts?.fixes_ready === true
     || backendCurrentStage === "rules"

@@ -158,6 +158,9 @@ const checks = [
       assertIncludes(files.structurePage, "decisionStatus === \"accepted\" && !currentDecision?.ai_review_suggestion");
       assertIncludes(files.structurePage, "decisionStatus === \"accepted\" && currentDecision?.ai_review_suggestion");
       assertNotIncludes(files.structurePage, "规则侧没有返回候选子结构");
+      assertIncludes(files.structurePage, "workflowStructureBlocked");
+      assertIncludes(files.structurePage, "applicationReady && !workflowStructureBlocked");
+      assertIncludes(files.structurePage, "workflowStageState?.gates?.structure");
       assertIncludes(files.controller, "restoredStructureAcceptance(loaded)");
       assertIncludes(files.controller, "hasStructureDecisions(detailed)");
       assertIncludes(files.controller, "structureReviewDecisionKeys(reviewId)");

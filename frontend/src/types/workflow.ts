@@ -16,6 +16,7 @@ export type WorkflowStageState = {
   recommended_stage?: "structure" | "rules" | "fixes";
   allowed_stages?: Array<"structure" | "rules" | "fixes">;
   aliases?: Partial<Record<Stage, "structure" | "rules" | "fixes">>;
+  gates?: Record<string, { status?: string; ready?: boolean; blockers?: string[]; summary?: Record<string, unknown> }>;
   blockers?: Partial<Record<"structure" | "rules" | "fixes", string[]>>;
   facts?: {
     status?: string;

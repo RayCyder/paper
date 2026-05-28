@@ -56,6 +56,8 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 同一真实文档的 session `cc570d5b...` 暴露列表标题来源问题：gate `target.title` 已是 AI 候选路径 `4.1.3 电影管理`，但未采用 AI 前卡片标题不应看起来已经变更。结构页现在在 tree-first/holistic diff 卡片标题中优先读取 `before.structure_tree.unit.title`，因此标题保持当前结构 `4.2.1 电影管理`，红/绿 diff 再展示 AI 候选 `4.1.3 电影管理`。
 
+同一 session 继续暴露部分采用后的状态冲突：`structure_application.gate_status` 已记录 `ready/applied`，但 `workflow_stage_state.gates.structure` 与 `chapter_structure_phase` 仍是 `blocked` 且有 5 个待决问题。结构页现在以 workflow structure gate 为当前阶段真相；只要该 gate 仍 blocked，旧的 application ready 不会让页面进入“结构已推进”模式，因此问题列表与一键采用 AI 结构按钮仍保持可见。React 仍不解释结构语义，只修正前端阶段/按钮显示判定。
+
 验证：
 
 ```bash
