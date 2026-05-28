@@ -9692,3 +9692,19 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：前端 generation smoke 和 build 通过；后端 5 项契约测试通过；后端 setup/engine contract 检查通过。
+
+### 2026-05-28 fixes 页摘要关键词章节定位兜底
+
+回放真实链接 `document_id=c6a8e73af579a6c1` / `session_id=2a12ac37-e2e7-49d1-9357-3dd10245d20b` 的 fixes 阶段后确认：源规则报告已经有 `英文摘要 / 行 73 / block 73`，但历史 `generated-format-comparison.json` 是早于关键词 target 修复生成的，`resolved_rules` 里仍保留旧的 `abstract_en_keywords_target_not_found` 且 `failure_details=[]`。前端生成稿复检表只能从 comparison item 推导位置，于是掉到 `未提供章节定位`。
+
+处理：前端展示层不解析 failure 字符串，不补 engine 规则语义；仅在 comparison item 已提供 `node_id=abstract_en_keywords`、`abstract_en_body` 等摘要节点时，用现有 UI label 兜底显示 `位置：英文关键词/英文摘要`，target 也显示 `结构范围：英文关键词/英文摘要`。如果同时有真实 block 证据，仍保留 `位置：块 N`。
+
+验证：
+
+```bash
+node frontend/test/generation-lib-smoke.mjs
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+结果：真实 `2a12ac37...` 的旧 comparison artifact 经当前前端映射后，`abstract_en.format.keyword_separator` 与 `abstract_en.spacing.blank_line_before_keywords` 显示为 `位置：英文关键词`，不再出现 `未提供章节定位` 或 `章节：未定位`。

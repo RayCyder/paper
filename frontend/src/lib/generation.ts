@@ -648,7 +648,7 @@ function buildIssueLocation(student: string, item: Record<string, unknown>, fail
     chapterPath,
     firstStringFromRecords(details, ["caption_text"]) ? `题注：${firstStringFromRecords(details, ["caption_text"])}` : "",
     readableLocationFromFailures(failures),
-    !chapterPath && !structuralScope ? explicitBlockLocation : ""
+    !chapterPath ? explicitBlockLocation : ""
   ].filter(Boolean);
   return unique(parts).join(" / ") || "未提供章节定位";
 }
@@ -673,10 +673,13 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   const blockIndexes = buildIssueBlockIndexes(item, failures);
   const missingChildren = failures.map(missingStructureChildLabel).filter(Boolean);
   const missingSignatureAssets = failures.map(signatureFailureLabel).filter(Boolean);
+  const structuralScope = structuralScopeLabel(ruleId, nodeId, failures).replace(/^位置：/, "");
   const fallbackChapter = ruleId === "reference_entries.content.cited_in_body"
     ? ""
     : signatureScopeLabel(ruleId, nodeId)
       ? signatureScopeLabel(ruleId, nodeId)
+    : structuralScope
+      ? `结构范围：${structuralScope}`
     : missingChildren.length > 0
       ? `结构范围：${structuralNodeLabel(nodeId) || "全局结构节点"}`
       : blockIndexes.length > 0
@@ -1031,7 +1034,11 @@ function structuralNodeLabel(nodeId: string) {
     references: "参考文献部分",
     chapter: "章节",
     abstract_zh: "中文摘要",
+    abstract_zh_body: "中文摘要",
+    abstract_zh_keywords: "中文关键词",
     abstract_en: "英文摘要",
+    abstract_en_body: "英文摘要",
+    abstract_en_keywords: "英文关键词",
     originality_commitment: "独创性承诺",
     originality_commitment_signatures: "独创性承诺签名区",
     copyright_authorization: "版权使用授权书",
@@ -1043,6 +1050,9 @@ function structuralNodeLabel(nodeId: string) {
 function structuralScopeLabel(ruleId: string, nodeId: string, failures: string[]) {
   const label = structuralNodeLabel(nodeId);
   if (!label) return "";
+  if (/^abstract_(zh|en)(?:_body|_keywords|\.)/.test(ruleId) || /^abstract_(zh|en)(?:_|$)/.test(nodeId)) {
+    return `位置：${label}`;
+  }
   if (signatureScopeLabel(ruleId, nodeId)) {
     return `位置：${label}`;
   }

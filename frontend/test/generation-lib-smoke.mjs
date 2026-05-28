@@ -1150,6 +1150,33 @@ assert(resolvedRows.length === 1, `expected comparison row to suppress repair su
 assertIncludes(resolvedRows[0].location, "英文摘要");
 assert(!resolvedRows[0].location.includes("未提供章节定位"), "comparison row should preserve source failure details location");
 
+const staleKeywordRows = buildGeneratedVerificationRows({
+  results: [
+    {
+      student: "赵六",
+      comparison: {
+        resolved_rules: [
+          {
+            rule_id: "abstract_en.format.keyword_separator",
+            rule_description: "英文摘要 Keywords 行应保留 `Keywords: ` 后的一个空格。",
+            node_id: "abstract_en_keywords",
+            failure_count: 1,
+            failures: ["abstract_en_keywords_target_not_found"],
+            failure_details: [],
+            generated_status: "passed"
+          }
+        ]
+      }
+    }
+  ]
+});
+const staleKeywordRow = staleKeywordRows.find((item) => item.ruleId === "abstract_en.format.keyword_separator");
+assert(staleKeywordRow, "missing stale keyword comparison row");
+assertIncludes(staleKeywordRow.location, "英文关键词");
+assert(!staleKeywordRow.location.includes("未提供章节定位"), "abstract keyword node id should provide a readable fixes-page location");
+assertIncludes(staleKeywordRow.target, "结构范围：英文关键词");
+assert(!staleKeywordRow.target.includes("章节：未定位"), "abstract keyword node id should not fall back to missing chapter target");
+
 console.log("generation lib smoke passed");
 
 function assert(condition, message) {

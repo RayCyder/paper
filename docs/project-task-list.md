@@ -65,6 +65,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a rules-page smoke check that `abstract_en.format.keyword_separator` shows full structured expected/actual text.
 - [x] Add a rules-page smoke check that expected text containing `Keywords:` is not split by punctuation fallback parsing.
 - [x] Add a compact issue-card fixture that prefers engine `failure_details` over derived failure-string fragments.
+- [x] Add a fixes-page generation smoke check that stale resolved abstract keyword rows use `node_id` scope labels instead of `未提供章节定位`.
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [ ] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 
