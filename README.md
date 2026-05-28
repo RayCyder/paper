@@ -60,6 +60,19 @@ cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
 cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
 ```
 
+## 2026-05-29 empty heading content rule
+
+真实 upload 链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a` 已加入 `paper_all/real.txt`。该 session 的 confirmed 结构树显示 `4.1.1管理员功能实现 [310-310]` 没有任何正文子节点，而 `4.1.2 用户管理 [311-321]` 下有正文、图片、图题和代码表。
+
+修复位于 sibling engine `paper-formater`：新增 `body.structure.no_empty_heading_content`，要求一级标题下有正文或二级标题、二级标题下有正文或三级标题、三级标题下必须有正文内容。Web/backend 不解释标题是否为空，只展示 engine rule report。真实树直跑确认只失败 block 310，`4.1.2 用户管理` 通过。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_format_rule_targets.py::FormatRuleTargetTest::test_empty_heading_content_rule_rejects_real_empty_subsection_only -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-29 generated download warning-only gate
 
 本轮追查真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes` 再次被拦阻下载的问题。根因在 `backend/app/services/generated_delivery.py`：旧交付契约仍把 `generated_structure_issue_count`、`new_failed_rule_count`、`generated_structure_blocked_count` 和 `skipped_count` 计入 `generated_comparison_blocking_count`，导致预览返回 `download_ready=false` / `download_block_reason=generated_comparison_blocking`。
