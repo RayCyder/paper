@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 workflow UI real-task cleanup
+
+本轮根据真实链接和当前页面反馈收敛三个前端展示问题：结构页移除对用户无意义的“自然段落证据”engine contract 摘要，paragraph-units contract 仍留在规则库诊断页只读展示；任务面板在当前任务为 `run_structure_ai_review_batch` 时继续显示“重新执行结构 AI 批量复核”，只在另一个活跃任务占用工作区时禁用；生成页的“人工补齐正文引用”改为用户可执行步骤，规则号与 post-check 收进“查看规则与复核项”，避免把 engine contract 字段当主文案。
+
+边界不变：React 只展示 backend/engine 已给出的 `manual_resolution_plan` 分组，不解析 artifact 正文、不推断参考文献语义；真正写回源 DOCX 仍必须人工确认。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && git diff --check
+```
+
 ## 2026-05-28 rules issue-view raw fallback boundary
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项仍是 `0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。

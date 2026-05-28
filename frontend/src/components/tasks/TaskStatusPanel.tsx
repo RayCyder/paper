@@ -29,7 +29,10 @@ export function TaskStatusPanel({
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
-  const canRetryStructureAiReview = Boolean(onRetryStructureAiReview && isRetryableStructureAiReviewTask(currentTask) && !activeTask);
+  const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
+  const canRetryStructureAiReview = Boolean(
+    onRetryStructureAiReview && isStructureAiReviewRetryVisible(currentTask) && !activeTaskBlocksRetry
+  );
   const retrySessionId = taskSessionId(currentTask);
   if (!taskId && history.length === 0) return null;
 
@@ -519,11 +522,19 @@ function isTaskActive(task: TaskRecord | null) {
 }
 
 function isRetryableStructureAiReviewTask(task: TaskRecord | null) {
-  if (!task || (task.kind !== "run_structure_ai_review_batch" && task.kind !== "run_structure_ai_review")) return false;
+  if (!isStructureAiReviewTask(task)) return false;
   const result = asRecord(task.result);
   const businessStatus = String(result?.status ?? task.progress?.status ?? "");
   const gateStatus = String(result?.gate_status ?? "");
   return task.status === "failed" || (task.status === "completed" && (businessStatus.includes("blocked") || gateStatus === "blocked"));
+}
+
+function isStructureAiReviewRetryVisible(task: TaskRecord | null) {
+  return isRetryableStructureAiReviewTask(task) || (isStructureAiReviewTask(task) && isTaskActive(task));
+}
+
+function isStructureAiReviewTask(task: TaskRecord | null): task is TaskRecord {
+  return task?.kind === "run_structure_ai_review_batch" || task?.kind === "run_structure_ai_review";
 }
 
 function taskSessionId(task: TaskRecord | null) {

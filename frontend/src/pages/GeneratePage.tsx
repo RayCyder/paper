@@ -11,6 +11,7 @@ import {
   hasSourceReportMissing,
   labelComparisonStatus
 } from "../lib/generation";
+import type { ManualResolutionGroup } from "../lib/generation";
 import { buildPaperStructureTree, buildPaperStructureTreeFromArtifactTree } from "../lib/structure";
 import type { GeneratedRuleComparisonPayload, GeneratedWorkflowPayload, PreviewPayload, StructurePayload } from "../types/workflow";
 
@@ -269,14 +270,19 @@ export function GeneratedWorkflowPanel({
               <div className="manualResolutionItem" key={group.resolutionType}>
                 <span>{group.actionLabel}</span>
                 <strong>{group.actionCount} 项</strong>
-                <p>{group.nextAction}</p>
-                {group.ruleIds.length > 0 && (
-                  <small>规则：{group.ruleIds.join("、")}</small>
+                <ol>
+                  {manualResolutionSteps(group).map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                {manualResolutionAiNote(group) ? <p className="manualResolutionNote">{manualResolutionAiNote(group)}</p> : null}
+                {(group.ruleIds.length > 0 || group.postChecks.length > 0) && (
+                  <details>
+                    <summary>查看规则与复核项</summary>
+                    <small>规则：{manualResolutionTechnicalLabel(group.ruleIds)}</small>
+                    <small>复核：{manualResolutionTechnicalLabel(group.postChecks)}</small>
+                  </details>
                 )}
-                {group.postChecks.length > 0 && (
-                  <small>复核：{group.postChecks.join("、")}</small>
-                )}
-                {group.allowAiSuggestion ? <small>可先生成 AI 建议，最终写入必须人工批准。</small> : null}
               </div>
             ))}
           </div>
@@ -534,6 +540,33 @@ function ManualResolutionFollowupList({
       )}
     </div>
   );
+}
+
+function manualResolutionSteps(group: ManualResolutionGroup) {
+  if (group.resolutionType === "manual_reference_citation_update") {
+    return [
+      "打开源 DOCX，找到未被正文引用的参考文献编号。",
+      "如果该文献确实被论文使用，在对应正文位置补上相同的 [n] 引用。",
+      "如果论文未使用该文献，从参考文献列表删除该条目。",
+      "上传修正后的源 DOCX，系统会重新解析、复跑规则并做生成稿复检。"
+    ];
+  }
+  return [
+    group.nextAction,
+    "上传修正后的源 DOCX，系统会重新解析、复跑规则并做生成稿复检。"
+  ].filter((step, index, steps) => Boolean(step) && steps.indexOf(step) === index);
+}
+
+function manualResolutionAiNote(group: ManualResolutionGroup) {
+  if (!group.allowAiSuggestion) return "";
+  if (group.resolutionType === "manual_reference_citation_update") {
+    return "AI 只能辅助建议引用放置位置；真正写入源 DOCX 仍需人工确认。";
+  }
+  return "可先生成 AI 建议，最终写入必须人工批准。";
+}
+
+function manualResolutionTechnicalLabel(items: string[]) {
+  return items.length > 0 ? items.join("、") : "无";
 }
 
 function defaultGeneratedPaperCollapsed(embedded = false) {

@@ -215,8 +215,6 @@ export function StructurePage({
     gateStatus: String(acceptance?.gate_status ?? ""),
     applicationStatus: String(application?.gate_status ?? "")
   });
-  const paragraphUnitContract = engineContract?.structure?.paragraph_units;
-
   return (
     <div className="panel">
       <div className="panelHeader">
@@ -317,22 +315,6 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {paragraphUnitContract && (
-        <section className="subpanel" aria-label="自然段落证据摘要">
-          <div className="sectionHeader">
-            <h3>自然段落证据</h3>
-            <span className="issueMeta">来自后端 engine contract 摘要；结构页不解析 artifact 正文。</span>
-          </div>
-          <div className="metrics structureMetrics">
-            <Metric label="schema" value={paragraphUnitContract.schema_version} />
-            <Metric label="拆分模型" value={paragraphUnitContract.split_model_schema_version} />
-            <Metric label="边界源" value={paragraphUnitContract.split_boundary_source_count} />
-            <Metric label="独立对象" value={paragraphUnitContract.independent_object_kind_count} />
-            <Metric label="禁止项" value={paragraphUnitContract.split_forbidden_count} />
-            <Metric label="计数字段" value={paragraphUnitContract.summary_field} />
-          </div>
-        </section>
-      )}
       {hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0 && (
         <section className="subpanel" aria-label="结构复核显示选项">
           <div className="sectionHeader">

@@ -76,6 +76,9 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a rules-page smoke check that expected text containing `Keywords:` is not split by punctuation fallback parsing.
 - [x] Add a compact issue-card fixture that prefers engine `failure_details` over derived failure-string fragments.
 - [x] Add a fixes-page generation smoke check that stale resolved abstract keyword rows use `node_id` scope labels instead of `未提供章节定位`.
+- [x] Remove structure-page paragraph-unit evidence copy that exposed backend contract fields instead of user-facing review actions.
+- [x] Keep the structure AI batch retry button visible when the current visible task is `run_structure_ai_review_batch`.
+- [x] Rewrite reference-citation manual remediation copy as source-DOCX steps, with rule IDs and post-checks hidden in technical details.
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [x] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 - [x] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.
@@ -112,6 +115,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Frontend workflow cleanup from real-task feedback: structure page no longer shows the paragraph-unit evidence contract panel, `TaskStatusPanel` keeps the structure AI batch retry button available for the current running/queued/failed retryable task, and Generate page explains `manual_reference_citation_update` as concrete source-DOCX steps while keeping rule IDs/post-checks in a folded technical details section.
 - [x] Backend issue-view drift diagnostics: after a clean 8-session `real.txt` replay, `backend/scripts/verify_engine_contract.py` now checks required drift-gate hash paths before calling engine compare CLIs. Missing `format_rules.rule_issue_view_structured_fields.contract_hash` now fails setup with a direct `engine contract missing drift fields` diagnostic, while FastAPI remains read-only over engine contract summaries.
 - [x] Rules issue-view structured count summary: after a clean 8-session `real.txt` replay, `paper-formater` `issue_view` now exports top-level `rule_count`, `failure_detail_count`, `structured_detail_count`, and `structured_expected_actual_count`. The backend replay script prefers those engine-owned summary fields, and the Rules page diagnostics area displays the backend issue-view summary read-only without parsing `raw_failure`, rule IDs, or DOCX facts.
 - [x] Rules issue-view contract-hash smoke: after a clean 8-session `real.txt` replay, `frontend/test/rules-issue-view-smoke.mjs` now includes a real-shaped `/api/engine-contract` `rule_issue_view_structured_fields` hash/status fixture alongside the `2a12ac37...` `Keywords:` raw failure. The smoke proves React keeps issue-card expected/actual text from engine `issue_view`, preserves structured `failure_details`, and does not render `raw_failure` fragments when structured fields exist.

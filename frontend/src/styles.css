@@ -2033,6 +2033,41 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.manualResolutionItem ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: #40566c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.manualResolutionItem li {
+  padding-left: 2px;
+}
+
+.manualResolutionItem details {
+  display: grid;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.manualResolutionItem summary {
+  cursor: pointer;
+  color: #50657a;
+  font-size: 12px;
+}
+
+.manualResolutionItem details small {
+  display: block;
+  margin-top: 5px;
+}
+
+.manualResolutionItem .manualResolutionNote {
+  color: #6f4d1a;
+}
+
 .manualResolutionActions {
   display: flex;
   flex-wrap: wrap;
