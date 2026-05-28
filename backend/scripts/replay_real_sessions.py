@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+from typing import Any
+
+
+@dataclass(frozen=True)
+class RealSessionLink:
+    document_id: str
+    token: str
+    session_id: str
+    stage: str
+    url: str
+
+
+def _paper_repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def default_real_txt_path() -> Path:
+    return _paper_repo_root().parent / "paper_all" / "real.txt"
+
+
+def parse_real_links(real_txt: Path) -> list[RealSessionLink]:
+    links: list[RealSessionLink] = []
+    for line_number, raw_line in enumerate(real_txt.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+        query = parse_qs(urlparse(line).query)
+        values = {key: (query.get(key) or [""])[0].strip() for key in ("document_id", "token", "session_id", "stage")}
+        missing = [key for key, value in values.items() if key != "stage" and not value]
+        if missing:
+            raise ValueError(f"{real_txt}:{line_number} missing required query fields: {', '.join(missing)}")
+        links.append(
+            RealSessionLink(
+                document_id=values["document_id"],
+                token=values["token"],
+                session_id=values["session_id"],
+                stage=values["stage"],
+                url=line,
+            )
+        )
+    if not links:
+        raise ValueError(f"{real_txt} does not contain any real session links")
+    return links
+
+
+def _comparison_payload_summary(payload: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
+    comparison = payload.get("comparison") if isinstance(payload.get("comparison"), dict) else None
+    result = payload.get("result") if isinstance(payload.get("result"), dict) else None
+    candidate = comparison or result or payload
+    summary = candidate.get("summary") if isinstance(candidate.get("summary"), dict) else candidate
+    status = candidate.get("status") if isinstance(candidate.get("status"), str) else summary.get("status")
+    return status, summary
+
+
+def _json_or_detail(response: Any) -> Any:
+    try:
+        payload = response.json()
+    except Exception:
+        return response.text[:200]
+    if isinstance(payload, dict):
+        return payload.get("detail", payload)
+    return payload
+
+
+def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
+    sys.path.insert(0, str(_paper_repo_root() / "backend"))
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    rows: list[dict[str, Any]] = []
+    with TestClient(app) as client:
+        for link in parse_real_links(real_txt):
+            params = {"token": link.token}
+            row: dict[str, Any] = {
+                "session_id": link.session_id,
+                "session_short": link.session_id[:8],
+                "document_id": link.document_id,
+                "stage": link.stage,
+            }
+
+            session_response = client.get(f"/api/sessions/{link.session_id}", params=params)
+            row["session_http"] = session_response.status_code
+            if session_response.status_code == 200:
+                session_payload = session_response.json().get("session", session_response.json())
+                workflow = session_payload.get("workflow_stage_state") or {}
+                row["current_stage"] = workflow.get("current_stage")
+                row["recommended_stage"] = workflow.get("recommended_stage")
+
+            preview_response = client.get(f"/api/sessions/{link.session_id}/preview", params=params)
+            row["preview_http"] = preview_response.status_code
+            if preview_response.status_code == 200:
+                preview_summary = (preview_response.json().get("result") or {}).get("summary") or {}
+                row["download_ready"] = preview_summary.get("download_ready")
+                row["download_reason"] = preview_summary.get("download_block_reason")
+                row["preview_items"] = preview_summary.get("preview_item_count")
+                row["warning_count"] = preview_summary.get("generated_comparison_warning_count")
+                row["blocking_count"] = preview_summary.get("generated_comparison_blocking_count")
+            else:
+                row["preview_detail"] = _json_or_detail(preview_response)
+
+            comparison_response = client.get(f"/api/sessions/{link.session_id}/generated-comparison", params=params)
+            row["comparison_http"] = comparison_response.status_code
+            if comparison_response.status_code == 200:
+                comparison_status, comparison_summary = _comparison_payload_summary(comparison_response.json())
+                row["comparison_status"] = comparison_status
+                row["comparison_unresolved"] = comparison_summary.get("unresolved_rule_count")
+                row["comparison_new_failed"] = comparison_summary.get("new_failed_rule_count")
+                manual_plan = comparison_summary.get("manual_resolution_plan") or {}
+                if isinstance(manual_plan, dict):
+                    row["manual_status"] = manual_plan.get("status")
+                    row["manual_actions"] = manual_plan.get("manual_action_count")
+            else:
+                row["comparison_detail"] = _json_or_detail(comparison_response)
+
+            download_response = client.get(f"/api/sessions/{link.session_id}/download", params=params)
+            row["download_http"] = download_response.status_code
+            if download_response.status_code == 200:
+                row["download_bytes"] = len(download_response.content)
+            else:
+                row["download_detail"] = _json_or_detail(download_response)
+
+            history_response = client.get(
+                f"/api/documents/{link.document_id}/sessions",
+                params={"token": link.token, "selected_session_id": link.session_id},
+            )
+            row["history_http"] = history_response.status_code
+            if history_response.status_code == 200:
+                history_payload = history_response.json()
+                row["history_selected"] = history_payload.get("selected_session_id") == link.session_id
+                row["history_sessions"] = len(history_payload.get("sessions") or [])
+            else:
+                row["history_detail"] = _json_or_detail(history_response)
+
+            rows.append(row)
+    return rows
+
+
+def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
+    failures: list[str] = []
+    required_http_fields = ["session_http", "preview_http", "comparison_http", "download_http", "history_http"]
+    for row in rows:
+        label = str(row.get("session_id") or row.get("session_short") or "<unknown>")
+        for field in required_http_fields:
+            value = row.get(field)
+            if value != 200:
+                failures.append(f"{label}: {field}={value}")
+        if row.get("history_selected") is not True:
+            failures.append(f"{label}: history_selected=false")
+    return failures
+
+
+def _summary(rows: list[dict[str, Any]], failures: list[str], real_txt: Path) -> dict[str, Any]:
+    warning_sessions = [
+        {
+            "session_id": row.get("session_id"),
+            "download_reason": row.get("download_reason"),
+            "warning_count": row.get("warning_count"),
+            "manual_status": row.get("manual_status"),
+            "manual_actions": row.get("manual_actions"),
+        }
+        for row in rows
+        if row.get("download_reason") == "ready_with_warnings" or int(row.get("warning_count") or 0) > 0
+    ]
+    return {
+        "real_txt": str(real_txt),
+        "session_count": len(rows),
+        "failure_count": len(failures),
+        "failures": failures,
+        "warning_sessions": warning_sessions,
+        "sessions": rows,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Replay paper_all real.txt links through session, preview, generated-comparison, download, and history endpoints."
+    )
+    parser.add_argument("--real-txt", type=Path, default=default_real_txt_path())
+    args = parser.parse_args(argv)
+
+    rows = replay_real_sessions(args.real_txt)
+    failures = replay_failures(rows)
+    print(json.dumps(_summary(rows, failures, args.real_txt), ensure_ascii=False, indent=2))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

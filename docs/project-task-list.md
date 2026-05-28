@@ -55,7 +55,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add an engine fixture proving generic Markdown-like nodes and thesis media labels remain distinct in `paper_structure_tree`.
 - [ ] Add an engine AI payload regression that compressed structure candidates never include full document body text.
 - [ ] Add a backend/frontend contract smoke for `manual_resolution_followup.post_checks` display after corrected-source reruns.
-- [ ] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
+- [x] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
 - [ ] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
 
 ## Documentation and governance
@@ -72,3 +72,4 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] `real.txt:5dc817de...` formula-caption generation follow-up: template-fill draft now records a post-check plan when generation normalizes `formula_caption` numbering, including `formula_caption.numbering.chapter_sequence` and `generated-format-comparison`.
 - [x] `real.txt` task-state recovery: a real interrupted `run_structure_ai_review_batch` task record no longer counts as active when engine workflow artifacts are structure-ready, so rules can reopen from recovered sessions.
 - [x] `real.txt` document-level restore links: `/api/documents/{document_id}/sessions` now accepts `selected_session_id`, validates that it belongs to the requested document, and returns tokenized document/session links for restoring shared real-session URLs.
+- [x] `real.txt` replay script: `backend/scripts/replay_real_sessions.py` now replays every link through session/preview/generated-comparison/download/history endpoints and fails only on endpoint/history recovery errors, while reporting warning-only manual remediation sessions separately.
