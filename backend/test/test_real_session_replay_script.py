@@ -162,6 +162,41 @@ class RealSessionReplayScriptTests(unittest.TestCase):
             ["warning-session: rule_issue_view_structured_fields_contract_missing"],
         )
 
+    def test_structured_issue_rows_require_rule_issue_view_contract_hash(self) -> None:
+        try:
+            from scripts.replay_real_sessions import replay_failures
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        row = {
+            "session_id": "structured-issue-session",
+            "session_http": 200,
+            "preview_http": 200,
+            "comparison_http": 200,
+            "download_http": 200,
+            "history_http": 200,
+            "tasks_http": 200,
+            "history_selected": True,
+            "download_reason": "ready",
+            "warning_count": 0,
+            "active_task_count": 0,
+            "engine_contract_http": 200,
+            "rule_issue_view_contract_definition_id": "rule-issue-view-structured-fields-contract",
+            "rule_issue_view_contract_schema_version": "rule-issue-view-structured-fields.v1",
+            "rule_issue_view_contract_source": "format-check-report.rule_results[].failure_details",
+            "rule_issue_view_contract_issue_view_schema": "paper_formater.rule_issue_view.v1",
+            "rule_issue_view_contract_structured_field_count": 12,
+            "rule_issue_view_contract_string_parsing_allowed": False,
+            "rule_issue_view_contract_hash": "",
+            "rule_issue_view_contract_checksum_algorithm": "sha256-canonical-json",
+            "rule_issue_structured_expected_actual_count": 1,
+        }
+
+        self.assertEqual(
+            replay_failures([row]),
+            ["structured-issue-session: rule_issue_view_structured_fields_contract_missing"],
+        )
+
     def test_summary_reports_real_txt_stage_drift_without_failing_replay(self) -> None:
         try:
             from scripts.replay_real_sessions import _summary, replay_failures

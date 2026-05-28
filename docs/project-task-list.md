@@ -58,7 +58,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a backend session-history fixture that compares restored rule issue-view hashes before and after `/rule-report` hydration.
 - [x] Add a backend replay assertion that warning-only sessions still expose `rule_issue_view_structured_fields` from `/api/engine-contract`.
 - [ ] Add a backend `/rule-report` fixture that preserves issue-view top-level summary counts after session restore.
-- [ ] Add a backend replay assertion that issue-view contract hashes are present beside structured expected/actual counts.
+- [x] Add a backend replay assertion that issue-view contract hashes are present beside structured expected/actual counts.
 - [ ] Add a backend generated-comparison fixture linking manual-resolution post-check groups to rule issue summaries without parsing rule semantics.
 
 ## Frontend-owned slices
@@ -115,6 +115,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Real replay issue-view contract hash gate: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now requires the `/api/engine-contract` `rule_issue_view_structured_fields` hash/schema whenever a real `/rule-report` row exposes structured expected/actual counts. This keeps issue wording display evidence tied to engine-owned contract status instead of letting backend/frontend trust stale structured fields.
 - [x] Frontend workflow cleanup from real-task feedback: structure page no longer shows the paragraph-unit evidence contract panel, `TaskStatusPanel` keeps the structure AI batch retry button available for the current running/queued/failed retryable task, and Generate page explains `manual_reference_citation_update` as concrete source-DOCX steps while keeping rule IDs/post-checks in a folded technical details section.
 - [x] Backend issue-view drift diagnostics: after a clean 8-session `real.txt` replay, `backend/scripts/verify_engine_contract.py` now checks required drift-gate hash paths before calling engine compare CLIs. Missing `format_rules.rule_issue_view_structured_fields.contract_hash` now fails setup with a direct `engine contract missing drift fields` diagnostic, while FastAPI remains read-only over engine contract summaries.
 - [x] Rules issue-view structured count summary: after a clean 8-session `real.txt` replay, `paper-formater` `issue_view` now exports top-level `rule_count`, `failure_detail_count`, `structured_detail_count`, and `structured_expected_actual_count`. The backend replay script prefers those engine-owned summary fields, and the Rules page diagnostics area displays the backend issue-view summary read-only without parsing `raw_failure`, rule IDs, or DOCX facts.

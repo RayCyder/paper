@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 real replay issue-view contract hash gate
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项不变：`0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。
+
+选择任务位于 `paper/backend` 真实回放门禁：当 `/rule-report` 的 engine-owned `issue_view` 暴露 `structured_expected_actual_count > 0` 时，`backend/scripts/replay_real_sessions.py` 现在要求同一回放行也带有 `/api/engine-contract` 的 `rule_issue_view_structured_fields` hash、schema 和 `string_parsing_allowed=false`。这让真实规则报告中的结构化 expected/actual 与 engine contract 状态绑定，避免 Web/backend 在 contract 漂移时继续展示看似完整的问题文案。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_real_session_replay_script.py -q
+cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/scripts/replay_real_sessions.py backend/test/test_real_session_replay_script.py
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 workflow UI real-task cleanup
 
 本轮根据真实链接和当前页面反馈收敛三个前端展示问题：结构页移除对用户无意义的“自然段落证据”engine contract 摘要，paragraph-units contract 仍留在规则库诊断页只读展示；任务面板在当前任务为 `run_structure_ai_review_batch` 时继续显示“重新执行结构 AI 批量复核”，只在另一个活跃任务占用工作区时禁用；生成页的“人工补齐正文引用”改为用户可执行步骤，规则号与 post-check 收进“查看规则与复核项”，避免把 engine contract 字段当主文案。

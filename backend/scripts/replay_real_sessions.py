@@ -332,13 +332,17 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
             failures.append(
                 f"{label}: selected_rule_structured_details_missing={','.join(missing_structured_rules)}"
             )
-        if _is_warning_only_row(row) and not _has_rule_issue_view_structured_fields_contract(row):
+        if _requires_rule_issue_view_structured_fields_contract(row) and not _has_rule_issue_view_structured_fields_contract(row):
             failures.append(f"{label}: rule_issue_view_structured_fields_contract_missing")
     return failures
 
 
 def _is_warning_only_row(row: dict[str, Any]) -> bool:
     return row.get("download_reason") == "ready_with_warnings" or int(row.get("warning_count") or 0) > 0
+
+
+def _requires_rule_issue_view_structured_fields_contract(row: dict[str, Any]) -> bool:
+    return _is_warning_only_row(row) or int(row.get("rule_issue_structured_expected_actual_count") or 0) > 0
 
 
 def _has_rule_issue_view_structured_fields_contract(row: dict[str, Any]) -> bool:
