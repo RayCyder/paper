@@ -52,6 +52,8 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 真实 session `a92e963f42b3d3bb / fc21f8de... stage=structure` 暴露 holistic 结构复核的另一种 diff 形状：`diffs[].before/after` 只给 `subsection_heading` 角色字符串，真正可决策的标题变更在 `structure_tree_compare.before/after.structure_tree.unit.title`，共享正文在 `shared_source_content.paragraphs/shared_text`。结构页现在让这类 holistic compare 进入同一套 tree-first diff 渲染，并从 before/after unit 提取自然标题文本，例如 `323 - 4.2.1 电影管理` / `323 + 4.1.3 电影管理`。这仍然是展示层修复，不改变 engine 结构复核结论。
 
+同一真实文档的新 session `2f7f6c66...` 继续暴露首屏列表没有 diff 的问题：`/structure` 只返回 gate issue 摘要，完整 `structure_tree_compare` 仍在 `/structure/reviews/{review_id}`。结构页现在在加载 blocked gate 后自动预取最多 12 条待确认 review detail，并把结果合并回 `session.structure_ai_reviews`，因此列表不用先点开单项也能展示红/绿 diff。workflow smoke 已锁住这个预取路径。
+
 验证：
 
 ```bash

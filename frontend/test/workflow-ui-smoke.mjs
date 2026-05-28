@@ -161,6 +161,12 @@ const checks = [
       assertIncludes(files.controller, "restoredStructureAcceptance(loaded)");
       assertIncludes(files.controller, "hasStructureDecisions(detailed)");
       assertIncludes(files.controller, "structureReviewDecisionKeys(reviewId)");
+      assertIncludes(files.controller, "extractChapterStructureGateItems");
+      assertIncludes(files.controller, "preloadStructureReviewDetails(loaded, sessionId, options.token)");
+      assertIncludes(files.controller, "preloadedStructureReviewDetails");
+      assertIncludes(files.controller, "loadStructureReviewDetail(sessionId, item.review_id, token)");
+      assertIncludes(files.controller, "slice(0, 12)");
+      assertIncludes(files.controller, "sessionRequestToken(sessionId, token)");
       assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
       assertIncludes(files.structurePage, "sourceBlockTextByIndex(compare)");
       assertIncludes(files.structurePage, "diff.before ?? diff.local");
