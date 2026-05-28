@@ -91,11 +91,49 @@ class RealSessionReplayScriptTests(unittest.TestCase):
         self.assertEqual(row["latest_task_phase"], "generated_compare_rules_done")
         summary = _summary([row], failures, Path("/tmp/real.txt"))
         self.assertEqual(summary["warning_sessions"][0]["manual_resolution_types"], ["manual_abstract_rewrite"])
+        self.assertEqual(summary["stage_mismatch_sessions"], [])
         self.assertEqual(
             summary["warning_sessions"][0]["manual_groups"][0]["rule_ids"],
             ["abstract_en.content.keywords_in_abstract"],
         )
         self.assertEqual(summary["warning_sessions"][0]["manual_groups"][0]["post_checks"], ["rerun_same_format_rule"])
+
+    def test_summary_reports_real_txt_stage_drift_without_failing_replay(self) -> None:
+        try:
+            from scripts.replay_real_sessions import _summary, replay_failures
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        row = {
+            "session_id": "advanced-session",
+            "stage": "structure",
+            "current_stage": "fixes",
+            "recommended_stage": "fixes",
+            "session_http": 200,
+            "preview_http": 200,
+            "comparison_http": 200,
+            "download_http": 200,
+            "history_http": 200,
+            "tasks_http": 200,
+            "history_selected": True,
+            "active_task_count": 0,
+        }
+
+        failures = replay_failures([row])
+        summary = _summary([row], failures, Path("/tmp/real.txt"))
+
+        self.assertEqual(failures, [])
+        self.assertEqual(
+            summary["stage_mismatch_sessions"],
+            [
+                {
+                    "session_id": "advanced-session",
+                    "link_stage": "structure",
+                    "current_stage": "fixes",
+                    "recommended_stage": "fixes",
+                }
+            ],
+        )
 
     def test_manual_resolution_group_summaries_keep_engine_fields(self) -> None:
         try:

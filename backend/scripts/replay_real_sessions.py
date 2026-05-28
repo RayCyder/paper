@@ -243,12 +243,25 @@ def _summary(rows: list[dict[str, Any]], failures: list[str], real_txt: Path) ->
         for row in rows
         if row.get("download_reason") == "ready_with_warnings" or int(row.get("warning_count") or 0) > 0
     ]
+    stage_mismatch_sessions = [
+        {
+            "session_id": row.get("session_id"),
+            "link_stage": row.get("stage"),
+            "current_stage": row.get("current_stage"),
+            "recommended_stage": row.get("recommended_stage"),
+        }
+        for row in rows
+        if row.get("stage")
+        and row.get("current_stage")
+        and str(row.get("stage")) != str(row.get("current_stage"))
+    ]
     return {
         "real_txt": str(real_txt),
         "session_count": len(rows),
         "failure_count": len(failures),
         "failures": failures,
         "warning_sessions": warning_sessions,
+        "stage_mismatch_sessions": stage_mismatch_sessions,
         "sessions": rows,
     }
 

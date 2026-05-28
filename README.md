@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 real.txt 阶段漂移回归
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session。所有 session、preview、generated-comparison、download、history 和 task timeline 检查均通过，`failure_count=0`；剩余只有 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。
+
+发现：`real.txt` 中 `a0acabcf...` 仍带 `stage=structure`、`47107fee...` 仍带 `stage=rules`，但后端恢复的 `current_stage/recommended_stage` 都已经是 `fixes`。这不是下载阻断，但会让后续自动化从旧阶段语义恢复真实任务。
+
+处理：`backend/scripts/replay_real_sessions.py` 的摘要新增 `stage_mismatch_sessions`，只报告 link stage 与后端恢复 stage 的漂移，不把 warning-only 手工整改误判为失败；同时将 wrapper `real.txt` 中这两条链接改为 `stage=fixes`。
+
+验证：
+
+```bash
+PYTHONPATH=backend python -m pytest backend/test/test_real_session_replay_script.py -q
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+python -m py_compile backend/scripts/replay_real_sessions.py backend/test/test_real_session_replay_script.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：回放脚本测试 7 项通过；真实 8 session 回放 `failure_count=0`、`stage_mismatch_sessions=[]`；backend setup 与 engine contract drift 检查通过。后续仍需等待修正后源 DOCX 或签名资产后，再比较 `manual_resolution_source` post-checks。
+
 ## 2026-05-28 真实 451674ba 刷新闭环
 
 本轮继续 `paper_all/real.txt` 真实回归，优先处理旧 session `451674ba-e796-4de6-870a-286665453874`：它仍停在 structure，旧 `chapter-structure-ai-review.json` 保留两个章节编号 blocker，但之前的 engine 修复已经证明同一 DOCX 用当前解析逻辑可得到正确第 4 章结构。
