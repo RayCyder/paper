@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实任务时间线回放回归
+
+本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session。session、preview、generated-comparison、download、document history 和新增的 task timeline 检查均返回 200，`failure_count=0`。剩余 warning-only 项仍为 `0d7e88d8...` 的参考文献正文引用人工整改，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本人工整改；均按 `ready_with_warnings` 放行下载。
+
+选择任务：补齐真实回放脚本的任务时间线覆盖。脚本现在会请求 `/api/sessions/{id}/tasks`，输出 `task_count`、`active_task_count`、`interrupted_task_count` 和最近任务阶段，并把 queued/running 的 active 任务计入失败；历史 `interrupted/task_lease_expired` 只单独报告，不再误当作前端 active 状态。真实回放中 `a5c23c19...` 保留 1 个 2026-05-27 的 interrupted 结构复核任务，但 active 为 0，恢复、预览和下载链路不受影响。
+
+验证：
+
+```bash
+PYTHONPATH=backend python -m pytest backend/test/test_real_session_replay_script.py
+python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+backend/scripts/setup_backend.sh --check
+```
+
+结果：脚本单测 5 项通过，backend setup/engine contract 检查通过，真实 7 session 回放 `failure_count=0`。后续若仍没有修正后源 DOCX/签名资产，继续优先处理真实恢复链路中不需要人工内容输入的小型 contract 回归。
+
 ## 2026-05-28 真实恢复错误可见性回归
 
 本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余 warning-only 项仍为 `0d7e88d8...` 的 `manual_reference_citation_update`，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本人工整改；均按 `ready_with_warnings` 放行下载。

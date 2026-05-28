@@ -89,6 +89,22 @@ def _manual_resolution_group_summaries(plan: dict[str, Any]) -> list[dict[str, A
     return summaries
 
 
+def _task_timeline_summary(tasks: list[Any]) -> dict[str, Any]:
+    task_items = [task for task in tasks if isinstance(task, dict)]
+    active_statuses = {"queued", "running"}
+    latest = task_items[0] if task_items else {}
+    latest_events = latest.get("progress_events") if isinstance(latest.get("progress_events"), list) else []
+    latest_event = latest_events[-1] if latest_events and isinstance(latest_events[-1], dict) else {}
+    return {
+        "task_count": len(task_items),
+        "active_task_count": sum(1 for task in task_items if task.get("status") in active_statuses),
+        "interrupted_task_count": sum(1 for task in task_items if task.get("status") == "interrupted"),
+        "latest_task_kind": latest.get("kind"),
+        "latest_task_status": latest.get("status"),
+        "latest_task_phase": latest_event.get("phase"),
+    }
+
+
 def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
     sys.path.insert(0, str(_paper_repo_root() / "backend"))
 
@@ -165,13 +181,31 @@ def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
             else:
                 row["history_detail"] = _json_or_detail(history_response)
 
+            tasks_response = client.get(
+                f"/api/sessions/{link.session_id}/tasks",
+                params={"token": link.token, "limit": 10},
+            )
+            row["tasks_http"] = tasks_response.status_code
+            if tasks_response.status_code == 200:
+                timeline = _task_timeline_summary(tasks_response.json().get("tasks") or [])
+                row.update(timeline)
+            else:
+                row["tasks_detail"] = _json_or_detail(tasks_response)
+
             rows.append(row)
     return rows
 
 
 def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
     failures: list[str] = []
-    required_http_fields = ["session_http", "preview_http", "comparison_http", "download_http", "history_http"]
+    required_http_fields = [
+        "session_http",
+        "preview_http",
+        "comparison_http",
+        "download_http",
+        "history_http",
+        "tasks_http",
+    ]
     for row in rows:
         label = str(row.get("session_id") or row.get("session_short") or "<unknown>")
         for field in required_http_fields:
@@ -180,6 +214,8 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
                 failures.append(f"{label}: {field}={value}")
         if row.get("history_selected") is not True:
             failures.append(f"{label}: history_selected=false")
+        if int(row.get("active_task_count") or 0) > 0:
+            failures.append(f"{label}: active_task_count={row.get('active_task_count')}")
     return failures
 
 

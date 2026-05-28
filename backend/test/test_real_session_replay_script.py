@@ -32,7 +32,7 @@ class RealSessionReplayScriptTests(unittest.TestCase):
 
     def test_warning_only_rows_do_not_fail_replay(self) -> None:
         try:
-            from scripts.replay_real_sessions import _summary, replay_failures
+            from scripts.replay_real_sessions import _summary, _task_timeline_summary, replay_failures
         except ModuleNotFoundError as error:
             self.skipTest(f"script dependencies are not installed: {error.name}")
 
@@ -43,6 +43,7 @@ class RealSessionReplayScriptTests(unittest.TestCase):
             "comparison_http": 200,
             "download_http": 200,
             "history_http": 200,
+            "tasks_http": 200,
             "history_selected": True,
             "download_ready": True,
             "download_reason": "ready_with_warnings",
@@ -59,10 +60,35 @@ class RealSessionReplayScriptTests(unittest.TestCase):
                 }
             ],
         }
+        row.update(
+            _task_timeline_summary(
+                [
+                    {
+                        "kind": "review_generated_document",
+                        "status": "completed",
+                        "progress_events": [
+                            {"phase": "generated_validate_document_running"},
+                            {"phase": "generated_compare_rules_done"},
+                        ],
+                    },
+                    {
+                        "kind": "run_structure_ai_review_batch",
+                        "status": "interrupted",
+                        "progress_events": [{"phase": "task_lease_expired"}],
+                    }
+                ]
+            )
+        )
 
         failures = replay_failures([row])
 
         self.assertEqual(failures, [])
+        self.assertEqual(row["task_count"], 2)
+        self.assertEqual(row["interrupted_task_count"], 1)
+        self.assertEqual(row["active_task_count"], 0)
+        self.assertEqual(row["latest_task_kind"], "review_generated_document")
+        self.assertEqual(row["latest_task_status"], "completed")
+        self.assertEqual(row["latest_task_phase"], "generated_compare_rules_done")
         summary = _summary([row], failures, Path("/tmp/real.txt"))
         self.assertEqual(summary["warning_sessions"][0]["manual_resolution_types"], ["manual_abstract_rewrite"])
         self.assertEqual(
@@ -121,6 +147,7 @@ class RealSessionReplayScriptTests(unittest.TestCase):
                     "comparison_http": 200,
                     "download_http": 200,
                     "history_http": 200,
+                    "tasks_http": 200,
                     "history_selected": True,
                     "download_ready": True,
                     "download_reason": "ready_with_warnings",
@@ -132,7 +159,7 @@ class RealSessionReplayScriptTests(unittest.TestCase):
 
         self.assertEqual(failures, [])
 
-    def test_replay_failures_report_endpoint_and_history_errors(self) -> None:
+    def test_replay_failures_report_endpoint_history_and_active_task_errors(self) -> None:
         try:
             from scripts.replay_real_sessions import replay_failures
         except ModuleNotFoundError as error:
@@ -147,15 +174,19 @@ class RealSessionReplayScriptTests(unittest.TestCase):
                     "comparison_http": 200,
                     "download_http": 409,
                     "history_http": 200,
+                    "tasks_http": 500,
+                    "active_task_count": 1,
                     "history_selected": False,
                     "download_ready": False,
                 }
             ]
         )
 
-        self.assertEqual(len(failures), 2)
+        self.assertEqual(len(failures), 4)
         self.assertIn("download_http=409", failures[0])
-        self.assertIn("history_selected=false", failures[1])
+        self.assertIn("tasks_http=500", failures[1])
+        self.assertIn("history_selected=false", failures[2])
+        self.assertIn("active_task_count=1", failures[3])
 
 
 if __name__ == "__main__":
