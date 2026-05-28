@@ -653,6 +653,13 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "自然段落拆分契约");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paragraph_units?.split_model_schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paragraph_units?.split_model_hash");
+      assertIncludes(files.app, "engineContract={workflow.engineContract}");
+      assertIncludes(files.structurePage, "自然段落证据");
+      assertIncludes(files.structurePage, "后端 engine contract 摘要");
+      assertIncludes(files.structurePage, "engineContract?.structure?.paragraph_units");
+      assertIncludes(files.structurePage, "paragraphUnitContract.split_boundary_source_count");
+      assertIncludes(files.structurePage, "paragraphUnitContract.independent_object_kind_count");
+      assertIncludes(files.structurePage, "paragraphUnitContract.split_forbidden_count");
       assertIncludes(files.ruleCatalogPage, "结构树媒体拆分候选");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_split_candidates?.schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_split_candidates?.index_model_hash");

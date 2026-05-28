@@ -161,6 +161,7 @@ export default function App() {
         {workflow.stage === "structure" && (
           <StructurePage
             structure={workflow.structure}
+            engineContract={workflow.engineContract}
             canConfirm={workflow.canUseSession}
             onReload={() => workflow.loadStructure()}
             onResumeParse={workflow.resumeParse}
