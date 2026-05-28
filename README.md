@@ -20,6 +20,23 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实公式 paragraph_units 拆分回归
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session。`failure_count=0`、`stage_mismatch_sessions=[]`、无 active task；剩余仍是 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。没有修正后源 DOCX 或签名资产时，本轮不在 Web 或 engine 中静默改正文/资产。
+
+选择任务：完成 task list 中的 engine fixture，证明 public normalized-facts 里的正文旁 display formula 会在 `paragraph_units` 阶段拆为独立正文 unit 和公式 object unit。修复在 `paper-formater`，保留 `object_kind=formula` 的 media atom 类型与 `[formula:obj-...]` 投影；FastAPI/React 无语义变更。
+
+验证：
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_paragraph_units.py -q
+PYTHONPATH=src python -m pytest tests/test_structure_contract.py tests/test_paper_structure_tree.py tests/test_paragraph_units.py -q
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：engine paragraph unit 测试 24 项通过；结构契约/结构树/paragraph unit 组合测试 88 项通过；backend setup/engine contract drift 检查通过；真实 8-session 回放仍为 `failure_count=0`。
+
 ## 2026-05-28 真实 real.txt 阶段漂移回归
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session。所有 session、preview、generated-comparison、download、history 和 task timeline 检查均通过，`failure_count=0`；剩余只有 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。

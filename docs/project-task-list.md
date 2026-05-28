@@ -56,7 +56,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Cross-boundary small slices
 
-- [ ] Add an engine fixture proving `paragraph_units` separates display formulas from adjacent body text before structure inference.
+- [x] Add an engine fixture proving `paragraph_units` separates display formulas from adjacent body text before structure inference.
 - [ ] Add an engine fixture proving generic Markdown-like nodes and thesis media labels remain distinct in `paper_structure_tree`.
 - [ ] Add an engine AI payload regression that compressed structure candidates never include full document body text.
 - [ ] Add a backend/frontend contract smoke for `manual_resolution_followup.post_checks` display after corrected-source reruns.
@@ -73,6 +73,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Completed 2026-05-28
 
 - [x] `real.txt` stage drift hygiene: real replay now reports `stage_mismatch_sessions` when a saved URL stage differs from the backend-restored `current_stage`, without treating warning-only manual remediation as a failure. The wrapper `real.txt` links for `a0acabcf...` and `47107fee...` now use `stage=fixes`, matching current backend recovery. Current 8-session replay has `failure_count=0`, `stage_mismatch_sessions=[]`; remaining warning-only items are still `0d7e88d8...` reference citation source edit and `a0acabcf...` abstract/signature manual actions.
+- [x] `paragraph_units` display-formula split fixture: public normalized-facts now preserves `object_kind=formula` through media atom projection, so a body-text plus display-formula paragraph becomes separate prose and formula object units before structure inference. Verification covered paragraph unit tests, structure contract/tree tests, backend setup/engine drift checks, and the current 8-session real replay.
 - [x] `real.txt:451674ba...` refreshed as new session `b0fbe6a5-dec2-49d4-a02c-b957069b7b80`: TestClient parse used current `paper-formater` with real DeepSeek structure review, then auto-ran rules/generation/generated review. The new session is `current_stage=fixes`, structure gate ready, chapter review `issue_count=0`, content review 44/44 `keep_current`, generated comparison has `unresolved_rule_count=0`, `new_failed_rule_count=0`, and download returns 200. `paper_all/real.txt` now points the document link at this refreshed session so later automation does not rediscover the stale `451674ba...` artifact.
 - [x] `real.txt:451674ba...` chapter heading numbering parse root cause: `paper-formater` now trusts explicit dotted heading text over wrong Word heading styles and accepts `4.2.` followed by title text as section number `4.2` without truncating real `4.1.1` subsection numbers. Isolated real DOCX `build-structure` now produces chapter 4 as `4.1 -> 4.1.1/4.1.2`, `4.2`, `4.3`; live session artifacts were not overwritten.
 - [x] `real.txt:451674ba...` holistic structure blocker diff display: added the new structure link to `real.txt`, verified the two chapter blockers are true `needs_human_review` diffs, rendered holistic `structure_tree_compare.before/after/diffs` in the frontend, and made real replay treat structure-stage missing generated delivery as expected.
