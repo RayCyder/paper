@@ -2632,6 +2632,10 @@ button.selectedAction {
   gap: 2px;
 }
 
+.structureIssueDiffBlock {
+  gap: 6px;
+}
+
 .structureIssueFact strong {
   color: #314a63;
   font-size: 12px;
@@ -2640,6 +2644,77 @@ button.selectedAction {
 .structureIssueFact span {
   color: #607286;
   font-size: 13px;
+  line-height: 1.5;
+}
+
+.structureDiffContext {
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.structureCodeDiff {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.structureCodeDiffLine {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+}
+
+.structureCodeDiffLine + .structureCodeDiffLine {
+  border-top: 1px solid rgba(216, 224, 232, 0.72);
+}
+
+.structureCodeDiffLine span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  font-weight: 700;
+}
+
+.structureCodeDiffLine code {
+  display: block;
+  min-width: 0;
+  padding: 7px 10px;
+  color: #172b3d;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.structureCodeDiffLineDelete {
+  background: #fff1f1;
+}
+
+.structureCodeDiffLineDelete span {
+  background: #ffdada;
+  color: #9b1c1c;
+}
+
+.structureCodeDiffLineAdd {
+  background: #edf9f0;
+}
+
+.structureCodeDiffLineAdd span {
+  background: #d4f0dc;
+  color: #1f6b38;
+}
+
+.structureDiffDetail {
+  color: #607286;
+  font-size: 12px;
   line-height: 1.5;
 }
 

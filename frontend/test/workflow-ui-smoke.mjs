@@ -151,10 +151,21 @@ const checks = [
       assertIncludes(files.structurePage, "sourceBlockTextByIndex(compare)");
       assertIncludes(files.structurePage, "diff.before ?? diff.local");
       assertIncludes(files.structurePage, "diff.after ?? diff.ai");
+      assertIncludes(files.structurePage, "const visibleDiffLines = structureDiffLines.some");
+      assertIncludes(files.structurePage, "const compare = asRecord(evidence?.structure_tree_compare)");
+      assertIncludes(files.structurePage, "hasCodeDiffLines ? compareDiffLines : overlayDiffLines");
       assertIncludes(files.structurePage, "当前为${before || \"空\"}，AI 建议为${after || \"空\"}");
       assertIncludes(files.structurePage, "section_body: \"正文\"");
       assertIncludes(files.structurePage, "section_heading: \"二级标题\"");
       assertIncludes(files.structurePage, "normalizedKey === \"blocks\"");
+      assertIncludes(files.structurePage, "structureCodeDiffLineDelete");
+      assertIncludes(files.structurePage, "structureCodeDiffLineAdd");
+      assertIncludes(files.structurePage, "当前：{line.before || \"空\"}");
+      assertIncludes(files.structurePage, "AI：{line.after || \"空\"}");
+      assertIncludes(files.styles, ".structureCodeDiffLineDelete");
+      assertIncludes(files.styles, "background: #fff1f1;");
+      assertIncludes(files.styles, ".structureCodeDiffLineAdd");
+      assertIncludes(files.styles, "background: #edf9f0;");
     }
   },
   {

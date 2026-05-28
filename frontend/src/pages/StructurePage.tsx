@@ -418,12 +418,7 @@ export function StructurePage({
                     <strong>这不是结构差异，而是 AI 复核结果格式错误。</strong>
                     <p>{workspaceItem.summary}</p>
                     <div className="structureIssueDiffFacts">
-                      {workspaceItem.diffLines.map((line) => (
-                        <div key={`${workspaceItem.reviewId}:error:${line.title}`} className="structureIssueFact">
-                          <strong>{line.title}</strong>
-                          <span>{line.detail}</span>
-                        </div>
-                      ))}
+                      {workspaceItem.diffLines.map((line) => renderStructureDiffLine(workspaceItem.reviewId, line, "error"))}
                     </div>
                   </div>
                 ) : (
@@ -444,12 +439,7 @@ export function StructurePage({
 
                 <footer className="structureIssueFooter">
                   <div className="structureIssueDiffFacts">
-                    {workspaceItem.diffLines.slice(0, 3).map((line) => (
-                      <div key={`${workspaceItem.reviewId}:${line.title}`} className="structureIssueFact">
-                        <strong>{line.title}</strong>
-                        <span>{line.detail}</span>
-                      </div>
-                    ))}
+                    {workspaceItem.diffLines.slice(0, 3).map((line) => renderStructureDiffLine(workspaceItem.reviewId, line))}
                   </div>
                   <div className="structureIssueActions">
                     <button type="button" onClick={() => onAiReview(workspaceItem.item)}>查看详情</button>
@@ -527,7 +517,7 @@ type StructureWorkspaceItem = {
   localSegmentCount: number;
   aiSegmentCount: number;
   decisionLabel: string;
-  diffLines: Array<{ title: string; detail: string }>;
+  diffLines: StructureDiffLine[];
   currentStructureSummary: StructureSummaryLine[];
   ruleStructureSummary: StructureSummaryLine[];
   aiStructureSummary: StructureSummaryLine[];
@@ -547,6 +537,42 @@ type StructureSummaryLine = {
   text: string;
   changed?: boolean;
 };
+
+type StructureDiffLine = {
+  title: string;
+  detail: string;
+  sourceText?: string;
+  before?: string;
+  after?: string;
+};
+
+function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keySuffix = "diff") {
+  if (line.before || line.after) {
+    return (
+      <div key={`${reviewId}:${keySuffix}:${line.title}`} className="structureIssueFact structureIssueDiffBlock">
+        <strong>{line.title}</strong>
+        {line.sourceText ? <span className="structureDiffContext">{line.sourceText}</span> : null}
+        <div className="structureCodeDiff" aria-label={`${line.title} 结构差异`}>
+          <div className="structureCodeDiffLine structureCodeDiffLineDelete">
+            <span aria-hidden="true">-</span>
+            <code>当前：{line.before || "空"}</code>
+          </div>
+          <div className="structureCodeDiffLine structureCodeDiffLineAdd">
+            <span aria-hidden="true">+</span>
+            <code>AI：{line.after || "空"}</code>
+          </div>
+        </div>
+        <span className="structureDiffDetail">{line.detail}</span>
+      </div>
+    );
+  }
+  return (
+    <div key={`${reviewId}:${keySuffix}:${line.title}`} className="structureIssueFact">
+      <strong>{line.title}</strong>
+      <span>{line.detail}</span>
+    </div>
+  );
+}
 
 function buildStructureWorkspaceItems(
   reviewItems: StructureReviewItem[],
@@ -711,6 +737,12 @@ function workspaceItemFromTreeFirstReview(
   const consensus = asRecord(suggestionRecord.local_structure_consensus);
   const candidate = firstText(consensus?.preferred_candidate) || "ai";
   const consensusDiffLines = consensus ? overlayDiffLines(consensus, candidate) : [];
+  const structureDiffLines = buildDiffLines(diffs, compare);
+  const visibleDiffLines = structureDiffLines.some((line) => line.before || line.after)
+    ? structureDiffLines
+    : consensusDiffLines.length > 0
+    ? consensusDiffLines
+    : structureDiffLines;
   const aiPromptLines = consensusDiffLines.length > 0
     ? [
         overlayActionText(consensus, candidate),
@@ -749,7 +781,7 @@ function workspaceItemFromTreeFirstReview(
     localSegmentCount: numericValue(compare?.summary?.local_segment_count) ?? 0,
     aiSegmentCount: numericValue(compare?.summary?.ai_segment_count) ?? 0,
     decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
-    diffLines: consensusDiffLines.length > 0 ? consensusDiffLines : buildDiffLines(diffs, compare),
+    diffLines: visibleDiffLines,
     currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path, changedBlocks),
     ruleStructureSummary: [],
     aiStructureSummary,
@@ -966,12 +998,17 @@ function overlayStructureEvidence(item: StructureReviewItem) {
   const aiTree = readCompareTree(evidence?.ai_subtree);
   if (!currentTree && !ruleTree && !aiTree) return null;
   const consensus = asRecord(evidence?.consensus);
+  const compare = asRecord(evidence?.structure_tree_compare) as NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined;
+  const compareDiffs = Array.isArray(compare?.diffs) ? compare.diffs : [];
+  const compareDiffLines = buildDiffLines(compareDiffs, compare);
+  const hasCodeDiffLines = compareDiffLines.some((line) => line.before || line.after);
   const preferredCandidate = firstText(evidence?.preferred_candidate).toLowerCase();
   const agreementPattern = firstText(consensus?.agreement_pattern);
   const diffCount =
     (currentTree && ruleTree ? 1 : 0)
     + (currentTree && aiTree ? 1 : 0)
     + (ruleTree && aiTree ? 1 : 0);
+  const changedBlocks = changedBlockIndexesFromDiffs(compareDiffs);
   return {
     currentTree,
     ruleTree,
@@ -981,9 +1018,9 @@ function overlayStructureEvidence(item: StructureReviewItem) {
     compareStatus: item.needs_review === false ? "same" : "changed",
     summary: overlaySummaryText(consensus, preferredCandidate, Boolean(ruleTree), Boolean(aiTree)),
     actionText: overlayActionText(consensus, preferredCandidate),
-    diffCount,
-    changedBlocks: overlayChangedBlocks(consensus),
-    diffLines: overlayDiffLines(consensus, preferredCandidate),
+    diffCount: compareDiffs.length || diffCount,
+    changedBlocks: changedBlocks.length > 0 ? changedBlocks : overlayChangedBlocks(consensus),
+    diffLines: hasCodeDiffLines ? compareDiffLines : overlayDiffLines(consensus, preferredCandidate),
     consensusLabel: overlayConsensusLabel(consensus, agreementPattern),
   };
 }
@@ -1223,7 +1260,10 @@ function buildDiffLines(
       title: String(diff.type || "") === "source_scope_mismatch" ? "正文范围不一致" : block === undefined ? `差异 ${index + 1}` : `块 ${block}`,
       detail: String(diff.type || "") === "source_scope_mismatch"
         ? `共享正文 ${formatBlockRange(diff.source_block_range)}；当前树 ${formatBlockRange(diff.current_tree_block_range)}；AI 树 ${formatBlockRange(diff.ai_tree_block_range)}`
-        : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed"))
+        : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed")),
+      sourceText: sourceText ? truncateStructureTreeText(sourceText) : undefined,
+      before: before || undefined,
+      after: after || undefined,
     };
   });
 }
