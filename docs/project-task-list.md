@@ -20,6 +20,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Engine-owned slices
 
 - [x] Add a chaptermap.v2 heading candidate compression summary for 1/2/3 heading candidates without body text.
+- [x] Add a content-structure Markdown extension tags contract for AI-visible node roles without body text output.
 - [x] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
 - [x] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
@@ -76,6 +77,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Content-structure Markdown extension tags contract: `paper-formater` now owns `content-structure-markdown-extension-tags.v1` for AI-visible `source_markdown` node roles, including generic Markdown roles, thesis media/code extensions, front/back matter roles, and body-text forbidden output fields. Web `/api/engine-contract` exposes only summary counts and a hash.
 - [x] Media binding fallback rule-tree evidence IDs: `paper-formater` now emits `locator_evidence.rule_tree_evidence_ids` for caption/object binding fallback paths when structure-tree group indexes are unavailable. Web remains read-only over engine output and must not parse generated failure strings to recover figure/table/formula binding semantics.
 - [x] Four-level display heading demotion fixture: `paper-formater` now treats `2.1.1.1` / `2.1.1.2` under a third-level heading as `body_list_group` with `inline_subheading_level4` evidence, not as another chapter heading. Web remains read-only over engine artifacts and contract summaries.
 - [x] `chaptermap.v2` heading candidate compression summary: `paper-formater` now emits `heading_candidate_compression` for 1/2/3 heading candidates and passes it into chapter-structure AI tasks/prompts. The summary contains only heading metadata and counts, not body paragraph lists or正文 text; Web remains read-only over engine artifacts.

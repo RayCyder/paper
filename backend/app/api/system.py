@@ -23,6 +23,7 @@ def _validation_summary(validation: dict[str, Any] | None) -> dict[str, Any]:
 def build_engine_contract() -> dict[str, Any]:
     structure_contract = formatter_service.get_structure_parse_contract()
     chapter_structure_ai_contract = formatter_service.get_chapter_structure_ai_contract()
+    content_structure_markdown_extension = formatter_service.get_content_structure_markdown_extension_contract()
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
     template_readiness = formatter_service.get_template_generation_readiness_contract()
@@ -51,6 +52,7 @@ def build_engine_contract() -> dict[str, Any]:
     generated_format_manual_resolution_plan_summary = generated_format_manual_resolution_plan.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
     chapter_structure_ai_summary = chapter_structure_ai_contract.get("summary") or {}
+    content_structure_markdown_extension_summary = content_structure_markdown_extension.get("summary") or {}
     ai_rule_summary = ai_rule_readiness.get("summary") or {}
     format_validation = _validation_summary(format_catalog.get("validation"))
     fix_validation_summary = _validation_summary(fix_validation)
@@ -135,6 +137,32 @@ def build_engine_contract() -> dict[str, Any]:
             "review_task_artifact_count": chapter_structure_ai_summary.get("review_task_artifact_count"),
             "body_boundary_contract_hash": chapter_structure_ai_summary.get("body_boundary_contract_hash"),
             "checksum_algorithm": chapter_structure_ai_summary.get("checksum_algorithm"),
+        },
+        "content_structure_ai": {
+            "markdown_extension_tags": {
+                "definition_id": content_structure_markdown_extension.get("definition_id"),
+                "version": content_structure_markdown_extension.get("version"),
+                "status": content_structure_markdown_extension.get("status"),
+                "schema_version": content_structure_markdown_extension_summary.get("schema_version"),
+                "review_protocol": content_structure_markdown_extension_summary.get("review_protocol"),
+                "source": content_structure_markdown_extension_summary.get("source"),
+                "target_type_count": content_structure_markdown_extension_summary.get("target_type_count"),
+                "role_group_count": content_structure_markdown_extension_summary.get("role_group_count"),
+                "generic_markdown_role_count": content_structure_markdown_extension_summary.get(
+                    "generic_markdown_role_count"
+                ),
+                "thesis_extension_role_count": content_structure_markdown_extension_summary.get(
+                    "thesis_extension_role_count"
+                ),
+                "abstract_role_count": content_structure_markdown_extension_summary.get("abstract_role_count"),
+                "back_matter_role_count": content_structure_markdown_extension_summary.get("back_matter_role_count"),
+                "utility_role_count": content_structure_markdown_extension_summary.get("utility_role_count"),
+                "body_content_return_allowed": content_structure_markdown_extension_summary.get(
+                    "body_content_return_allowed"
+                ),
+                "contract_hash": content_structure_markdown_extension_summary.get("contract_hash"),
+                "checksum_algorithm": content_structure_markdown_extension_summary.get("checksum_algorithm"),
+            },
         },
         "template": {
             "exists": checks["template_exists"],

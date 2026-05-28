@@ -207,6 +207,30 @@ class BackendEngineContractTests(unittest.TestCase):
             chapter_structure_ai["body_boundary_contract_hash"],
             engine_chapter_contract["summary"]["body_boundary_contract_hash"],
         )
+        content_structure_tags = payload["content_structure_ai"]["markdown_extension_tags"]
+        self.assertEqual(
+            content_structure_tags["definition_id"],
+            "content-structure-markdown-extension-tags-contract",
+        )
+        self.assertEqual(
+            content_structure_tags["schema_version"],
+            "content-structure-markdown-extension-tags.v1",
+        )
+        self.assertEqual(content_structure_tags["review_protocol"], "chapter_content_node_role_review_v3")
+        self.assertEqual(
+            content_structure_tags["source"],
+            "chapter-content-ai-review.payload.source_content.source_markdown",
+        )
+        self.assertEqual(content_structure_tags["generic_markdown_role_count"], 7)
+        self.assertEqual(content_structure_tags["thesis_extension_role_count"], 8)
+        self.assertEqual(content_structure_tags["body_content_return_allowed"], False)
+        self.assertRegex(content_structure_tags["contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(content_structure_tags["checksum_algorithm"], "sha256-canonical-json")
+        engine_content_structure = formatter_service.get_content_structure_markdown_extension_contract()
+        self.assertEqual(
+            content_structure_tags["contract_hash"],
+            engine_content_structure["summary"]["contract_hash"],
+        )
 
         serialized = json.dumps(payload, ensure_ascii=False)
         self.assertNotIn("/Volumes/", serialized)

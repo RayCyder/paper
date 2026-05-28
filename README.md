@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 内容结构 Markdown 扩展标签 contract
+
+本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载按 `ready_with_warnings` 放行。
+
+选择任务位于 `paper-formater`：内容结构复核的 `source_markdown` node allowed roles 现在由 engine-owned `content-structure-markdown-extension-tags.v1` contract 统一定义。FastAPI `/api/engine-contract` 只读透传 `content_structure_ai.markdown_extension_tags` 摘要，包括 role 分组计数、禁止正文返回和 contract hash；React 不应自行派生论文媒体/代码标签语义。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_content_structure_contract.py tests/test_structure_single_review.py -q
+PYTHONPATH=backend:../paper-formater/src python -m pytest backend/test/test_engine_contract.py -q
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 媒体绑定 fallback 证据 ID
 
 本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载按 `ready_with_warnings` 放行。
