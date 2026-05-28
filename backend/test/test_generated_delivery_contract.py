@@ -4,7 +4,7 @@ from uuid import uuid4
 
 
 class GeneratedDeliveryContractTests(unittest.TestCase):
-    def test_generated_delivery_blocks_new_failures_but_allows_manual_warnings(self) -> None:
+    def test_generated_delivery_warns_for_all_comparison_risks(self) -> None:
         try:
             from app.services.generated_delivery import generated_delivery_status
         except ModuleNotFoundError as error:
@@ -45,10 +45,16 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
         self.assertEqual(warning_status["warning_count"], 1)
 
         blocking_status = generated_delivery_status(new_failure_session, has_generated_docx=True)
-        self.assertFalse(blocking_status["ready"])
-        self.assertEqual(blocking_status["reason"], "generated_comparison_blocking")
-        self.assertEqual(blocking_status["blocking_count"], 1)
-        self.assertEqual(blocking_status["warning_count"], 0)
+        self.assertTrue(blocking_status["ready"])
+        self.assertEqual(blocking_status["reason"], "ready_with_warnings")
+        self.assertEqual(blocking_status["blocking_count"], 0)
+        self.assertEqual(blocking_status["warning_count"], 1)
+
+        missing_comparison_status = generated_delivery_status({"status": "generated"}, has_generated_docx=True)
+        self.assertTrue(missing_comparison_status["ready"])
+        self.assertEqual(missing_comparison_status["reason"], "ready_with_warnings")
+        self.assertEqual(missing_comparison_status["blocking_count"], 0)
+        self.assertEqual(missing_comparison_status["warning_count"], 1)
 
     def test_preview_and_download_warn_when_comparison_has_manual_actions(self) -> None:
         try:
@@ -177,7 +183,7 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
-    def test_preview_and_download_block_generated_docx_when_structure_comparison_fails(self) -> None:
+    def test_preview_and_download_warn_when_structure_comparison_fails(self) -> None:
         try:
             from fastapi.testclient import TestClient
 
@@ -254,14 +260,14 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
             preview = client.get(f"/api/sessions/{session_id}/preview", params={"token": token})
             self.assertEqual(preview.status_code, 200, preview.text)
             summary = preview.json()["result"]["summary"]
-            self.assertFalse(summary["download_ready"])
-            self.assertEqual(summary["download_block_reason"], "generated_comparison_blocking")
-            self.assertEqual(summary["generated_comparison_blocking_count"], 1)
+            self.assertTrue(summary["download_ready"])
+            self.assertEqual(summary["download_block_reason"], "ready_with_warnings")
+            self.assertEqual(summary["generated_comparison_blocking_count"], 0)
+            self.assertEqual(summary["generated_comparison_warning_count"], 1)
 
             download = client.get(f"/api/sessions/{session_id}/download", params={"token": token})
-            self.assertEqual(download.status_code, 409, download.text)
-            detail = download.json()["detail"]
-            self.assertEqual(detail["code"], "generated_comparison_not_clear")
+            self.assertEqual(download.status_code, 200, download.text)
+            self.assertEqual(download.content, b"fake generated docx bytes")
         finally:
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)

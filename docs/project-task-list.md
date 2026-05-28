@@ -96,6 +96,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a mobile rules-page smoke for long issue location/evidence text wrapping without overlap.
 - [x] Display task-level `token_usage_summary` in the global task panel without parsing full task results.
 - [x] Expand generated-structure field mismatch rows with source/generated before-after values from backend `field_changes`.
+- [x] Make every generated-comparison risk warning-only for download; only missing generated DOCX remains a hard delivery blocker.
 
 ## Cross-boundary small slices
 
@@ -127,6 +128,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-29
 
+- [x] Generated download warning-only gate: real fixes link `bba2a1e6...` was blocked because backend delivery still counted generated structure/new/blocked/skipped comparison risks as `generated_comparison_blocking`. Delivery status now treats all generated-comparison risks and missing comparison as warnings when a generated DOCX exists; preview returns `download_ready=true` / `ready_with_warnings`, and download returns 200. Missing generated DOCX remains the only hard delivery blocker.
 - [x] Generated structure field mismatch wording: real fixes link `bba2a1e6...` exposed two generated-structure title drifts where backend already returned `field_changes.title.before/after`, but the fixes page only said `title` changed. The frontend generation mapper now renders user-facing before/after text such as `标题：源稿「研究目标：」，生成稿「研究目标」` without interpreting structure semantics.
 
 ## Completed 2026-05-28

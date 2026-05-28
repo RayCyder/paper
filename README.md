@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-29 generated download warning-only gate
+
+本轮追查真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes` 再次被拦阻下载的问题。根因在 `backend/app/services/generated_delivery.py`：旧交付契约仍把 `generated_structure_issue_count`、`new_failed_rule_count`、`generated_structure_blocked_count` 和 `skipped_count` 计入 `generated_comparison_blocking_count`，导致预览返回 `download_ready=false` / `download_block_reason=generated_comparison_blocking`。
+
+设计已明确为“生成稿复检问题只警告，不阻断下载”。后端现在只在生成 DOCX 产物缺失时硬阻断；只要修复版 DOCX 存在，结构错位、新增问题、未解决、源稿未检查、remaining action queue、甚至 generated comparison 缺失都降级为 `ready_with_warnings`。`generated_comparison_blocking_count` 固定为 0，所有这些风险进入 `generated_comparison_warning_count`，下载接口返回 200。真实本地目标 session `bba2a1e6...` 复核结果：preview `download_ready=true`、`download_block_reason=ready_with_warnings`、`generated_comparison_warning_count=2`，download 返回 200。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_generated_delivery_contract.py -q
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_real_session_replay_script.py -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-29 generated structure field mismatch display
 
 本轮聚焦真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes`。后端 `generated-comparison` 已返回 engine-owned `failure_details.field_changes`，其中两处结构差异都是标题字段变化：源稿 `研究目标：` / `研究内容：`，生成稿分别变成 `研究目标` / `研究内容`；旧前端只显示“结构字段与源论文不一致：title”，没有指出原本是什么、现在是什么。
