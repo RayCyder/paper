@@ -655,12 +655,16 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "生成复检定位 Markdown 展示限制");
       assertIncludes(files.ruleCatalogPage, "engineContract?.generated_format?.locator_attribution_markdown_display?.schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.generated_format?.locator_attribution_markdown_display?.boundary_fact_id_max_visible");
+      assertIncludes(files.ruleCatalogPage, "生成复检人工整改契约");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.generated_format?.manual_resolution_plan?.schema_version");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.generated_format?.manual_resolution_plan?.post_check_source");
       assertIncludes(files.workflowTypes, "paragraph_units?:");
       assertIncludes(files.workflowTypes, "paper_structure_tree?:");
       assertIncludes(files.workflowTypes, "media_split_candidates?:");
       assertIncludes(files.workflowTypes, "media_binding_split_summary?:");
       assertIncludes(files.workflowTypes, "generated_format?:");
       assertIncludes(files.workflowTypes, "locator_attribution_markdown_display?:");
+      assertIncludes(files.workflowTypes, "manual_resolution_plan?:");
       assertIncludes(files.workflowTypes, "split_model_hash?: string;");
       assertIncludes(files.workflowTypes, "index_model_hash?: string;");
       assertIncludes(files.workflowTypes, "boundary_fact_id_max_visible?: number;");

@@ -261,6 +261,21 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>生成复检人工整改契约</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="定义" value={engineContract?.generated_format?.manual_resolution_plan?.definition_id} />
+              <Metric label="schema" value={engineContract?.generated_format?.manual_resolution_plan?.schema_version} />
+              <Metric label="状态" value={engineContract?.generated_format?.manual_resolution_plan?.status} />
+              <Metric label="来源字段" value={engineContract?.generated_format?.manual_resolution_plan?.source} />
+              <Metric label="JSON 输出" value={engineContract?.generated_format?.manual_resolution_plan?.json_output_count} />
+              <Metric label="Markdown 输出" value={engineContract?.generated_format?.manual_resolution_plan?.markdown_output_count} />
+              <Metric label="分组字段" value={engineContract?.generated_format?.manual_resolution_plan?.group_field_count} />
+              <Metric label="必需分组字段" value={engineContract?.generated_format?.manual_resolution_plan?.required_group_field_count} />
+              <Metric label="后验收来源" value={engineContract?.generated_format?.manual_resolution_plan?.post_check_source} />
+              <Metric label="契约指纹" value={engineContract?.generated_format?.manual_resolution_plan?.plan_contract_hash} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>模板填充契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="封面字段" value={engineContract?.template?.fixed_cover_field_count} />

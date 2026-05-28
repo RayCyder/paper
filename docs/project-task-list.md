@@ -22,7 +22,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add rule-tree evidence IDs for media binding fallbacks used by figure/table caption rules.
 - [x] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
 - [x] Add a repair DSL preview fixture that rejects content-changing reference citation edits without manual approval.
-- [ ] Add a contract snapshot for `manual_resolution_plan` groups and post-checks.
+- [x] Add a contract snapshot for `manual_resolution_plan` groups and post-checks.
 - [ ] Split any oversized generated-format comparison helper before adding another rule family.
 
 ## Backend-owned slices
@@ -67,6 +67,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt` manual remediation contract snapshot: `paper-formater` now exports `generated-format-manual-resolution-plan-contract` for `manual_resolution_plan` groups, `rule_ids`, `post_checks`, output locations and canonical hash; Web `/api/engine-contract` only exposes the summary and the frontend diagnostic page displays it read-only.
 - [x] `real.txt:0d7e88d8...` reference-citation repair DSL gate: `paper-formater` now defines `fix.reference_entries.manual_body_citation_update` as a manual-only `block_for_asset` rule, and preview/apply regression proves content-changing citation edits are skipped unless the user updates the source DOCX and reruns checks.
 - [x] `real.txt:a0acabcf...` manual remediation follow-up UI: corrected-source rerun sessions can now carry backend `manual_resolution_followup` into the generated workflow and render source rule IDs, cleared/remaining rule IDs, counts, and post-checks without React interpreting abstract/signature/reference rule semantics.
 - [x] `real.txt:5dc817de...` formula-caption generation follow-up: template-fill draft now records a post-check plan when generation normalizes `formula_caption` numbering, including `formula_caption.numbering.chapter_sequence` and `generated-format-comparison`.

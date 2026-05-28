@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实人工整改 plan contract 摘要回归
+
+本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。剩余真实项仍是 `0d7e88d8...` 的 1 个参考文献正文引用人工 warning 和 `a0acabcf...` 的 5 个摘要/签名人工 warning，均按 `ready_with_warnings` 放行下载。
+
+选择任务：固化 `manual_resolution_plan` 的 engine-owned contract 摘要。`paper-formater` 新增 `build-generated-format-manual-resolution-plan-contract`，声明 JSON/Markdown 输出、状态值、分组字段、`rule_ids` / `post_checks` 列表字段、post-check 来源和 canonical hash；后端 `/api/engine-contract` 只读透传该摘要，前端规则库诊断页只显示摘要，不解析 generated-format artifact 或规则语义。
+
+验证：
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_generated_format_compare.py::GeneratedFormatCompareTest::test_manual_resolution_plan_contract_exports_group_and_post_check_shape tests/test_generated_format_compare.py::GeneratedFormatCompareTest::test_manual_resolution_plan_groups_manual_generated_actions -q
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_engine_contract.BackendEngineContractTests.test_engine_contract_endpoint_returns_summary_only
+node frontend/test/workflow-ui-smoke.mjs
+npm run build
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：目标 engine/backend/frontend 检查、React/Vite build、backend setup/engine contract 检查和真实 7 session 回放均通过，真实回放 `failure_count=0`。后续仍优先等待或接入修正后源 DOCX/签名资产，再用 `manual_resolution_source` 对照 post-checks 做真实后验收。
+
 ## 2026-05-28 真实回归 TestClient 脚本化
 
 本轮先用新增 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。`0d7e88d8...` 仍是 1 个参考文献正文引用人工 warning，`a0acabcf...` 仍是 5 个摘要/签名人工 warning；两者均为源 DOCX/签名资产人工输入问题，当前按 `ready_with_warnings` 放行下载，其余 session clear。

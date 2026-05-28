@@ -375,6 +375,22 @@ export type EngineContractPayload = {
       overflow_indicator?: string;
       raw_json_field?: string;
     };
+    manual_resolution_plan?: {
+      definition_id?: string;
+      version?: string;
+      status?: string;
+      schema_version?: string;
+      source?: string;
+      json_output_count?: number;
+      markdown_output_count?: number;
+      status_value_count?: number;
+      group_field_count?: number;
+      required_group_field_count?: number;
+      list_field_count?: number;
+      post_check_source?: string;
+      plan_contract_hash?: string;
+      checksum_algorithm?: string;
+    };
   };
   chapter_structure_ai?: {
     definition_id?: string;

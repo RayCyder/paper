@@ -138,6 +138,32 @@ class BackendEngineContractTests(unittest.TestCase):
             locator_markdown_display["display_contract_hash"],
             engine_locator_display["summary"]["display_contract_hash"],
         )
+        manual_resolution_plan = payload["generated_format"]["manual_resolution_plan"]
+        self.assertEqual(
+            manual_resolution_plan["definition_id"],
+            "generated-format-manual-resolution-plan-contract",
+        )
+        self.assertEqual(manual_resolution_plan["version"], "generated-manual-resolution-plan.v1")
+        self.assertEqual(manual_resolution_plan["status"], "ready")
+        self.assertEqual(manual_resolution_plan["schema_version"], "generated-manual-resolution-plan.v1")
+        self.assertEqual(manual_resolution_plan["source"], "remaining_action_queue.manual_resolution")
+        self.assertEqual(manual_resolution_plan["json_output_count"], 2)
+        self.assertEqual(manual_resolution_plan["markdown_output_count"], 1)
+        self.assertEqual(manual_resolution_plan["status_value_count"], 2)
+        self.assertEqual(manual_resolution_plan["group_field_count"], 7)
+        self.assertEqual(manual_resolution_plan["required_group_field_count"], 4)
+        self.assertEqual(manual_resolution_plan["list_field_count"], 2)
+        self.assertEqual(
+            manual_resolution_plan["post_check_source"],
+            "remaining_action_queue[].manual_resolution.post_checks",
+        )
+        self.assertRegex(manual_resolution_plan["plan_contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(manual_resolution_plan["checksum_algorithm"], "sha256-canonical-json")
+        engine_manual_resolution_plan = formatter_service.get_generated_format_manual_resolution_plan_contract()
+        self.assertEqual(
+            manual_resolution_plan["plan_contract_hash"],
+            engine_manual_resolution_plan["summary"]["plan_contract_hash"],
+        )
         self.assertGreaterEqual(payload["fix_definition"]["rule_count"], 1)
         self.assertEqual(payload["fix_definition"]["validation"]["issue_count"], 0)
         self.assertEqual(payload["fix_execution"]["unsupported_count"], 0)

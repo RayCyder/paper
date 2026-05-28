@@ -29,6 +29,7 @@ def build_engine_contract() -> dict[str, Any]:
     generated_format_locator_display = (
         formatter_service.get_generated_format_locator_attribution_markdown_display_contract()
     )
+    generated_format_manual_resolution_plan = formatter_service.get_generated_format_manual_resolution_plan_contract()
     ai_contract = formatter_service.get_ai_capability_contract()
     ai_rule_readiness = formatter_service.get_ai_rule_readiness_contract()
     fix_validation = formatter_service.validate_fix_definition()
@@ -47,6 +48,7 @@ def build_engine_contract() -> dict[str, Any]:
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
     generated_format_locator_display_summary = generated_format_locator_display.get("summary") or {}
+    generated_format_manual_resolution_plan_summary = generated_format_manual_resolution_plan.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
     chapter_structure_ai_summary = chapter_structure_ai_contract.get("summary") or {}
     ai_rule_summary = ai_rule_readiness.get("summary") or {}
@@ -179,6 +181,24 @@ def build_engine_contract() -> dict[str, Any]:
                 "raw_json_field": generated_format_locator_display_summary.get("raw_json_field"),
                 "display_contract_hash": generated_format_locator_display_summary.get("display_contract_hash"),
                 "checksum_algorithm": generated_format_locator_display_summary.get("checksum_algorithm"),
+            },
+            "manual_resolution_plan": {
+                "definition_id": generated_format_manual_resolution_plan.get("definition_id"),
+                "version": generated_format_manual_resolution_plan.get("version"),
+                "status": generated_format_manual_resolution_plan.get("status"),
+                "schema_version": generated_format_manual_resolution_plan_summary.get("schema_version"),
+                "source": generated_format_manual_resolution_plan_summary.get("source"),
+                "json_output_count": generated_format_manual_resolution_plan_summary.get("json_output_count"),
+                "markdown_output_count": generated_format_manual_resolution_plan_summary.get("markdown_output_count"),
+                "status_value_count": generated_format_manual_resolution_plan_summary.get("status_value_count"),
+                "group_field_count": generated_format_manual_resolution_plan_summary.get("group_field_count"),
+                "required_group_field_count": generated_format_manual_resolution_plan_summary.get(
+                    "required_group_field_count"
+                ),
+                "list_field_count": generated_format_manual_resolution_plan_summary.get("list_field_count"),
+                "post_check_source": generated_format_manual_resolution_plan_summary.get("post_check_source"),
+                "plan_contract_hash": generated_format_manual_resolution_plan_summary.get("plan_contract_hash"),
+                "checksum_algorithm": generated_format_manual_resolution_plan_summary.get("checksum_algorithm"),
             },
         },
         "format_rules": {
