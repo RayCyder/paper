@@ -19,7 +19,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Engine-owned slices
 
-- [ ] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
+- [x] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
 - [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
 - [x] Add a structure-tree projection regression that `Key Words:` remains an `abstract_en_keywords` rule target.
@@ -75,6 +75,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `paragraph_units` media/caption separation fixture: `paper-formater` now has one regression that runs body prose, figure/figure-caption, table/table-caption, and formula/formula-caption through the same paragraph-unit payload. It locks body prose as independent `prose`, media as object/table units, and adjacency only as `media_boundary_facts`; Web remains read-only over engine summaries.
 - [x] Chapter-structure AI body-boundary drift check: `paper-formater` now exports and compares `chapter-structure-ai-body-boundary.v1`, while Web `/api/engine-contract` only exposes schema/count/hash/checksum fields. `backend/scripts/setup_backend.sh --check` runs the engine-owned compare; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
 - [x] `real.txt:2a12ac37...` English keywords target recovery: `paper-formater` now projects `Key Words:` front-matter lines as `abstract_en_keywords`, so rules report the actual block 73 format issue and expected `Keywords: ...` text instead of `abstract_en_keywords_target_not_found`. Web remains read-only and does not parse keyword prefixes itself.
 - [x] `real.txt:2a12ac37...` Chinese abstract Latin font false positive: `paper-formater` now evaluates `abstract_zh_body.style.latin_font_times_new_roman` on English/digit spans only and exposes `chars=start-end` plus fragment text when a span really fails. The real line 63 spans `Spring Boot`, `Java`, and `MySQL` pass because the source run evidence is `Times New Roman`; Web remains read-only and does not parse font semantics.

@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 paragraph_units 媒体邻接题注 fixture
+
+本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载均按 `ready_with_warnings` 或 `ready` 放行。
+
+选择任务位于 `paper-formater`：补齐 `paragraph_units` 同时覆盖正文、图/图题、表/表题、公式/公式题的 contract fixture。回归固定媒体邻接关系由 engine 输出 `media_boundary_facts` 和 summary 计数，Web 仍只读消费 artifact 摘要，不解析 DOCX、正文或题注语义。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_paragraph_units.py::ParagraphUnitsTest::test_media_caption_boundaries_keep_body_and_all_media_types_separate -q
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 章节结构 AI 正文边界漂移校验
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session：`failure_count=0`、`stage_mismatch_sessions=[]`、无 active task；剩余仍是 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。
