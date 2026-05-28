@@ -298,6 +298,19 @@ backend/scripts/setup_backend.sh --check
 PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
 ```
 
+## 2026-05-28 二级章节内容标题层级护栏
+
+本轮真实问题来自 structure 链接 `ae9e768d-9a3a-4259-bab9-6ed0eeae1d43`：`2.4数据库技术` 下的 `SQLite 数据库`、`SQLAlchemy ORM 框架` 被旧 AI 内容结构复核建议成 `section_heading`。原因在 `paper-formater` 的内容结构 allowed roles 过宽，`section` 目标仍允许同级二级标题角色；FastAPI/React 只展示该 engine 输出，不在 Web 层改语义。
+
+修复位于 `paper-formater`：`content-structure-markdown-extension-tags.v1` 现在按 `chapter` / `section` / `subsection` 目标拆分 allowed roles，`section` 目标只允许内部标题候选 `subsection_heading`，并在归一化层兜底纠正旧/越界 `section_heading`。Web 仍通过 `/api/engine-contract` 只读暴露摘要，前端无需自行判断标题层级。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_content_structure_contract.py tests/test_structure_single_review.py -q
+backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-28 内容结构 Markdown 扩展标签 contract
 
 本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载按 `ready_with_warnings` 放行。
