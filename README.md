@@ -20,6 +20,23 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 paragraph_units 恢复元数据回归
+
+本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余 warning-only 项仍为 `0d7e88d8...` 的 `manual_reference_citation_update`，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本人工整改；均按 `ready_with_warnings` 放行下载。
+
+选择任务：让 session 恢复 payload 暴露 active paper-structure-tree 的 paragraph-unit artifact 元数据。`/api/sessions/{id}` 现在返回 `structure_artifact_metadata.active_paper_structure_tree`，只包含结构树来源、schema、`paragraph-units.json` 是否参与、以及 `media_split_candidates` / `media_bindings` / figure/table/formula group 的计数和来源字段；不返回候选明细、`proposed_units` 或正文片段。FastAPI 只做 artifact 元数据汇总，不解释段落或媒体语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_session_restore_exposes_paragraph_unit_artifact_metadata_only
+python -m py_compile backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：目标回归、py_compile、backend setup/engine contract 检查和真实 7 session 回放均通过；真实回放 `failure_count=0`。后续仍需等待修正后源 DOCX 或签名资产，才能完成 `a0acabcf...` 的 corrected-source rerun post-check 对比。
+
 ## 2026-05-28 真实人工 warning 回放诊断
 
 本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余 warning-only 项现在可在回放 JSON 中直接看到 engine-owned 人工整改分组：`0d7e88d8...` 为 `manual_reference_citation_update`，规则 `reference_entries.content.cited_in_body`；`a0acabcf...` 为 `manual_abstract_rewrite`、`signature_asset_import`、`signature_text_completion`，覆盖英文摘要关键词、签名图片和签名区文本。

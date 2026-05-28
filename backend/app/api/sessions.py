@@ -227,6 +227,71 @@ def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]
     }
 
 
+def _list_count(value: Any) -> int:
+    return len(value) if isinstance(value, list) else 0
+
+
+def _index_sources(*indexes: Any) -> list[str]:
+    sources: set[str] = set()
+    for index in indexes:
+        if not isinstance(index, list):
+            continue
+        for item in index:
+            if not isinstance(item, dict):
+                continue
+            source = str(item.get("source") or "").strip()
+            if source:
+                sources.add(source)
+    return sorted(sources)
+
+
+def _structure_artifact_metadata(session: dict[str, Any]) -> dict[str, Any] | None:
+    selected_tree = current_structure_tree_path(session)
+    if not selected_tree:
+        return None
+    tree_path, tree_source = selected_tree
+    tree = read_json(Path(tree_path))
+    source_artifacts = [
+        str(item)
+        for item in (tree.get("source_artifacts") if isinstance(tree.get("source_artifacts"), list) else [])
+        if isinstance(item, str)
+    ]
+    indexes = tree.get("indexes") if isinstance(tree.get("indexes"), dict) else {}
+    media_split_candidates = indexes.get("media_split_candidates")
+    media_bindings = indexes.get("media_bindings")
+    figure_groups = indexes.get("figure_groups")
+    table_groups = indexes.get("table_groups")
+    formula_groups = indexes.get("formula_groups")
+    paragraph_units = {
+        "artifact_present": "paragraph-units.json" in source_artifacts,
+        "source_artifact": "paragraph-units.json" if "paragraph-units.json" in source_artifacts else None,
+        "media_split_candidate_count": _list_count(media_split_candidates),
+        "media_binding_count": _list_count(media_bindings),
+        "figure_group_count": _list_count(figure_groups),
+        "table_group_count": _list_count(table_groups),
+        "formula_group_count": _list_count(formula_groups),
+        "index_sources": _index_sources(
+            media_split_candidates,
+            media_bindings,
+            figure_groups,
+            table_groups,
+            formula_groups,
+        ),
+    }
+    paragraph_units = {key: value for key, value in paragraph_units.items() if value not in (None, "", [], {})}
+    metadata = {
+        "active_paper_structure_tree": {
+            "path": tree_path,
+            "source": tree_source,
+            "artifact": tree.get("artifact"),
+            "schema_version": tree.get("schema_version"),
+            "source_artifacts": source_artifacts,
+            "paragraph_units": paragraph_units,
+        }
+    }
+    return metadata
+
+
 def _chapter_structure_phase(session: dict[str, Any]) -> dict[str, Any]:
     stage_facts = workflow_stage_facts(session)
     gate_status = workflow_structure_gate_status(session)
@@ -578,6 +643,9 @@ def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any
     generated = _summarize_generated_rule_comparison(session.get("generated_rule_comparison"))
     if generated:
         result["generated_rule_comparison"] = generated
+    structure_metadata = _structure_artifact_metadata(session)
+    if structure_metadata:
+        result["structure_artifact_metadata"] = structure_metadata
     manual_source = _manual_resolution_source_restore_summary(session.get("manual_resolution_source"))
     if manual_source:
         result["manual_resolution_source"] = manual_source

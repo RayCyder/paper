@@ -2808,6 +2808,124 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_session_restore_exposes_paragraph_unit_artifact_metadata_only(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"paragraph-units-doc-{uuid4().hex[:8]}"
+        session_id = f"paragraph-units-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        student = "paragraph-units-student"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        student_dir = artifacts_dir / student
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            student_dir.mkdir(parents=True, exist_ok=True)
+            tree_path = student_dir / "paper-structure-tree.json"
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "paragraph-units.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "paragraph-units.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                tree_path,
+                {
+                    "artifact": "paper_structure_tree",
+                    "schema_version": "paper-structure-tree.v1",
+                    "source_artifacts": ["raw-facts.json", "paragraph-units.json"],
+                    "root": {
+                        "type": "document",
+                        "children": [
+                            {
+                                "id": "chapter-1",
+                                "type": "chapter",
+                                "number": "1",
+                                "title": "结构树",
+                                "range": {"start_block": 1, "end_block": 2},
+                                "children": [],
+                            }
+                        ],
+                    },
+                    "indexes": {
+                        "media_split_candidates": [
+                            {
+                                "candidate_id": "msc-1",
+                                "source": "paragraph_units.media_split_candidates",
+                                "proposed_units": [{"kind": "prose", "text": "不应暴露的正文"}],
+                            }
+                        ],
+                        "media_bindings": [
+                            {
+                                "binding_id": "figure-binding-1",
+                                "source": "paragraph_units.media_boundary_facts",
+                                "caption_paragraph_id": "para-caption",
+                            }
+                        ],
+                        "figure_groups": [
+                            {
+                                "group_id": "figure-group-1",
+                                "source": "paragraph_units.media_boundary_facts",
+                            }
+                        ],
+                    },
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parsed",
+                    "student": student,
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "paper_structure_tree_path": str(tree_path),
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            metadata = payload["session"]["structure_artifact_metadata"]["active_paper_structure_tree"]
+            self.assertEqual(metadata["source"], "parse_artifact")
+            self.assertEqual(metadata["schema_version"], "paper-structure-tree.v1")
+            paragraph_units = metadata["paragraph_units"]
+            self.assertTrue(paragraph_units["artifact_present"])
+            self.assertEqual(paragraph_units["source_artifact"], "paragraph-units.json")
+            self.assertEqual(paragraph_units["media_split_candidate_count"], 1)
+            self.assertEqual(paragraph_units["media_binding_count"], 1)
+            self.assertEqual(paragraph_units["figure_group_count"], 1)
+            self.assertEqual(
+                paragraph_units["index_sources"],
+                ["paragraph_units.media_boundary_facts", "paragraph_units.media_split_candidates"],
+            )
+            serialized = str(metadata)
+            self.assertNotIn("proposed_units", serialized)
+            self.assertNotIn("不应暴露的正文", serialized)
+        finally:
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_single_structure_ai_review_usage_and_missing_target_are_readable(self) -> None:
         try:
             from fastapi.testclient import TestClient
