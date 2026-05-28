@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 task token usage summary
+
+本轮增加 backend 任务级 token 消耗统计。`paper-formater` 已经在 AI provider 结果中写入 `token_usage`，因此 Web 不重新估算正文或 prompt；`paper/backend` 只在 task 边界汇总已有 `result/progress_events` 中的 `token_usage` 记录，并在任务 JSON 与 `/api/tasks/{task_id}`、`/api/sessions/{session_id}/tasks` 返回 `token_usage_summary`。
+
+统计字段包含调用记录数、provider usage 记录数、provider prompt/completion/total tokens、estimated tokens、字符数、耗时、provider 分布和 prompt_type 分布。默认 session timeline 仍隐藏完整 result，但保留总体 token 摘要，便于顶部任务看板显示每个任务的总消耗。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_session_task_timeline_requires_token_and_hides_result_by_default -q
+cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/app/services/tasks.py backend/app/api/tasks.py backend/test/test_task_timeline_contract.py
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-28 structure blocker wording for real link
 
 本轮聚焦真实链接 `f0b764249d8bcc6a / fb487baf... stage=structure` 的结构阻断展示。持久化 artifact 中章节整体复核已 `ready`，真正阻断来自 `chapter-content-ai-review.json`：`2.4数据库技术` 下两个块只有 `structure_tree_compare.diffs`，没有顶层 `issues`；diff 字段形状为 `blocks/local/ai`，旧前端只读 `block_index/before/after`，因此页面无法说清“哪一段、从什么角色变成什么角色”。

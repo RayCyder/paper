@@ -354,6 +354,10 @@ def complete_task(task_id: str, result: dict[str, Any]) -> dict[str, Any]:
             "updated_at": now,
             "completed_at": now,
             "result": result,
+            "token_usage_summary": _task_token_usage_summary(
+                result=result,
+                progress_events=task.get("progress_events") if isinstance(task.get("progress_events"), list) else [],
+            ),
             "error": None,
         }
     )
@@ -382,6 +386,109 @@ def fail_task(task_id: str, error: BaseException) -> dict[str, Any]:
     _set_task_dispatch_state(task, "failed", at=now)
     write_json(task_record_path(task_id), task)
     return task
+
+
+def _iter_token_usage_records(value: Any) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            usage = node.get("token_usage")
+            if isinstance(usage, dict):
+                records.append(usage)
+            for child in node.values():
+                walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    walk(value)
+    return records
+
+
+def _int_usage(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _task_token_usage_summary(
+    *,
+    result: Any,
+    progress_events: list[Any] | None = None,
+) -> dict[str, Any]:
+    records = _iter_token_usage_records(result)
+    records.extend(_iter_token_usage_records(progress_events or []))
+    provider_usage_count = sum(
+        1
+        for usage in records
+        if usage.get("provider_usage_available") or usage.get("provider_usage") or usage.get("provider_total_tokens")
+    )
+    summary = {
+        "record_count": len(records),
+        "provider_usage_count": provider_usage_count,
+        "provider_prompt_tokens": 0,
+        "provider_completion_tokens": 0,
+        "provider_total_tokens": 0,
+        "estimated_prompt_tokens": 0,
+        "estimated_completion_tokens": 0,
+        "estimated_total_tokens": 0,
+        "prompt_chars": 0,
+        "completion_chars": 0,
+        "total_chars": 0,
+        "elapsed_seconds": 0.0,
+    }
+    providers: dict[str, int] = {}
+    prompt_types: dict[str, int] = {}
+    for usage in records:
+        provider = str(usage.get("provider") or "unknown")
+        prompt_type = str(usage.get("prompt_type") or "unknown")
+        providers[provider] = providers.get(provider, 0) + 1
+        prompt_types[prompt_type] = prompt_types.get(prompt_type, 0) + 1
+        summary["provider_prompt_tokens"] += _int_usage(
+            usage.get("provider_prompt_tokens")
+            if usage.get("provider_prompt_tokens") is not None
+            else usage.get("prompt_tokens")
+        )
+        summary["provider_completion_tokens"] += _int_usage(
+            usage.get("provider_completion_tokens")
+            if usage.get("provider_completion_tokens") is not None
+            else usage.get("completion_tokens")
+        )
+        summary["provider_total_tokens"] += _int_usage(
+            usage.get("provider_total_tokens")
+            if usage.get("provider_total_tokens") is not None
+            else usage.get("total_tokens")
+        )
+        for key in (
+            "estimated_prompt_tokens",
+            "estimated_completion_tokens",
+            "estimated_total_tokens",
+            "prompt_chars",
+            "completion_chars",
+            "total_chars",
+        ):
+            summary[key] += _int_usage(usage.get(key))
+        try:
+            summary["elapsed_seconds"] += float(usage.get("elapsed_seconds") or 0)
+        except (TypeError, ValueError):
+            pass
+    summary["elapsed_seconds"] = round(summary["elapsed_seconds"], 3)
+    summary["providers"] = dict(sorted(providers.items()))
+    summary["prompt_types"] = dict(sorted(prompt_types.items()))
+    return summary
+
+
+def _task_with_token_usage_summary(task: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(task.get("token_usage_summary"), dict):
+        return task
+    enriched = dict(task)
+    enriched["token_usage_summary"] = _task_token_usage_summary(
+        result=enriched.get("result"),
+        progress_events=enriched.get("progress_events") if isinstance(enriched.get("progress_events"), list) else [],
+    )
+    return enriched
 
 
 def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, Any]:
@@ -569,7 +676,7 @@ def _mark_task_lease_expired(task: dict[str, Any]) -> dict[str, Any]:
 
 def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dict[str, Any]:
     """Return the stable task shape used by timeline views."""
-    task = recover_task_execution_state(task)
+    task = _task_with_token_usage_summary(recover_task_execution_state(task))
     if include_result:
         return task
 
@@ -587,6 +694,7 @@ def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dic
             "execution",
             "progress",
             "progress_events",
+            "token_usage_summary",
             "error",
         )
     }

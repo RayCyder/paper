@@ -1018,7 +1018,32 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             update_task_progress(task["task_id"], {"phase": "rules_loading", "rule_count": 12})
             heartbeat_task(task["task_id"], worker_id="test-worker:timeline")
             update_task_progress(task["task_id"], {"phase": "rules_done", "violation_count": 3})
-            complete_task(task["task_id"], {"status": "rules_ready", "format_check_batch_path": "batch.json"})
+            complete_task(
+                task["task_id"],
+                {
+                    "status": "rules_ready",
+                    "format_check_batch_path": "batch.json",
+                    "provider_result": {
+                        "provider": "mock",
+                        "token_usage": {
+                            "provider": "mock",
+                            "prompt_type": "rule_check",
+                            "source": "provider_usage",
+                            "provider_usage_available": True,
+                            "provider_prompt_tokens": 11,
+                            "provider_completion_tokens": 7,
+                            "provider_total_tokens": 18,
+                            "estimated_prompt_tokens": 10,
+                            "estimated_completion_tokens": 6,
+                            "estimated_total_tokens": 16,
+                            "prompt_chars": 40,
+                            "completion_chars": 24,
+                            "total_chars": 64,
+                            "elapsed_seconds": 1.25,
+                        },
+                    },
+                },
+            )
 
             client = TestClient(app)
             denied_timeline = client.get(f"/api/sessions/{session_id}/tasks")
@@ -1035,6 +1060,9 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             self.assertTrue(task_summary["has_result"])
             self.assertNotIn("result", task_summary)
             self.assertEqual(task_summary["execution"]["worker_id"], "test-worker:timeline")
+            self.assertEqual(task_summary["token_usage_summary"]["record_count"], 1)
+            self.assertEqual(task_summary["token_usage_summary"]["provider_total_tokens"], 18)
+            self.assertEqual(task_summary["token_usage_summary"]["estimated_total_tokens"], 16)
             self.assertIsInstance(task_summary["execution"]["heartbeat_at"], str)
             self.assertIsInstance(task_summary["execution"]["lease_seconds"], int)
             self.assertIsInstance(task_summary["execution"]["lease_expires_at"], str)
@@ -1053,6 +1081,10 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                 timeline_with_result.json()["tasks"][0]["result"]["format_check_batch_path"],
                 "batch.json",
             )
+            self.assertEqual(
+                timeline_with_result.json()["tasks"][0]["token_usage_summary"]["providers"],
+                {"mock": 1},
+            )
             self.assertEqual(timeline_with_result.json()["tasks"][0]["progress_events"][2]["violation_count"], 3)
 
             denied_task = client.get(f"/api/tasks/{task['task_id']}")
@@ -1060,6 +1092,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             task_response = client.get(f"/api/tasks/{task['task_id']}", params={"token": token})
             self.assertEqual(task_response.status_code, 200, task_response.text)
             self.assertEqual(task_response.json()["result"]["status"], "rules_ready")
+            self.assertEqual(task_response.json()["token_usage_summary"]["prompt_types"], {"rule_check": 1})
             self.assertEqual(task_response.json()["execution"]["worker_id"], "test-worker:timeline")
             self.assertEqual(task_response.json()["progress_events"][2]["phase"], "rules_done")
         finally:
