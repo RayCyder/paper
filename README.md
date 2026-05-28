@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 chaptermap.v2 标题候选压缩摘要
+
+本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载均按 `ready_with_warnings` 或 `ready` 放行。
+
+选择任务位于 `paper-formater`：`chaptermap.v2` 新增 1/2/3 级标题候选压缩摘要，并让章节结构 AI task/prompt 直接携带该 engine-owned 摘要。摘要只含标题候选元数据和计数，不含正文段落列表或正文内容；FastAPI/React 无语义变更，继续只读消费 engine artifact 与 contract。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_chapter_map_v2.py tests/test_structure_chapter_review.py tests/test_chapter_structure_ai_contract.py -q
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 paragraph_units 媒体邻接题注 fixture
 
 本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载均按 `ready_with_warnings` 或 `ready` 放行。
