@@ -181,6 +181,7 @@ class RealSessionReplayScriptTests(unittest.TestCase):
                 "issues": [
                     {
                         "rule_id": "abstract_en.format.keyword_separator",
+                        "checked_target_count": 1,
                         "failure_details": [
                             {
                                 "block_index": 73,
@@ -206,8 +207,93 @@ class RealSessionReplayScriptTests(unittest.TestCase):
                 "rule_issue_failure_detail_count": 2,
                 "rule_issue_structured_detail_count": 2,
                 "rule_issue_structured_expected_actual_count": 1,
+                "rule_issue_selected_structured_rule_count": 1,
+                "rule_issue_selected_structured_detail_count": 1,
+                "rule_issue_selected_structured_missing_rules": [],
             },
         )
+
+    def test_selected_rule_missing_structured_details_fails_replay(self) -> None:
+        try:
+            from scripts.replay_real_sessions import _rule_issue_view_summary, replay_failures
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        row = {
+            "session_id": "keyword-session",
+            "session_http": 200,
+            "preview_http": 200,
+            "comparison_http": 200,
+            "download_http": 200,
+            "history_http": 200,
+            "tasks_http": 200,
+            "history_selected": True,
+            "active_task_count": 0,
+        }
+        row.update(
+            _rule_issue_view_summary(
+                {
+                    "issues": [
+                        {
+                            "rule_id": "abstract_en.format.keyword_separator",
+                            "failure_details": [{"block_index": 73, "text": "Key Words: ..."}],
+                        }
+                    ]
+                }
+            )
+        )
+
+        failures = replay_failures([row])
+
+        self.assertEqual(row["rule_issue_selected_structured_rule_count"], 1)
+        self.assertEqual(row["rule_issue_selected_structured_detail_count"], 0)
+        self.assertEqual(
+            row["rule_issue_selected_structured_missing_rules"],
+            ["abstract_en.format.keyword_separator"],
+        )
+        self.assertEqual(
+            failures,
+            [
+                "keyword-session: selected_rule_structured_details_missing="
+                "abstract_en.format.keyword_separator"
+            ],
+        )
+
+    def test_selected_rule_target_missing_does_not_require_structured_expected_actual(self) -> None:
+        try:
+            from scripts.replay_real_sessions import _rule_issue_view_summary, replay_failures
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        row = {
+            "session_id": "keyword-target-missing-session",
+            "session_http": 200,
+            "preview_http": 200,
+            "comparison_http": 200,
+            "download_http": 200,
+            "history_http": 200,
+            "tasks_http": 200,
+            "history_selected": True,
+            "active_task_count": 0,
+        }
+        row.update(
+            _rule_issue_view_summary(
+                {
+                    "issues": [
+                        {
+                            "rule_id": "abstract_en.format.keyword_separator",
+                            "checked_target_count": 0,
+                            "failure_details": [],
+                            "raw_failure": "abstract_en_keywords_target_not_found",
+                        }
+                    ]
+                }
+            )
+        )
+
+        self.assertEqual(row["rule_issue_selected_structured_rule_count"], 0)
+        self.assertEqual(row["rule_issue_selected_structured_missing_rules"], [])
+        self.assertEqual(replay_failures([row]), [])
 
     def test_warning_only_rows_do_not_fail_replay_without_manual_details(self) -> None:
         try:

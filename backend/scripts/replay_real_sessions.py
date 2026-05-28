@@ -9,6 +9,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from typing import Any
 
+STRUCTURED_DETAIL_REQUIRED_RULE_IDS = {
+    "abstract_en.format.keyword_separator",
+}
+
 
 @dataclass(frozen=True)
 class RealSessionLink:
@@ -111,18 +115,34 @@ def _rule_issue_view_summary(issue_view: dict[str, Any]) -> dict[str, Any]:
     failure_detail_count = 0
     structured_detail_count = 0
     structured_expected_actual_count = 0
+    selected_structured_rule_count = 0
+    selected_structured_detail_count = 0
+    selected_structured_missing_rules: list[str] = []
     for issue in issues:
+        rule_id = str(issue.get("rule_id") or "")
         details = [detail for detail in issue.get("failure_details") or [] if isinstance(detail, dict)]
         failure_detail_count += len(details)
         structured_detail_count += sum(1 for detail in details if detail)
-        if any(detail.get("expected") or detail.get("actual") for detail in details):
+        has_expected_actual_detail = any(detail.get("expected") or detail.get("actual") for detail in details)
+        if has_expected_actual_detail:
             structured_expected_actual_count += 1
+        if rule_id in STRUCTURED_DETAIL_REQUIRED_RULE_IDS:
+            has_checked_target = int(issue.get("checked_target_count") or 0) > 0
+            if has_checked_target or details:
+                selected_structured_rule_count += 1
+                if has_expected_actual_detail:
+                    selected_structured_detail_count += 1
+                else:
+                    selected_structured_missing_rules.append(rule_id)
     return {
         "rule_issue_count": len(issues),
         "rule_issue_rule_count": len(rule_ids),
         "rule_issue_failure_detail_count": failure_detail_count,
         "rule_issue_structured_detail_count": structured_detail_count,
         "rule_issue_structured_expected_actual_count": structured_expected_actual_count,
+        "rule_issue_selected_structured_rule_count": selected_structured_rule_count,
+        "rule_issue_selected_structured_detail_count": selected_structured_detail_count,
+        "rule_issue_selected_structured_missing_rules": selected_structured_missing_rules,
     }
 
 
@@ -250,6 +270,13 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
                 value = row.get(field)
                 if value is not None and value != 200:
                     failures.append(f"{label}: {field}={value}")
+        missing_structured_rules = [
+            str(rule_id) for rule_id in row.get("rule_issue_selected_structured_missing_rules") or [] if rule_id
+        ]
+        if missing_structured_rules:
+            failures.append(
+                f"{label}: selected_rule_structured_details_missing={','.join(missing_structured_rules)}"
+            )
     return failures
 
 
