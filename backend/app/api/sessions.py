@@ -11,6 +11,7 @@ from app.api.session_utils import (
     current_structure_tree_path,
     missing_parse_block_result,
     parse_artifacts_status,
+    structure_ai_review_gate_status,
     structure_ai_review_block_result,
     workflow_stage_facts,
     workflow_stage_state,
@@ -229,6 +230,13 @@ def _read_structure_tree(base_path: str) -> tuple[dict[str, Any], dict[str, Any]
 
 def _list_count(value: Any) -> int:
     return len(value) if isinstance(value, list) else 0
+
+
+def _safe_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _index_sources(*indexes: Any) -> list[str]:
@@ -661,6 +669,13 @@ def _summarize_status_artifact(value: Any, *, path_keys: tuple[str, ...] = ()) -
     return result or None
 
 
+def _session_structure_confirmation_summary(session: dict[str, Any]) -> dict[str, Any] | None:
+    confirmation = session.get("structure_confirmation")
+    if not isinstance(confirmation, dict) or not confirmation:
+        return None
+    return _reconcile_structure_confirmation_with_resolved_ai_gate(session, confirmation)
+
+
 def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {
         "session_id": session.get("session_id"),
@@ -681,9 +696,7 @@ def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any
             session.get("validation"),
             path_keys=("validation_batch_path", "validation_markdown_path"),
         ),
-        "structure_confirmation": session.get("structure_confirmation")
-        if isinstance(session.get("structure_confirmation"), dict)
-        else None,
+        "structure_confirmation": _session_structure_confirmation_summary(session),
         "structure_application": session.get("structure_application")
         if isinstance(session.get("structure_application"), dict)
         else None,
@@ -732,10 +745,10 @@ def _structure_confirmation_payload(session: dict[str, Any]) -> dict[str, Any]:
         payload = read_json(confirmation_path)
         if isinstance(payload, dict):
             if isinstance(confirmation, dict) and confirmation:
-                return {**payload, **confirmation}
-            return payload
+                return _reconcile_structure_confirmation_with_resolved_ai_gate(session, {**payload, **confirmation})
+            return _reconcile_structure_confirmation_with_resolved_ai_gate(session, payload)
     if isinstance(confirmation, dict) and confirmation:
-        return confirmation
+        return _reconcile_structure_confirmation_with_resolved_ai_gate(session, confirmation)
     return {}
 
 
@@ -965,13 +978,6 @@ def confirm_structure(session_id: str, payload: StructureConfirmationRequest, to
             notes=payload.notes,
             created_by=payload.confirmed_by,
         )
-        current_session["structure_confirmation"] = {
-            "gate_status": confirmation["gate_status"],
-            "confirmation_path": confirmation["confirmation_path"],
-            "confirmation_markdown_path": confirmation["confirmation_markdown_path"],
-            "summary": confirmation["summary"],
-            "blockers": confirmation["blockers"],
-        }
         for decision in payload.decisions:
             if str(decision.get("review_status") or "") != "accepted":
                 continue
@@ -979,7 +985,15 @@ def confirm_structure(session_id: str, payload: StructureConfirmationRequest, to
             review_id = str(target.get("review_id") or "").strip()
             if review_id:
                 _mark_structure_ai_review_gate_resolved(current_session, review_id)
+        confirmation = _reconcile_structure_confirmation_with_resolved_ai_gate(current_session, confirmation)
         current_session["status"] = confirmation["status"]
+        current_session["structure_confirmation"] = {
+            "gate_status": confirmation["gate_status"],
+            "confirmation_path": confirmation["confirmation_path"],
+            "confirmation_markdown_path": confirmation["confirmation_markdown_path"],
+            "summary": confirmation["summary"],
+            "blockers": confirmation["blockers"],
+        }
         save_session(current_session)
         return confirmation
 
@@ -1230,6 +1244,42 @@ def _mark_structure_ai_review_gate_resolved(session: dict[str, Any], review_id: 
         gate["status"] = "structure_ai_review_passed"
         gate["gate_status"] = "ready"
     session["structure_ai_review_gate"] = gate
+
+
+def _reconcile_structure_confirmation_with_resolved_ai_gate(
+    session: dict[str, Any],
+    confirmation: dict[str, Any],
+) -> dict[str, Any]:
+    gate_status = structure_ai_review_gate_status(session)
+    if not gate_status.get("ready"):
+        return confirmation
+
+    blockers = [str(item) for item in (confirmation.get("blockers") or []) if isinstance(item, str)]
+    stale_blocker = "structure review items remain unconfirmed"
+    if any(item != stale_blocker for item in blockers):
+        return confirmation
+
+    summary = confirmation.get("summary") if isinstance(confirmation.get("summary"), dict) else {}
+    uncovered_count = _safe_int(summary.get("uncovered_review_item_count"))
+    if confirmation.get("gate_status") != "blocked" and stale_blocker not in blockers and uncovered_count <= 0:
+        return confirmation
+
+    reconciled = dict(confirmation)
+    reconciled["status"] = "structure_confirmed"
+    reconciled["gate_status"] = "ready"
+    reconciled["blockers"] = [item for item in blockers if item != stale_blocker]
+    reconciled_summary = dict(summary)
+    if uncovered_count > 0:
+        reconciled_summary["resolved_review_item_count"] = _safe_int(reconciled_summary.get("resolved_review_item_count")) + uncovered_count
+    reconciled_summary["uncovered_review_item_count"] = 0
+    review_count = _safe_int(reconciled_summary.get("review_item_count"))
+    if review_count:
+        reconciled_summary["covered_review_item_count"] = max(
+            _safe_int(reconciled_summary.get("covered_review_item_count")),
+            review_count,
+        )
+    reconciled["summary"] = reconciled_summary
+    return reconciled
 
 
 def _structure_issue_review_id(issue: dict[str, Any]) -> str:

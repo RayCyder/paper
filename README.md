@@ -9952,3 +9952,19 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：真实 `2a12ac37...` 的旧 comparison artifact 经当前前端映射后，`abstract_en.format.keyword_separator` 与 `abstract_en.spacing.blank_line_before_keywords` 显示为 `位置：英文关键词`，不再出现 `未提供章节定位` 或 `章节：未定位`。
+
+### 2026-05-29 结构 AI 一键采用后的历史确认阻断收敛
+
+回放真实结构复核 session `cc570d5b-6000-45b5-96ff-366c1f9050b2` 后确认：一键采用 AI 结构后，当前 `structure_ai_review_gate` 已经 `ready` 且 issue 数为 0，但 `structure-confirmation.json` 仍按历史 review item 统计为 `review_item_count=6 / covered=5 / uncovered=1`，导致前端继续看到 1 个结构阻断。
+
+处理：后端 `confirm_structure` 在写 session 状态前会先根据 accepted decision 清理当前 `structure_ai_review_gate`，然后只在“当前 gate 已 ready、唯一 blocker 是 `structure review items remain unconfirmed`”时，把 session-facing confirmation 摘要收敛为 `gate_status=ready`。engine artifact 不被改写，前端仍只展示后端提供的状态，不推断结构语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend python -m pytest backend/test/test_parse_progress_contract.py -k "confirm_structure_acceptance_resolves_structure_ai_review_gate or confirm_structure_reconciles_stale_uncovered_review_item_after_ai_apply" -q
+python -m py_compile backend/app/api/sessions.py backend/test/test_parse_progress_contract.py
+backend/scripts/setup_backend.sh --check
+```
+
+结果：新增回归覆盖 `holistic:para-0323` 已采用、剩余 5 项 accepted 后 confirmation artifact 仍报告历史未覆盖项的场景；session 状态收敛为 `structure_confirmed`，结构 gate/confirmation 均为 `ready`，不再暴露 1 个虚假阻断。

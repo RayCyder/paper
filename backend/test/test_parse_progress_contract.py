@@ -2570,6 +2570,146 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_confirm_structure_reconciles_stale_uncovered_review_item_after_ai_apply(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"confirm-stale-review-doc-{uuid4().hex[:8]}"
+        session_id = f"confirm-stale-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        stale_review_id = "holistic:para-0323"
+        current_review_ids = [
+            "holistic:para-0332",
+            "holistic:para-0338",
+            "holistic:para-0345",
+            "holistic:para-0351",
+            "holistic:para-0359",
+        ]
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "confirm-stale-review.docx",
+                    "sha256": "e" * 64,
+                    "path": str(document_dir / "confirm-stale-review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_blocked",
+                    "student": "confirm-stale-review",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "structure_application": {
+                        "status": "structure_ai_review_applied",
+                        "gate_status": "ready",
+                        "review_id": stale_review_id,
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": len(current_review_ids), "resolved_issue_count": 1},
+                        "issues": [
+                            {
+                                "issue_id": f"structure-ai-review:{review_id}",
+                                "raw": {"target": {"review_id": review_id}},
+                            }
+                            for review_id in current_review_ids
+                        ],
+                    },
+                },
+            )
+            confirmation = {
+                "status": "structure_confirmation_blocked",
+                "gate_status": "blocked",
+                "confirmation_path": str(artifacts_dir / "structure-confirmation.json"),
+                "confirmation_markdown_path": str(artifacts_dir / "structure-confirmation.md"),
+                "summary": {
+                    "decision_count": len(current_review_ids),
+                    "review_item_count": len(current_review_ids) + 1,
+                    "covered_review_item_count": len(current_review_ids),
+                    "uncovered_review_item_count": 1,
+                },
+                "blockers": ["structure review items remain unconfirmed"],
+            }
+            write_json(artifacts_dir / "structure-confirmation.json", confirmation)
+            stale_display_session = {
+                "artifacts_dir": str(artifacts_dir),
+                "structure_ai_review_gate": {
+                    "status": "structure_ai_review_passed",
+                    "gate_status": "ready",
+                    "summary": {"issue_count": 0},
+                    "issues": [],
+                },
+                "structure_confirmation": confirmation,
+            }
+            display_payload = sessions._structure_confirmation_payload(stale_display_session)
+            self.assertEqual(display_payload["gate_status"], "ready")
+            self.assertEqual(display_payload["blockers"], [])
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(sessions.formatter_service, "confirm_structure", return_value=confirmation),
+            ):
+                response = client.post(
+                    f"/api/sessions/{session_id}/structure-confirmations",
+                    params={"token": token},
+                    json={
+                        "decisions": [
+                            {
+                                "target": {"review_id": review_id},
+                                "action": "accept",
+                                "review_status": "accepted",
+                            }
+                            for review_id in current_review_ids
+                        ],
+                    },
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+
+            result = response.json()["result"]
+            self.assertEqual(result["status"], "structure_confirmed")
+            self.assertEqual(result["gate_status"], "ready")
+            self.assertEqual(result["blockers"], [])
+            self.assertEqual(result["summary"]["uncovered_review_item_count"], 0)
+            self.assertEqual(result["summary"]["resolved_review_item_count"], 1)
+
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["status"], "structure_confirmed")
+            self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "ready")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["issue_count"], 0)
+            self.assertEqual(session["structure_confirmation"]["gate_status"], "ready")
+            self.assertEqual(session["structure_confirmation"]["blockers"], [])
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_structure_endpoint_uses_applied_structure_overrides(self) -> None:
         try:
             from fastapi.testclient import TestClient
