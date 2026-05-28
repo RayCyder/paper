@@ -66,7 +66,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add an engine/backend drift check for chapter-structure AI body-boundary contract hashes.
 - [ ] Add a backend/frontend contract smoke for `manual_resolution_followup.post_checks` display after corrected-source reruns.
 - [x] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
-- [ ] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
+- [x] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
+- [ ] Add a backend/frontend smoke for template-fill post-check metadata display from `/api/engine-contract`.
 
 ## Documentation and governance
 
@@ -77,6 +78,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Template-fill post-check metadata contract: `paper-formater` now exports `template-fill-post-check-metadata.v1` for `filled-template-draft.figure_caption_numbering_normalization.post_check_plan`; Web `/api/engine-contract` exposes only summary counts/hash and `backend/scripts/setup_backend.sh --check` runs the engine-owned compare CLI.
 - [x] Generated-format locator attribution helper split: `paper-formater` moved locator attribution counting, Markdown summary, display contract, and drift compare helpers into `generation/generated_format_locator_attribution.py`. The old generated-format comparison entry points remain compatible; Web/backend still consume engine-owned `locator_attribution` and contract summaries read-only.
 - [x] Content-structure Markdown extension tags contract: `paper-formater` now owns `content-structure-markdown-extension-tags.v1` for AI-visible `source_markdown` node roles, including generic Markdown roles, thesis media/code extensions, front/back matter roles, and body-text forbidden output fields. Web `/api/engine-contract` exposes only summary counts and a hash.
 - [x] Media binding fallback rule-tree evidence IDs: `paper-formater` now emits `locator_evidence.rule_tree_evidence_ids` for caption/object binding fallback paths when structure-tree group indexes are unavailable. Web remains read-only over engine output and must not parse generated failure strings to recover figure/table/formula binding semantics.

@@ -27,6 +27,7 @@ def build_engine_contract() -> dict[str, Any]:
     format_catalog = formatter_service.get_format_rule_catalog()
     template_catalog = formatter_service.get_template_contract_catalog()
     template_readiness = formatter_service.get_template_generation_readiness_contract()
+    template_post_check_metadata = formatter_service.get_template_fill_post_check_metadata_contract()
     generated_format_locator_display = (
         formatter_service.get_generated_format_locator_attribution_markdown_display_contract()
     )
@@ -48,6 +49,7 @@ def build_engine_contract() -> dict[str, Any]:
     media_binding_split_summary = paper_structure_tree_indexes.get("media_binding_split_summary") or {}
     template_summary = template_catalog.get("summary") or {}
     template_readiness_summary = template_readiness.get("summary") or {}
+    template_post_check_metadata_summary = template_post_check_metadata.get("summary") or {}
     generated_format_locator_display_summary = generated_format_locator_display.get("summary") or {}
     generated_format_manual_resolution_plan_summary = generated_format_manual_resolution_plan.get("summary") or {}
     ai_summary = ai_contract.get("summary") or {}
@@ -200,6 +202,22 @@ def build_engine_contract() -> dict[str, Any]:
             "post_generation_checks": template_readiness.get("post_generation_checks") or [],
             "preview_download_boundaries": template_readiness.get("preview_download_boundaries") or [],
             "ai_repair_boundaries": template_readiness.get("ai_repair_boundaries") or [],
+            "post_check_metadata": {
+                "definition_id": template_post_check_metadata.get("definition_id"),
+                "version": template_post_check_metadata.get("version"),
+                "status": template_post_check_metadata.get("status"),
+                "schema_version": template_post_check_metadata_summary.get("schema_version"),
+                "source": template_post_check_metadata_summary.get("source"),
+                "json_output_count": template_post_check_metadata_summary.get("json_output_count"),
+                "status_value_count": template_post_check_metadata_summary.get("status_value_count"),
+                "required_field_count": template_post_check_metadata_summary.get("required_field_count"),
+                "list_field_count": template_post_check_metadata_summary.get("list_field_count"),
+                "rule_check_id_count": template_post_check_metadata_summary.get("rule_check_id_count"),
+                "audit_check_id_count": template_post_check_metadata_summary.get("audit_check_id_count"),
+                "body_content_allowed": template_post_check_metadata_summary.get("body_content_allowed"),
+                "metadata_contract_hash": template_post_check_metadata_summary.get("metadata_contract_hash"),
+                "checksum_algorithm": template_post_check_metadata_summary.get("checksum_algorithm"),
+            },
         },
         "generated_format": {
             "locator_attribution_markdown_display": {

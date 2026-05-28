@@ -112,6 +112,25 @@ class BackendEngineContractTests(unittest.TestCase):
             "generation_engine_never_calls_ai_directly",
             payload["template_generation_readiness"]["ai_repair_boundaries"],
         )
+        post_check_metadata = payload["template_generation_readiness"]["post_check_metadata"]
+        self.assertEqual(
+            post_check_metadata["definition_id"],
+            "template-fill-post-check-metadata-contract",
+        )
+        self.assertEqual(post_check_metadata["schema_version"], "template-fill-post-check-metadata.v1")
+        self.assertEqual(
+            post_check_metadata["source"],
+            "filled-template-draft.figure_caption_numbering_normalization.post_check_plan",
+        )
+        self.assertGreaterEqual(post_check_metadata["rule_check_id_count"], 2)
+        self.assertEqual(post_check_metadata["audit_check_id_count"], 1)
+        self.assertEqual(post_check_metadata["body_content_allowed"], False)
+        self.assertRegex(post_check_metadata["metadata_contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        engine_post_check_metadata = formatter_service.get_template_fill_post_check_metadata_contract()
+        self.assertEqual(
+            post_check_metadata["metadata_contract_hash"],
+            engine_post_check_metadata["summary"]["metadata_contract_hash"],
+        )
         locator_markdown_display = payload["generated_format"]["locator_attribution_markdown_display"]
         self.assertEqual(
             locator_markdown_display["definition_id"],
