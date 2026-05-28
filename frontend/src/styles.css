@@ -2731,7 +2731,7 @@ button.selectedAction {
 
 .structureCodeDiffLine {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-columns: 44px 24px minmax(0, 1fr);
   align-items: start;
   min-width: 0;
 }
@@ -2740,12 +2740,23 @@ button.selectedAction {
   border-top: 1px solid rgba(216, 224, 232, 0.72);
 }
 
-.structureCodeDiffLine span {
+.structureCodeDiffLineNumber,
+.structureCodeDiffSign {
   display: flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
+}
+
+.structureCodeDiffSign {
   font-weight: 700;
+}
+
+.structureCodeDiffLineNumber {
+  border-right: 1px solid rgba(216, 224, 232, 0.72);
+  color: #7a8b9b;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
 }
 
 .structureCodeDiffLine code {
@@ -2761,7 +2772,7 @@ button.selectedAction {
   background: #fff1f1;
 }
 
-.structureCodeDiffLineDelete span {
+.structureCodeDiffLineDelete .structureCodeDiffSign {
   background: #ffdada;
   color: #9b1c1c;
 }
@@ -2770,7 +2781,7 @@ button.selectedAction {
   background: #edf9f0;
 }
 
-.structureCodeDiffLineAdd span {
+.structureCodeDiffLineAdd .structureCodeDiffSign {
   background: #d4f0dc;
   color: #1f6b38;
 }

@@ -527,6 +527,7 @@ type StructureDiffLine = {
   title: string;
   detail: string;
   sourceText?: string;
+  lineNumber?: string;
   before?: string;
   after?: string;
 };
@@ -536,14 +537,19 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
     return (
       <div key={`${reviewId}:${keySuffix}:${line.title}`} className="structureIssueFact structureIssueDiffBlock">
         <strong>{line.title}</strong>
-        {line.sourceText ? <span className="structureDiffContext">{line.sourceText}</span> : null}
         <div className="structureCodeDiff" aria-label={`${line.title} 结构差异`}>
           <div className="structureCodeDiffLine structureCodeDiffLineDelete">
-            <span aria-hidden="true">-</span>
+            <span className="structureCodeDiffLineNumber" aria-label={line.lineNumber ? `块 ${line.lineNumber}` : "无块号"}>
+              {line.lineNumber || "-"}
+            </span>
+            <span className="structureCodeDiffSign" aria-hidden="true">-</span>
             <code>{line.before || "空"}</code>
           </div>
           <div className="structureCodeDiffLine structureCodeDiffLineAdd">
-            <span aria-hidden="true">+</span>
+            <span className="structureCodeDiffLineNumber" aria-label={line.lineNumber ? `块 ${line.lineNumber}` : "无块号"}>
+              {line.lineNumber || "-"}
+            </span>
+            <span className="structureCodeDiffSign" aria-hidden="true">+</span>
             <code>{line.after || "空"}</code>
           </div>
         </div>
@@ -1241,12 +1247,14 @@ function buildDiffLines(
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
     const changedFieldText = changedFields.length > 0 ? `；字段 ${changedFields.map(structureDiffFieldLabel).join("、")}` : "";
+    const lineNumber = blocks.length > 0 ? blocks.join(",") : "";
     return {
-      title: String(diff.type || "") === "source_scope_mismatch" ? "正文范围不一致" : block === undefined ? `差异 ${index + 1}` : `块 ${block}`,
+      title: String(diff.type || "") === "source_scope_mismatch" ? "正文范围不一致" : `差异 ${index + 1}`,
       detail: String(diff.type || "") === "source_scope_mismatch"
         ? `共享正文 ${formatBlockRange(diff.source_block_range)}；当前树 ${formatBlockRange(diff.current_tree_block_range)}；AI 树 ${formatBlockRange(diff.ai_tree_block_range)}`
         : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed")),
       sourceText: sourceText ? truncateStructureTreeText(sourceText) : undefined,
+      lineNumber,
       before: before || undefined,
       after: after || undefined,
     };

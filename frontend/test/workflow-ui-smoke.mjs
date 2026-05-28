@@ -172,6 +172,10 @@ const checks = [
       assertIncludes(files.structurePage, "record.numbering_raw");
       assertIncludes(files.structurePage, "startsWithHeadingNumber");
       assertIncludes(files.structurePage, "isHeadingRole(role)");
+      assertIncludes(files.structurePage, "lineNumber?: string");
+      assertIncludes(files.structurePage, "const lineNumber = blocks.length > 0 ? blocks.join(\",\") : \"\"");
+      assertIncludes(files.structurePage, "className=\"structureCodeDiffLineNumber\"");
+      assertIncludes(files.structurePage, "aria-label={line.lineNumber ? `块 ${line.lineNumber}` : \"无块号\"}");
       assertIncludes(files.structurePage, "const visibleDiffLines = structureDiffLines.some");
       assertIncludes(files.structurePage, "const compare = asRecord(evidence?.structure_tree_compare)");
       assertIncludes(files.structurePage, "hasCodeDiffLines ? compareDiffLines : overlayDiffLines");
@@ -189,11 +193,17 @@ const checks = [
       assertIncludes(files.structurePage, "normalizedKey === \"blocks\"");
       assertIncludes(files.structurePage, "structureCodeDiffLineDelete");
       assertIncludes(files.structurePage, "structureCodeDiffLineAdd");
+      assertIncludes(files.structurePage, "structureCodeDiffSign");
       assertIncludes(files.structurePage, "<code>{line.before || \"空\"}</code>");
       assertIncludes(files.structurePage, "<code>{line.after || \"空\"}</code>");
       assertNotIncludes(files.structurePage, "当前：{line.before || \"空\"}");
       assertNotIncludes(files.structurePage, "AI：{line.after || \"空\"}");
+      assertNotIncludes(files.structurePage, "<code>{line.lineNumber");
       assertIncludes(files.styles, ".structureCodeDiffLineDelete");
+      assertIncludes(files.styles, ".structureCodeDiffLineNumber");
+      assertIncludes(files.styles, ".structureCodeDiffSign");
+      assertIncludes(files.styles, "grid-template-columns: 44px 24px minmax(0, 1fr);");
+      assertIncludes(files.styles, "font-variant-numeric: tabular-nums;");
       assertNotIncludes(files.styles, ".structureDiffContextBlock");
       assertNotIncludes(files.styles, ".structureDiffContextLine.current");
       assertIncludes(files.styles, "background: #fff1f1;");

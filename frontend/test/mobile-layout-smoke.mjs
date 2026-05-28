@@ -179,11 +179,17 @@ const checks = [
       assertIncludes(files.structurePage, "naturalStructureDiffText(diff.after ?? diff.ai, sourceText, \"after\")");
       assertIncludes(files.structurePage, "record.numbering_raw");
       assertIncludes(files.structurePage, "stripLeadingHeadingNumber(baseText)");
+      assertIncludes(files.structurePage, "lineNumber?: string");
+      assertIncludes(files.structurePage, "className=\"structureCodeDiffLineNumber\"");
+      assertIncludes(files.structurePage, "structureCodeDiffSign");
       assertIncludes(files.structurePage, "<code>{line.before || \"空\"}</code>");
       assertIncludes(files.structurePage, "<code>{line.after || \"空\"}</code>");
+      assertIncludes(files.styles, "grid-template-columns: 44px 24px minmax(0, 1fr);");
+      assertIncludes(files.styles, "font-variant-numeric: tabular-nums;");
       assertNotIncludes(files.structurePage, "查看详情");
       assertNotIncludes(files.structurePage, "当前：{line.before || \"空\"}");
       assertNotIncludes(files.structurePage, "AI：{line.after || \"空\"}");
+      assertNotIncludes(files.structurePage, "<code>{line.lineNumber");
       assertNotIncludes(files.structurePage, "当前差异块");
       assertNotIncludes(files.structurePage, "上一段");
       assertNotIncludes(files.structurePage, "下一段");

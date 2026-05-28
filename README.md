@@ -44,9 +44,9 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并按代码 diff 风格展示自然文本行。原结构为红色删除行，例如 `- SQLite 数据库`；AI 建议为绿色新增行，优先使用 engine diff side 中的 `display_line/display_text/heading_number/numbering_raw`，例如 `+ 2.5 SQLite 数据库`。如果 engine 没有返回编号，React 只降级为 `+ SQLite 数据库（二级标题）` 这类说明，不自行推断标题编号或层级。列表中移除重复的“AI 文字提示/建议核对”说明，只保留可判断的块级 diff 与操作按钮。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
 
-补充：结构复核列表取消上一段/下一段上下文窗口，避免把主卡片变成证据详情页；每个问题卡只保留当前差异块的自然文本 diff、字段摘要和操作按钮。真实 session `ae9e768d-9a3a-4259-bab9-6ed0eeae1d43` 在本地 Vite + backend 下验证，块 112/116 都能看到红/绿自然 diff。
+补充：结构复核列表取消上一段/下一段上下文窗口，避免把主卡片变成证据详情页；每个问题卡只保留当前差异块的自然文本 diff、字段摘要和操作按钮。块号现在作为 Git diff 风格的 gutter 行号显示在 `-` / `+` 前，例如 `112 - SQLite 数据库`，不拼入论文正文文本。真实 session `ae9e768d-9a3a-4259-bab9-6ed0eeae1d43` 在本地 Vite + backend 下验证，块 112/116 都能看到红/绿自然 diff。
 
-移动端补充：`mobile-layout-smoke` 已覆盖结构 diff 在 760px 以下保持自然文本展示、取消“当前差异块/上一段/下一段”和“查看详情”。同一真实 session 在 390px 手机视口下用 Browser 验证，列表正文、红/绿 diff 和决策按钮均可见。
+移动端补充：`mobile-layout-smoke` 已覆盖结构 diff 在 760px 以下保持自然文本展示、块号 gutter、取消“当前差异块/上一段/下一段”和“查看详情”。同一真实 session 在 390px 手机视口下用 Browser 验证，gutter 112/116、红/绿 diff 和决策按钮均可见。
 
 验证：
 
