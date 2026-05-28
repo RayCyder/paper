@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 real 2a12ac37 English keywords issue wording
+
+本轮处理真实 rules 页面反馈：`abstract_en.format.keyword_separator` 在英文摘要第 73 行的 expected/actual 提示不清晰。根因在 engine 输出：failure 字符串中包含 `expected=Keywords: ...`，展示层会把 `Keywords:` 冒号误拆，导致页面只显示 `expected：Keywords` 和正文碎片。
+
+修复位于 `paper-formater`：英文关键词格式规则现在结构化输出 `failure_details.expected` / `failure_details.actual`，`rule_issue_view` 优先用结构化字段展示。FastAPI/React 无语义变更，继续只读展示 engine 产物。真实 `2a12ac37-e2e7-49d1-9357-3dd10245d20b` 重跑后，行 73 显示为 `应改为“Keywords: movie recommendation; review community platform; Spring Boot framework; MySQL database; Java language”。`，当前值显示完整 `Key Words: ...`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_rule_engine.py tests/test_rule_issue_view.py -q
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m paper_formater.cli check-formats --results-dir /Volumes/Apple/code/tools/paper/backend/.data/sessions/2a12ac37-e2e7-49d1-9357-3dd10245d20b/artifacts --timeout 60
+```
+
 ## 2026-05-28 template-fill post-check metadata contract
 
 本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载按 `ready_with_warnings` 放行。
