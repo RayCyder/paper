@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 stale structure timeout after generated delivery
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session：无 endpoint 硬失败，但 `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 暴露 stage drift。该 session 的预览、下载、规则报告和生成稿复检均已 clear，但一个历史 `run_structure_ai_review_batch` 超时任务在恢复时把 session 写回 `structure_ai_review_failed`，导致 fixes 链接被推荐回 structure。
+
+修复位于 `paper/backend` 编排层：结构复核旧任务仍会被标记为 `failed / TaskTimeoutError`，但如果 session 已存在生成/复检下游交付，任务恢复不再覆盖 session 状态；workflow 恢复也在 engine 已确认 fixes ready 时忽略旧本地 timeout gate。后端不解释结构语义，只按任务时序和 engine workflow state 维护阶段。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_workflow_stage_state_contract.py backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_structure_ai_review_progress_timeout_updates_session_gate backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_interrupted_structure_ai_review_timeout_recovers_session_gate backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_stale_structure_timeout_does_not_regress_generated_session -q
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：目标 25 项回归通过；真实 8-session 回放 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工输入项仍是 `0d7e88d8...` 参考文献正文引用源稿修改，以及 `a0acabcf...` 摘要/签名资产输入。
+
 ## 2026-05-28 structure AI review provider timeout recovery
 
 本轮检查真实 structure 链接 `41ba465b-3253-4c2f-9bb1-b150a85a307b`：结构复核任务 `8d1a3efe...` 卡在 DeepSeek API socket，任务 progress 已声明 `timeout=300`，但后端只按 worker deadline/lease `600` 秒恢复，导致 session 长时间停在 `structure_ai_review_running`。

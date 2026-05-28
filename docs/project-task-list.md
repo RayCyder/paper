@@ -12,6 +12,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] `real.txt:a0acabcf...` persist controlled source-DOCX reupload context for manual abstract/signature remediation without editing thesis content in Web.
 - [x] `real.txt:a0acabcf...` expose backend follow-up status for corrected-source reruns by comparing `manual_resolution_source` rule IDs with the new generated comparison.
 - [ ] `real.txt:a0acabcf...` compare corrected-source rerun results against `manual_resolution_source` post-checks after a real reupload.
+- [x] `real.txt:a5c23c19...` prevent stale structure-review timeout tasks from pulling a generated-clear fixes session back to structure.
 - [x] `real.txt:a0acabcf...` add a backend regression for warning-only generated comparison staying downloadable after preview hydration.
 - [x] `real.txt:0d7e88d8...` keep reference citation gap as manual source fix and verify UI wording when reopened from history.
 - [x] `real.txt:5dc817de...` preserve formula caption normalization as a generation post-check fixture.
@@ -104,6 +105,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Stale structure-review timeout after generated delivery: a real `a5c23c19...` replay showed preview/download/generated comparison were clear while an old `run_structure_ai_review_batch` timeout rewrote session recovery to `structure`. Backend task recovery now leaves downstream generated sessions intact when marking the old structure task failed, and workflow stage recovery ignores stale local timeout gates once engine state is `fixes_ready`. Final 8-session replay has `failure_count=0` and `stage_mismatch_sessions=[]`.
 - [x] Rule issue-view structured-field contract: after a clean 8-session `real.txt` replay, `paper-formater` now exports `rule-issue-view-structured-fields.v1` and Web `/api/engine-contract` exposes `format_rules.rule_issue_view_structured_fields` read-only. `backend/scripts/setup_backend.sh --check` runs the engine compare CLI, so expected/actual display fields stay engine-owned and React/FastAPI do not parse colon-bearing failure strings.
 - [x] Frontend rules issue-view expected/actual smoke: after a clean 8-session `real.txt` replay, `frontend/test/rules-issue-view-smoke.mjs` now executes `extractRuleIssues()` against a real-shaped `abstract_en.format.keyword_separator` issue. It proves React preserves engine `issue_view.expected` / `actual` and `failure_details.expected` / `actual` for `Keywords: ...` / `Key Words: ...`, instead of parsing the colon-bearing `raw_failure`.
 - [x] Real replay rule issue structured counts: `backend/scripts/replay_real_sessions.py` now calls `/rule-report` for every real link and adds `rule_issue_*` counts from the engine-owned `issue_view` without parsing DOCX, rule semantics, or failure strings. Current 8-session replay stays `failure_count=0`; `2a12ac37...` reports `rule_issue_structured_expected_actual_count=1`, making the English keywords expected/actual contract visible in the real queue summary.

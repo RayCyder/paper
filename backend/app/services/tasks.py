@@ -1134,6 +1134,24 @@ def _is_timeout_failure(task: dict[str, Any]) -> bool:
     return task.get("status") == "failed" and error.get("type") == "TaskTimeoutError"
 
 
+def _session_has_downstream_delivery(session: dict[str, Any]) -> bool:
+    generated_rule_comparison = (
+        session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
+    )
+    comparison_status = str(generated_rule_comparison.get("status") or "").strip()
+    if comparison_status.startswith("generated_rules_") or comparison_status.startswith("generated_structure_"):
+        return True
+
+    generation = session.get("generation") if isinstance(session.get("generation"), dict) else {}
+    generation_status = str(generation.get("status") or "").strip()
+    if generation_status in {"generated", "validated", "generation_failed", "validate_failed"}:
+        return True
+
+    validation = session.get("validation") if isinstance(session.get("validation"), dict) else {}
+    validation_status = str(validation.get("status") or "").strip()
+    return validation_status in {"validated", "validate_failed"}
+
+
 def _mark_session_timeout(task: dict[str, Any]) -> None:
     context = task.get("context") or {}
     session_id = context.get("session_id")
@@ -1148,6 +1166,8 @@ def _mark_session_timeout(task: dict[str, Any]) -> None:
     if kind == "parse_document":
         session["status"] = "parse_timeout"
     elif kind in {"run_structure_ai_review_batch", "run_structure_ai_review"}:
+        if _session_has_downstream_delivery(session):
+            return
         session["status"] = "structure_ai_review_failed"
         session["structure_ai_review_gate"] = _structure_ai_review_timeout_gate(task)
     else:

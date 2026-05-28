@@ -2161,6 +2161,103 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_stale_structure_timeout_does_not_regress_generated_session(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, task_record_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"stale-structure-timeout-doc-{uuid4().hex[:8]}"
+        session_id = f"stale-structure-timeout-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        stale_time = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat()
+        future_deadline = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "stale-structure-timeout.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "stale-structure-timeout.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_compared",
+                    "student": "stale-structure-timeout",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {"status": "parsed"},
+                    "rules": {"status": "rules_ready"},
+                    "generation": {"status": "generated"},
+                    "validation": {"status": "validated"},
+                    "generated_rule_comparison": {"status": "generated_rules_compared"},
+                },
+            )
+            task = create_task(
+                "run_structure_ai_review_batch",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="run_structure_ai_review_batch",
+            )
+            task.update(
+                {
+                    "status": "running",
+                    "created_at": stale_time,
+                    "updated_at": stale_time,
+                    "execution": {
+                        "mode": "thread",
+                        "timeout_seconds": 600,
+                        "deadline_at": future_deadline,
+                        "heartbeat_at": stale_time,
+                        "lease_expires_at": future_deadline,
+                    },
+                    "progress": {
+                        "phase": "structure_ai_review_running",
+                        "use_ai": True,
+                        "providers": ["deepseek-api"],
+                        "timeout": 300,
+                    },
+                }
+            )
+            write_json(task_record_path(task["task_id"]), task)
+
+            client = TestClient(app)
+            task_response = client.get(f"/api/tasks/{task['task_id']}", params={"token": token})
+            self.assertEqual(task_response.status_code, 200, task_response.text)
+            timed_out_task = task_response.json()
+            self.assertEqual(timed_out_task["status"], "failed")
+            self.assertEqual(timed_out_task["error"]["type"], "TaskTimeoutError")
+            self.assertEqual(timed_out_task["progress"]["timeout_enforced_by"], "provider_progress_timeout")
+
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["status"], "generated_rules_compared")
+            self.assertNotIn("structure_ai_review_gate", session)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_task_polling_falls_back_to_document_token_when_session_missing(self) -> None:
         try:
             from fastapi.testclient import TestClient

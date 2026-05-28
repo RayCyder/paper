@@ -407,6 +407,8 @@ def _should_local_structure_gate_override_engine(
 ) -> bool:
     status = str(session.get("status") or "").strip()
     if status == "structure_ai_review_failed":
+        if _engine_fixes_gate_ready(engine_state):
+            return False
         return True
 
     gates = engine_state.get("gates") if isinstance(engine_state.get("gates"), dict) else {}
@@ -423,6 +425,17 @@ def _should_local_structure_gate_override_engine(
     local_gate = local_structure_gate.get("gate") if isinstance(local_structure_gate.get("gate"), dict) else {}
     local_gate_status = str(local_gate.get("gate_status") or local_structure_gate.get("gate_status") or "").strip()
     return local_gate_status not in {"blocked", "incomplete"}
+
+
+def _engine_fixes_gate_ready(engine_state: dict[str, Any]) -> bool:
+    facts = engine_state.get("facts") if isinstance(engine_state.get("facts"), dict) else {}
+    if bool(facts.get("fixes_ready")):
+        return True
+    gates = engine_state.get("gates") if isinstance(engine_state.get("gates"), dict) else {}
+    fixes_gate = gates.get("fixes") if isinstance(gates.get("fixes"), dict) else {}
+    if bool(fixes_gate.get("ready")):
+        return True
+    return str(engine_state.get("recommended_stage") or "").strip() == "fixes"
 
 
 def _has_active_structure_review_task(session: dict[str, Any]) -> bool:

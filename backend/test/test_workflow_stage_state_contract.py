@@ -84,6 +84,68 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertFalse(state["gates"]["structure"]["ready"])
         self.assertIn("structure_review_pending", state["blockers"]["rules"])
 
+    def test_stale_structure_timeout_does_not_override_engine_fixes_ready_state(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            tree_path = Path(temp_dir) / "paper-structure-tree.json"
+            tree_path.write_text("{}", encoding="utf-8")
+            session = {
+                "session_id": "s-stale-structure-timeout-after-fixes",
+                "status": "structure_ai_review_failed",
+                "artifacts_dir": str(temp_dir),
+                "parse": {"paper_structure_tree_path": str(tree_path)},
+                "structure_ai_review_gate": {
+                    "gate_status": "blocked",
+                    "summary": {"reason": "structure_ai_review_timeout", "issue_count": 1},
+                    "issues": [{"rule_id": "structure.ai.review_timeout"}],
+                },
+                "rules": {"status": "rules_ready", "summary": {"issue_count": 1}},
+                "generation": {"status": "generated"},
+                "generated_rule_comparison": {"status": "generated_rules_compared"},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state") as get_workflow_state:
+                get_workflow_state.return_value = {
+                    "artifact": "paper-workflow-state",
+                    "version": "v1",
+                    "current_stage": "fixes",
+                    "recommended_stage": "fixes",
+                    "allowed_stages": ["structure", "rules", "fixes"],
+                    "gates": {
+                        "structure": {
+                            "status": "ready",
+                            "ready": True,
+                            "blockers": [],
+                            "source": {
+                                "chapter_review_gate_status": "ready",
+                                "chapter_content_review_gate_status": "ready",
+                            },
+                            "summary": {
+                                "chapter_review_issue_count": 0,
+                                "chapter_content_review_issue_count": 0,
+                                "issue_count": 0,
+                            },
+                        },
+                        "rules": {"status": "ready", "ready": True, "blockers": []},
+                        "fixes": {"status": "ready", "ready": True, "blockers": []},
+                    },
+                    "blockers": {"structure": [], "rules": [], "fixes": []},
+                    "facts": {
+                        "parse_ready": True,
+                        "structure_ready": True,
+                        "rules_ready": True,
+                        "fixes_ready": True,
+                    },
+                }
+
+                state = workflow_stage_state(session)
+
+        self.assertEqual(state["current_stage"], "fixes")
+        self.assertEqual(state["recommended_stage"], "fixes")
+        self.assertTrue(state["facts"]["structure_ready"])
+        self.assertTrue(state["gates"]["structure"]["ready"])
+        self.assertNotIn("structure_review_pending", state["blockers"]["rules"])
+
     def test_allows_rules_after_structure_application_ready(self) -> None:
         from app.api.session_utils import workflow_stage_state
 
