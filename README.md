@@ -54,6 +54,8 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 同一真实文档的新 session `2f7f6c66...` 继续暴露首屏列表没有 diff 的问题：`/structure` 只返回 gate issue 摘要，完整 `structure_tree_compare` 仍在 `/structure/reviews/{review_id}`。结构页现在在加载 blocked gate 后自动预取最多 12 条待确认 review detail，并把结果合并回 `session.structure_ai_reviews`，因此列表不用先点开单项也能展示红/绿 diff。workflow smoke 已锁住这个预取路径。
 
+同一真实文档的 session `cc570d5b...` 暴露列表标题来源问题：gate `target.title` 已是 AI 候选路径 `4.1.3 电影管理`，但未采用 AI 前卡片标题不应看起来已经变更。结构页现在在 tree-first/holistic diff 卡片标题中优先读取 `before.structure_tree.unit.title`，因此标题保持当前结构 `4.2.1 电影管理`，红/绿 diff 再展示 AI 候选 `4.1.3 电影管理`。
+
 验证：
 
 ```bash

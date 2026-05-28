@@ -173,6 +173,8 @@ const checks = [
       assertIncludes(files.structurePage, "diff.after ?? diff.ai");
       assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"before\")");
       assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"after\")");
+      assertIncludes(files.structurePage, "structureWorkspaceTitle(item, compare, reviewId)");
+      assertIncludes(files.structurePage, "compare?.before?.structure_tree");
       assertIncludes(files.structurePage, "record.title");
       assertIncludes(files.structurePage, "Array.isArray(shared?.paragraphs)");
       assertIncludes(files.structurePage, "typeof shared?.shared_text === \"string\"");

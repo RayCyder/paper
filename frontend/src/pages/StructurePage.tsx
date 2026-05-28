@@ -755,7 +755,7 @@ function workspaceItemFromTreeFirstReview(
   return {
     reviewId,
     item,
-    title: item.text || reviewId,
+    title: structureWorkspaceTitle(item, compare, reviewId),
     summary,
     aiPromptText,
     aiPromptLines,
@@ -1194,6 +1194,24 @@ function structureWorkspaceStatusLabel(status: string) {
   if (status === "same") return "无变化";
   if (status === "blocked") return "对比阻断";
   return "等待复核";
+}
+
+function structureWorkspaceTitle(
+  item: StructureReviewItem,
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined,
+  reviewId: string
+) {
+  const beforeTree = readCompareTree(compare?.before?.structure_tree);
+  const beforeTitle = truncateStructureTreeText(firstText(
+    beforeTree?.display_line,
+    beforeTree?.display_text,
+    beforeTree?.visible_text,
+    beforeTree?.text,
+    beforeTree?.title,
+    beforeTree?.heading,
+    beforeTree?.name
+  ));
+  return beforeTitle || item.text || reviewId;
 }
 
 function fallbackReviewItem(reviewId: string, review: StructureAiReviewPayload): StructureReviewItem {
