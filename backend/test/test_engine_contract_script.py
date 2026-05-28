@@ -56,6 +56,33 @@ class VerifyEngineContractScriptTests(unittest.TestCase):
             self.assertIn("--backend-contract", call.args[0])
             self.assertTrue(call.kwargs["check"])
 
+    def test_verify_engine_contract_reports_missing_issue_view_contract_path(self) -> None:
+        script = _load_script()
+        contract = {
+            "status": "ok",
+            "checks": {"format_rules_valid": True},
+            "chapter_structure_ai": {
+                "body_boundary_contract_hash": "sha256:" + "2" * 64,
+            },
+            "format_rules": {},
+            "generated_format": {
+                "locator_attribution_markdown_display": {"display_contract_hash": "sha256:" + "0" * 64},
+                "manual_resolution_plan": {"plan_contract_hash": "sha256:" + "1" * 64},
+            },
+            "template_generation_readiness": {
+                "post_check_metadata": {"metadata_contract_hash": "sha256:" + "3" * 64},
+            },
+        }
+
+        with (
+            patch.object(script, "build_engine_contract", return_value=contract),
+            patch.object(script.subprocess, "run") as run,
+            self.assertRaises(SystemExit),
+        ):
+            script.verify_engine_contract()
+
+        run.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

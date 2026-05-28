@@ -20,6 +20,26 @@ COMPARE_COMMANDS = (
     "compare-template-fill-post-check-metadata-contract",
 )
 
+REQUIRED_DRIFT_FIELDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("chapter_structure_ai.body_boundary_contract_hash", ("chapter_structure_ai", "body_boundary_contract_hash")),
+    (
+        "format_rules.rule_issue_view_structured_fields.contract_hash",
+        ("format_rules", "rule_issue_view_structured_fields", "contract_hash"),
+    ),
+    (
+        "generated_format.locator_attribution_markdown_display.display_contract_hash",
+        ("generated_format", "locator_attribution_markdown_display", "display_contract_hash"),
+    ),
+    (
+        "generated_format.manual_resolution_plan.plan_contract_hash",
+        ("generated_format", "manual_resolution_plan", "plan_contract_hash"),
+    ),
+    (
+        "template_generation_readiness.post_check_metadata.metadata_contract_hash",
+        ("template_generation_readiness", "post_check_metadata", "metadata_contract_hash"),
+    ),
+)
+
 
 def _write_backend_contract(contract: dict[str, Any]) -> Path:
     temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix="-engine-contract.json", delete=False)
@@ -28,10 +48,32 @@ def _write_backend_contract(contract: dict[str, Any]) -> Path:
     return Path(temp.name)
 
 
+def _contract_path_value(contract: dict[str, Any], path: tuple[str, ...]) -> Any:
+    current: Any = contract
+    for key in path:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def _missing_required_drift_fields(contract: dict[str, Any]) -> list[str]:
+    missing: list[str] = []
+    for label, path in REQUIRED_DRIFT_FIELDS:
+        value = _contract_path_value(contract, path)
+        if value in (None, "", [], {}):
+            missing.append(label)
+    return missing
+
+
 def verify_engine_contract(*, keep_contract: bool = False) -> dict[str, Any]:
     contract = build_engine_contract()
     print("engine contract:", contract.get("status"), contract.get("checks"))
     if contract.get("status") != "ok":
+        raise SystemExit(1)
+    missing = _missing_required_drift_fields(contract)
+    if missing:
+        print("engine contract missing drift fields:", ", ".join(missing), file=sys.stderr)
         raise SystemExit(1)
 
     contract_path = _write_backend_contract(contract)

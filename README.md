@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 backend issue-view drift diagnostics
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项仍是 `0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。
+
+选择任务位于 `paper/backend` setup drift gate：`backend/scripts/verify_engine_contract.py` 现在在调用 engine compare CLI 前，先检查 `/api/engine-contract` 是否包含所有已纳入漂移校验的必需 hash 路径，尤其是 `format_rules.rule_issue_view_structured_fields.contract_hash`。若 backend contract 缺少 issue-view structured-field summary，setup check 会直接报 `engine contract missing drift fields`，避免把缺失路径隐藏在后续 compare 输出里。FastAPI 仍只读透传 engine contract，不解释规则语义、DOCX facts 或 `raw_failure`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src python -m pytest backend/test/test_engine_contract_script.py -q
+cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/scripts/verify_engine_contract.py backend/test/test_engine_contract_script.py
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 rules issue-view structured count summary
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项仍是 `0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。
