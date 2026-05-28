@@ -27,6 +27,15 @@ const actualText = "Key Words: movie recommendation; review community platform; 
 const report = {
   batch: { status: "completed" },
   reports: [],
+  engine_contract: {
+    format_rules: {
+      rule_issue_view_structured_fields: {
+        schema_version: "rule-issue-view-structured-fields.v1",
+        contract_hash: "sha256:ab5f1181ed57cf5623bdfc50c162dc8eb9475f9fdde39c25204d0f7a828de70a",
+        string_parsing_allowed: false
+      }
+    }
+  },
   issue_view: {
     schema: "paper_formater.rule_issue_view.v1",
     issue_count: 1,
@@ -80,8 +89,11 @@ assertEqual(issue.failure_details[0].expected, expectedText, "structured expecte
 assertEqual(issue.failure_details[0].actual, actualText, "structured actual detail should survive normalization");
 assertIncludes(issue.raw_failure, "expected=Keywords:", "fixture keeps the colon-bearing raw failure shape");
 assertNotEqual(issue.expected, "期望：Keywords。", "frontend must not use the old punctuation fallback for issue_view payloads");
+assertNotIncludes(issue.expected, "actual=", "frontend must not leak raw failure fragments into issue_view expected text");
+assertNotIncludes(issue.actual, "expected=", "frontend must not leak raw failure fragments into issue_view actual text");
 assertIncludes(ruleDrilldown, "期望：{issue.expected}", "rules page should render normalized expected text directly");
 assertIncludes(ruleDrilldown, "当前：{issue.actual}", "rules page should render normalized actual text directly");
+assertNotIncludes(ruleDrilldown, "raw_failure", "rules page should not render raw failure strings when issue_view is available");
 
 console.log("ok - rules issue-view structured expected/actual smoke");
 
@@ -92,6 +104,12 @@ function read(path) {
 function assertIncludes(value, expected, message) {
   if (!String(value).includes(expected)) {
     throw new Error(`${message}: missing ${expected}`);
+  }
+}
+
+function assertNotIncludes(value, unexpected, message) {
+  if (String(value).includes(unexpected)) {
+    throw new Error(`${message}: found ${unexpected}`);
   }
 }
 

@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 rules issue-view contract-hash smoke
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项仍是 `0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。
+
+选择任务位于 `paper/frontend` 规则报告展示边界：`frontend/test/rules-issue-view-smoke.mjs` 现在把 `/api/engine-contract` 的 `format_rules.rule_issue_view_structured_fields` hash/status 放进真实形状 fixture，并继续使用 `2a12ac37...` 的 `Keywords:` / `Key Words:` 冒号 raw failure。smoke 断言 React 只渲染 engine `issue_view.expected/actual` 与 `failure_details.expected/actual`，不把 `raw_failure` 片段泄漏到 issue card。React 仍不解析规则 ID、DOCX 事实或 failure 字符串。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:rules
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 warning-only replay rule issue contract
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session，初始仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项仍是 `0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。

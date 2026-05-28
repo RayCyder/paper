@@ -76,7 +76,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [ ] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 - [x] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.
-- [ ] Add a rules-page smoke that keeps issue-card expected/actual stable when backend contract hashes are present.
+- [x] Add a rules-page smoke that keeps issue-card expected/actual stable when backend contract hashes are present.
 
 ## Cross-boundary small slices
 
@@ -105,6 +105,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Rules issue-view contract-hash smoke: after a clean 8-session `real.txt` replay, `frontend/test/rules-issue-view-smoke.mjs` now includes a real-shaped `/api/engine-contract` `rule_issue_view_structured_fields` hash/status fixture alongside the `2a12ac37...` `Keywords:` raw failure. The smoke proves React keeps issue-card expected/actual text from engine `issue_view`, preserves structured `failure_details`, and does not render `raw_failure` fragments when structured fields exist.
 - [x] Warning-only replay issue-view contract gate: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now records `/api/engine-contract` `format_rules.rule_issue_view_structured_fields` fields on every real row and fails warning-only sessions if the engine-owned contract is missing, stale, or allows string parsing. This keeps manual remediation sessions tied to structured `failure_details`/`issue_view` contracts while Web remains read-only over engine output.
 - [x] Rule issue-view contract diagnostics: after a clean 8-session `real.txt` replay, the rules catalog diagnostics panel now displays `format_rules.rule_issue_view_structured_fields` from `/api/engine-contract` read-only. The smoke locks schema/source/hash/status fields plus `string_parsing_allowed=false`, while React remains display-only and does not parse `raw_failure`, rule IDs, or DOCX facts.
 - [x] Real replay selected structured issue details: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now fails when selected checked rules such as `abstract_en.format.keyword_separator` lose engine-owned `failure_details.expected/actual`. Target-missing rows with `checked_target_count=0` stay diagnostic-only. Current `2a12ac37...` reports one selected structured rule and one selected structured detail, while the full replay remains `failure_count=0`.
