@@ -114,20 +114,20 @@ def _task_timeline_summary(tasks: list[Any]) -> dict[str, Any]:
 def _rule_issue_view_summary(issue_view: dict[str, Any]) -> dict[str, Any]:
     issues = [issue for issue in issue_view.get("issues") or [] if isinstance(issue, dict)]
     rule_ids = sorted({str(issue.get("rule_id")) for issue in issues if issue.get("rule_id")})
-    failure_detail_count = 0
-    structured_detail_count = 0
-    structured_expected_actual_count = 0
+    fallback_failure_detail_count = 0
+    fallback_structured_detail_count = 0
+    fallback_structured_expected_actual_count = 0
     selected_structured_rule_count = 0
     selected_structured_detail_count = 0
     selected_structured_missing_rules: list[str] = []
     for issue in issues:
         rule_id = str(issue.get("rule_id") or "")
         details = [detail for detail in issue.get("failure_details") or [] if isinstance(detail, dict)]
-        failure_detail_count += len(details)
-        structured_detail_count += sum(1 for detail in details if detail)
+        fallback_failure_detail_count += len(details)
+        fallback_structured_detail_count += sum(1 for detail in details if detail)
         has_expected_actual_detail = any(detail.get("expected") or detail.get("actual") for detail in details)
         if has_expected_actual_detail:
-            structured_expected_actual_count += 1
+            fallback_structured_expected_actual_count += 1
         if rule_id in STRUCTURED_DETAIL_REQUIRED_RULE_IDS:
             has_checked_target = int(issue.get("checked_target_count") or 0) > 0
             if has_checked_target or details:
@@ -137,15 +137,36 @@ def _rule_issue_view_summary(issue_view: dict[str, Any]) -> dict[str, Any]:
                 else:
                     selected_structured_missing_rules.append(rule_id)
     return {
-        "rule_issue_count": len(issues),
-        "rule_issue_rule_count": len(rule_ids),
-        "rule_issue_failure_detail_count": failure_detail_count,
-        "rule_issue_structured_detail_count": structured_detail_count,
-        "rule_issue_structured_expected_actual_count": structured_expected_actual_count,
+        "rule_issue_count": _summary_int(issue_view, "issue_count", len(issues)),
+        "rule_issue_rule_count": _summary_int(issue_view, "rule_count", len(rule_ids)),
+        "rule_issue_failure_detail_count": _summary_int(
+            issue_view,
+            "failure_detail_count",
+            fallback_failure_detail_count,
+        ),
+        "rule_issue_structured_detail_count": _summary_int(
+            issue_view,
+            "structured_detail_count",
+            fallback_structured_detail_count,
+        ),
+        "rule_issue_structured_expected_actual_count": _summary_int(
+            issue_view,
+            "structured_expected_actual_count",
+            fallback_structured_expected_actual_count,
+        ),
         "rule_issue_selected_structured_rule_count": selected_structured_rule_count,
         "rule_issue_selected_structured_detail_count": selected_structured_detail_count,
         "rule_issue_selected_structured_missing_rules": selected_structured_missing_rules,
     }
+
+
+def _summary_int(payload: dict[str, Any], key: str, fallback: int) -> int:
+    if key not in payload:
+        return fallback
+    try:
+        return int(payload.get(key) or 0)
+    except (TypeError, ValueError):
+        return fallback
 
 
 def _rule_issue_view_structured_fields_contract_summary(payload: dict[str, Any]) -> dict[str, Any]:

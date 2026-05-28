@@ -62,6 +62,7 @@ export const RulesPage = memo(function RulesPage({
   const issueGroups = useMemo(() => groupRuleIssuesByWorkflow(visibleRuleIssues), [visibleRuleIssues]);
   const aiRuntimeWarning = useMemo(() => summarizeAiRuntimeWarnings(report), [report]);
   const structureContextLabel = useMemo(() => formatStructureContextLabel(report), [report]);
+  const issueViewSummary = useMemo(() => formatRuleIssueViewSummary(report), [report]);
   const structureTree = useMemo(() => buildPaperStructureTree(structure), [structure]);
   const selectedIssue = selectedIssueId
     ? visibleRuleIssues.find((item) => item.issue_id === selectedIssueId) ?? null
@@ -120,6 +121,11 @@ export const RulesPage = memo(function RulesPage({
           </LoadingButton>
         </div>
         <AiRuleReadinessSummary readiness={aiRuleReadiness} />
+        {issueViewSummary && (
+          <div className="notice">
+            后端问题视图摘要：{issueViewSummary}
+          </div>
+        )}
       </details>
       {aiRuntimeWarning && (
         <div className="notice warningNotice">
@@ -161,6 +167,19 @@ function formatStructureContextLabel(report: RuleReportPayload | null) {
     .filter(([, count]) => Number(count || 0) > 0)
     .map(([basis, count]) => `${labels[basis] ?? basis} ${Number(count)}`)
     .join("；");
+}
+
+function formatRuleIssueViewSummary(report: RuleReportPayload | null) {
+  const issueView = report?.issue_view;
+  if (!issueView) return "";
+  const parts = [
+    `问题 ${Number(issueView.issue_count ?? 0)}`,
+    `规则 ${Number(issueView.rule_count ?? 0)}`,
+    `明细 ${Number(issueView.failure_detail_count ?? 0)}`,
+    `结构化明细 ${Number(issueView.structured_detail_count ?? 0)}`,
+    `expected/actual ${Number(issueView.structured_expected_actual_count ?? 0)}`
+  ];
+  return parts.join("；");
 }
 
 function areRulesPagePropsEqual(previous: RulesPageProps, next: RulesPageProps) {

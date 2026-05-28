@@ -164,6 +164,10 @@ export type RuleReportPayload = {
   issue_view?: {
     schema?: string;
     issue_count?: number;
+    rule_count?: number;
+    failure_detail_count?: number;
+    structured_detail_count?: number;
+    structured_expected_actual_count?: number;
     workflow_counts?: Record<string, unknown>;
     severity_counts?: Record<string, unknown>;
     issues?: Array<Record<string, unknown>>;

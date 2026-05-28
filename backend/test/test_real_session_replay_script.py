@@ -277,6 +277,43 @@ class RealSessionReplayScriptTests(unittest.TestCase):
             },
         )
 
+    def test_rule_issue_view_summary_prefers_engine_summary_counts(self) -> None:
+        try:
+            from scripts.replay_real_sessions import _rule_issue_view_summary
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        summary = _rule_issue_view_summary(
+            {
+                "issue_count": 9,
+                "rule_count": 4,
+                "failure_detail_count": 8,
+                "structured_detail_count": 7,
+                "structured_expected_actual_count": 6,
+                "issues": [
+                    {
+                        "rule_id": "abstract_en.format.keyword_separator",
+                        "checked_target_count": 1,
+                        "failure_details": [
+                            {
+                                "block_index": 73,
+                                "expected": "Keywords: movie recommendation",
+                                "actual": "Key Words: movie recommendation",
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+
+        self.assertEqual(summary["rule_issue_count"], 9)
+        self.assertEqual(summary["rule_issue_rule_count"], 4)
+        self.assertEqual(summary["rule_issue_failure_detail_count"], 8)
+        self.assertEqual(summary["rule_issue_structured_detail_count"], 7)
+        self.assertEqual(summary["rule_issue_structured_expected_actual_count"], 6)
+        self.assertEqual(summary["rule_issue_selected_structured_rule_count"], 1)
+        self.assertEqual(summary["rule_issue_selected_structured_detail_count"], 1)
+
     def test_selected_rule_missing_structured_details_fails_replay(self) -> None:
         try:
             from scripts.replay_real_sessions import _rule_issue_view_summary, replay_failures
