@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-29 synthetic parent heading rule locator
+
+真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=rules` 中，`body.structure.no_synthetic_missing_parent_heading` 在规则页显示为“当前检查对象 未满足...”，并且绑定论文位置错误。根因在 sibling engine 的规则结果缺少结构化 `failure_details` 和 `block:N` 定位；Web 只能展示 body/global 兜底。
+
+修复位于 `paper-formater`：规则结果现在绑定第一个真实子标题块，目标 session 本地复算后显示 `第4章 系统实现 / 4.2.1 电影管理 / 行 323 前缺少真实父章节标题：4.2`，原文片段为 `4.2.1 电影管理`，`locator_quality=精确定位`。FastAPI/React 仍只读展示 engine issue-view，不解析 raw failure 字符串。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_rule_issue_view.py tests/test_format_rule_targets.py::FormatRuleTargetTest::test_synthetic_missing_parent_heading_rule_rejects_placeholder_sections -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-29 generated structure title colon normalization
 
 真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes` 的两条生成稿结构差异来自源标题 `研究目标：`、`研究内容：` 与生成稿标题 `研究目标`、`研究内容`。设计补充为：章节标题不能出现冒号，所以生成稿去除 chapter/section/subsection 标题尾随 `:` / `：` 是合法规范化，不应形成结构错误。
