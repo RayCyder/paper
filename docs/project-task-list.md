@@ -22,6 +22,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
 - [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
+- [x] Add a rule-engine regression that Chinese abstract Latin font issues report exact character spans instead of whole paragraphs.
 - [ ] Add rule-tree evidence IDs for media binding fallbacks used by figure/table caption rules.
 - [x] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
 - [x] Add a repair DSL preview fixture that rejects content-changing reference citation edits without manual approval.
@@ -72,6 +73,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt:2a12ac37...` Chinese abstract Latin font false positive: `paper-formater` now evaluates `abstract_zh_body.style.latin_font_times_new_roman` on English/digit spans only and exposes `chars=start-end` plus fragment text when a span really fails. The real line 63 spans `Spring Boot`, `Java`, and `MySQL` pass because the source run evidence is `Times New Roman`; Web remains read-only and does not parse font semantics.
 - [x] Chapter-structure AI payload compression contract: `paper-formater` holistic chapter review prompts now include `holistic-prompt-compression.v1` with body context policy, first-line-only body text policy, and selected/omitted body paragraph counts. The regression proves middle body paragraphs are omitted from the AI prompt while structure candidates remain reviewable; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
 - [x] `paper_structure_tree` semantic layer boundary: engine now reports thesis-specific media labels (`figure_body`, `figure_caption`, `table_caption`, `formula_body`, `formula_caption`) under `thesis_media_label` instead of `generic_structure`, while Markdown-like chapter/section/paragraph/list/table/code nodes remain generic. Web/backend semantics unchanged; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
 - [x] `real.txt` stage drift hygiene: real replay now reports `stage_mismatch_sessions` when a saved URL stage differs from the backend-restored `current_stage`, without treating warning-only manual remediation as a failure. The wrapper `real.txt` links for `a0acabcf...` and `47107fee...` now use `stage=fixes`, matching current backend recovery. Current 8-session replay has `failure_count=0`, `stage_mismatch_sessions=[]`; remaining warning-only items are still `0d7e88d8...` reference citation source edit and `a0acabcf...` abstract/signature manual actions.

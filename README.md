@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实 2a12ac37 中文摘要字体误报回归
+
+本轮处理用户给出的 rules 链接 `2a12ac37-e2e7-49d1-9357-3dd10245d20b`。页面把中文摘要行 63 整段报为 `abstract_zh_body.style.latin_font_times_new_roman` 失败，但真实英文/数字片段只有 `Spring Boot`、`Java`、`MySQL`，且源稿 run 级字体已经是 `Times New Roman`。
+
+修复位于 `paper-formater`：规则现在按英文/数字字符 span 判定字体，真正失败时输出 `chars=start-end` 与片段文本；`rule_issue_view` 展示具体片段，Web 后端/前端仍只消费 engine 产物，不解析 DOCX 或 failure 字符串来推断字体语义。
+
+验证：
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_rule_engine.py tests/test_rule_issue_view.py -q
+PYTHONPATH=/Volumes/Apple/code/tools/paper-formater/src python -m paper_formater.cli check-formats --results-dir /Volumes/Apple/code/tools/paper/backend/.data/sessions/2a12ac37-e2e7-49d1-9357-3dd10245d20b/artifacts --use-ai --providers deepseek-api --timeout 60
+backend/scripts/setup_backend.sh --check
+```
+
+结果：真实 session 中该规则重跑为 `passed`、`failures=[]`；完整 rules 报告保持 AI 规则 `used=4`、无 blocked。
+
 ## 2026-05-28 真实章节结构 AI payload 压缩回归
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session：`failure_count=0`、`stage_mismatch_sessions=[]`、无 active task；剩余仍是 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。没有修正后源 DOCX 或签名资产时，不在 Web 或 engine 中静默改正文/资产。
