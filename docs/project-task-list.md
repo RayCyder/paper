@@ -56,7 +56,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a replay summary field for rules-report structured issue counts so real regressions are visible without opening JSON artifacts.
 - [ ] Add a backend drift diagnostic test for missing `rule_issue_view_structured_fields` summary paths.
 - [ ] Add a backend session-history fixture that compares restored rule issue-view hashes before and after `/rule-report` hydration.
-- [ ] Add a backend replay assertion that warning-only sessions still expose `rule_issue_view_structured_fields` from `/api/engine-contract`.
+- [x] Add a backend replay assertion that warning-only sessions still expose `rule_issue_view_structured_fields` from `/api/engine-contract`.
 
 ## Frontend-owned slices
 
@@ -105,6 +105,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Warning-only replay issue-view contract gate: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now records `/api/engine-contract` `format_rules.rule_issue_view_structured_fields` fields on every real row and fails warning-only sessions if the engine-owned contract is missing, stale, or allows string parsing. This keeps manual remediation sessions tied to structured `failure_details`/`issue_view` contracts while Web remains read-only over engine output.
 - [x] Rule issue-view contract diagnostics: after a clean 8-session `real.txt` replay, the rules catalog diagnostics panel now displays `format_rules.rule_issue_view_structured_fields` from `/api/engine-contract` read-only. The smoke locks schema/source/hash/status fields plus `string_parsing_allowed=false`, while React remains display-only and does not parse `raw_failure`, rule IDs, or DOCX facts.
 - [x] Real replay selected structured issue details: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now fails when selected checked rules such as `abstract_en.format.keyword_separator` lose engine-owned `failure_details.expected/actual`. Target-missing rows with `checked_target_count=0` stay diagnostic-only. Current `2a12ac37...` reports one selected structured rule and one selected structured detail, while the full replay remains `failure_count=0`.
 - [x] Stale structure-review timeout after generated delivery: a real `a5c23c19...` replay showed preview/download/generated comparison were clear while an old `run_structure_ai_review_batch` timeout rewrote session recovery to `structure`. Backend task recovery now leaves downstream generated sessions intact when marking the old structure task failed, and workflow stage recovery ignores stale local timeout gates once engine state is `fixes_ready`. Final 8-session replay has `failure_count=0` and `stage_mismatch_sessions=[]`.

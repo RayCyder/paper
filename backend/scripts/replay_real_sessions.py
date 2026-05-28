@@ -12,6 +12,8 @@ from typing import Any
 STRUCTURED_DETAIL_REQUIRED_RULE_IDS = {
     "abstract_en.format.keyword_separator",
 }
+RULE_ISSUE_VIEW_STRUCTURED_FIELDS_DEFINITION_ID = "rule-issue-view-structured-fields-contract"
+RULE_ISSUE_VIEW_STRUCTURED_FIELDS_SCHEMA_VERSION = "rule-issue-view-structured-fields.v1"
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,28 @@ def _rule_issue_view_summary(issue_view: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _rule_issue_view_structured_fields_contract_summary(payload: dict[str, Any]) -> dict[str, Any]:
+    format_rules = payload.get("format_rules") if isinstance(payload.get("format_rules"), dict) else {}
+    contract = (
+        format_rules.get("rule_issue_view_structured_fields")
+        if isinstance(format_rules.get("rule_issue_view_structured_fields"), dict)
+        else {}
+    )
+    return {
+        "rule_issue_view_contract_definition_id": contract.get("definition_id"),
+        "rule_issue_view_contract_schema_version": contract.get("schema_version"),
+        "rule_issue_view_contract_source": contract.get("source"),
+        "rule_issue_view_contract_issue_view_schema": contract.get("issue_view_schema"),
+        "rule_issue_view_contract_structured_field_count": contract.get("structured_field_count"),
+        "rule_issue_view_contract_required_display_field_count": contract.get("required_display_field_count"),
+        "rule_issue_view_contract_detail_priority_count": contract.get("detail_priority_count"),
+        "rule_issue_view_contract_seed_rule_id_count": contract.get("seed_rule_id_count"),
+        "rule_issue_view_contract_string_parsing_allowed": contract.get("string_parsing_allowed"),
+        "rule_issue_view_contract_hash": contract.get("contract_hash"),
+        "rule_issue_view_contract_checksum_algorithm": contract.get("checksum_algorithm"),
+    }
+
+
 def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
     sys.path.insert(0, str(_paper_repo_root() / "backend"))
 
@@ -155,6 +179,15 @@ def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
 
     rows: list[dict[str, Any]] = []
     with TestClient(app) as client:
+        engine_contract_response = client.get("/api/engine-contract")
+        engine_contract_summary: dict[str, Any] = {"engine_contract_http": engine_contract_response.status_code}
+        if engine_contract_response.status_code == 200:
+            engine_contract_summary.update(
+                _rule_issue_view_structured_fields_contract_summary(engine_contract_response.json())
+            )
+        else:
+            engine_contract_summary["engine_contract_detail"] = _json_or_detail(engine_contract_response)
+
         for link in parse_real_links(real_txt):
             params = {"token": link.token}
             row: dict[str, Any] = {
@@ -163,6 +196,7 @@ def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
                 "document_id": link.document_id,
                 "stage": link.stage,
             }
+            row.update(engine_contract_summary)
 
             session_response = client.get(f"/api/sessions/{link.session_id}", params=params)
             row["session_http"] = session_response.status_code
@@ -277,7 +311,28 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
             failures.append(
                 f"{label}: selected_rule_structured_details_missing={','.join(missing_structured_rules)}"
             )
+        if _is_warning_only_row(row) and not _has_rule_issue_view_structured_fields_contract(row):
+            failures.append(f"{label}: rule_issue_view_structured_fields_contract_missing")
     return failures
+
+
+def _is_warning_only_row(row: dict[str, Any]) -> bool:
+    return row.get("download_reason") == "ready_with_warnings" or int(row.get("warning_count") or 0) > 0
+
+
+def _has_rule_issue_view_structured_fields_contract(row: dict[str, Any]) -> bool:
+    contract_hash = str(row.get("rule_issue_view_contract_hash") or "")
+    return bool(
+        row.get("engine_contract_http") == 200
+        and row.get("rule_issue_view_contract_definition_id") == RULE_ISSUE_VIEW_STRUCTURED_FIELDS_DEFINITION_ID
+        and row.get("rule_issue_view_contract_schema_version") == RULE_ISSUE_VIEW_STRUCTURED_FIELDS_SCHEMA_VERSION
+        and row.get("rule_issue_view_contract_source") == "format-check-report.rule_results[].failure_details"
+        and row.get("rule_issue_view_contract_issue_view_schema") == "paper_formater.rule_issue_view.v1"
+        and int(row.get("rule_issue_view_contract_structured_field_count") or 0) > 0
+        and row.get("rule_issue_view_contract_string_parsing_allowed") is False
+        and contract_hash.startswith("sha256:")
+        and row.get("rule_issue_view_contract_checksum_algorithm") == "sha256-canonical-json"
+    )
 
 
 def _is_structure_review_stage(row: dict[str, Any]) -> bool:

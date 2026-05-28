@@ -50,6 +50,15 @@ class RealSessionReplayScriptTests(unittest.TestCase):
             "warning_count": 3,
             "blocking_count": 0,
             "manual_resolution_types": ["manual_abstract_rewrite"],
+            "engine_contract_http": 200,
+            "rule_issue_view_contract_definition_id": "rule-issue-view-structured-fields-contract",
+            "rule_issue_view_contract_schema_version": "rule-issue-view-structured-fields.v1",
+            "rule_issue_view_contract_source": "format-check-report.rule_results[].failure_details",
+            "rule_issue_view_contract_issue_view_schema": "paper_formater.rule_issue_view.v1",
+            "rule_issue_view_contract_structured_field_count": 12,
+            "rule_issue_view_contract_string_parsing_allowed": False,
+            "rule_issue_view_contract_hash": "sha256:" + "a" * 64,
+            "rule_issue_view_contract_checksum_algorithm": "sha256-canonical-json",
             "manual_groups": [
                 {
                     "resolution_type": "manual_abstract_rewrite",
@@ -97,6 +106,61 @@ class RealSessionReplayScriptTests(unittest.TestCase):
             ["abstract_en.content.keywords_in_abstract"],
         )
         self.assertEqual(summary["warning_sessions"][0]["manual_groups"][0]["post_checks"], ["rerun_same_format_rule"])
+
+    def test_warning_only_rows_require_rule_issue_view_structured_contract(self) -> None:
+        try:
+            from scripts.replay_real_sessions import (
+                _rule_issue_view_structured_fields_contract_summary,
+                replay_failures,
+            )
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        row = {
+            "session_id": "warning-session",
+            "session_http": 200,
+            "preview_http": 200,
+            "comparison_http": 200,
+            "download_http": 200,
+            "history_http": 200,
+            "tasks_http": 200,
+            "history_selected": True,
+            "download_reason": "ready_with_warnings",
+            "warning_count": 1,
+            "active_task_count": 0,
+            "engine_contract_http": 200,
+        }
+        row.update(
+            _rule_issue_view_structured_fields_contract_summary(
+                {
+                    "format_rules": {
+                        "rule_issue_view_structured_fields": {
+                            "definition_id": "rule-issue-view-structured-fields-contract",
+                            "schema_version": "rule-issue-view-structured-fields.v1",
+                            "source": "format-check-report.rule_results[].failure_details",
+                            "issue_view_schema": "paper_formater.rule_issue_view.v1",
+                            "structured_field_count": 12,
+                            "required_display_field_count": 3,
+                            "detail_priority_count": 5,
+                            "seed_rule_id_count": 3,
+                            "string_parsing_allowed": False,
+                            "contract_hash": "sha256:" + "b" * 64,
+                            "checksum_algorithm": "sha256-canonical-json",
+                        }
+                    }
+                }
+            )
+        )
+
+        self.assertEqual(replay_failures([row]), [])
+
+        broken = dict(row)
+        broken["rule_issue_view_contract_string_parsing_allowed"] = True
+
+        self.assertEqual(
+            replay_failures([broken]),
+            ["warning-session: rule_issue_view_structured_fields_contract_missing"],
+        )
 
     def test_summary_reports_real_txt_stage_drift_without_failing_replay(self) -> None:
         try:
@@ -301,6 +365,17 @@ class RealSessionReplayScriptTests(unittest.TestCase):
         except ModuleNotFoundError as error:
             self.skipTest(f"script dependencies are not installed: {error.name}")
 
+        contract_fields = {
+            "engine_contract_http": 200,
+            "rule_issue_view_contract_definition_id": "rule-issue-view-structured-fields-contract",
+            "rule_issue_view_contract_schema_version": "rule-issue-view-structured-fields.v1",
+            "rule_issue_view_contract_source": "format-check-report.rule_results[].failure_details",
+            "rule_issue_view_contract_issue_view_schema": "paper_formater.rule_issue_view.v1",
+            "rule_issue_view_contract_structured_field_count": 12,
+            "rule_issue_view_contract_string_parsing_allowed": False,
+            "rule_issue_view_contract_hash": "sha256:" + "c" * 64,
+            "rule_issue_view_contract_checksum_algorithm": "sha256-canonical-json",
+        }
         failures = replay_failures(
             [
                 {
@@ -316,6 +391,7 @@ class RealSessionReplayScriptTests(unittest.TestCase):
                     "download_reason": "ready_with_warnings",
                     "warning_count": 3,
                     "blocking_count": 0,
+                    **contract_fields,
                 }
             ]
         )
