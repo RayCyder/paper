@@ -69,6 +69,18 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "onRetryStructureAiReview?.(retrySessionId || undefined)");
       assertIncludes(files.taskStatusPanel, 'task.status === "failed"');
       assertIncludes(files.taskStatusPanel, "重新执行结构 AI 批量复核");
+      assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(currentTask)");
+      assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(detailTask)");
+      assertIncludes(files.taskStatusPanel, "task?.token_usage_summary");
+      assertIncludes(files.taskStatusPanel, "Provider token");
+      assertIncludes(files.taskStatusPanel, "估算 Token");
+      assertIncludes(files.taskStatusPanel, "tokenUsage.compact");
+      assertIncludes(files.taskStatusPanel, "summary.record_count");
+      assertNotIncludes(files.taskStatusPanel, "result?.token_usage");
+      assertIncludes(files.workflowTypes, "export type TokenUsageSummary");
+      assertIncludes(files.workflowTypes, "provider_total_tokens?: number;");
+      assertIncludes(files.workflowTypes, "estimated_total_tokens?: number;");
+      assertIncludes(files.workflowTypes, "token_usage_summary?: TokenUsageSummary;");
       assertIncludes(files.app, "onRetryStructureAiReview={workflow.retryStructureAiReview}");
       assertIncludes(files.app, "retryStructureAiReviewDisabled={workflow.busy}");
       assertNotIncludes(files.app, "retryStructureAiReviewDisabled={workflow.busy || workflow.isStructureAiReviewTaskRunning}");
@@ -78,6 +90,8 @@ const checks = [
       assertOrder(files.taskStatusPanel, "const phaseRows = useMemo", "return null");
       assertIncludes(files.styles, ".taskGantt");
       assertIncludes(files.styles, ".taskPhaseGantt");
+      assertIncludes(files.styles, ".taskTokenBadge");
+      assertIncludes(files.styles, ".taskTokenFacts");
       assertIncludes(files.styles, ".taskRetryButton");
       assertIncludes(files.styles, ".taskRetryButton svg");
       assertIncludes(files.styles, ".taskRetryButton:focus-visible");

@@ -26,12 +26,16 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 统计字段包含调用记录数、provider usage 记录数、provider prompt/completion/total tokens、estimated tokens、字符数、耗时、provider 分布和 prompt_type 分布。默认 session timeline 仍隐藏完整 result，但保留总体 token 摘要，便于顶部任务看板显示每个任务的总消耗。
 
+前端任务看板现在只读展示 `token_usage_summary`：顶部当前任务显示 `Token N` 或 `估算 Token N` 小徽标，选中任务详情展示调用次数、provider token、估算 token、耗时、provider 和 prompt 类型，历史任务列表只保留紧凑总量。React 不解析 `result.token_usage`，也不根据 prompt 正文重新估算 token；没有 usage 记录的任务不显示误导性的 `0`。
+
 验证：
 
 ```bash
 cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_session_task_timeline_requires_token_and_hides_result_by_default -q
 cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/app/services/tasks.py backend/app/api/tasks.py backend/test/test_task_timeline_contract.py
 cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 ```
 
 ## 2026-05-28 structure blocker wording for real link

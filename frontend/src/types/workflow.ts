@@ -102,6 +102,23 @@ export type DocumentSessionsPayload = {
   selected_session_id?: string;
 };
 
+export type TokenUsageSummary = {
+  record_count?: number;
+  provider_usage_count?: number;
+  provider_prompt_tokens?: number;
+  provider_completion_tokens?: number;
+  provider_total_tokens?: number;
+  estimated_prompt_tokens?: number;
+  estimated_completion_tokens?: number;
+  estimated_total_tokens?: number;
+  prompt_chars?: number;
+  completion_chars?: number;
+  total_chars?: number;
+  elapsed_seconds?: number;
+  providers?: Record<string, number>;
+  prompt_types?: Record<string, number>;
+};
+
 export type SessionRestorePayload = {
   session: SessionState;
   summary?: SessionHistoryItem;
@@ -129,6 +146,7 @@ export type TaskRecord = {
     phase?: string;
     [key: string]: unknown;
   }>;
+  token_usage_summary?: TokenUsageSummary;
   has_result?: boolean;
   result?: unknown;
   error?: {

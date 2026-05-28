@@ -336,6 +336,14 @@ button.clickSpinning:not(:disabled)::before {
   min-width: 0;
 }
 
+.taskSummaryLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
 .taskStatusMain span,
 .taskStatusMeta span {
   color: #607286;
@@ -371,6 +379,27 @@ button.clickSpinning:not(:disabled)::before {
 .taskBadge.running {
   border-color: #6690bd;
   color: #1d4f7a;
+}
+
+.taskTokenBadge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 20px;
+  align-items: center;
+  border: 1px solid #cbd6df;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #314a63 !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.taskTokenBadge.estimated {
+  border-color: #d39a44;
+  color: #8a4f00 !important;
 }
 
 .taskStatusMeta {
@@ -544,6 +573,7 @@ button.clickSpinning:not(:disabled)::before {
   gap: 8px;
   align-items: center;
   min-width: 0;
+  flex-wrap: wrap;
   padding-top: 2px;
 }
 
@@ -568,6 +598,39 @@ button.clickSpinning:not(:disabled)::before {
 .taskGanttDetails em {
   color: #9b2c2c;
   font-style: normal;
+}
+
+.taskTokenFacts {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.taskTokenFacts div {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid #d8e0e8;
+  border-radius: 999px;
+  background: #f7fafc;
+  padding: 3px 8px;
+}
+
+.taskTokenFacts dt,
+.taskTokenFacts dd {
+  min-width: 0;
+  margin: 0;
+  color: #42576b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.taskTokenFacts dt {
+  font-weight: 700;
 }
 
 .taskPhaseGantt {

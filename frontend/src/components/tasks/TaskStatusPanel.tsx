@@ -28,6 +28,8 @@ export function TaskStatusPanel({
   const current = describeTask(currentTask, taskId);
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
+  const currentTokenUsage = buildTokenUsageDisplay(currentTask);
+  const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
   const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
   const canRetryStructureAiReview = Boolean(
@@ -66,7 +68,10 @@ export function TaskStatusPanel({
                 </button>
               )}
             </span>
-            <span>{current.summary}</span>
+            <span className="taskSummaryLine">
+              <span>{current.summary}</span>
+              {currentTokenUsage && <span className={`taskTokenBadge ${currentTokenUsage.source}`}>{currentTokenUsage.compact}</span>}
+            </span>
           </div>
         </div>
         <div className="taskStatusMeta">
@@ -113,6 +118,16 @@ export function TaskStatusPanel({
                 <span className={`taskBadge ${detail.statusClass}`}>{detail.statusText}</span>
                 <strong>{detail.title}</strong>
                 <span>{detail.summary}</span>
+                {detailTokenUsage && (
+                  <dl className="taskTokenFacts" aria-label="AI 消耗">
+                    {detailTokenUsage.details.map((fact) => (
+                      <div key={fact.label}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 {detailTask.error?.message && <em>{detailTask.error.message}</em>}
               </div>
             )}
@@ -159,14 +174,17 @@ export function TaskStatusPanel({
               {history.slice(0, 8).map((item) => {
                 const display = describeTask(item, item.task_id);
                 const progressFacts = buildProgressFacts(item);
+                const tokenUsage = buildTokenUsageDisplay(item);
+                const historyFacts = [
+                  ...progressFacts.map((fact) => `${fact.label}：${fact.value}`),
+                  ...(tokenUsage ? [tokenUsage.compact] : [])
+                ];
                 return (
                   <li key={item.task_id}>
                     <span className={`taskDot ${display.statusClass}`} />
                     <strong>{display.title}</strong>
                     <span>{display.statusText} · {display.summary}</span>
-                    {progressFacts.length > 0 && (
-                      <small>{progressFacts.map((fact) => `${fact.label}：${fact.value}`).join(" · ")}</small>
-                    )}
+                    {historyFacts.length > 0 && <small>{historyFacts.join(" · ")}</small>}
                     <time>{display.updatedAt}</time>
                     {item.error?.message && <em>{item.error.message}</em>}
                   </li>
@@ -515,6 +533,55 @@ function readProgressString(progress: Record<string, unknown>, key: string) {
   if (typeof value === "string" && value.trim()) return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return "";
+}
+
+function buildTokenUsageDisplay(task: TaskRecord | null) {
+  const summary = task?.token_usage_summary;
+  if (!summary || Number(summary.record_count ?? 0) <= 0) return null;
+  const providerTotal = positiveNumber(summary.provider_total_tokens);
+  const estimatedTotal = positiveNumber(summary.estimated_total_tokens);
+  const total = providerTotal || estimatedTotal;
+  if (!total) return null;
+  const source = providerTotal ? "provider" : "estimated";
+  const details: Array<{ label: string; value: string }> = [
+    { label: "调用", value: `${formatInteger(summary.record_count)} 次` }
+  ];
+  if (providerTotal) details.push({ label: "Provider token", value: formatInteger(providerTotal) });
+  if (estimatedTotal) details.push({ label: "估算 token", value: formatInteger(estimatedTotal) });
+  const elapsed = positiveNumber(summary.elapsed_seconds);
+  if (elapsed) details.push({ label: "AI 耗时", value: `${formatDecimal(elapsed)} 秒` });
+  const providers = formatCountMap(summary.providers);
+  if (providers) details.push({ label: "Provider", value: providers });
+  const promptTypes = formatCountMap(summary.prompt_types);
+  if (promptTypes) details.push({ label: "Prompt", value: promptTypes });
+  return {
+    compact: `${source === "provider" ? "Token" : "估算 Token"} ${formatInteger(total)}`,
+    details,
+    source
+  };
+}
+
+function positiveNumber(value: unknown) {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function formatInteger(value: unknown) {
+  return Math.round(Number(value ?? 0)).toLocaleString("zh-CN");
+}
+
+function formatDecimal(value: number) {
+  return value >= 10 ? Math.round(value).toLocaleString("zh-CN") : value.toFixed(1);
+}
+
+function formatCountMap(value?: Record<string, number>) {
+  if (!value) return "";
+  const entries = Object.entries(value)
+    .map(([key, count]) => [key.trim(), Number(count)] as const)
+    .filter(([key, count]) => key && Number.isFinite(count) && count > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return "";
+  return entries.slice(0, 3).map(([key, count]) => `${key} x${formatInteger(count)}`).join(" · ");
 }
 
 function isTaskActive(task: TaskRecord | null) {

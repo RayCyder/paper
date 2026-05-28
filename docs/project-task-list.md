@@ -90,6 +90,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a rules-page smoke that keeps issue-card expected/actual stable when backend contract hashes are present.
 - [ ] Add a rules-page smoke for multiple issue-view issues preserving engine text while frontend sorting stays metadata-only.
 - [ ] Add a mobile rules-page smoke for long issue location/evidence text wrapping without overlap.
+- [x] Display task-level `token_usage_summary` in the global task panel without parsing full task results.
 
 ## Cross-boundary small slices
 
@@ -123,6 +124,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Structure review diff context: the structure review list now renders previous/current/next source-block context around each changed block, keeps red deletion and green addition rows for role changes, and removes the list-level `查看详情` action. The real `ae9e768d...` structure page was verified locally through Vite/backend with block 112/116 context visible and decision buttons available in the same card.
 - [x] Task token usage summary: backend task completion now stores `token_usage_summary` by aggregating engine/provider `token_usage` records from task results and progress events. Session task timelines and single task reads expose the summary even when full result payloads stay hidden, so the global task board can show per-task total token cost without parsing engine artifacts in React.
+- [x] Task token usage frontend display: the global task panel now reads only `token_usage_summary` to show current-task `Token N` / `估算 Token N`, selected-task AI consumption facts, and compact history totals. Tasks without token records remain visually silent instead of showing misleading zeroes.
 - [x] Real replay issue-view contract hash gate: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now requires the `/api/engine-contract` `rule_issue_view_structured_fields` hash/schema whenever a real `/rule-report` row exposes structured expected/actual counts. This keeps issue wording display evidence tied to engine-owned contract status instead of letting backend/frontend trust stale structured fields.
 - [x] Frontend workflow cleanup from real-task feedback: structure page no longer shows the paragraph-unit evidence contract panel, `TaskStatusPanel` keeps the structure AI batch retry button available for the current running/queued/failed retryable task, and Generate page explains `manual_reference_citation_update` as concrete source-DOCX steps while keeping rule IDs/post-checks in a folded technical details section.
 - [x] Backend issue-view drift diagnostics: after a clean 8-session `real.txt` replay, `backend/scripts/verify_engine_contract.py` now checks required drift-gate hash paths before calling engine compare CLIs. Missing `format_rules.rule_issue_view_structured_fields.contract_hash` now fails setup with a direct `engine contract missing drift fields` diagnostic, while FastAPI remains read-only over engine contract summaries.
