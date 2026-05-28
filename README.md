@@ -42,14 +42,17 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 本轮聚焦真实链接 `f0b764249d8bcc6a / fb487baf... stage=structure` 的结构阻断展示。持久化 artifact 中章节整体复核已 `ready`，真正阻断来自 `chapter-content-ai-review.json`：`2.4数据库技术` 下两个块只有 `structure_tree_compare.diffs`，没有顶层 `issues`；diff 字段形状为 `blocks/local/ai`，旧前端只读 `block_index/before/after`，因此页面无法说清“哪一段、从什么角色变成什么角色”。
 
-修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并把 `local.role -> ai.role` 翻译为用户可读的“当前为正文，AI 建议为二级标题”。差异详情按代码 diff 风格展示：原结构为红色删除行，AI 建议为绿色新增行；列表中移除重复的“AI 文字提示/建议核对”说明，只保留可判断的块级 diff 与操作按钮。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
+修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并按代码 diff 风格展示自然文本行。原结构为红色删除行，例如 `- SQLite 数据库`；AI 建议为绿色新增行，优先使用 engine diff side 中的 `display_line/display_text/heading_number/numbering_raw`，例如 `+ 2.5 SQLite 数据库`。如果 engine 没有返回编号，React 只降级为 `+ SQLite 数据库（二级标题）` 这类说明，不自行推断标题编号或层级。列表中移除重复的“AI 文字提示/建议核对”说明，只保留可判断的块级 diff 与操作按钮。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
 
-补充：结构复核列表现在直接在每个 diff 下展示原文上下文窗口，围绕差异块显示上一段/当前差异块/下一段，当前差异块高亮；列表中取消“查看详情”入口，用户可在同一卡片中完成保留原结构或采用 AI 结构的决策。真实 session `ae9e768d-9a3a-4259-bab9-6ed0eeae1d43` 在本地 Vite + backend 下验证，块 112/116 都能看到上下文和红/绿 diff。
+补充：结构复核列表取消上一段/下一段上下文窗口，避免把主卡片变成证据详情页；每个问题卡只保留当前差异块的自然文本 diff、字段摘要和操作按钮。真实 session `ae9e768d-9a3a-4259-bab9-6ed0eeae1d43` 在本地 Vite + backend 下验证，块 112/116 都能看到红/绿自然 diff。
+
+移动端补充：`mobile-layout-smoke` 已覆盖结构 diff 在 760px 以下保持自然文本展示、取消“当前差异块/上一段/下一段”和“查看详情”。同一真实 session 在 390px 手机视口下用 Browser 验证，列表正文、红/绿 diff 和决策按钮均可见。
 
 验证：
 
 ```bash
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:mobile-layout
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:structure
 cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 cd /Volumes/Apple/code/tools/paper && git diff --check

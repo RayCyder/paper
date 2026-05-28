@@ -51,7 +51,7 @@ const checks = [
       assertIncludes(files.app, "mainStages.map((item, index)");
       assertIncludes(files.app, "const visibleOrder = index + 1");
       assertIncludes(files.app, "<strong>{visibleOrder}</strong>");
-      assertIncludes(files.app, '!["structure", "generate", "download"].includes(item.id)');
+      assertIncludes(files.app, '!["generate", "download"].includes(item.id)');
       assertNotIncludes(files.app, "<strong>{item.order}</strong>");
     }
   },
@@ -73,8 +73,9 @@ const checks = [
   {
     name: "structure and rule contract grids collapse",
     run: () => {
-      assertIncludes(files.structurePage, "structureReaderLayout");
       assertIncludes(files.structurePage, "structureOverview");
+      assertIncludes(files.structurePage, "structureIssueStack");
+      assertIncludes(files.structurePage, "structureReviewToolbar");
       assertIncludes(files.ruleCatalogPage, "ruleCatalogCards");
       assertIncludes(files.ruleCatalogPage, "catalogBoundary");
       assertIncludes(files.ruleCatalogPage, "catalogOverview");
@@ -158,9 +159,9 @@ const checks = [
   {
     name: "structure review comparison stays readable on mobile",
     run: () => {
-      assertIncludes(files.structureReviewPage, "论文原文");
-      assertIncludes(files.structureReviewPage, "复核前（正则划分）");
-      assertIncludes(files.structureReviewPage, "AI 复核后");
+      assertIncludes(files.structureReviewPage, "正文结构复核");
+      assertIncludes(files.structureReviewPage, "AI 结构变化高亮");
+      assertIncludes(files.structureReviewPage, "contentStructureDiffCards");
       assertIncludes(files.structureReviewPage, "reviewOriginalText");
       assertIncludes(mobileCss, ".structureReviewModalBody");
       assertIncludes(mobileCss, ".reviewCompareStack");
@@ -169,6 +170,26 @@ const checks = [
       assertIncludes(mobileCss, "max-height: 48vh");
       assertIncludes(mobileCss, ".reviewOriginalText");
       assertIncludes(mobileCss, "line-height: 1.65");
+    }
+  },
+  {
+    name: "structure diffs stay natural on mobile",
+    run: () => {
+      assertIncludes(files.structurePage, "naturalStructureDiffText(diff.before ?? diff.local, sourceText, \"before\")");
+      assertIncludes(files.structurePage, "naturalStructureDiffText(diff.after ?? diff.ai, sourceText, \"after\")");
+      assertIncludes(files.structurePage, "record.numbering_raw");
+      assertIncludes(files.structurePage, "stripLeadingHeadingNumber(baseText)");
+      assertIncludes(files.structurePage, "<code>{line.before || \"空\"}</code>");
+      assertIncludes(files.structurePage, "<code>{line.after || \"空\"}</code>");
+      assertNotIncludes(files.structurePage, "查看详情");
+      assertNotIncludes(files.structurePage, "当前：{line.before || \"空\"}");
+      assertNotIncludes(files.structurePage, "AI：{line.after || \"空\"}");
+      assertNotIncludes(files.structurePage, "当前差异块");
+      assertNotIncludes(files.structurePage, "上一段");
+      assertNotIncludes(files.structurePage, "下一段");
+      assertNotIncludes(files.styles, ".structureDiffContextBlock");
+      assertNotIncludes(files.styles, ".structureDiffContextLine.current");
+      assertIncludes(mobileCss, "grid-template-columns: 1fr");
     }
   }
 ];

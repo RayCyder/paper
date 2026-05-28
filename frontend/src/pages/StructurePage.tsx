@@ -527,17 +527,8 @@ type StructureDiffLine = {
   title: string;
   detail: string;
   sourceText?: string;
-  contextLines?: StructureDiffContextLine[];
   before?: string;
   after?: string;
-};
-
-type StructureDiffContextLine = {
-  block: number;
-  label: string;
-  role: string;
-  text: string;
-  changed?: boolean;
 };
 
 function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keySuffix = "diff") {
@@ -545,30 +536,15 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
     return (
       <div key={`${reviewId}:${keySuffix}:${line.title}`} className="structureIssueFact structureIssueDiffBlock">
         <strong>{line.title}</strong>
-        {line.contextLines && line.contextLines.length > 0 ? (
-          <div className="structureDiffContextBlock" aria-label={`${line.title} 原文上下文`}>
-            {line.contextLines.map((contextLine) => (
-              <div
-                key={`${line.title}:ctx:${contextLine.block}`}
-                className={`structureDiffContextLine${contextLine.changed ? " current" : ""}`}
-              >
-                <span>{contextLine.label}</span>
-                <code>块 {contextLine.block} · {contextLine.role}</code>
-                <p>{contextLine.text}</p>
-              </div>
-            ))}
-          </div>
-        ) : line.sourceText ? (
-          <span className="structureDiffContext">{line.sourceText}</span>
-        ) : null}
+        {line.sourceText ? <span className="structureDiffContext">{line.sourceText}</span> : null}
         <div className="structureCodeDiff" aria-label={`${line.title} 结构差异`}>
           <div className="structureCodeDiffLine structureCodeDiffLineDelete">
             <span aria-hidden="true">-</span>
-            <code>当前：{line.before || "空"}</code>
+            <code>{line.before || "空"}</code>
           </div>
           <div className="structureCodeDiffLine structureCodeDiffLineAdd">
             <span aria-hidden="true">+</span>
-            <code>AI：{line.after || "空"}</code>
+            <code>{line.after || "空"}</code>
           </div>
         </div>
         <span className="structureDiffDetail">{line.detail}</span>
@@ -1255,14 +1231,12 @@ function buildDiffLines(
   compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
 ) {
   const sourceTextByBlock = sourceBlockTextByIndex(compare);
-  const sourceBlocks = sharedSourceBlockContexts(compare);
   return diffs.slice(0, 8).map((diff, index) => {
     const blocks = diffBlockIndexes(diff);
     const block = blocks[0];
-    const before = diffValueSummary(diff.before ?? diff.local);
-    const after = diffValueSummary(diff.after ?? diff.ai);
     const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
-    const contextLines = block === undefined ? [] : sourceBlockContextLines(sourceBlocks, block);
+    const before = naturalStructureDiffText(diff.before ?? diff.local, sourceText, "before");
+    const after = naturalStructureDiffText(diff.after ?? diff.ai, sourceText, "after");
     const changedFields = Array.isArray(diff.changed_fields)
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
@@ -1273,7 +1247,6 @@ function buildDiffLines(
         ? `共享正文 ${formatBlockRange(diff.source_block_range)}；当前树 ${formatBlockRange(diff.current_tree_block_range)}；AI 树 ${formatBlockRange(diff.ai_tree_block_range)}`
         : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed")),
       sourceText: sourceText ? truncateStructureTreeText(sourceText) : undefined,
-      contextLines,
       before: before || undefined,
       after: after || undefined,
     };
@@ -1281,11 +1254,44 @@ function buildDiffLines(
 }
 
 function readableStructureDiffDetail(sourceText: string, before: string, after: string, changedFieldText: string, type: string) {
-  const targetText = sourceText ? `${truncateStructureTreeText(sourceText)}：` : "";
   if (before || after) {
-    return `${targetText}当前为${before || "空"}，AI 建议为${after || "空"}${changedFieldText}`;
+    return changedFieldText ? `AI 建议调整${changedFieldText.replace(/^；字段 /, "")}` : "AI 建议调整结构显示";
   }
+  const targetText = sourceText ? `${truncateStructureTreeText(sourceText)}：` : "";
   return `${targetText}${type}${changedFieldText}`;
+}
+
+function naturalStructureDiffText(value: unknown, sourceText: string, side: "before" | "after") {
+  const fallback = diffValueSummary(value);
+  const normalizedSourceText = truncateStructureTreeText(sourceText || "");
+  const record = asRecord(value);
+  if (!record) return normalizedSourceText || fallback;
+  const explicitText = truncateStructureTreeText(firstText(record.display_line, record.display_text, record.visible_text, record.text));
+  const baseText = explicitText || normalizedSourceText || fallback;
+  if (side === "before") return baseText;
+  const role = firstText(record.role);
+  const roleLabel = structureRoleLabel(role);
+  const headingNumber = firstText(record.heading_number, record.number, record.numbering_raw);
+  if (headingNumber && baseText && !startsWithHeadingNumber(baseText, headingNumber)) {
+    return `${headingNumber} ${stripLeadingHeadingNumber(baseText)}`.trim();
+  }
+  if (baseText && isHeadingRole(role) && roleLabel && !explicitText && !headingNumber) {
+    return `${baseText}（${roleLabel}）`;
+  }
+  return baseText;
+}
+
+function isHeadingRole(role: string) {
+  return role === "chapter_heading" || role === "section_heading" || role === "subsection_heading";
+}
+
+function startsWithHeadingNumber(text: string, number: string) {
+  const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped}(?:\\s|[、.．])`).test(text.trim());
+}
+
+function stripLeadingHeadingNumber(text: string) {
+  return text.trim().replace(/^\d+(?:[.．]\d+)*\s+/, "");
 }
 
 function diffBlockIndexes(diff: Record<string, unknown>) {
@@ -1425,35 +1431,6 @@ function sourceBlockTextByIndex(
     }
   }
   return result;
-}
-
-function sharedSourceBlockContexts(
-  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
-): StructureDiffContextLine[] {
-  return sharedSourceBlocks(compare)
-    .map((block) => {
-      const blockIndex = numericValue(block.block_index ?? block.index);
-      const text = firstText(block.visible_text, block.text, block.text_preview);
-      if (blockIndex === undefined || !text) return null;
-      return {
-        block: blockIndex,
-        label: "上下文",
-        role: structureRoleLabel(firstText(block.role, block.kind)) || "结构节点",
-        text: truncateStructureTreeText(text, 180),
-      };
-    })
-    .filter((line): line is StructureDiffContextLine => Boolean(line));
-}
-
-function sourceBlockContextLines(blocks: StructureDiffContextLine[], blockIndex: number): StructureDiffContextLine[] {
-  const currentIndex = blocks.findIndex((block) => block.block === blockIndex);
-  if (currentIndex < 0) return [];
-  const window = blocks.slice(Math.max(0, currentIndex - 1), Math.min(blocks.length, currentIndex + 2));
-  return window.map((line) => ({
-    ...line,
-    label: line.block === blockIndex ? "当前差异块" : line.block < blockIndex ? "上一段" : "下一段",
-    changed: line.block === blockIndex,
-  }));
 }
 
 function sharedSourceBlocks(
