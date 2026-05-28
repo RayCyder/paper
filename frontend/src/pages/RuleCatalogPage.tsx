@@ -191,6 +191,23 @@ export function RuleCatalogPage({
             </div>
           </div>
           <div className="subpanel">
+            <h3>规则问题视图结构化字段</h3>
+            <div className="metrics compactMetrics">
+              <Metric label="定义" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.definition_id} />
+              <Metric label="schema" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.schema_version} />
+              <Metric label="状态" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.status} />
+              <Metric label="来源字段" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.source} />
+              <Metric label="issue schema" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.issue_view_schema} />
+              <Metric label="结构化字段" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.structured_field_count} />
+              <Metric label="显示必需字段" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.required_display_field_count} />
+              <Metric label="明细优先级" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.detail_priority_count} />
+              <Metric label="种子规则" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.seed_rule_id_count} />
+              <Metric label="禁字符串解析" value={checkLabel(engineContract?.format_rules?.rule_issue_view_structured_fields?.string_parsing_allowed === false)} />
+              <Metric label="契约指纹" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.contract_hash} />
+              <Metric label="校验算法" value={engineContract?.format_rules?.rule_issue_view_structured_fields?.checksum_algorithm} />
+            </div>
+          </div>
+          <div className="subpanel">
             <h3>修复 DSL 执行契约</h3>
             <div className="metrics compactMetrics">
               <Metric label="状态" value={engineContract?.fix_dsl_contract?.status} />

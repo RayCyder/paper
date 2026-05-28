@@ -430,6 +430,21 @@ export type EngineContractPayload = {
       issue_count?: number;
       severity_counts?: Record<string, unknown>;
     };
+    rule_issue_view_structured_fields?: {
+      definition_id?: string;
+      version?: string;
+      status?: string;
+      schema_version?: string;
+      source?: string;
+      issue_view_schema?: string;
+      structured_field_count?: number;
+      required_display_field_count?: number;
+      detail_priority_count?: number;
+      seed_rule_id_count?: number;
+      string_parsing_allowed?: boolean;
+      contract_hash?: string;
+      checksum_algorithm?: string;
+    };
     category_counts?: Record<string, unknown>;
     engine_counts?: Record<string, unknown>;
     ai_usage_counts?: Record<string, unknown>;

@@ -668,6 +668,11 @@ const checks = [
       assertIncludes(files.ruleCatalogPage, "结构树媒体绑定拆分来源");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.structure?.paper_structure_tree?.media_binding_split_summary?.index_model_hash");
+      assertIncludes(files.ruleCatalogPage, "规则问题视图结构化字段");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.format_rules?.rule_issue_view_structured_fields?.schema_version");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.format_rules?.rule_issue_view_structured_fields?.string_parsing_allowed");
+      assertIncludes(files.ruleCatalogPage, "engineContract?.format_rules?.rule_issue_view_structured_fields?.contract_hash");
+      assertIncludes(files.ruleCatalogPage, "禁字符串解析");
       assertIncludes(files.ruleCatalogPage, "生成复检定位 Markdown 展示限制");
       assertIncludes(files.ruleCatalogPage, "engineContract?.generated_format?.locator_attribution_markdown_display?.schema_version");
       assertIncludes(files.ruleCatalogPage, "engineContract?.generated_format?.locator_attribution_markdown_display?.boundary_fact_id_max_visible");
@@ -681,6 +686,8 @@ const checks = [
       assertIncludes(files.workflowTypes, "generated_format?:");
       assertIncludes(files.workflowTypes, "locator_attribution_markdown_display?:");
       assertIncludes(files.workflowTypes, "manual_resolution_plan?:");
+      assertIncludes(files.workflowTypes, "rule_issue_view_structured_fields?:");
+      assertIncludes(files.workflowTypes, "string_parsing_allowed?: boolean;");
       assertIncludes(files.workflowTypes, "split_model_hash?: string;");
       assertIncludes(files.workflowTypes, "index_model_hash?: string;");
       assertIncludes(files.workflowTypes, "boundary_fact_id_max_visible?: number;");

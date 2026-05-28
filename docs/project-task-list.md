@@ -75,7 +75,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a fixes-page generation smoke check that stale resolved abstract keyword rows use `node_id` scope labels instead of `未提供章节定位`.
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [ ] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
-- [ ] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.
+- [x] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.
 - [ ] Add a rules-page smoke that keeps issue-card expected/actual stable when backend contract hashes are present.
 
 ## Cross-boundary small slices
@@ -105,6 +105,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Rule issue-view contract diagnostics: after a clean 8-session `real.txt` replay, the rules catalog diagnostics panel now displays `format_rules.rule_issue_view_structured_fields` from `/api/engine-contract` read-only. The smoke locks schema/source/hash/status fields plus `string_parsing_allowed=false`, while React remains display-only and does not parse `raw_failure`, rule IDs, or DOCX facts.
 - [x] Real replay selected structured issue details: after a clean 8-session `real.txt` replay, `backend/scripts/replay_real_sessions.py` now fails when selected checked rules such as `abstract_en.format.keyword_separator` lose engine-owned `failure_details.expected/actual`. Target-missing rows with `checked_target_count=0` stay diagnostic-only. Current `2a12ac37...` reports one selected structured rule and one selected structured detail, while the full replay remains `failure_count=0`.
 - [x] Stale structure-review timeout after generated delivery: a real `a5c23c19...` replay showed preview/download/generated comparison were clear while an old `run_structure_ai_review_batch` timeout rewrote session recovery to `structure`. Backend task recovery now leaves downstream generated sessions intact when marking the old structure task failed, and workflow stage recovery ignores stale local timeout gates once engine state is `fixes_ready`. Final 8-session replay has `failure_count=0` and `stage_mismatch_sessions=[]`.
 - [x] Rule issue-view structured-field contract: after a clean 8-session `real.txt` replay, `paper-formater` now exports `rule-issue-view-structured-fields.v1` and Web `/api/engine-contract` exposes `format_rules.rule_issue_view_structured_fields` read-only. `backend/scripts/setup_backend.sh --check` runs the engine compare CLI, so expected/actual display fields stay engine-owned and React/FastAPI do not parse colon-bearing failure strings.
