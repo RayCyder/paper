@@ -13,6 +13,7 @@ from app.api.system import build_engine_contract
 
 
 COMPARE_COMMANDS = (
+    "compare-chapter-structure-ai-body-boundary-contract",
     "compare-generated-format-locator-attribution-markdown-display-contract",
     "compare-generated-format-manual-resolution-plan-contract",
 )

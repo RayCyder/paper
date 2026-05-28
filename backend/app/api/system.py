@@ -128,6 +128,13 @@ def build_engine_contract() -> dict[str, Any]:
             "artifact_count": chapter_structure_ai_summary.get("artifact_count"),
             "blocking_issue_type_count": chapter_structure_ai_summary.get("blocking_issue_type_count"),
             "non_blocking_issue_type_count": chapter_structure_ai_summary.get("non_blocking_issue_type_count"),
+            "body_boundary_schema_version": chapter_structure_ai_summary.get("schema_version"),
+            "body_content_allowed": chapter_structure_ai_summary.get("body_content_allowed"),
+            "body_context_policy": chapter_structure_ai_summary.get("body_context_policy"),
+            "forbidden_output_field_count": chapter_structure_ai_summary.get("forbidden_output_field_count"),
+            "review_task_artifact_count": chapter_structure_ai_summary.get("review_task_artifact_count"),
+            "body_boundary_contract_hash": chapter_structure_ai_summary.get("body_boundary_contract_hash"),
+            "checksum_algorithm": chapter_structure_ai_summary.get("checksum_algorithm"),
         },
         "template": {
             "exists": checks["template_exists"],

@@ -193,6 +193,21 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertIn("ai_primary", payload["ai_rule_readiness"]["gates"])
         self.assertIn("block delivery", payload["ai_rule_readiness"]["gates"]["ai_primary"])
 
+        chapter_structure_ai = payload["chapter_structure_ai"]
+        self.assertEqual(chapter_structure_ai["definition_id"], "chapter-structure-ai-contract")
+        self.assertEqual(chapter_structure_ai["body_boundary_schema_version"], "chapter-structure-ai-body-boundary.v1")
+        self.assertEqual(chapter_structure_ai["body_content_allowed"], False)
+        self.assertEqual(chapter_structure_ai["body_context_policy"], "local_context_only_no_full_document_body_text")
+        self.assertGreaterEqual(chapter_structure_ai["forbidden_output_field_count"], 10)
+        self.assertEqual(chapter_structure_ai["review_task_artifact_count"], 2)
+        self.assertRegex(chapter_structure_ai["body_boundary_contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(chapter_structure_ai["checksum_algorithm"], "sha256-canonical-json")
+        engine_chapter_contract = formatter_service.get_chapter_structure_ai_contract()
+        self.assertEqual(
+            chapter_structure_ai["body_boundary_contract_hash"],
+            engine_chapter_contract["summary"]["body_boundary_contract_hash"],
+        )
+
         serialized = json.dumps(payload, ensure_ascii=False)
         self.assertNotIn("/Volumes/", serialized)
         self.assertNotIn("raw-facts.json", serialized)

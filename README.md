@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 章节结构 AI 正文边界漂移校验
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session：`failure_count=0`、`stage_mismatch_sessions=[]`、无 active task；剩余仍是 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。
+
+选择任务：让 Web 编排层可以只读审计 engine 的章节结构 AI 正文边界是否漂移。`paper-formater` 新增 `chapter-structure-ai-body-boundary.v1` contract 和 compare CLI；`/api/engine-contract` 现在透传 body-boundary schema、禁返字段计数、review artifact 数、canonical hash 和 checksum，`backend/scripts/setup_backend.sh --check` 会执行 engine-owned compare。FastAPI 不解析 prompt、正文或章节语义。
+
+验证：
+
+```bash
+PYTHONPATH=backend:../paper-formater/src python -m pytest backend/test/test_engine_contract.py backend/test/test_engine_contract_script.py -q
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：新增章节结构 AI body-boundary drift check 10 个字段全 match；真实 8-session 回放仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。
+
 ## 2026-05-28 真实 2a12ac37 中文摘要字体误报回归
 
 本轮处理用户给出的 rules 链接 `2a12ac37-e2e7-49d1-9357-3dd10245d20b`。页面把中文摘要行 63 整段报为 `abstract_zh_body.style.latin_font_times_new_roman` 失败，但真实英文/数字片段只有 `Spring Boot`、`Java`、`MySQL`，且源稿 run 级字体已经是 `Times New Roman`。
@@ -35,6 +51,20 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：真实 session 中该规则重跑为 `passed`、`failures=[]`；完整 rules 报告保持 AI 规则 `used=4`、无 blocked。
+
+## 2026-05-28 真实 2a12ac37 英文关键词 target 丢失回归
+
+同一真实 rules 链接继续反馈第 73 行有 `Key Words: movie recommendation; review community platform; Spring Boot framework; MySQL database; Java language`，但页面显示 `abstract_en_keywords_target_not_found`。修复仍在 `paper-formater`：结构树投影现在识别 `Key Words:` 作为英文关键词 target，Web 后端/前端不补规则语义。
+
+真实重跑后 `abstract_en.format.keyword_separator` 已从 target missing 变成定位到 line/block 73 的真实格式问题，expected 为 `Keywords: movie recommendation; review community platform; Spring Boot framework; MySQL database; Java language`；英文关键词内容覆盖和关键词前空行规则均能命中 target。
+
+验证：
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_structure_tree_queries.py::StructureTreeQueriesTests::test_front_matter_projection_recognizes_key_words_keyword_line tests/test_rule_engine.py::RuleEngineTests::test_abstract_en_keywords_format_accepts_key_words_projection_from_structure_tree -q
+PYTHONPATH=src python -m paper_formater.cli check-formats --results-dir /Volumes/Apple/code/tools/paper/backend/.data/sessions/2a12ac37-e2e7-49d1-9357-3dd10245d20b/artifacts --use-ai --providers deepseek-api --timeout 60
+backend/scripts/setup_backend.sh --check
+```
 
 ## 2026-05-28 真实章节结构 AI payload 压缩回归
 

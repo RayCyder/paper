@@ -22,6 +22,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
 - [ ] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
+- [x] Add a structure-tree projection regression that `Key Words:` remains an `abstract_en_keywords` rule target.
 - [x] Add a rule-engine regression that Chinese abstract Latin font issues report exact character spans instead of whole paragraphs.
 - [ ] Add rule-tree evidence IDs for media binding fallbacks used by figure/table caption rules.
 - [x] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
@@ -60,6 +61,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add an engine fixture proving `paragraph_units` separates display formulas from adjacent body text before structure inference.
 - [x] Add an engine fixture proving generic Markdown-like nodes and thesis media labels remain distinct in `paper_structure_tree`.
 - [x] Add an engine AI payload regression that compressed structure candidates never include full document body text.
+- [x] Add an engine/backend drift check for chapter-structure AI body-boundary contract hashes.
 - [ ] Add a backend/frontend contract smoke for `manual_resolution_followup.post_checks` display after corrected-source reruns.
 - [x] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
 - [ ] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
@@ -73,6 +75,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Chapter-structure AI body-boundary drift check: `paper-formater` now exports and compares `chapter-structure-ai-body-boundary.v1`, while Web `/api/engine-contract` only exposes schema/count/hash/checksum fields. `backend/scripts/setup_backend.sh --check` runs the engine-owned compare; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
+- [x] `real.txt:2a12ac37...` English keywords target recovery: `paper-formater` now projects `Key Words:` front-matter lines as `abstract_en_keywords`, so rules report the actual block 73 format issue and expected `Keywords: ...` text instead of `abstract_en_keywords_target_not_found`. Web remains read-only and does not parse keyword prefixes itself.
 - [x] `real.txt:2a12ac37...` Chinese abstract Latin font false positive: `paper-formater` now evaluates `abstract_zh_body.style.latin_font_times_new_roman` on English/digit spans only and exposes `chars=start-end` plus fragment text when a span really fails. The real line 63 spans `Spring Boot`, `Java`, and `MySQL` pass because the source run evidence is `Times New Roman`; Web remains read-only and does not parse font semantics.
 - [x] Chapter-structure AI payload compression contract: `paper-formater` holistic chapter review prompts now include `holistic-prompt-compression.v1` with body context policy, first-line-only body text policy, and selected/omitted body paragraph counts. The regression proves middle body paragraphs are omitted from the AI prompt while structure candidates remain reviewable; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
 - [x] `paper_structure_tree` semantic layer boundary: engine now reports thesis-specific media labels (`figure_body`, `figure_caption`, `table_caption`, `formula_body`, `formula_caption`) under `thesis_media_label` instead of `generic_structure`, while Markdown-like chapter/section/paragraph/list/table/code nodes remain generic. Web/backend semantics unchanged; current 8-session real replay still has `failure_count=0` and only warning-only manual source/asset follow-ups.
