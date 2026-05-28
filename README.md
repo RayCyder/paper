@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 媒体绑定 fallback 证据 ID
+
+本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载按 `ready_with_warnings` 放行。
+
+选择任务位于 `paper-formater`：媒体绑定规则在缺少结构树 group/index 时，现在会为 `caption_binding_summary` 和 nearby scan fallback 输出 `locator_evidence.rule_tree_evidence_ids`。FastAPI/React 无语义变更，后续只读展示这些 engine-owned 证据 ID，不能解析规则 failure 字符串来恢复图/表/公式绑定语义。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_rule_engine.py tests/test_generated_format_compare.py -q
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 四级标题降级为正文列表契约
 
 本轮先用 TestClient 回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`；剩余仍是 `0d7e88d8...` 参考文献正文引用和 `a0acabcf...` 摘要/签名资产 warning-only 人工输入项，下载按 `ready_with_warnings` 放行。
