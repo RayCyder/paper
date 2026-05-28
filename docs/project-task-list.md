@@ -95,6 +95,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a rules-page smoke for multiple issue-view issues preserving engine text while frontend sorting stays metadata-only.
 - [ ] Add a mobile rules-page smoke for long issue location/evidence text wrapping without overlap.
 - [x] Display task-level `token_usage_summary` in the global task panel without parsing full task results.
+- [x] Expand generated-structure field mismatch rows with source/generated before-after values from backend `field_changes`.
 
 ## Cross-boundary small slices
 
@@ -123,6 +124,10 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Document source-DOCX reupload acceptance gates before implementation.
 - [x] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
 - [x] Record every real replay command and observed blocker before changing the next layer.
+
+## Completed 2026-05-29
+
+- [x] Generated structure field mismatch wording: real fixes link `bba2a1e6...` exposed two generated-structure title drifts where backend already returned `field_changes.title.before/after`, but the fixes page only said `title` changed. The frontend generation mapper now renders user-facing before/after text such as `标题：源稿「研究目标：」，生成稿「研究目标」` without interpreting structure semantics.
 
 ## Completed 2026-05-28
 

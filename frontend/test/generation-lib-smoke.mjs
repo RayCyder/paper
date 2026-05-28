@@ -413,6 +413,54 @@ assertIncludes(queueCaptionDrift.description, "源论文中的题注「5.1 意�
 assertIncludes(queueCaptionDrift.description, "结构树里没有找到相邻对象");
 assert(!queueCaptionDrift.location.includes("结构路径未提供"), "queue caption mismatch should not fall back to missing path");
 
+const fieldMismatchDrift = buildGeneratedVerificationRows({
+  generated_structure_issue_count: 2,
+  remaining_action_queue: [
+    {
+      student: "赵六",
+      status: "structure_mismatch",
+      rule_id: "generated_structure.field_mismatch",
+      rule_description: "生成稿结构单元的标题、编号或角色与源论文不一致",
+      failure_details: [
+        {
+          issue_type: "field_mismatch",
+          severity: "blocking",
+          path: "chapters[0].sections[2].subsections[0]",
+          changed_fields: ["title"],
+          field_changes: {
+            title: {
+              before: "研究目标：",
+              after: "研究目标"
+            }
+          },
+          source_unit: {
+            path: "chapters[0].sections[2].subsections[0]",
+            parent_path: "chapters[0].sections[2]",
+            type: "subsection",
+            role: "subsection_heading",
+            number: "1.3.1",
+            title: "研究目标：",
+            start_block: 144
+          },
+          generated_unit: {
+            path: "chapters[0].sections[2].subsections[0]",
+            parent_path: "chapters[0].sections[2]",
+            type: "subsection",
+            role: "subsection_heading",
+            number: "1.3.1",
+            title: "研究目标",
+            start_block: 77
+          }
+        }
+      ]
+    }
+  ]
+}).find((item) => item.ruleId === "generated_structure.field_mismatch");
+assert(fieldMismatchDrift, "missing field mismatch structure row");
+assertIncludes(fieldMismatchDrift.location, "位置：1.3.1 研究目标：");
+assertIncludes(fieldMismatchDrift.description, "结构字段与源论文不一致：标题");
+assertIncludes(fieldMismatchDrift.description, "标题：源稿「研究目标：」，生成稿「研究目标」");
+
 const groupedStructureRows = buildGeneratedVerificationRows({
   summary: {
     results: [

@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-29 generated structure field mismatch display
+
+本轮聚焦真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes`。后端 `generated-comparison` 已返回 engine-owned `failure_details.field_changes`，其中两处结构差异都是标题字段变化：源稿 `研究目标：` / `研究内容：`，生成稿分别变成 `研究目标` / `研究内容`；旧前端只显示“结构字段与源论文不一致：title”，没有指出原本是什么、现在是什么。
+
+修复位于 `paper/frontend` 展示层：生成复检问题行现在把 `field_changes.before/after` 展开为“标题：源稿「研究目标：」，生成稿「研究目标」”这类说明，并把 `title/number/role/type` 转成用户可读字段名。React 仍只展示 backend/engine 已返回的结构对比结果，不判断哪一方正确，也不修改论文正文。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:generation
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 task token usage summary
 
 本轮增加 backend 任务级 token 消耗统计。`paper-formater` 已经在 AI provider 结果中写入 `token_usage`，因此 Web 不重新估算正文或 prompt；`paper/backend` 只在 task 边界汇总已有 `result/progress_events` 中的 `token_usage` 记录，并在任务 JSON 与 `/api/tasks/{task_id}`、`/api/sessions/{session_id}/tasks` 返回 `token_usage_summary`。

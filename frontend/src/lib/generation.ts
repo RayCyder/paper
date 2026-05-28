@@ -601,8 +601,14 @@ function structureIssueDescription(
     return `同级结构顺序与源论文不一致，生成稿目录或正文展开顺序可能错位。`;
   }
   if (issueType === "field_mismatch") {
-    const changed = Array.isArray(item.changed_fields) ? item.changed_fields.map((value) => String(value)).join("、") : "";
-    return `结构字段与源论文不一致：${changed || "字段变化"}。`;
+    const changed = Array.isArray(item.changed_fields)
+      ? item.changed_fields.map((value) => structureFieldLabel(String(value))).join("、")
+      : "";
+    const changes = structureFieldChangeSummaries(item, sourceUnit, generatedUnit);
+    return [
+      `结构字段与源论文不一致：${changed || "字段变化"}。`,
+      changes.length > 0 ? `具体变化：${changes.join("；")}。` : ""
+    ].filter(Boolean).join("");
   }
   if (issueType === "content_children_mismatch") {
     return `结构单元下的内容子项序列与源论文不一致，常见于参考文献、列表或正文条目被重复、丢失或错序。`;
@@ -782,6 +788,43 @@ function readFailureDetails(item: Record<string, unknown>) {
   return Array.isArray(item.failure_details)
     ? item.failure_details.filter((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value))
     : [];
+}
+
+function structureFieldChangeSummaries(
+  item: Record<string, unknown>,
+  sourceUnit: Record<string, unknown>,
+  generatedUnit: Record<string, unknown>
+) {
+  const fieldChanges = firstRecord(item.field_changes);
+  const changedFields = Array.isArray(item.changed_fields)
+    ? item.changed_fields.map((value) => String(value)).filter(Boolean)
+    : [];
+  const fields = unique([...Object.keys(fieldChanges), ...changedFields]);
+  return fields.map((field) => {
+    const change = firstRecord(fieldChanges[field]);
+    const before = structureFieldValue(field, change.before ?? sourceUnit[field]);
+    const after = structureFieldValue(field, change.after ?? generatedUnit[field]);
+    const label = structureFieldLabel(field);
+    if (!before && !after) return label;
+    return `${label}：源稿「${before || "空"}」，生成稿「${after || "空"}」`;
+  }).filter(Boolean);
+}
+
+function structureFieldValue(field: string, value: unknown) {
+  if (value === undefined || value === null) return "";
+  const text = String(value).trim();
+  if (!text) return "";
+  return field === "role" ? humanRole(text) : text;
+}
+
+function structureFieldLabel(field: string) {
+  const labels: Record<string, string> = {
+    title: "标题",
+    number: "编号",
+    role: "角色",
+    type: "结构类型"
+  };
+  return labels[field] ?? field;
 }
 
 function humanRole(role: string) {
