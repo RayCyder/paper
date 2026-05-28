@@ -1526,18 +1526,22 @@ export function useWorkflowController() {
           label: "正在刷新解析"
         });
     if (loaded) {
-      setStructure(loaded);
+      const preloadedReviews = {
+        ...(loaded.structure_ai_review_previews ?? {}),
+        ...(await preloadStructureReviewDetails(loaded, sessionId, options.token))
+      };
+      const loadedWithPreviews = mergeStructurePayloadReviews(loaded, preloadedReviews);
+      setStructure(loadedWithPreviews);
       setSession(
-        loaded.workflow_stage_state && !loaded.session.workflow_stage_state
-          ? { ...loaded.session, workflow_stage_state: loaded.workflow_stage_state }
-          : loaded.session
+        loadedWithPreviews.workflow_stage_state && !loadedWithPreviews.session.workflow_stage_state
+          ? { ...loadedWithPreviews.session, workflow_stage_state: loadedWithPreviews.workflow_stage_state }
+          : loadedWithPreviews.session
       );
-      const sessionAcceptance = restoredStructureAcceptance(loaded);
+      const sessionAcceptance = restoredStructureAcceptance(loadedWithPreviews);
       setStructureAcceptance(sessionAcceptance);
       setStructureDecisions(structureDecisionsByReviewId(sessionAcceptance));
-      setStructureApplication(loaded.session.structure_application ?? null);
-      reconcileSelectedStructureReviewItem(loaded, sessionId);
-      await preloadStructureReviewDetails(loaded, sessionId, options.token);
+      setStructureApplication(loadedWithPreviews.session.structure_application ?? null);
+      reconcileSelectedStructureReviewItem(loadedWithPreviews, sessionId);
       await loadTaskHistory(sessionId, options);
     }
     return loaded ?? null;
@@ -1545,17 +1549,39 @@ export function useWorkflowController() {
 
   async function preloadStructureReviewDetails(structurePayload: StructurePayload, sessionId: string, token?: string) {
     const items = extractChapterStructureGateItems(structurePayload);
+    const preloaded: Record<string, StructureAiReviewPayload> = {};
     const missingItems = items
       .filter((item) => item.needs_review !== false)
       .filter((item) => !structureAiReviewForItem(structurePayload.session.structure_ai_reviews, item))
       .filter((item) => !preloadedStructureReviewDetails.current.has(`${sessionId}:${item.review_id}`))
       .slice(0, 12);
-    if (!missingItems.length) return;
+    if (!missingItems.length) return preloaded;
     await Promise.all(missingItems.map(async (item) => {
       const key = `${sessionId}:${item.review_id}`;
-      const review = await loadStructureReviewDetail(sessionId, item.review_id, token);
-      if (review) preloadedStructureReviewDetails.current.add(key);
+      const detail = await fetchStructureReviewDetail(sessionId, item.review_id, token);
+      if (detail?.review) {
+        preloaded[detail.review_id || item.review_id] = detail.review;
+        preloadedStructureReviewDetails.current.add(key);
+      }
     }));
+    return preloaded;
+  }
+
+  function mergeStructurePayloadReviews(
+    structurePayload: StructurePayload,
+    reviews: Record<string, StructureAiReviewPayload>
+  ): StructurePayload {
+    if (!Object.keys(reviews).length) return structurePayload;
+    return {
+      ...structurePayload,
+      session: {
+        ...structurePayload.session,
+        structure_ai_reviews: {
+          ...(structurePayload.session.structure_ai_reviews ?? {}),
+          ...reviews
+        }
+      }
+    };
   }
 
   function reconcileSelectedStructureReviewItem(structurePayload: StructurePayload, sessionId: string) {
@@ -1875,12 +1901,7 @@ export function useWorkflowController() {
   async function loadStructureReviewDetail(sessionId: string, reviewId: string, token?: string) {
     if (!sessionId || !reviewId) return null;
     try {
-      const detail = await apiGet<{ review_id?: string; review?: StructureAiReviewPayload }>(
-        apiPathWithToken(
-          `/api/sessions/${sessionId}/structure/reviews/${encodeURIComponent(reviewId)}`,
-          sessionRequestToken(sessionId, token)
-        )
-      );
+      const detail = await fetchStructureReviewDetail(sessionId, reviewId, token);
       const review = detail.review;
       if (!review) return null;
       setSession((current) => {
@@ -1910,6 +1931,15 @@ export function useWorkflowController() {
     } catch {
       return null;
     }
+  }
+
+  async function fetchStructureReviewDetail(sessionId: string, reviewId: string, token?: string) {
+    return apiGet<{ review_id?: string; review?: StructureAiReviewPayload }>(
+      apiPathWithToken(
+        `/api/sessions/${sessionId}/structure/reviews/${encodeURIComponent(reviewId)}`,
+        sessionRequestToken(sessionId, token)
+      )
+    );
   }
 
   async function loadGeneratedComparison(sessionId: string, options: { token?: string } = {}) {

@@ -175,6 +175,7 @@ export default function App() {
             onAiReview={workflow.openStructureReviewItem}
             decisions={workflow.structureDecisions}
             aiReviews={{
+              ...(workflow.structure?.structure_ai_review_previews ?? {}),
               ...(workflow.structure?.session.structure_ai_reviews ?? {}),
               ...(workflow.session?.structure_ai_reviews ?? {})
             }}
@@ -203,6 +204,7 @@ export default function App() {
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onAiReview={workflow.openStructureReviewItem}
             aiReviews={{
+              ...(workflow.structure?.structure_ai_review_previews ?? {}),
               ...(workflow.structure?.session.structure_ai_reviews ?? {}),
               ...(workflow.session?.structure_ai_reviews ?? {})
             }}

@@ -161,13 +161,17 @@ const checks = [
       assertIncludes(files.structurePage, "workflowStructureBlocked");
       assertIncludes(files.structurePage, "applicationReady && !workflowStructureBlocked");
       assertIncludes(files.structurePage, "workflowStageState?.gates?.structure");
-      assertIncludes(files.controller, "restoredStructureAcceptance(loaded)");
+      assertIncludes(files.controller, "restoredStructureAcceptance(loadedWithPreviews)");
       assertIncludes(files.controller, "hasStructureDecisions(detailed)");
       assertIncludes(files.controller, "structureReviewDecisionKeys(reviewId)");
       assertIncludes(files.controller, "extractChapterStructureGateItems");
       assertIncludes(files.controller, "preloadStructureReviewDetails(loaded, sessionId, options.token)");
+      assertIncludes(files.controller, "const preloadedReviews = {");
+      assertIncludes(files.controller, "loaded.structure_ai_review_previews ?? {}");
+      assertIncludes(files.controller, "const loadedWithPreviews = mergeStructurePayloadReviews(loaded, preloadedReviews);");
+      assertIncludes(files.controller, "function mergeStructurePayloadReviews(");
       assertIncludes(files.controller, "preloadedStructureReviewDetails");
-      assertIncludes(files.controller, "loadStructureReviewDetail(sessionId, item.review_id, token)");
+      assertIncludes(files.controller, "fetchStructureReviewDetail(sessionId, item.review_id, token)");
       assertIncludes(files.controller, "slice(0, 12)");
       assertIncludes(files.controller, "sessionRequestToken(sessionId, token)");
       assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
@@ -1005,6 +1009,7 @@ const checks = [
       assertIncludes(files.controller, "const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);");
       assertIncludes(files.controller, "loadStructureReviewDetail(session.session_id, item.review_id)");
       assertIncludes(files.controller, "setStructure((current) => {");
+      assertIncludes(files.app, "...(workflow.structure?.structure_ai_review_previews ?? {})");
       assertIncludes(files.app, "...(workflow.structure?.session.structure_ai_reviews ?? {})");
       assertIncludes(files.structureLib, "structureAiReviewLookupKeys");
       assertIncludes(files.generationLib, 'paper_structure_tree_path: "paper-structure-tree.json"');

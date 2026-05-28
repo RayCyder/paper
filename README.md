@@ -60,9 +60,12 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 后续复测发现 5 个阻断仍未出现在列表中。接口实际返回的是 compact gate issue：字段位于 `issue.path / issue.review_id / issue.title / block_indexes`，而前端提取函数仍只读旧版 `issue.raw.target.path`，导致 5 条 blocker 被本地过滤为空。结构页现在兼容 compact gate issue，并在加载后继续用 `review_id` 预取 `/structure/reviews/{review_id}` 的完整 diff；真实 payload 本地验证可提取 `holistic:para-0332/0338/0345/0351/0359` 共 5 条。本地浏览器验证确认 5 个问题卡恢复后，工具条也不再被 `chapterGateReady=false` 隐藏，仍展示“结构复核阻断：5 条”和“一键采用 AI 结构”。
 
+继续修复：仅靠前端异步预取 detail，首屏仍可能先渲染 compact rows，导致卡片有 5 个但 diff 与“采用 AI 结构”不可用。`/structure` 现在额外返回顶层 `structure_ai_review_previews`，只包含 gate issues 对应 review 的精简 `suggestion.structure_tree_compare`、target 与 source_paragraphs，不把完整 `structure_ai_reviews` 放入 `session` summary，也不返回 AI 输入全文。前端优先合并该 preview map，再补充异步 detail 预取。本地浏览器验证 `cc570d5b...` 已展示 5 个问题卡、`4.2.2 -> 4.1.4` 等红/绿 diff，且顶部与单卡“采用 AI 结构”按钮均可用。
+
 验证：
 
 ```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_history_restore_performance_contract.py -q
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:mobile-layout
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:structure

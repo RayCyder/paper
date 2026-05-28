@@ -413,6 +413,58 @@ def _session_structure_gate_summary(session: dict[str, Any], stage_state: dict[s
     return {**result, "summary": merged_summary}
 
 
+def _structure_gate_review_previews(session: dict[str, Any], chapter_phase: dict[str, Any]) -> dict[str, Any]:
+    reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}
+    gate = chapter_phase.get("gate") if isinstance(chapter_phase.get("gate"), dict) else {}
+    issues = gate.get("issues") if isinstance(gate.get("issues"), list) else []
+    previews: dict[str, Any] = {}
+    for issue in issues[:12]:
+        if not isinstance(issue, dict):
+            continue
+        review_id = str(issue.get("review_id") or _structure_issue_review_id(issue) or "").strip()
+        if not review_id:
+            continue
+        stored_review_id, review = _get_structure_ai_review(reviews, review_id)
+        if review is None:
+            continue
+        previews[stored_review_id] = _compact_structure_review_preview(review)
+    return previews
+
+
+def _compact_structure_review_preview(review: dict[str, Any]) -> dict[str, Any]:
+    suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
+    task = review.get("task") if isinstance(review.get("task"), dict) else {}
+    preview: dict[str, Any] = {
+        "source": review.get("source"),
+        "status": review.get("status"),
+        "target": review.get("target") if isinstance(review.get("target"), dict) else task.get("target"),
+        "structure_review_adjustment": review.get("structure_review_adjustment"),
+    }
+    if suggestion:
+        preview["suggestion"] = {
+            key: suggestion[key]
+            for key in (
+                "review_id",
+                "target",
+                "status",
+                "verdict",
+                "confidence",
+                "reason",
+                "requires_user_confirmation",
+                "review_kind",
+                "structure_tree",
+                "structure_tree_compare",
+                "local_structure_consensus",
+                "non_adopted_ai_structure_reasons",
+            )
+            if key in suggestion
+        }
+    task_preview = {key: task[key] for key in ("review_id", "target", "source_paragraphs") if key in task}
+    if task_preview:
+        preview["task"] = task_preview
+    return {key: value for key, value in preview.items() if value is not None}
+
+
 GENERATED_COMPARISON_DISPLAY_LIMIT = 50
 
 
@@ -846,10 +898,13 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
     stage_state = workflow_stage_state(session)
     structure_confirmation = _structure_confirmation_payload(session)
     public_session = _session_restore_summary(session, stage_state)
+    chapter_phase = _chapter_structure_phase_summary(session)
+    review_previews = _structure_gate_review_previews(session, chapter_phase)
     return {
         "session": public_session,
         "structure_tree": structure_tree if tree_path else None,
-        "chapter_structure_phase": _chapter_structure_phase_summary(session),
+        "chapter_structure_phase": chapter_phase,
+        **({"structure_ai_review_previews": review_previews} if review_previews else {}),
         **({"structure_confirmation": structure_confirmation} if structure_confirmation else {}),
         "structure_sources": {
             "structure_tree": structure_source,

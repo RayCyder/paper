@@ -236,6 +236,9 @@ class HistoryRestorePerformanceContractTests(unittest.TestCase):
             structure_payload = structure.json()
             self.assertNotIn("structure_ai_reviews", structure_payload["session"])
             self.assertNotIn("raw", structure_payload["chapter_structure_phase"]["gate"]["issues"][0])
+            preview = structure_payload["structure_ai_review_previews"]["paper_structure_tree:chapters[0]"]
+            self.assertIn("suggestion", preview)
+            self.assertNotIn("large", preview["suggestion"])
 
             detail = client.get(
                 f"/api/sessions/{session_id}/structure/reviews/paper_structure_tree:chapters[0]",
