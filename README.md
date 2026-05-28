@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-29 generated structure title colon normalization
+
+真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes` 的两条生成稿结构差异来自源标题 `研究目标：`、`研究内容：` 与生成稿标题 `研究目标`、`研究内容`。设计补充为：章节标题不能出现冒号，所以生成稿去除 chapter/section/subsection 标题尾随 `:` / `：` 是合法规范化，不应形成结构错误。
+
+实现位于 sibling engine `paper-formater` 的 `generated_structure_compare`；Web 侧不解析标题、不隐藏问题，只消费新版 comparison artifact。旧 session 已保存的历史 comparison 需要重新执行生成稿复检或重新生成后才会反映该归一化结果。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_generated_structure_compare.py -q
+cd /Volumes/Apple/code/tools/paper-formater && python -m py_compile src/paper_formater/generation/generated_structure_compare.py tests/test_generated_structure_compare.py
+```
+
 ## 2026-05-29 generated download warning-only gate
 
 本轮追查真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes` 再次被拦阻下载的问题。根因在 `backend/app/services/generated_delivery.py`：旧交付契约仍把 `generated_structure_issue_count`、`new_failed_rule_count`、`generated_structure_blocked_count` 和 `skipped_count` 计入 `generated_comparison_blocking_count`，导致预览返回 `download_ready=false` / `download_block_reason=generated_comparison_blocking`。

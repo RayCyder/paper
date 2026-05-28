@@ -130,6 +130,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Generated download warning-only gate: real fixes link `bba2a1e6...` was blocked because backend delivery still counted generated structure/new/blocked/skipped comparison risks as `generated_comparison_blocking`. Delivery status now treats all generated-comparison risks and missing comparison as warnings when a generated DOCX exists; preview returns `download_ready=true` / `ready_with_warnings`, and download returns 200. Missing generated DOCX remains the only hard delivery blocker.
 - [x] Generated structure field mismatch wording: real fixes link `bba2a1e6...` exposed two generated-structure title drifts where backend already returned `field_changes.title.before/after`, but the fixes page only said `title` changed. The frontend generation mapper now renders user-facing before/after text such as `标题：源稿「研究目标：」，生成稿「研究目标」` without interpreting structure semantics.
+- [x] Generated structure title colon normalization: the same real fixes link showed source titles `研究目标：` / `研究内容：` versus generated titles without colons. Since chapter titles cannot contain colons, sibling `paper-formater` now treats trailing `:` / `：` removal on `chapter/section/subsection` titles as engine-owned normalization rather than structure drift; Web remains read-only over refreshed comparison artifacts.
 
 ## Completed 2026-05-28
 
