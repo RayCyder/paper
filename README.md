@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 rule issue-view structured-field contract
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session，仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项保持不变：`0d7e88d8...` 参考文献正文引用源稿修改，`a0acabcf...` 摘要/签名资产输入。
+
+选择任务位于 engine/backend contract 边界：`paper-formater` 新增 `rule-issue-view-structured-fields.v1`，Web `/api/engine-contract` 只读透传为 `format_rules.rule_issue_view_structured_fields`，并由 `backend/scripts/setup_backend.sh --check` 调用 engine compare CLI 做漂移检查。FastAPI/React 不解析 `raw_failure`，只消费 engine 产出的 `issue_view.expected/actual` 与 `failure_details.expected/actual`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_rule_issue_view.py -q
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src python -m pytest backend/test/test_engine_contract.py backend/test/test_engine_contract_script.py -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 frontend rule issue expected/actual smoke
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`；剩余 warning-only 人工项仍是 `0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入。真实 `2a12ac37...` 继续在回放摘要中暴露 `rule_issue_structured_expected_actual_count=1`。

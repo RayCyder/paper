@@ -27,6 +27,9 @@ class VerifyEngineContractScriptTests(unittest.TestCase):
             "chapter_structure_ai": {
                 "body_boundary_contract_hash": "sha256:" + "2" * 64,
             },
+            "format_rules": {
+                "rule_issue_view_structured_fields": {"contract_hash": "sha256:" + "4" * 64},
+            },
             "generated_format": {
                 "locator_attribution_markdown_display": {"display_contract_hash": "sha256:" + "0" * 64},
                 "manual_resolution_plan": {"plan_contract_hash": "sha256:" + "1" * 64},
@@ -43,11 +46,12 @@ class VerifyEngineContractScriptTests(unittest.TestCase):
             script.verify_engine_contract()
 
         commands = [" ".join(call.args[0]) for call in run.call_args_list]
-        self.assertEqual(len(commands), 4)
+        self.assertEqual(len(commands), 5)
         self.assertIn("compare-chapter-structure-ai-body-boundary-contract", commands[0])
-        self.assertIn("compare-generated-format-locator-attribution-markdown-display-contract", commands[1])
-        self.assertIn("compare-generated-format-manual-resolution-plan-contract", commands[2])
-        self.assertIn("compare-template-fill-post-check-metadata-contract", commands[3])
+        self.assertIn("compare-rule-issue-view-structured-fields-contract", commands[1])
+        self.assertIn("compare-generated-format-locator-attribution-markdown-display-contract", commands[2])
+        self.assertIn("compare-generated-format-manual-resolution-plan-contract", commands[3])
+        self.assertIn("compare-template-fill-post-check-metadata-contract", commands[4])
         for call in run.call_args_list:
             self.assertIn("--backend-contract", call.args[0])
             self.assertTrue(call.kwargs["check"])

@@ -48,8 +48,11 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a backend fixture that restores `issue_view` expected/actual fields from an engine report without parsing failure strings.
 - [ ] Add a backend session-summary regression that keeps rule `failure_details` available after history restore.
 - [ ] Add a backend generated-comparison regression that preserves engine issue-view text when warning-only manual groups are hydrated.
-- [ ] Add an `/api/engine-contract` smoke for rule issue-view structured-field availability once the engine exports the contract.
+- [x] Add an `/api/engine-contract` smoke for rule issue-view structured-field availability once the engine exports the contract.
 - [x] Add a replay summary field for rules-report structured issue counts so real regressions are visible without opening JSON artifacts.
+- [ ] Add a backend drift diagnostic test for missing `rule_issue_view_structured_fields` summary paths.
+- [ ] Add a backend session-history fixture that compares restored rule issue-view hashes before and after `/rule-report` hydration.
+- [ ] Add a backend replay assertion that warning-only sessions still expose `rule_issue_view_structured_fields` from `/api/engine-contract`.
 
 ## Frontend-owned slices
 
@@ -68,6 +71,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a fixes-page generation smoke check that stale resolved abstract keyword rows use `node_id` scope labels instead of `未提供章节定位`.
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [ ] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
+- [ ] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.
+- [ ] Add a rules-page smoke that keeps issue-card expected/actual stable when backend contract hashes are present.
 
 ## Cross-boundary small slices
 
@@ -79,11 +84,13 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
 - [x] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
 - [ ] Add a backend/frontend smoke for template-fill post-check metadata display from `/api/engine-contract`.
-- [ ] Add an engine/backend contract slice for rule issue-view structured expected/actual field summaries.
+- [x] Add an engine/backend contract slice for rule issue-view structured expected/actual field summaries.
 - [ ] Add a real-session replay assertion that selected rules retain structured detail fields after `check-formats`.
 - [ ] Add a cross-boundary fixture proving Web can display rule issue text without interpreting rule IDs or DOCX facts.
 - [ ] Add a contract drift check for issue-view fields before expanding natural-language rule candidates.
 - [ ] Add a README-backed acceptance gate for source-DOCX reruns that change issue-view wording but not rule status.
+- [ ] Add an engine/backend contract slice for structured `failure_details` coverage by rule family.
+- [ ] Add a Web smoke proving `raw_failure` fallback is hidden when structured expected/actual exists.
 
 ## Documentation and governance
 
@@ -94,6 +101,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Rule issue-view structured-field contract: after a clean 8-session `real.txt` replay, `paper-formater` now exports `rule-issue-view-structured-fields.v1` and Web `/api/engine-contract` exposes `format_rules.rule_issue_view_structured_fields` read-only. `backend/scripts/setup_backend.sh --check` runs the engine compare CLI, so expected/actual display fields stay engine-owned and React/FastAPI do not parse colon-bearing failure strings.
 - [x] Frontend rules issue-view expected/actual smoke: after a clean 8-session `real.txt` replay, `frontend/test/rules-issue-view-smoke.mjs` now executes `extractRuleIssues()` against a real-shaped `abstract_en.format.keyword_separator` issue. It proves React preserves engine `issue_view.expected` / `actual` and `failure_details.expected` / `actual` for `Keywords: ...` / `Key Words: ...`, instead of parsing the colon-bearing `raw_failure`.
 - [x] Real replay rule issue structured counts: `backend/scripts/replay_real_sessions.py` now calls `/rule-report` for every real link and adds `rule_issue_*` counts from the engine-owned `issue_view` without parsing DOCX, rule semantics, or failure strings. Current 8-session replay stays `failure_count=0`; `2a12ac37...` reports `rule_issue_structured_expected_actual_count=1`, making the English keywords expected/actual contract visible in the real queue summary.
 - [x] Backend issue-view structured detail fixture: after a clean 8-session `real.txt` replay, `backend/test/test_rule_report_paths.py` now locks that restored rule reports for `abstract_en.format.keyword_separator` keep engine-owned `failure_details.expected` / `failure_details.actual` intact. The test uses the real `Keywords: ...` / `Key Words: ...` shape from `2a12ac37...` and proves `/rule-report` delegates issue wording to `paper-formater` instead of parsing the colon-bearing failure string in FastAPI.

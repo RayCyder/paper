@@ -25,6 +25,7 @@ def build_engine_contract() -> dict[str, Any]:
     chapter_structure_ai_contract = formatter_service.get_chapter_structure_ai_contract()
     content_structure_markdown_extension = formatter_service.get_content_structure_markdown_extension_contract()
     format_catalog = formatter_service.get_format_rule_catalog()
+    rule_issue_view_structured_fields = formatter_service.get_rule_issue_view_structured_fields_contract()
     template_catalog = formatter_service.get_template_contract_catalog()
     template_readiness = formatter_service.get_template_generation_readiness_contract()
     template_post_check_metadata = formatter_service.get_template_fill_post_check_metadata_contract()
@@ -40,6 +41,7 @@ def build_engine_contract() -> dict[str, Any]:
     fix_dsl_contract = formatter_service.get_fix_dsl_execution_contract()
 
     format_summary = format_catalog.get("summary") or {}
+    rule_issue_view_structured_fields_summary = rule_issue_view_structured_fields.get("summary") or {}
     structure_summary = structure_contract.get("summary") or {}
     paragraph_units_contract = structure_contract.get("paragraph_units") or {}
     paragraph_units_split_model = paragraph_units_contract.get("split_model") or {}
@@ -265,6 +267,23 @@ def build_engine_contract() -> dict[str, Any]:
             "analysis_lane_counts": format_summary.get("analysis_lane_counts") or {},
             "fix_intent_lane_counts": format_summary.get("fix_intent_lane_counts") or {},
             "post_check_policy_counts": format_summary.get("post_check_policy_counts") or {},
+            "rule_issue_view_structured_fields": {
+                "definition_id": rule_issue_view_structured_fields.get("definition_id"),
+                "version": rule_issue_view_structured_fields.get("version"),
+                "status": rule_issue_view_structured_fields.get("status"),
+                "schema_version": rule_issue_view_structured_fields_summary.get("schema_version"),
+                "source": rule_issue_view_structured_fields_summary.get("source"),
+                "issue_view_schema": rule_issue_view_structured_fields_summary.get("issue_view_schema"),
+                "structured_field_count": rule_issue_view_structured_fields_summary.get("structured_field_count"),
+                "required_display_field_count": rule_issue_view_structured_fields_summary.get(
+                    "required_display_field_count"
+                ),
+                "detail_priority_count": rule_issue_view_structured_fields_summary.get("detail_priority_count"),
+                "seed_rule_id_count": rule_issue_view_structured_fields_summary.get("seed_rule_id_count"),
+                "string_parsing_allowed": rule_issue_view_structured_fields_summary.get("string_parsing_allowed"),
+                "contract_hash": rule_issue_view_structured_fields_summary.get("contract_hash"),
+                "checksum_algorithm": rule_issue_view_structured_fields_summary.get("checksum_algorithm"),
+            },
         },
         "ai_capability": {
             "definition_id": ai_contract.get("definition_id"),

@@ -211,6 +211,32 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertGreater(payload["ai_rule_readiness"]["engine_counts"]["ai_primary"], 0)
         self.assertIn("ai_primary", payload["ai_rule_readiness"]["gates"])
         self.assertIn("block delivery", payload["ai_rule_readiness"]["gates"]["ai_primary"])
+        issue_view_structured_fields = payload["format_rules"]["rule_issue_view_structured_fields"]
+        self.assertEqual(
+            issue_view_structured_fields["definition_id"],
+            "rule-issue-view-structured-fields-contract",
+        )
+        self.assertEqual(
+            issue_view_structured_fields["schema_version"],
+            "rule-issue-view-structured-fields.v1",
+        )
+        self.assertEqual(
+            issue_view_structured_fields["source"],
+            "format-check-report.rule_results[].failure_details",
+        )
+        self.assertEqual(issue_view_structured_fields["issue_view_schema"], "paper_formater.rule_issue_view.v1")
+        self.assertGreaterEqual(issue_view_structured_fields["structured_field_count"], 10)
+        self.assertGreaterEqual(issue_view_structured_fields["required_display_field_count"], 3)
+        self.assertGreaterEqual(issue_view_structured_fields["detail_priority_count"], 5)
+        self.assertGreaterEqual(issue_view_structured_fields["seed_rule_id_count"], 3)
+        self.assertEqual(issue_view_structured_fields["string_parsing_allowed"], False)
+        self.assertRegex(issue_view_structured_fields["contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(issue_view_structured_fields["checksum_algorithm"], "sha256-canonical-json")
+        engine_issue_view_contract = formatter_service.get_rule_issue_view_structured_fields_contract()
+        self.assertEqual(
+            issue_view_structured_fields["contract_hash"],
+            engine_issue_view_contract["summary"]["contract_hash"],
+        )
 
         chapter_structure_ai = payload["chapter_structure_ai"]
         self.assertEqual(chapter_structure_ai["definition_id"], "chapter-structure-ai-contract")
