@@ -30,7 +30,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add template-fill post-check metadata for formula captions normalized during DOCX generation.
 - [x] Add a repair DSL preview fixture that rejects content-changing reference citation edits without manual approval.
 - [x] Add a contract snapshot for `manual_resolution_plan` groups and post-checks.
-- [ ] Split any oversized generated-format comparison helper before adding another rule family.
+- [x] Split any oversized generated-format comparison helper before adding another rule family.
 
 ## Backend-owned slices
 
@@ -77,6 +77,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Generated-format locator attribution helper split: `paper-formater` moved locator attribution counting, Markdown summary, display contract, and drift compare helpers into `generation/generated_format_locator_attribution.py`. The old generated-format comparison entry points remain compatible; Web/backend still consume engine-owned `locator_attribution` and contract summaries read-only.
 - [x] Content-structure Markdown extension tags contract: `paper-formater` now owns `content-structure-markdown-extension-tags.v1` for AI-visible `source_markdown` node roles, including generic Markdown roles, thesis media/code extensions, front/back matter roles, and body-text forbidden output fields. Web `/api/engine-contract` exposes only summary counts and a hash.
 - [x] Media binding fallback rule-tree evidence IDs: `paper-formater` now emits `locator_evidence.rule_tree_evidence_ids` for caption/object binding fallback paths when structure-tree group indexes are unavailable. Web remains read-only over engine output and must not parse generated failure strings to recover figure/table/formula binding semantics.
 - [x] Four-level display heading demotion fixture: `paper-formater` now treats `2.1.1.1` / `2.1.1.2` under a third-level heading as `body_list_group` with `inline_subheading_level4` evidence, not as another chapter heading. Web remains read-only over engine artifacts and contract summaries.
