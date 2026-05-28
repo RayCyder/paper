@@ -239,6 +239,11 @@ function latestSessionId(sessions: SessionHistoryItem[]): string {
   return [...sessions].sort((left, right) => sessionTimeValue(right) - sessionTimeValue(left))[0]?.session_id ?? "";
 }
 
+function selectedOrLatestSessionId(sessions: SessionHistoryItem[], selectedSessionId?: string): string {
+  if (selectedSessionId && sessions.some((item) => item.session_id === selectedSessionId)) return selectedSessionId;
+  return latestSessionId(sessions);
+}
+
 function documentHistoryShareToken(documentId: string): string {
   if (!documentId) return "";
   return readDocumentHistory().find((item) => item.document_id === documentId)?.share_token ?? "";
@@ -969,14 +974,19 @@ export function useWorkflowController() {
 
   async function restoreDocument(
     documentId: string,
-    options: { autoSelectLatestSession?: boolean; stage?: Stage; reviewId?: string; token?: string } = {}
+    options: { autoSelectLatestSession?: boolean; stage?: Stage; reviewId?: string; selectedSessionId?: string; token?: string } = {}
   ) {
     const restoreToken = options.token || documentHistoryShareToken(documentId);
     const restoredDocument = await apiGet<DocumentRecord>(documentPathWithToken(documentId, restoreToken));
     setDocumentRecord(restoredDocument);
-    const sessions = await loadDocumentSessions(documentId, { silent: true, token: restoreToken });
+    const sessions = await loadDocumentSessions(documentId, {
+      silent: true,
+      selectedSessionId: options.selectedSessionId,
+      token: restoreToken
+    });
+    const historySessionId = selectedOrLatestSessionId(sessions, options.selectedSessionId);
     rememberDocumentHistory(restoredDocument, {
-      last_session_id: latestSessionId(sessions),
+      last_session_id: historySessionId,
       last_stage: options.stage,
       latest_status: sessions[0]?.status,
       session_count: sessions.length
@@ -1075,7 +1085,7 @@ export function useWorkflowController() {
       writeSharedWorkflowLocation(documentId, sessionId, restoreToken, options.stage ?? stage, options.reviewId);
     }
     if (documentId && !options.skipDocumentRestore) {
-      await restoreDocument(documentId, { token: restoreToken });
+      await restoreDocument(documentId, { selectedSessionId: sessionId, token: restoreToken });
     }
     const history = await loadTaskHistory(sessionId, { silent: true, token: restoreToken });
     const latestTaskId = history?.[0]?.task_id || "";
@@ -1332,16 +1342,19 @@ export function useWorkflowController() {
 
   async function loadDocumentSessions(
     documentId = documentRecord?.document_id,
-    options: { silent?: boolean; token?: string; throwOnError?: boolean } = {}
+    options: { silent?: boolean; selectedSessionId?: string; token?: string; throwOnError?: boolean } = {}
   ) {
     if (!documentId) return [];
     if (options.silent) {
       try {
-        const payload = await apiGet<DocumentSessionsPayload>(documentSessionsPathWithToken(documentId, options.token));
+        const payload = await apiGet<DocumentSessionsPayload>(
+          documentSessionsPathWithToken(documentId, options.token, options.selectedSessionId)
+        );
         setDocumentRecord(payload.document);
         setDocumentSessions(payload.sessions ?? []);
+        const historySessionId = selectedOrLatestSessionId(payload.sessions ?? [], payload.selected_session_id || options.selectedSessionId);
         rememberDocumentHistory(payload.document, {
-          last_session_id: latestSessionId(payload.sessions ?? []),
+          last_session_id: historySessionId,
           latest_status: payload.sessions?.[0]?.status,
           session_count: payload.sessions?.length ?? 0
         });
@@ -1352,15 +1365,19 @@ export function useWorkflowController() {
         return [];
       }
     }
-    const payload = await run(() => apiGet<DocumentSessionsPayload>(documentSessionsPathWithToken(documentId, options.token)), {
-      actionId: "upload.history.reload",
-      label: "正在刷新解析历史"
-    });
+    const payload = await run(
+      () => apiGet<DocumentSessionsPayload>(documentSessionsPathWithToken(documentId, options.token, options.selectedSessionId)),
+      {
+        actionId: "upload.history.reload",
+        label: "正在刷新解析历史"
+      }
+    );
     if (payload) {
       setDocumentRecord(payload.document);
       setDocumentSessions(payload.sessions ?? []);
+      const historySessionId = selectedOrLatestSessionId(payload.sessions ?? [], payload.selected_session_id || options.selectedSessionId);
       rememberDocumentHistory(payload.document, {
-        last_session_id: latestSessionId(payload.sessions ?? []),
+        last_session_id: historySessionId,
         latest_status: payload.sessions?.[0]?.status,
         session_count: payload.sessions?.length ?? 0
       });

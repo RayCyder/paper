@@ -38,6 +38,7 @@ globalThis.window = {
 };
 
 const {
+  documentSessionsPathWithToken,
   markDocumentHistoryUnavailable,
   readDocumentHistory,
   removeDocumentHistoryItem,
@@ -85,6 +86,12 @@ const failingStorage = {
 };
 globalThis.window.localStorage = failingStorage;
 writeDocumentHistory([{ document_id: "doc-c", filename: "C.docx", sha256: "c".repeat(64) }]);
+
+assertEqual(
+  documentSessionsPathWithToken("doc-share", "tok-share", "session-share"),
+  "/api/documents/doc-share/sessions?token=tok-share&selected_session_id=session-share",
+  "expected selected share session to stay in document history request"
+);
 
 console.log("document history smoke checks passed");
 

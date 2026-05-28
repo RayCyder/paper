@@ -173,6 +173,9 @@ const checks = [
       assertIncludes(files.controller, "loadStructure(sessionId, { silent: true, token: restoreToken })");
       assertIncludes(files.controller, "apiPathWithToken(`/api/documents/${document.document_id}/parse`, token)");
       assertIncludes(files.controller, "loadDocumentSessions(document.document_id, { silent: true, token");
+      assertIncludes(files.controller, "selectedOrLatestSessionId");
+      assertIncludes(files.controller, "selectedSessionId: sessionId");
+      assertIncludes(files.controller, "documentSessionsPathWithToken(documentId, options.token, options.selectedSessionId)");
       assertIncludes(files.controller, "const restoreToken =");
       assertIncludes(files.controller, "token: restoreToken");
       assertIncludes(files.controller, "apiPathWithToken(`/api/sessions/${sessionId}`, options.token)");

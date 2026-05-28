@@ -99,6 +99,7 @@ export type SessionHistoryItem = {
 export type DocumentSessionsPayload = {
   document: DocumentRecord;
   sessions: Array<SessionHistoryItem>;
+  selected_session_id?: string;
 };
 
 export type SessionRestorePayload = {

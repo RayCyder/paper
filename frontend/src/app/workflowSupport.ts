@@ -451,9 +451,10 @@ export function documentPathWithToken(documentId: string, token?: string): strin
   return `/api/documents/${documentId}${query ? `?${query}` : ""}`;
 }
 
-export function documentSessionsPathWithToken(documentId: string, token?: string): string {
+export function documentSessionsPathWithToken(documentId: string, token?: string, selectedSessionId?: string): string {
   const params = new URLSearchParams();
   if (token) params.set("token", token);
+  if (selectedSessionId) params.set("selected_session_id", selectedSessionId);
   const query = params.toString();
   return `/api/documents/${documentId}/sessions${query ? `?${query}` : ""}`;
 }
