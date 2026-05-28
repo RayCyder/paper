@@ -20,6 +20,25 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实章节编号解析回归
+
+本轮继续回归 `paper_all/real.txt`，选择 `451674ba-e796-4de6-870a-286665453874` 的 structure 阶段阻断。真实回放仍为 `failure_count=0`，但该 session 保留旧 `chapter-structure-ai-review.json`，当前页面仍停在 structure，未生成 DOCX 属于预期状态。
+
+根因定位在 engine：真实 DOCX 的 `para-0277` 文本为 `4.1协同过滤推荐算法的核心思想以及算法逻辑`，但 Word 样式是 `heading 3`；旧 `chaptermap.v2` 先信样式，误把它当三级标题，导致 `para-0279` 与 `para-0304` 的整体章节复核出现两个需要人工确认的编号错位 blocker。
+
+修复在 `paper-formater`：点分文本编号现在优先于错误 heading 样式，且 `4.2.管理员功能实现` 这种编号后多一个点的真实格式会解析为二级编号 `4.2`，但仍不会把 `4.1.1` 误截成 `4.1`。Web 侧没有新增语义解析。
+
+验证：
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_chapter_map_v2.py tests/test_structure_chapter_review.py -q
+PYTHONPATH=src python -m paper_formater.cli build-structure --docx /Volumes/Apple/code/tools/paper/backend/.data/documents/c6a8e73af579a6c1/协同过滤推荐算法的电影推荐与评论社区平台-备\(9\).docx --student real-451674ba --output-dir /tmp/paper-451674ba-structure-after-heading-fix
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：engine 结构测试 44 项通过；真实 DOCX 隔离重跑后第 4 章结构为 `4.1 -> 4.1.1/4.1.2`、`4.2`、`4.3`；backend setup/engine-contract 检查通过；8 条真实 session 回放 `failure_count=0`。后续需要用当前 engine 重新触发 `451674ba...` 的结构解析/复核并持久化新 artifact，然后再跑 rules/generate/download。
+
 ## 2026-05-28 真实结构阻断 diff 展示回归
 
 本轮将 `paper_all/real.txt` 追加真实结构链接 `451674ba-e796-4de6-870a-286665453874`。真实 API 回放显示该 session 仍处于 `current_stage=structure`、`recommended_stage=structure`，结构 gate 被 `structure_review_pending` 阻断，`chapter_review_issue_count=2`，任务时间线已完成且无 active task。
