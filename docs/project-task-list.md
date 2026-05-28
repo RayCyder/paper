@@ -45,6 +45,11 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a preview/download error-contract regression that stale history links never leak raw artifact filenames.
 - [x] Add a real replay summary regression for stale `real.txt` link stages after a session has advanced.
 - [ ] Add a task timeline regression that generated-preview hydration clears missing-session UI errors only after a valid preview artifact.
+- [ ] Add a backend fixture that restores `issue_view` expected/actual fields from an engine report without parsing failure strings.
+- [ ] Add a backend session-summary regression that keeps rule `failure_details` available after history restore.
+- [ ] Add a backend generated-comparison regression that preserves engine issue-view text when warning-only manual groups are hydrated.
+- [ ] Add an `/api/engine-contract` smoke for rule issue-view structured-field availability once the engine exports the contract.
+- [ ] Add a replay summary field for rules-report structured issue counts so real regressions are visible without opening JSON artifacts.
 
 ## Frontend-owned slices
 
@@ -57,6 +62,11 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a structure page smoke check that paragraph-unit evidence counts are displayed from backend summaries only.
 - [x] Add a generation page smoke check that missing generated DOCX errors stay blocking even when comparison is clear.
 - [x] Add an executable smoke check that stale restored-session errors hide only after session and preview restore.
+- [ ] Add a rules-page smoke check that `abstract_en.format.keyword_separator` shows full structured expected/actual text.
+- [ ] Add a rules-page smoke check that expected text containing `Keywords:` is not split by punctuation fallback parsing.
+- [ ] Add a compact issue-card fixture that prefers engine `failure_details` over derived failure-string fragments.
+- [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
+- [ ] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 
 ## Cross-boundary small slices
 
@@ -68,6 +78,11 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
 - [x] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
 - [ ] Add a backend/frontend smoke for template-fill post-check metadata display from `/api/engine-contract`.
+- [ ] Add an engine/backend contract slice for rule issue-view structured expected/actual field summaries.
+- [ ] Add a real-session replay assertion that selected rules retain structured detail fields after `check-formats`.
+- [ ] Add a cross-boundary fixture proving Web can display rule issue text without interpreting rule IDs or DOCX facts.
+- [ ] Add a contract drift check for issue-view fields before expanding natural-language rule candidates.
+- [ ] Add a README-backed acceptance gate for source-DOCX reruns that change issue-view wording but not rule status.
 
 ## Documentation and governance
 

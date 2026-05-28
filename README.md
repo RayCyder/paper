@@ -31,6 +31,8 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 ```bash
 cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_rule_engine.py tests/test_rule_issue_view.py -q
 cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m paper_formater.cli check-formats --results-dir /Volumes/Apple/code/tools/paper/backend/.data/sessions/2a12ac37-e2e7-49d1-9357-3dd10245d20b/artifacts --timeout 60
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
 ```
 
 ## 2026-05-28 template-fill post-check metadata contract
