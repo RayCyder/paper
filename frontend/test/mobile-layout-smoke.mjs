@@ -175,8 +175,11 @@ const checks = [
   {
     name: "structure diffs stay natural on mobile",
     run: () => {
-      assertIncludes(files.structurePage, "naturalStructureDiffText(diff.before ?? diff.local, sourceText, \"before\")");
-      assertIncludes(files.structurePage, "naturalStructureDiffText(diff.after ?? diff.ai, sourceText, \"after\")");
+      assertIncludes(files.structurePage, "naturalStructureDiffText(structureDiffSideValue(diff, compare, \"before\"), sourceText, \"before\")");
+      assertIncludes(files.structurePage, "naturalStructureDiffText(structureDiffSideValue(diff, compare, \"after\"), sourceText, \"after\")");
+      assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"before\")");
+      assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"after\")");
+      assertIncludes(files.structurePage, "Array.isArray(shared?.paragraphs)");
       assertIncludes(files.structurePage, "record.numbering_raw");
       assertIncludes(files.structurePage, "stripLeadingHeadingNumber(baseText)");
       assertIncludes(files.structurePage, "shouldExposeStructureRoleInDiff(role)");

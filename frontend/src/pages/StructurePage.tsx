@@ -583,12 +583,12 @@ function buildStructureWorkspaceItems(
       const compare = suggestion.structure_tree_compare ?? {};
       const diffs = Array.isArray(compare.diffs) ? compare.diffs : [];
       const item = reviewItemById.get(reviewId) ?? reviewItemByNormalizedId.get(normalizeStructureReviewId(reviewId)) ?? fallbackReviewItem(reviewId, review);
+      if (supportsTreeFirstAiReview(review)) {
+        return workspaceItemFromTreeFirstReview(reviewId, item, suggestion, compare, decisions[item.review_id] ?? decisions[reviewId]);
+      }
       const holisticIssue = holisticBlockedWorkspaceItem(reviewId, item, review, decisions[reviewId]);
       if (holisticIssue) {
         return holisticIssue;
-      }
-      if (supportsTreeFirstAiReview(review)) {
-        return workspaceItemFromTreeFirstReview(reviewId, item, suggestion, compare, decisions[item.review_id] ?? decisions[reviewId]);
       }
       const overlayEvidence = overlayStructureEvidence(item);
       if (overlayEvidence) {
@@ -1241,8 +1241,8 @@ function buildDiffLines(
     const blocks = diffBlockIndexes(diff);
     const block = blocks[0];
     const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
-    const before = naturalStructureDiffText(diff.before ?? diff.local, sourceText, "before");
-    const after = naturalStructureDiffText(diff.after ?? diff.ai, sourceText, "after");
+    const before = naturalStructureDiffText(structureDiffSideValue(diff, compare, "before"), sourceText, "before");
+    const after = naturalStructureDiffText(structureDiffSideValue(diff, compare, "after"), sourceText, "after");
     const changedFields = Array.isArray(diff.changed_fields)
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
@@ -1269,12 +1269,27 @@ function readableStructureDiffDetail(sourceText: string, before: string, after: 
   return `${targetText}${type}${changedFieldText}`;
 }
 
+function structureDiffSideValue(
+  diff: Record<string, unknown>,
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined,
+  side: "before" | "after"
+) {
+  const direct = side === "before" ? diff.before ?? diff.local : diff.after ?? diff.ai;
+  if (asRecord(direct)) return direct;
+  const tree = side === "before"
+    ? readCompareTree(compare?.before?.structure_tree)
+    : readCompareTree(compare?.after?.structure_tree);
+  if (!tree) return direct;
+  const role = firstText(tree.role, tree.type, direct);
+  return role ? { ...tree, role } : tree;
+}
+
 function naturalStructureDiffText(value: unknown, sourceText: string, side: "before" | "after") {
   const fallback = diffValueSummary(value);
   const normalizedSourceText = truncateStructureTreeText(sourceText || "");
   const record = asRecord(value);
   if (!record) return normalizedSourceText || fallback;
-  const explicitText = truncateStructureTreeText(firstText(record.display_line, record.display_text, record.visible_text, record.text));
+  const explicitText = truncateStructureTreeText(firstText(record.display_line, record.display_text, record.visible_text, record.text, record.title, record.heading, record.name));
   const baseText = explicitText || normalizedSourceText || fallback;
   const role = firstText(record.role);
   const roleLabel = structureRoleLabel(role);
@@ -1466,8 +1481,12 @@ function sourceBlockTextByIndex(
 function sharedSourceBlocks(
   compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
 ) {
-  const blocks = compare?.shared_source_content?.source_blocks;
-  if (!Array.isArray(blocks)) return [];
+  const shared = compare?.shared_source_content;
+  const blocks = Array.isArray(shared?.source_blocks)
+    ? shared?.source_blocks
+    : Array.isArray(shared?.paragraphs)
+      ? shared?.paragraphs
+      : [];
   return blocks.filter((block): block is Record<string, unknown> => Boolean(asRecord(block)));
 }
 
@@ -1503,6 +1522,13 @@ function compareSharedSourceContent(
       text,
     }];
   }
+  const sharedText = firstText(shared?.shared_text);
+  if (sharedText) {
+    return [{
+      meta: `共享结构文本 · blocks ${formatBlockRange(blockRange)}`,
+      text: sharedText,
+    }];
+  }
   return [];
 }
 
@@ -1513,7 +1539,11 @@ function supportsTreeFirstAiReview(review: StructureAiReviewPayload | undefined)
   const compare = suggestion.structure_tree_compare;
   const hasBeforeTree = Boolean(readCompareTree(compare?.before?.structure_tree));
   const hasAfterTree = Boolean(readCompareTree(compare?.after?.structure_tree) ?? readCompareTree(suggestion.structure_tree));
-  const hasSharedSource = typeof compare?.shared_source_content?.source_markdown === "string";
+  const shared = compare?.shared_source_content;
+  const hasSharedSource = typeof shared?.source_markdown === "string"
+    || typeof shared?.shared_text === "string"
+    || Array.isArray(shared?.source_blocks)
+    || Array.isArray(shared?.paragraphs);
   return Boolean(reviewKind) && Boolean(compare?.status) && hasBeforeTree && hasAfterTree && hasSharedSource;
 }
 

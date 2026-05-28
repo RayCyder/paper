@@ -50,6 +50,8 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 真实 session `8f6ebab17b8321a7 / 5326b33f... stage=structure` 暴露另一类结构阻断：块 166 的原文 `图2.1皮尔逊公式图` 没有文字变化，AI 只建议把 role 从 `formula_caption` 改成 `figure_caption`。由于 Markdown 本身没有公式/题注对象概念，Web 现在在自然 diff 中对图/表/公式及其标题这类论文扩展结构补充角色标签，例如 `166 - 图2.1皮尔逊公式图（公式标题）` / `166 + 图2.1皮尔逊公式图（图标题）`。React 仍只消费 engine/backend 返回的 role 和块文本，不判断该建议是否应采纳。
 
+真实 session `a92e963f42b3d3bb / fc21f8de... stage=structure` 暴露 holistic 结构复核的另一种 diff 形状：`diffs[].before/after` 只给 `subsection_heading` 角色字符串，真正可决策的标题变更在 `structure_tree_compare.before/after.structure_tree.unit.title`，共享正文在 `shared_source_content.paragraphs/shared_text`。结构页现在让这类 holistic compare 进入同一套 tree-first diff 渲染，并从 before/after unit 提取自然标题文本，例如 `323 - 4.2.1 电影管理` / `323 + 4.1.3 电影管理`。这仍然是展示层修复，不改变 engine 结构复核结论。
+
 验证：
 
 ```bash

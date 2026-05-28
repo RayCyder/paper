@@ -1080,6 +1080,7 @@ export type StructureAiReviewPayload = {
       shared_source_content?: {
         block_range?: [number | null, number | null];
         source_blocks?: Array<Record<string, unknown>>;
+        paragraphs?: Array<Record<string, unknown>>;
         paragraph_ids?: string[];
         paragraph_count?: number;
         source_markdown?: string;

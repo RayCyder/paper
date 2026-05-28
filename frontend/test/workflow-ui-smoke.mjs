@@ -165,8 +165,11 @@ const checks = [
       assertIncludes(files.structurePage, "sourceBlockTextByIndex(compare)");
       assertIncludes(files.structurePage, "diff.before ?? diff.local");
       assertIncludes(files.structurePage, "diff.after ?? diff.ai");
-      assertIncludes(files.structurePage, "naturalStructureDiffText(diff.before ?? diff.local, sourceText, \"before\")");
-      assertIncludes(files.structurePage, "naturalStructureDiffText(diff.after ?? diff.ai, sourceText, \"after\")");
+      assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"before\")");
+      assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"after\")");
+      assertIncludes(files.structurePage, "record.title");
+      assertIncludes(files.structurePage, "Array.isArray(shared?.paragraphs)");
+      assertIncludes(files.structurePage, "typeof shared?.shared_text === \"string\"");
       assertIncludes(files.structurePage, "record.display_line");
       assertIncludes(files.structurePage, "record.heading_number");
       assertIncludes(files.structurePage, "record.numbering_raw");
