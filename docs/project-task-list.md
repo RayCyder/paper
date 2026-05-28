@@ -49,7 +49,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a backend session-summary regression that keeps rule `failure_details` available after history restore.
 - [ ] Add a backend generated-comparison regression that preserves engine issue-view text when warning-only manual groups are hydrated.
 - [ ] Add an `/api/engine-contract` smoke for rule issue-view structured-field availability once the engine exports the contract.
-- [ ] Add a replay summary field for rules-report structured issue counts so real regressions are visible without opening JSON artifacts.
+- [x] Add a replay summary field for rules-report structured issue counts so real regressions are visible without opening JSON artifacts.
 
 ## Frontend-owned slices
 
@@ -93,6 +93,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Real replay rule issue structured counts: `backend/scripts/replay_real_sessions.py` now calls `/rule-report` for every real link and adds `rule_issue_*` counts from the engine-owned `issue_view` without parsing DOCX, rule semantics, or failure strings. Current 8-session replay stays `failure_count=0`; `2a12ac37...` reports `rule_issue_structured_expected_actual_count=1`, making the English keywords expected/actual contract visible in the real queue summary.
 - [x] Backend issue-view structured detail fixture: after a clean 8-session `real.txt` replay, `backend/test/test_rule_report_paths.py` now locks that restored rule reports for `abstract_en.format.keyword_separator` keep engine-owned `failure_details.expected` / `failure_details.actual` intact. The test uses the real `Keywords: ...` / `Key Words: ...` shape from `2a12ac37...` and proves `/rule-report` delegates issue wording to `paper-formater` instead of parsing the colon-bearing failure string in FastAPI.
 - [x] `real.txt:2a12ac37...` English keywords issue wording: `paper-formater` now carries structured `failure_details.expected` / `failure_details.actual` for `abstract_en.format.keyword_separator`, so Web issue views can display the full `Keywords: movie recommendation; ...; Java language` expected text without parsing the colon inside `Keywords:`. Web remains read-only and does not repair or reinterpret keyword semantics.
 - [x] Template-fill post-check metadata contract: `paper-formater` now exports `template-fill-post-check-metadata.v1` for `filled-template-draft.figure_caption_numbering_normalization.post_check_plan`; Web `/api/engine-contract` exposes only summary counts/hash and `backend/scripts/setup_backend.sh --check` runs the engine-owned compare CLI.

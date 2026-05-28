@@ -105,6 +105,27 @@ def _task_timeline_summary(tasks: list[Any]) -> dict[str, Any]:
     }
 
 
+def _rule_issue_view_summary(issue_view: dict[str, Any]) -> dict[str, Any]:
+    issues = [issue for issue in issue_view.get("issues") or [] if isinstance(issue, dict)]
+    rule_ids = sorted({str(issue.get("rule_id")) for issue in issues if issue.get("rule_id")})
+    failure_detail_count = 0
+    structured_detail_count = 0
+    structured_expected_actual_count = 0
+    for issue in issues:
+        details = [detail for detail in issue.get("failure_details") or [] if isinstance(detail, dict)]
+        failure_detail_count += len(details)
+        structured_detail_count += sum(1 for detail in details if detail)
+        if any(detail.get("expected") or detail.get("actual") for detail in details):
+            structured_expected_actual_count += 1
+    return {
+        "rule_issue_count": len(issues),
+        "rule_issue_rule_count": len(rule_ids),
+        "rule_issue_failure_detail_count": failure_detail_count,
+        "rule_issue_structured_detail_count": structured_detail_count,
+        "rule_issue_structured_expected_actual_count": structured_expected_actual_count,
+    }
+
+
 def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
     sys.path.insert(0, str(_paper_repo_root() / "backend"))
 
@@ -142,6 +163,16 @@ def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
                 row["blocking_count"] = preview_summary.get("generated_comparison_blocking_count")
             else:
                 row["preview_detail"] = _json_or_detail(preview_response)
+
+            rule_report_response = client.get(f"/api/sessions/{link.session_id}/rule-report", params=params)
+            row["rule_report_http"] = rule_report_response.status_code
+            if rule_report_response.status_code == 200:
+                rule_report_payload = rule_report_response.json()
+                issue_view = rule_report_payload.get("issue_view")
+                if isinstance(issue_view, dict):
+                    row.update(_rule_issue_view_summary(issue_view))
+            else:
+                row["rule_report_detail"] = _json_or_detail(rule_report_response)
 
             comparison_response = client.get(f"/api/sessions/{link.session_id}/generated-comparison", params=params)
             row["comparison_http"] = comparison_response.status_code
@@ -215,9 +246,9 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
         if int(row.get("active_task_count") or 0) > 0:
             failures.append(f"{label}: active_task_count={row.get('active_task_count')}")
         if not _is_structure_review_stage(row):
-            for field in ("comparison_http", "download_http"):
+            for field in ("rule_report_http", "comparison_http", "download_http"):
                 value = row.get(field)
-                if value != 200:
+                if value is not None and value != 200:
                     failures.append(f"{label}: {field}={value}")
     return failures
 

@@ -170,6 +170,45 @@ class RealSessionReplayScriptTests(unittest.TestCase):
             ],
         )
 
+    def test_rule_issue_view_summary_counts_structured_details(self) -> None:
+        try:
+            from scripts.replay_real_sessions import _rule_issue_view_summary
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        summary = _rule_issue_view_summary(
+            {
+                "issues": [
+                    {
+                        "rule_id": "abstract_en.format.keyword_separator",
+                        "failure_details": [
+                            {
+                                "block_index": 73,
+                                "expected": "Keywords: movie recommendation",
+                                "actual": "Key Words: movie recommendation",
+                            }
+                        ],
+                    },
+                    {
+                        "rule_id": "body.font",
+                        "failure_details": [{"block_index": 88, "text": "body"}],
+                    },
+                    "bad-issue",
+                ]
+            }
+        )
+
+        self.assertEqual(
+            summary,
+            {
+                "rule_issue_count": 2,
+                "rule_issue_rule_count": 2,
+                "rule_issue_failure_detail_count": 2,
+                "rule_issue_structured_detail_count": 2,
+                "rule_issue_structured_expected_actual_count": 1,
+            },
+        )
+
     def test_warning_only_rows_do_not_fail_replay_without_manual_details(self) -> None:
         try:
             from scripts.replay_real_sessions import replay_failures
