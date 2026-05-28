@@ -365,6 +365,59 @@ class GeneratedDeliveryContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_preview_and_download_stale_document_link_hides_storage_filenames(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"delivery-stale-doc-{uuid4().hex[:8]}"
+        session_id = f"delivery-stale-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+
+        try:
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_compared",
+                    "student": "delivery-stale",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {},
+                    "generation": {},
+                    "generated_rule_comparison": {
+                        "status": "generated_rules_compared",
+                        "summary": {
+                            "generated_structure_issue_count": 0,
+                            "new_failed_rule_count": 0,
+                            "unresolved_rule_count": 0,
+                        },
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            for endpoint in ("preview", "download"):
+                response = client.get(f"/api/sessions/{session_id}/{endpoint}", params={"token": token})
+                self.assertEqual(response.status_code, 404, response.text)
+                detail = response.json()["detail"]
+                self.assertEqual(detail, "session not found or expired")
+                self.assertNotIn("artifact not found", detail)
+                self.assertNotIn("document.json", detail)
+        finally:
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

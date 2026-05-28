@@ -100,7 +100,12 @@ def verify_document_share_token(document: dict[str, Any], token: str | None) -> 
 
 
 def get_document(document_id: str, *, token: str | None = None) -> dict[str, Any]:
-    document = read_json(document_record_path(document_id))
+    try:
+        document = read_json(document_record_path(document_id))
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="document not found or expired") from exc
+        raise
     verify_document_share_token(document, token)
     return document
 
@@ -109,7 +114,12 @@ def verify_session_share_token(session: dict[str, Any], token: str | None) -> No
     document_id = session.get("document_id")
     if not document_id:
         return
-    document = read_json(document_record_path(str(document_id)))
+    try:
+        document = read_json(document_record_path(str(document_id)))
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="session not found or expired") from exc
+        raise
     verify_document_share_token(document, token)
 
 

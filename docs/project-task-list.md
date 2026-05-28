@@ -35,7 +35,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a history endpoint regression for document-level links with token and selected `session_id`.
 - [ ] Keep `/api/engine-contract` read-only and fail-fast when engine contract hashes drift.
 - [ ] Add a session restore regression that exposes `paragraph_units` artifact metadata without backend parsing paragraph semantics.
-- [ ] Add a preview/download error-contract regression that stale history links never leak raw artifact filenames.
+- [x] Add a preview/download error-contract regression that stale history links never leak raw artifact filenames.
 - [ ] Add a task timeline regression that generated-preview hydration clears missing-session UI errors only after a valid preview artifact.
 
 ## Frontend-owned slices
@@ -68,6 +68,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Completed 2026-05-28
 
 - [x] `real.txt` structure page paragraph-unit evidence display: structure page now receives backend `/api/engine-contract` summary and renders paragraph-unit schema/count fields without parsing structure artifacts or正文 content; workflow smoke locks the display boundary.
+- [x] `real.txt` stale preview/download error contract: backend session authorization now maps missing document records behind stale session links to stable stale-session errors, so `/preview` and `/download` never leak storage filenames such as `document.json`.
 - [x] `real.txt` generated DOCX missing delivery display: frontend download readiness now carries backend `download_block_reason`, and `generated_docx_missing` is shown as a hard missing-artifact state even when generated comparison is otherwise clear.
 - [x] `real.txt` share-link restore selection: frontend document-history requests now carry backend `selected_session_id`, and restored session links preserve the URL-selected session in local history instead of falling back to the newest report after document history loads.
 - [x] `real.txt` manual remediation contract snapshot: `paper-formater` now exports `generated-format-manual-resolution-plan-contract` for `manual_resolution_plan` groups, `rule_ids`, `post_checks`, output locations and canonical hash; Web `/api/engine-contract` only exposes the summary and the frontend diagnostic page displays it read-only.
