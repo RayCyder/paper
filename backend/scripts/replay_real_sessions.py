@@ -71,6 +71,24 @@ def _json_or_detail(response: Any) -> Any:
     return payload
 
 
+def _manual_resolution_group_summaries(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    groups = plan.get("groups") if isinstance(plan.get("groups"), list) else []
+    summaries: list[dict[str, Any]] = []
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        summaries.append(
+            {
+                "resolution_type": group.get("resolution_type"),
+                "action_count": group.get("action_count"),
+                "rule_ids": [str(item) for item in group.get("rule_ids") or [] if item],
+                "post_checks": [str(item) for item in group.get("post_checks") or [] if item],
+                "allow_ai_suggestion": group.get("allow_ai_suggestion"),
+            }
+        )
+    return summaries
+
+
 def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
     sys.path.insert(0, str(_paper_repo_root() / "backend"))
 
@@ -120,6 +138,11 @@ def replay_real_sessions(real_txt: Path) -> list[dict[str, Any]]:
                 if isinstance(manual_plan, dict):
                     row["manual_status"] = manual_plan.get("status")
                     row["manual_actions"] = manual_plan.get("manual_action_count")
+                    group_summaries = _manual_resolution_group_summaries(manual_plan)
+                    row["manual_resolution_types"] = [
+                        group["resolution_type"] for group in group_summaries if group.get("resolution_type")
+                    ]
+                    row["manual_groups"] = group_summaries
             else:
                 row["comparison_detail"] = _json_or_detail(comparison_response)
 
@@ -168,6 +191,8 @@ def _summary(rows: list[dict[str, Any]], failures: list[str], real_txt: Path) ->
             "warning_count": row.get("warning_count"),
             "manual_status": row.get("manual_status"),
             "manual_actions": row.get("manual_actions"),
+            "manual_resolution_types": row.get("manual_resolution_types"),
+            "manual_groups": row.get("manual_groups"),
         }
         for row in rows
         if row.get("download_reason") == "ready_with_warnings" or int(row.get("warning_count") or 0) > 0

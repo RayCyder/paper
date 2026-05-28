@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实人工 warning 回放诊断
+
+本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余 warning-only 项现在可在回放 JSON 中直接看到 engine-owned 人工整改分组：`0d7e88d8...` 为 `manual_reference_citation_update`，规则 `reference_entries.content.cited_in_body`；`a0acabcf...` 为 `manual_abstract_rewrite`、`signature_asset_import`、`signature_text_completion`，覆盖英文摘要关键词、签名图片和签名区文本。
+
+选择任务：让真实回放报告记录人工整改类型、规则 ID 和 post-check，而不是只输出 warning 计数。`backend/scripts/replay_real_sessions.py` 现在从 generated comparison 的 `manual_resolution_plan.groups` 透传 `resolution_type`、`rule_ids`、`post_checks`、`allow_ai_suggestion`；这只是回归诊断输出，不在 FastAPI 或 React 中解释规则语义。
+
+验证：
+
+```bash
+cd backend
+PYTHONPATH=. python -m unittest discover -s test -p 'test_real_session_replay_script.py' -v
+cd ..
+python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+backend/scripts/setup_backend.sh --check
+```
+
+结果：回放脚本单测 5 项通过；真实 7 session 回放 `failure_count=0`，两个 warning session 均带人工整改分组和 post-check；backend setup/engine contract 检查通过。后续仍需等待修正后源 DOCX 或签名资产，才能完成 `a0acabcf...` 的 corrected-source rerun 对比。
+
 ## 2026-05-28 真实 engine-contract 漂移门禁回归
 
 本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余真实项仍是 `0d7e88d8...` 的 1 个参考文献正文引用人工 warning 和 `a0acabcf...` 的 5 个摘要/签名人工 warning，均按 `ready_with_warnings` 放行下载。

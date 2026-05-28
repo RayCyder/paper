@@ -62,12 +62,13 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [ ] Keep README real-session logs concise and move reusable work items into this task list.
 - [x] Document source-DOCX reupload acceptance gates before implementation.
-- [ ] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
-- [ ] Record every real replay command and observed blocker before changing the next layer.
+- [x] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
+- [x] Record every real replay command and observed blocker before changing the next layer.
 
 ## Completed 2026-05-28
 
 - [x] `/api/engine-contract` drift gate: `backend/scripts/setup_backend.sh --check` now calls `backend/scripts/verify_engine_contract.py`, which exports the backend contract JSON and runs engine-owned compare CLIs for locator-attribution Markdown display and manual-resolution-plan hashes/fields. The endpoint remains read-only; drift failures happen in setup verification, not in React or FastAPI semantic parsing.
+- [x] `real.txt` manual warning replay diagnostics: `backend/scripts/replay_real_sessions.py` now includes engine-owned manual resolution group summaries for warning-only sessions, including `resolution_type`, `rule_ids`, `post_checks`, and `allow_ai_suggestion`, so the replay output records whether the remaining work is source content edit, signature asset import, or other manual follow-up without FastAPI interpreting rule semantics.
 - [x] `real.txt` structure page paragraph-unit evidence display: structure page now receives backend `/api/engine-contract` summary and renders paragraph-unit schema/count fields without parsing structure artifacts or正文 content; workflow smoke locks the display boundary.
 - [x] `real.txt` stale preview/download error contract: backend session authorization now maps missing document records behind stale session links to stable stale-session errors, so `/preview` and `/download` never leak storage filenames such as `document.json`.
 - [x] `real.txt` generated DOCX missing delivery display: frontend download readiness now carries backend `download_block_reason`, and `generated_docx_missing` is shown as a hard missing-artifact state even when generated comparison is otherwise clear.

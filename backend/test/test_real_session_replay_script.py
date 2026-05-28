@@ -32,6 +32,82 @@ class RealSessionReplayScriptTests(unittest.TestCase):
 
     def test_warning_only_rows_do_not_fail_replay(self) -> None:
         try:
+            from scripts.replay_real_sessions import _summary, replay_failures
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        row = {
+            "session_id": "warning-session",
+            "session_http": 200,
+            "preview_http": 200,
+            "comparison_http": 200,
+            "download_http": 200,
+            "history_http": 200,
+            "history_selected": True,
+            "download_ready": True,
+            "download_reason": "ready_with_warnings",
+            "warning_count": 3,
+            "blocking_count": 0,
+            "manual_resolution_types": ["manual_abstract_rewrite"],
+            "manual_groups": [
+                {
+                    "resolution_type": "manual_abstract_rewrite",
+                    "action_count": 1,
+                    "rule_ids": ["abstract_en.content.keywords_in_abstract"],
+                    "post_checks": ["rerun_same_format_rule"],
+                    "allow_ai_suggestion": True,
+                }
+            ],
+        }
+
+        failures = replay_failures([row])
+
+        self.assertEqual(failures, [])
+        summary = _summary([row], failures, Path("/tmp/real.txt"))
+        self.assertEqual(summary["warning_sessions"][0]["manual_resolution_types"], ["manual_abstract_rewrite"])
+        self.assertEqual(
+            summary["warning_sessions"][0]["manual_groups"][0]["rule_ids"],
+            ["abstract_en.content.keywords_in_abstract"],
+        )
+        self.assertEqual(summary["warning_sessions"][0]["manual_groups"][0]["post_checks"], ["rerun_same_format_rule"])
+
+    def test_manual_resolution_group_summaries_keep_engine_fields(self) -> None:
+        try:
+            from scripts.replay_real_sessions import _manual_resolution_group_summaries
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        groups = _manual_resolution_group_summaries(
+            {
+                "groups": [
+                    {
+                        "resolution_type": "signature_asset_import",
+                        "action_count": 2,
+                        "rule_ids": ["signature.images.complete"],
+                        "post_checks": ["asset_present_after_manual_fix"],
+                        "allow_ai_suggestion": False,
+                        "next_action": "human-only prose is intentionally not repeated in replay summaries",
+                    },
+                    "bad-group",
+                ]
+            }
+        )
+
+        self.assertEqual(
+            groups,
+            [
+                {
+                    "resolution_type": "signature_asset_import",
+                    "action_count": 2,
+                    "rule_ids": ["signature.images.complete"],
+                    "post_checks": ["asset_present_after_manual_fix"],
+                    "allow_ai_suggestion": False,
+                }
+            ],
+        )
+
+    def test_warning_only_rows_do_not_fail_replay_without_manual_details(self) -> None:
+        try:
             from scripts.replay_real_sessions import replay_failures
         except ModuleNotFoundError as error:
             self.skipTest(f"script dependencies are not installed: {error.name}")
