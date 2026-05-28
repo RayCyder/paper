@@ -61,6 +61,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a backend replay assertion that issue-view contract hashes are present beside structured expected/actual counts.
 - [ ] Add a backend generated-comparison fixture linking manual-resolution post-check groups to rule issue summaries without parsing rule semantics.
 - [x] Add a backend task timeline summary that reports total token usage per task without exposing full task results.
+- [x] Add an engine/backend generated-comparison regression that keeps source synthetic heading placeholders as warning-only manual follow-up instead of resolved template repairs.
 
 ## Frontend-owned slices
 
@@ -128,6 +129,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-29
 
+- [x] Generated placeholder manual follow-up: real fixes link `bba2a1e6...` had a true `4.2 标题占位符` source-structure issue that disappeared after generated reparse because synthetic metadata is source-only. Sibling `paper-formater` now keeps `body.structure.no_synthetic_missing_parent_heading` in `unresolved_rules` / `remaining_action_queue` / `manual_resolution_plan` with block 323 expected/actual details; Web receives it as a warning-only manual source-DOCX follow-up, and download remains 200.
 - [x] Generated download warning-only gate: real fixes link `bba2a1e6...` was blocked because backend delivery still counted generated structure/new/blocked/skipped comparison risks as `generated_comparison_blocking`. Delivery status now treats all generated-comparison risks and missing comparison as warnings when a generated DOCX exists; preview returns `download_ready=true` / `ready_with_warnings`, and download returns 200. Missing generated DOCX remains the only hard delivery blocker.
 - [x] Generated structure field mismatch wording: real fixes link `bba2a1e6...` exposed two generated-structure title drifts where backend already returned `field_changes.title.before/after`, but the fixes page only said `title` changed. The frontend generation mapper now renders user-facing before/after text such as `标题：源稿「研究目标：」，生成稿「研究目标」` without interpreting structure semantics.
 - [x] Generated structure title colon normalization: the same real fixes link showed source titles `研究目标：` / `研究内容：` versus generated titles without colons. Since chapter titles cannot contain colons, sibling `paper-formater` now treats trailing `:` / `：` removal on `chapter/section/subsection` titles as engine-owned normalization rather than structure drift; Web remains read-only over refreshed comparison artifacts.

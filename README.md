@@ -46,6 +46,20 @@ cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest t
 cd /Volumes/Apple/code/tools/paper-formater && python -m py_compile src/paper_formater/generation/generated_structure_compare.py tests/test_generated_structure_compare.py
 ```
 
+## 2026-05-29 generated placeholder manual follow-up
+
+同一真实 fixes 链接在重新生成稿复检后，结构冒号误报已清零，但真正存在的 `body.structure.no_synthetic_missing_parent_heading` 不能消失。该问题是源结构树中的 `4.2 标题占位符`，generated DOCX full reparse 不保留 synthetic metadata，因此 sibling engine 不能把“生成稿未检查到 synthetic 目标”解释成模板生成已修复。
+
+修复位于 `paper-formater`：该规则现在保留为 `generated_rules_unresolved` 的人工项，并通过 summary 中的 `remaining_action_queue` / `manual_resolution_plan` 暴露给 Web。目标 session 本地复检结果：`generated_structure_issue_count=0`、`new_failed_rule_count=0`、`unresolved_rule_count=1`，唯一队列项定位到 `第4章 系统实现 / 4.2.1 电影管理 / block 323`，显示 `4.2 标题占位符` 的 expected/actual。下载策略仍按设计 warning-only：preview `download_ready=true`、`ready_with_warnings`、warning_count=1，download 返回 200。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest tests/test_generated_format_compare.py -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-29 generated download warning-only gate
 
 本轮追查真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=fixes` 再次被拦阻下载的问题。根因在 `backend/app/services/generated_delivery.py`：旧交付契约仍把 `generated_structure_issue_count`、`new_failed_rule_count`、`generated_structure_blocked_count` 和 `skipped_count` 计入 `generated_comparison_blocking_count`，导致预览返回 `download_ready=false` / `download_block_reason=generated_comparison_blocking`。
