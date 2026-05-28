@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 structure blocker wording for real link
+
+本轮聚焦真实链接 `f0b764249d8bcc6a / fb487baf... stage=structure` 的结构阻断展示。持久化 artifact 中章节整体复核已 `ready`，真正阻断来自 `chapter-content-ai-review.json`：`2.4数据库技术` 下两个块只有 `structure_tree_compare.diffs`，没有顶层 `issues`；diff 字段形状为 `blocks/local/ai`，旧前端只读 `block_index/before/after`，因此页面无法说清“哪一段、从什么角色变成什么角色”。
+
+修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并把 `local.role -> ai.role` 翻译为用户可读的“当前为正文，AI 建议为二级标题”。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && git diff --check
+```
+
 ## 2026-05-28 real replay issue-view contract hash gate
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session，结果仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项不变：`0d7e88d8...` 的参考文献正文引用源稿修改，以及 `a0acabcf...` 的摘要/签名资产输入；没有修正源稿或资产时不静默修改正文。

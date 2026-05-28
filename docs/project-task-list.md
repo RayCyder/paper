@@ -79,6 +79,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Remove structure-page paragraph-unit evidence copy that exposed backend contract fields instead of user-facing review actions.
 - [x] Keep the structure AI batch retry button visible when the current visible task is `run_structure_ai_review_batch`.
 - [x] Rewrite reference-citation manual remediation copy as source-DOCX steps, with rule IDs and post-checks hidden in technical details.
+- [x] Clarify real `f0b764249d8bcc6a stage=structure` structure blocker details by rendering `blocks/local/ai` role diffs and changed source block text.
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [x] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 - [x] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.

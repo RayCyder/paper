@@ -148,6 +148,13 @@ const checks = [
       assertIncludes(files.controller, "hasStructureDecisions(detailed)");
       assertIncludes(files.controller, "structureReviewDecisionKeys(reviewId)");
       assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
+      assertIncludes(files.structurePage, "sourceBlockTextByIndex(compare)");
+      assertIncludes(files.structurePage, "diff.before ?? diff.local");
+      assertIncludes(files.structurePage, "diff.after ?? diff.ai");
+      assertIncludes(files.structurePage, "当前为${before || \"空\"}，AI 建议为${after || \"空\"}");
+      assertIncludes(files.structurePage, "section_body: \"正文\"");
+      assertIncludes(files.structurePage, "section_heading: \"二级标题\"");
+      assertIncludes(files.structurePage, "normalizedKey === \"blocks\"");
     }
   },
   {

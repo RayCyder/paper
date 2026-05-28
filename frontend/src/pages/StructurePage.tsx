@@ -599,7 +599,7 @@ function buildStructureWorkspaceItems(
         localSegmentCount: 0,
         aiSegmentCount: 0,
         decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
-        diffLines: buildDiffLines(diffs),
+        diffLines: buildDiffLines(diffs, compare),
         currentStructureSummary: summarizeStructureTree(undefined, "原结构", 0, 0, "", item.path),
         ruleStructureSummary: [],
         aiStructureSummary: summarizeStructureTree(undefined, "AI 结构", 0, 0, "", item.path),
@@ -749,7 +749,7 @@ function workspaceItemFromTreeFirstReview(
     localSegmentCount: numericValue(compare?.summary?.local_segment_count) ?? 0,
     aiSegmentCount: numericValue(compare?.summary?.ai_segment_count) ?? 0,
     decisionLabel: decision?.review_status === "accepted" ? "已确认" : decision?.review_status === "needs_revision" ? "待回退" : "未确认",
-    diffLines: consensusDiffLines.length > 0 ? consensusDiffLines : buildDiffLines(diffs),
+    diffLines: consensusDiffLines.length > 0 ? consensusDiffLines : buildDiffLines(diffs, compare),
     currentStructureSummary: summarizeStructureTree(currentTree, "原结构", 0, 0, "", item.path, changedBlocks),
     ruleStructureSummary: [],
     aiStructureSummary,
@@ -1204,22 +1204,46 @@ function mergeVisibleNumberAndTitle(visibleNumber: string, title: string) {
   return `${visibleNumber} ${trimmedTitle}`.trim();
 }
 
-function buildDiffLines(diffs: Array<Record<string, unknown>>) {
+function buildDiffLines(
+  diffs: Array<Record<string, unknown>>,
+  compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+) {
+  const sourceTextByBlock = sourceBlockTextByIndex(compare);
   return diffs.slice(0, 8).map((diff, index) => {
-    const block = numericValue(diff.block_index);
-    const before = diffValueSummary(diff.before);
-    const after = diffValueSummary(diff.after);
+    const blocks = diffBlockIndexes(diff);
+    const block = blocks[0];
+    const before = diffValueSummary(diff.before ?? diff.local);
+    const after = diffValueSummary(diff.after ?? diff.ai);
+    const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
     const changedFields = Array.isArray(diff.changed_fields)
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
-    const changedFieldText = changedFields.length > 0 ? `；字段 ${changedFields.join("、")}` : "";
+    const changedFieldText = changedFields.length > 0 ? `；字段 ${changedFields.map(structureDiffFieldLabel).join("、")}` : "";
     return {
       title: String(diff.type || "") === "source_scope_mismatch" ? "正文范围不一致" : block === undefined ? `差异 ${index + 1}` : `块 ${block}`,
       detail: String(diff.type || "") === "source_scope_mismatch"
         ? `共享正文 ${formatBlockRange(diff.source_block_range)}；当前树 ${formatBlockRange(diff.current_tree_block_range)}；AI 树 ${formatBlockRange(diff.ai_tree_block_range)}`
-        : `${String(diff.type || "structure_changed")} · ${before || "空"} -> ${after || "空"}${changedFieldText}`
+        : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed"))
     };
   });
+}
+
+function readableStructureDiffDetail(sourceText: string, before: string, after: string, changedFieldText: string, type: string) {
+  const targetText = sourceText ? `${truncateStructureTreeText(sourceText)}：` : "";
+  if (before || after) {
+    return `${targetText}当前为${before || "空"}，AI 建议为${after || "空"}${changedFieldText}`;
+  }
+  return `${targetText}${type}${changedFieldText}`;
+}
+
+function diffBlockIndexes(diff: Record<string, unknown>) {
+  const values: number[] = [];
+  const block = numericValue(diff.block_index ?? diff.block);
+  if (block !== undefined) values.push(block);
+  if (Array.isArray(diff.blocks)) {
+    values.push(...diff.blocks.map(numericValue).filter((value): value is number => value !== undefined));
+  }
+  return Array.from(new Set(values)).sort((left, right) => left - right);
 }
 
 function changedBlockIndexesFromDiffs(diffs: Array<Record<string, unknown>>) {
@@ -1241,6 +1265,7 @@ function changedBlockIndexesFromValue(value: unknown, keyHint = ""): number[] {
     const normalizedKey = key.toLowerCase();
     const looksLikeBlockKey = normalizedKey === "block_index"
       || normalizedKey === "block"
+      || normalizedKey === "blocks"
       || normalizedKey === "block_range"
       || normalizedKey === "start_block"
       || normalizedKey === "end_block"
@@ -1265,28 +1290,122 @@ function changedBlockIndexesFromValue(value: unknown, keyHint = ""): number[] {
   return values;
 }
 
-function diffValueSummary(value: unknown) {
+function diffValueSummary(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
-  if (!Array.isArray(value)) return "";
-  return value
+  if (Array.isArray(value)) {
+    return value
+      .map((entry): string => diffValueSummary(entry))
+      .filter(Boolean)
+      .join(" | ");
+  }
+  const record = asRecord(value);
+  if (!record) return "";
+  const label = firstText(record.label, record.title, record.text, record.visible_text);
+  const role = structureRoleLabel(firstText(record.role));
+  const type = structureTypeLabel(firstText(record.type, record.kind));
+  return [label, role || type].filter(Boolean).join(" / ");
+}
+
+function structureDiffFieldLabel(field: string) {
+  const labels: Record<string, string> = {
+    role: "结构角色",
+    type: "类型",
+    kind: "类型",
+    label: "标签",
+    title: "标题",
+    level: "层级",
+  };
+  return labels[field] ?? field;
+}
+
+function structureRoleLabel(role: string) {
+  const labels: Record<string, string> = {
+    chapter_heading: "一级标题",
+    section_heading: "二级标题",
+    subsection_heading: "三级标题",
+    abstract_heading: "摘要标题",
+    references_heading: "参考文献标题",
+    acknowledgements_heading: "致谢标题",
+    chapter_body: "正文",
+    section_body: "正文",
+    subsection_body: "正文",
+    abstract_body: "摘要正文",
+    body: "正文",
+    body_list: "正文列表",
+    body_list_group: "正文列表",
+    figure: "图",
+    figure_caption: "图题",
+    table: "表",
+    table_caption: "表题",
+    formula: "公式",
+    formula_caption: "公式题名",
+  };
+  return labels[role] ?? role;
+}
+
+function structureTypeLabel(type: string) {
+  const labels: Record<string, string> = {
+    chapter: "一级标题",
+    section: "二级标题",
+    subsection: "三级标题",
+    paragraph: "正文段落",
+    list: "列表",
+    list_item: "列表项",
+    figure: "图",
+    table: "表",
+    formula: "公式",
+  };
+  return labels[type] ?? type;
+}
+
+function sourceBlockTextByIndex(
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
+) {
+  const result = new Map<number, string>();
+  for (const block of sharedSourceBlocks(compare)) {
+    const blockIndex = numericValue(block.block_index ?? block.index);
+    const text = firstText(block.visible_text, block.text, block.text_preview);
+    if (blockIndex !== undefined && text) {
+      result.set(blockIndex, text);
+    }
+  }
+  return result;
+}
+
+function sharedSourceBlocks(
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
+) {
+  const blocks = compare?.shared_source_content?.source_blocks;
+  if (!Array.isArray(blocks)) return [];
+  return blocks.filter((block): block is Record<string, unknown> => Boolean(asRecord(block)));
+}
+
+function sourceBlockSegments(
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
+) {
+  return sharedSourceBlocks(compare)
     .map((entry) => {
-      const record = asRecord(entry) ?? {};
-      const type = String(record.type || "").trim();
-      const role = String(record.role || "").trim();
-      const label = String(record.label || "").trim();
-      return [label, role, type].filter(Boolean).join(" / ");
+      const blockIndex = numericValue(entry.block_index ?? entry.index);
+      const role = structureRoleLabel(firstText(entry.role));
+      const text = firstText(entry.visible_text, entry.text, entry.text_preview);
+      if (blockIndex === undefined || !text) return null;
+      return {
+        meta: `共享正文 · 块 ${blockIndex}${role ? ` · ${role}` : ""}`,
+        text,
+      };
     })
-    .filter(Boolean)
-    .join(" | ");
+    .filter((entry): entry is { meta: string; text: string } => Boolean(entry));
 }
 
 function compareSharedSourceContent(
   compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
 ) {
   const shared = compare?.shared_source_content;
+  const blockSegments = sourceBlockSegments(compare);
+  if (blockSegments.length > 0) return blockSegments;
   const text = firstText(shared?.source_markdown);
   const blockRange = Array.isArray(shared?.block_range) ? shared.block_range : [null, null];
   const paragraphCount = numericValue(shared?.paragraph_count);
