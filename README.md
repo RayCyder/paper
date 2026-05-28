@@ -24,7 +24,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 本轮聚焦真实链接 `f0b764249d8bcc6a / fb487baf... stage=structure` 的结构阻断展示。持久化 artifact 中章节整体复核已 `ready`，真正阻断来自 `chapter-content-ai-review.json`：`2.4数据库技术` 下两个块只有 `structure_tree_compare.diffs`，没有顶层 `issues`；diff 字段形状为 `blocks/local/ai`，旧前端只读 `block_index/before/after`，因此页面无法说清“哪一段、从什么角色变成什么角色”。
 
-修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并把 `local.role -> ai.role` 翻译为用户可读的“当前为正文，AI 建议为二级标题”。差异详情按代码 diff 风格展示：原结构为红色删除行，AI 建议为绿色新增行。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
+修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并把 `local.role -> ai.role` 翻译为用户可读的“当前为正文，AI 建议为二级标题”。差异详情按代码 diff 风格展示：原结构为红色删除行，AI 建议为绿色新增行；列表中移除重复的“AI 文字提示/建议核对”说明，只保留可判断的块级 diff 与操作按钮。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
 
 验证：
 

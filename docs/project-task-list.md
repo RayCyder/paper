@@ -81,6 +81,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Rewrite reference-citation manual remediation copy as source-DOCX steps, with rule IDs and post-checks hidden in technical details.
 - [x] Clarify real `f0b764249d8bcc6a stage=structure` structure blocker details by rendering `blocks/local/ai` role diffs and changed source block text.
 - [x] Render real structure blocker role changes as red deletion and green addition diff rows in the structure review list.
+- [x] Remove non-actionable structure review list AI prompt copy once block-level visual diffs are available.
 - [ ] Add a mobile rules-page smoke check for long expected/actual issue text wrapping without overlap.
 - [x] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 - [x] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.

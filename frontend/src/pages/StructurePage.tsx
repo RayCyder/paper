@@ -413,27 +413,13 @@ export function StructurePage({
                   </div>
                 </header>
 
-                {workspaceItem.displayKind === "review_error" ? (
+                {workspaceItem.displayKind === "review_error" && (
                   <div className="structureReviewErrorPanel" aria-label={`问题 ${index + 1} 的复核运行错误`}>
                     <strong>这不是结构差异，而是 AI 复核结果格式错误。</strong>
                     <p>{workspaceItem.summary}</p>
                     <div className="structureIssueDiffFacts">
                       {workspaceItem.diffLines.map((line) => renderStructureDiffLine(workspaceItem.reviewId, line, "error"))}
                     </div>
-                  </div>
-                ) : (
-                  <div className="structureReviewTextOnly" aria-label={`问题 ${index + 1} 的 AI 文字提示`}>
-                    <strong>AI 文字提示</strong>
-                    {workspaceItem.aiPromptLines.length > 0 ? (
-                      <ul>
-                        {workspaceItem.aiPromptLines.map((line, lineIndex) => (
-                          <li key={`${workspaceItem.reviewId}:ai-note:${lineIndex}`}>{line}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>{workspaceItem.aiPromptText}</p>
-                    )}
-                    <span>列表只保留可决策摘要；完整结构证据可在详情页高级信息中查看。</span>
                   </div>
                 )}
 

@@ -154,6 +154,10 @@ const checks = [
       assertIncludes(files.structurePage, "const visibleDiffLines = structureDiffLines.some");
       assertIncludes(files.structurePage, "const compare = asRecord(evidence?.structure_tree_compare)");
       assertIncludes(files.structurePage, "hasCodeDiffLines ? compareDiffLines : overlayDiffLines");
+      assertNotIncludes(files.structurePage, "AI 文字提示");
+      assertNotIncludes(files.structurePage, "列表只保留可决策摘要");
+      assertNotIncludes(files.structurePage, "structureReviewTextOnly");
+      assertNotIncludes(files.styles, ".structureReviewTextOnly");
       assertIncludes(files.structurePage, "当前为${before || \"空\"}，AI 建议为${after || \"空\"}");
       assertIncludes(files.structurePage, "section_body: \"正文\"");
       assertIncludes(files.structurePage, "section_heading: \"二级标题\"");

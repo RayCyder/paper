@@ -2931,7 +2931,6 @@ button.selectedAction {
   font-size: 13px;
 }
 
-.structureReviewTextOnly,
 .aiTextSuggestionPanel {
   display: grid;
   gap: 10px;
@@ -2941,36 +2940,17 @@ button.selectedAction {
   padding: 12px 14px;
 }
 
-.structureReviewTextOnly strong,
 .aiTextSuggestionPanel > strong {
   color: #172b3d;
   font-size: 14px;
 }
 
-.structureReviewTextOnly p,
 .aiTextSuggestionPanel p {
   margin: 0;
   color: #31465a;
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
-}
-
-.structureReviewTextOnly ul {
-  margin: 0;
-  padding-left: 18px;
-  color: #31465a;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.structureReviewTextOnly li + li {
-  margin-top: 4px;
-}
-
-.structureReviewTextOnly span {
-  color: #607286;
-  font-size: 12px;
 }
 
 .structureCompareHeroHeader {
