@@ -58,6 +58,8 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 同一 session 继续暴露部分采用后的状态冲突：`structure_application.gate_status` 已记录 `ready/applied`，但 `workflow_stage_state.gates.structure` 与 `chapter_structure_phase` 仍是 `blocked` 且有 5 个待决问题。结构页现在以 workflow structure gate 为当前阶段真相；只要该 gate 仍 blocked，旧的 application ready 不会让页面进入“结构已推进”模式，因此问题列表与一键采用 AI 结构按钮仍保持可见。React 仍不解释结构语义，只修正前端阶段/按钮显示判定。
 
+后续复测发现 5 个阻断仍未出现在列表中。接口实际返回的是 compact gate issue：字段位于 `issue.path / issue.review_id / issue.title / block_indexes`，而前端提取函数仍只读旧版 `issue.raw.target.path`，导致 5 条 blocker 被本地过滤为空。结构页现在兼容 compact gate issue，并在加载后继续用 `review_id` 预取 `/structure/reviews/{review_id}` 的完整 diff；真实 payload 本地验证可提取 `holistic:para-0332/0338/0345/0351/0359` 共 5 条。本地浏览器验证确认 5 个问题卡恢复后，工具条也不再被 `chapterGateReady=false` 隐藏，仍展示“结构复核阻断：5 条”和“一键采用 AI 结构”。
+
 验证：
 
 ```bash

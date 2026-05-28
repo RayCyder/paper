@@ -22,6 +22,7 @@ writeFileSync(modulePath, compiled);
 const {
   buildPaperStructureTreeFromArtifactTree,
   canAiReviewStructureTargetType,
+  extractChapterStructureGateItems,
   extractResolvedStructureReviewItems,
   extractStructureReviewItems,
   isResolvedStructureAiReview,
@@ -184,6 +185,46 @@ assertEqual(pendingOverlayItems[1].evidence.structure_tree_compare.before.struct
 const resolvedOverlayItems = extractResolvedStructureReviewItems(overlayPayload);
 assertEqual(resolvedOverlayItems.length, 1, "expected historical no-change overlay to be resolved");
 assertIncludes(resolvedOverlayItems[0].text, "1.1 背景");
+
+const compactGatePayload = {
+  session: {
+    structure_ai_review_gate: {
+      gate_status: "blocked",
+      issue_count: 2,
+    },
+  },
+  chapter_structure_phase: {
+    ready: false,
+    gate_status: "blocked",
+    issue_count: 2,
+    gate: {
+      issues: [
+        {
+          issue_id: "structure-ai-review:holistic:para-0332",
+          review_id: "holistic:para-0332",
+          path: "ch-4-1-4",
+          title: "结构复核需确认：subsection_heading 4.1.4 电影资讯管理 - 结构角色识别不一致",
+          status: "blocked_by_structure_ai_review",
+          block_indexes: [332, 332],
+        },
+        {
+          issue_id: "structure-ai-review:holistic:para-0338",
+          review_id: "holistic:para-0338",
+          path: "ch-4-1-5",
+          title: "结构复核需确认：subsection_heading 4.1.5 电影助手管理 - 结构角色识别不一致",
+          status: "blocked_by_structure_ai_review",
+          block_indexes: [338, 338],
+        },
+      ],
+    },
+  },
+};
+const compactGateItems = extractChapterStructureGateItems(compactGatePayload);
+assertEqual(compactGateItems.length, 2, "expected compact chapter gate issues to remain visible");
+assertEqual(compactGateItems[0].review_id, "holistic:para-0332", "expected compact review id");
+assertEqual(compactGateItems[0].path, "ch-4-1-4", "expected compact issue path");
+assertEqual(compactGateItems[0].index, 332, "expected compact issue block index");
+assertIncludes(compactGateItems[0].text, "4.1.4 电影资讯管理");
 
 const realTreePath = new URL(
   "../backend/.data/sessions/8c2d37c4-9238-4202-a323-88c71296e7ee/artifacts/协同过滤推荐算法的电影推荐与评论社区平台-202604122124/paper-structure-tree.json",

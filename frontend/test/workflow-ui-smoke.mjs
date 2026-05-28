@@ -791,7 +791,8 @@ const checks = [
       assertIncludes(files.app, "<StructureReviewPage");
       assertIncludes(files.app, "workflow.selectedStructureReviewItem &&");
       assertIncludes(files.app, "onBack={workflow.closeStructureReviewItem}");
-      assertIncludes(files.app, "aiReviews={workflow.session?.structure_ai_reviews ?? {}}");
+      assertIncludes(files.app, "...(workflow.structure?.session.structure_ai_reviews ?? {})");
+      assertIncludes(files.app, "...(workflow.session?.structure_ai_reviews ?? {})");
       assertNotIncludes(files.workflow, 'id: "structureReview"');
       assertNotIncludes(files.app, 'workflow.stage === "structureReview"');
       assertIncludes(files.controller, "openStructureReviewItem");
@@ -991,6 +992,8 @@ const checks = [
       assertIncludes(files.structurePage, "结构复核阻断");
       assertIncludes(files.structurePage, "一键保留原结构");
       assertIncludes(files.structurePage, "一键采用 AI 结构");
+      assertIncludes(files.structurePage, "hasStructurePayload && structureWorkspaceCandidates.length > 0");
+      assertNotIncludes(files.structurePage, "hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0");
       assertIncludes(files.structurePage, "保留原结构");
       assertIncludes(files.structurePage, "采用 AI 结构");
       assertNotIncludes(files.structurePage, "structureBlockerPanel");
@@ -1001,6 +1004,8 @@ const checks = [
       assertIncludes(files.paperPreview, 'review_id: `paper_structure_tree:${item.path}`');
       assertIncludes(files.controller, "const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);");
       assertIncludes(files.controller, "loadStructureReviewDetail(session.session_id, item.review_id)");
+      assertIncludes(files.controller, "setStructure((current) => {");
+      assertIncludes(files.app, "...(workflow.structure?.session.structure_ai_reviews ?? {})");
       assertIncludes(files.structureLib, "structureAiReviewLookupKeys");
       assertIncludes(files.generationLib, 'paper_structure_tree_path: "paper-structure-tree.json"');
       assertIncludes(files.ruleDetailPage, "使用当前上传论文的结构树测试。");

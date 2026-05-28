@@ -317,7 +317,7 @@ export function StructurePage({
           </div>
         </div>
       </section>
-      {hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0 && (
+      {hasStructurePayload && structureWorkspaceCandidates.length > 0 && (
         <section className="subpanel" aria-label="结构复核显示选项">
           <div className="sectionHeader">
             <h3>结构复核列表</h3>

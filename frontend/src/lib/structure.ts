@@ -375,7 +375,7 @@ export function extractChapterStructureGateItems(structure: StructurePayload | n
     const target = isRecord(raw.target) ? raw.target : {};
     const suggestion = isRecord(raw.suggestion) ? raw.suggestion : {};
     const compare = isRecord(suggestion.structure_tree_compare) ? suggestion.structure_tree_compare : {};
-    const path = firstText(target.path);
+    const path = firstText(target.path, issue.path);
     if (!path) return [];
     const node = treeByPath.get(path);
     const before = isRecord(compare.before) ? compare.before : {};
@@ -404,19 +404,19 @@ export function extractChapterStructureGateItems(structure: StructurePayload | n
       ?? issueBlocks[0]
       ?? startBlock;
     const titleText =
-      [node?.label, node?.title].filter(Boolean).join(" ").trim()
+      (node ? formatStructureHeading(node) : "")
       || firstText(target.number, target.title)
       || firstText(issue.title, issue.location, path);
     return [
       {
-        review_id: firstText(target.review_id, issue.issue_id) || `paper_structure_tree:${path}`,
+        review_id: firstText(target.review_id, issue.review_id, issue.issue_id) || `paper_structure_tree:${path}`,
         source: "paper_structure_tree",
         path,
         index: titleBlock,
-        object_type: firstText(target.target_type, node?.kind),
+        object_type: firstText(target.target_type, issue.target_type, node?.kind),
         confidence: undefined,
         needs_review: true,
-        reason: firstText(issue.message, raw.message, raw.reason) || "章节结构 AI 复核要求人工确认。",
+        reason: firstText(issue.message, raw.message, raw.reason, issue.title) || "章节结构 AI 复核要求人工确认。",
         text: titleText,
         evidence: {
           issue_id: firstText(issue.issue_id) || `structure-issue-${index + 1}`,

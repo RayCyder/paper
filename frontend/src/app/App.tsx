@@ -174,7 +174,10 @@ export default function App() {
             onDraftMark={workflow.draftRuleUserMark}
             onAiReview={workflow.openStructureReviewItem}
             decisions={workflow.structureDecisions}
-            aiReviews={workflow.session?.structure_ai_reviews ?? {}}
+            aiReviews={{
+              ...(workflow.structure?.session.structure_ai_reviews ?? {}),
+              ...(workflow.session?.structure_ai_reviews ?? {})
+            }}
             acceptance={workflow.structureAcceptance}
             application={workflow.structureApplication}
             revisionMarks={workflow.structureRevisionMarks}
@@ -199,7 +202,10 @@ export default function App() {
             onAuditAiRuleReadiness={workflow.auditAiRuleReadiness}
             onOpenCatalog={() => workflow.setStage("ruleCatalog")}
             onAiReview={workflow.openStructureReviewItem}
-            aiReviews={workflow.session?.structure_ai_reviews ?? {}}
+            aiReviews={{
+              ...(workflow.structure?.session.structure_ai_reviews ?? {}),
+              ...(workflow.session?.structure_ai_reviews ?? {})
+            }}
             canRun={workflow.canUseSession && !workflow.isParseTaskRunning && !workflow.isStructureAiReviewTaskRunning}
             runDisabledReason={rulesRunDisabledReason(workflow)}
             busy={workflow.busy}

@@ -1893,6 +1893,19 @@ export function useWorkflowController() {
           }
         };
       });
+      setStructure((current) => {
+        if (!current || current.session.session_id !== sessionId) return current;
+        return {
+          ...current,
+          session: {
+            ...current.session,
+            structure_ai_reviews: {
+              ...(current.session.structure_ai_reviews ?? {}),
+              [detail.review_id || reviewId]: review
+            }
+          }
+        };
+      });
       return review;
     } catch {
       return null;
