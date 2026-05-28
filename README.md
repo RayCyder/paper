@@ -39,6 +39,10 @@ PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB
 
 结果：engine 结构测试 44 项通过；真实 DOCX 隔离重跑后第 4 章结构为 `4.1 -> 4.1.1/4.1.2`、`4.2`、`4.3`；backend setup/engine-contract 检查通过；8 条真实 session 回放 `failure_count=0`。后续需要用当前 engine 重新触发 `451674ba...` 的结构解析/复核并持久化新 artifact，然后再跑 rules/generate/download。
 
+补充分析：`holistic:para-0304` 的远端详情仍来自旧 artifact，`source_paragraphs[0].node_number=4.1`、文本为 `4.2.管理员功能实现`，因此当前页面阻断仍然是合理的旧结构矛盾。直接用当前 `paper-formater` 模块重放同一份 `paragraph-units.json` 时，第 4 章已变为 `4.1 -> 4.1.1/4.1.2`、`4.2`、`4.3`，说明需要的是刷新 live session 的 parse/review artifact，而不是在 Web 中解释章节语义。
+
+同轮在 engine 修正一个展示契约细节：旧 diff 的 `changed_fields` 把 before/after 同为 `section_heading` 的变化误报成 `role + title`，现在由 `paper-formater` 按实际 role、level、title 差异输出，纯标题/编号显示差异只会给前端 `["title"]`。
+
 ## 2026-05-28 真实结构阻断 diff 展示回归
 
 本轮将 `paper_all/real.txt` 追加真实结构链接 `451674ba-e796-4de6-870a-286665453874`。真实 API 回放显示该 session 仍处于 `current_stage=structure`、`recommended_stage=structure`，结构 gate 被 `structure_review_pending` 阻断，`chapter_review_issue_count=2`，任务时间线已完成且无 active task。

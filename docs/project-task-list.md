@@ -5,6 +5,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Current real-session queue
 
 - [ ] `real.txt:451674ba...` rerun structure parse/review with current engine, persist the refreshed artifacts, then run rules/generate after the structure gate is clear.
+- [x] `real.txt:451674ba...` verify `holistic:para-0304` blocker detail against current engine replay; fix engine diff metadata so unchanged heading roles are not reported as `changed_fields: role`.
 - [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
 - [x] `real.txt:a0acabcf...` persist controlled source-DOCX reupload context for manual abstract/signature remediation without editing thesis content in Web.
 - [x] `real.txt:a0acabcf...` expose backend follow-up status for corrected-source reruns by comparing `manual_resolution_source` rule IDs with the new generated comparison.
