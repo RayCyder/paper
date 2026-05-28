@@ -2654,6 +2654,54 @@ button.selectedAction {
   overflow-wrap: anywhere;
 }
 
+.structureDiffContextBlock {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #d8e0e8;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.structureDiffContextLine {
+  display: grid;
+  grid-template-columns: 72px 120px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 8px 10px;
+  border-top: 1px solid #eef3f7;
+}
+
+.structureDiffContextLine:first-child {
+  border-top: none;
+}
+
+.structureDiffContextLine.current {
+  background: #f7fbff;
+}
+
+.structureDiffContextLine span {
+  color: #607286;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.structureDiffContextLine code {
+  color: #42576b;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.structureDiffContextLine p {
+  margin: 0;
+  color: #314a63;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .structureCodeDiff {
   display: grid;
   gap: 0;
@@ -5611,6 +5659,7 @@ button.selectedAction {
   }
 
   .structureDiffMeta,
+  .structureDiffContextLine,
   .structureDetailActions,
   .structureReviewLaunchItem {
     grid-template-columns: 1fr;

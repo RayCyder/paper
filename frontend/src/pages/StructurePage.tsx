@@ -428,7 +428,6 @@ export function StructurePage({
                     {workspaceItem.diffLines.slice(0, 3).map((line) => renderStructureDiffLine(workspaceItem.reviewId, line))}
                   </div>
                   <div className="structureIssueActions">
-                    <button type="button" onClick={() => onAiReview(workspaceItem.item)}>查看详情</button>
                     <button
                       type="button"
                       className={decisionStatus === "accepted" && !currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
@@ -528,8 +527,17 @@ type StructureDiffLine = {
   title: string;
   detail: string;
   sourceText?: string;
+  contextLines?: StructureDiffContextLine[];
   before?: string;
   after?: string;
+};
+
+type StructureDiffContextLine = {
+  block: number;
+  label: string;
+  role: string;
+  text: string;
+  changed?: boolean;
 };
 
 function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keySuffix = "diff") {
@@ -537,7 +545,22 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
     return (
       <div key={`${reviewId}:${keySuffix}:${line.title}`} className="structureIssueFact structureIssueDiffBlock">
         <strong>{line.title}</strong>
-        {line.sourceText ? <span className="structureDiffContext">{line.sourceText}</span> : null}
+        {line.contextLines && line.contextLines.length > 0 ? (
+          <div className="structureDiffContextBlock" aria-label={`${line.title} 原文上下文`}>
+            {line.contextLines.map((contextLine) => (
+              <div
+                key={`${line.title}:ctx:${contextLine.block}`}
+                className={`structureDiffContextLine${contextLine.changed ? " current" : ""}`}
+              >
+                <span>{contextLine.label}</span>
+                <code>块 {contextLine.block} · {contextLine.role}</code>
+                <p>{contextLine.text}</p>
+              </div>
+            ))}
+          </div>
+        ) : line.sourceText ? (
+          <span className="structureDiffContext">{line.sourceText}</span>
+        ) : null}
         <div className="structureCodeDiff" aria-label={`${line.title} 结构差异`}>
           <div className="structureCodeDiffLine structureCodeDiffLineDelete">
             <span aria-hidden="true">-</span>
@@ -678,10 +701,10 @@ function reviewAiPromptLines(
 }
 
 function summaryTextFromCompare(compareStatus: string, diffCount: number) {
-  if (compareStatus === "changed") return `AI 建议调整 ${diffCount} 处局部结构，请查看详情后决定是否采用。`;
+  if (compareStatus === "changed") return `AI 建议调整 ${diffCount} 处局部结构；列表已展示原文上下文，可直接决定是否采用。`;
   if (compareStatus === "source_scope_mismatch") return "AI 与当前结构的正文范围不一致，不能直接应用。";
   if (compareStatus === "same") return "AI 认为当前结构无需调整。";
-  return "AI 未返回稳定结构 diff，请查看详情中的文字建议。";
+  return "AI 未返回稳定结构 diff，请先重新运行结构复核。";
 }
 
 function hasNonAdoptableAiStructureReason(suggestion: NonNullable<StructureAiReviewPayload["suggestion"]> | Record<string, unknown>): boolean {
@@ -870,7 +893,7 @@ function holisticBlockedWorkspaceItem(
     aiPromptLines: [
       reason,
       providerSummary || "AI 未返回可应用的结构化修改。",
-      "查看详情中的原始输入/输出，必要时重新运行整体结构复核。",
+      "查看列表上下文和高级信息中的原始输入/输出，必要时重新运行整体结构复核。",
     ],
     previewText: firstTexts.join(" / ") || "整体结构复核没有可展示的段落摘录。",
     previewMeta: paragraphCount > 0 ? `整体复核输入 · ${paragraphCount} 个自然段` : "整体复核输入",
@@ -888,7 +911,7 @@ function holisticBlockedWorkspaceItem(
     diffLines: [
       { title: "阻断原因", detail: reason },
       { title: "AI 返回", detail: providerSummary || "AI 未返回可应用的结构化修改。" },
-      { title: "处理建议", detail: "查看详情中的原始输入/输出，必要时重新运行整体结构复核。" },
+      { title: "处理建议", detail: "查看列表上下文和高级信息中的原始输入/输出，必要时重新运行整体结构复核。" },
     ],
     currentStructureSummary: [
       {
@@ -1232,12 +1255,14 @@ function buildDiffLines(
   compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
 ) {
   const sourceTextByBlock = sourceBlockTextByIndex(compare);
+  const sourceBlocks = sharedSourceBlockContexts(compare);
   return diffs.slice(0, 8).map((diff, index) => {
     const blocks = diffBlockIndexes(diff);
     const block = blocks[0];
     const before = diffValueSummary(diff.before ?? diff.local);
     const after = diffValueSummary(diff.after ?? diff.ai);
     const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
+    const contextLines = block === undefined ? [] : sourceBlockContextLines(sourceBlocks, block);
     const changedFields = Array.isArray(diff.changed_fields)
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
@@ -1248,6 +1273,7 @@ function buildDiffLines(
         ? `共享正文 ${formatBlockRange(diff.source_block_range)}；当前树 ${formatBlockRange(diff.current_tree_block_range)}；AI 树 ${formatBlockRange(diff.ai_tree_block_range)}`
         : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed")),
       sourceText: sourceText ? truncateStructureTreeText(sourceText) : undefined,
+      contextLines,
       before: before || undefined,
       after: after || undefined,
     };
@@ -1399,6 +1425,35 @@ function sourceBlockTextByIndex(
     }
   }
   return result;
+}
+
+function sharedSourceBlockContexts(
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
+): StructureDiffContextLine[] {
+  return sharedSourceBlocks(compare)
+    .map((block) => {
+      const blockIndex = numericValue(block.block_index ?? block.index);
+      const text = firstText(block.visible_text, block.text, block.text_preview);
+      if (blockIndex === undefined || !text) return null;
+      return {
+        block: blockIndex,
+        label: "上下文",
+        role: structureRoleLabel(firstText(block.role, block.kind)) || "结构节点",
+        text: truncateStructureTreeText(text, 180),
+      };
+    })
+    .filter((line): line is StructureDiffContextLine => Boolean(line));
+}
+
+function sourceBlockContextLines(blocks: StructureDiffContextLine[], blockIndex: number): StructureDiffContextLine[] {
+  const currentIndex = blocks.findIndex((block) => block.block === blockIndex);
+  if (currentIndex < 0) return [];
+  const window = blocks.slice(Math.max(0, currentIndex - 1), Math.min(blocks.length, currentIndex + 2));
+  return window.map((line) => ({
+    ...line,
+    label: line.block === blockIndex ? "当前差异块" : line.block < blockIndex ? "上一段" : "下一段",
+    changed: line.block === blockIndex,
+  }));
 }
 
 function sharedSourceBlocks(
@@ -1635,9 +1690,9 @@ function structureTreeText(...values: unknown[]) {
   return "";
 }
 
-function truncateStructureTreeText(value: string) {
+function truncateStructureTreeText(value: string, limit = 80) {
   const trimmed = value.trim();
-  return trimmed.length > 80 ? `${trimmed.slice(0, 80)}...` : trimmed;
+  return trimmed.length > limit ? `${trimmed.slice(0, limit)}...` : trimmed;
 }
 
 function numericValue(value: unknown) {

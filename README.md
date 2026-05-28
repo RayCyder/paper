@@ -40,10 +40,13 @@ cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
 
 修复位于 `paper/frontend` 展示层：结构页现在读取 `shared_source_content.source_blocks` 中的可见文本，并把 `local.role -> ai.role` 翻译为用户可读的“当前为正文，AI 建议为二级标题”。差异详情按代码 diff 风格展示：原结构为红色删除行，AI 建议为绿色新增行；列表中移除重复的“AI 文字提示/建议核对”说明，只保留可判断的块级 diff 与操作按钮。React 仍只展示 engine/backend 已返回的结构 diff，不判断标题是否正确，也不修改论文正文。
 
+补充：结构复核列表现在直接在每个 diff 下展示原文上下文窗口，围绕差异块显示上一段/当前差异块/下一段，当前差异块高亮；列表中取消“查看详情”入口，用户可在同一卡片中完成保留原结构或采用 AI 结构的决策。真实 session `ae9e768d-9a3a-4259-bab9-6ed0eeae1d43` 在本地 Vite + backend 下验证，块 112/116 都能看到上下文和红/绿 diff。
+
 验证：
 
 ```bash
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:structure
 cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 cd /Volumes/Apple/code/tools/paper && git diff --check
 ```

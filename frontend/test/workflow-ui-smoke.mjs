@@ -149,6 +149,11 @@ const checks = [
       assertIncludes(files.controller, "structureReviewDecisionKeys(reviewId)");
       assertIncludes(files.structurePage, "[...reviewItems, ...resolvedReviewItems]");
       assertIncludes(files.structurePage, "sourceBlockTextByIndex(compare)");
+      assertIncludes(files.structurePage, "sharedSourceBlockContexts(compare)");
+      assertIncludes(files.structurePage, "sourceBlockContextLines(sourceBlocks, block)");
+      assertIncludes(files.structurePage, "structureDiffContextBlock");
+      assertIncludes(files.structurePage, "当前差异块");
+      assertIncludes(files.structurePage, "列表已展示原文上下文，可直接决定是否采用");
       assertIncludes(files.structurePage, "diff.before ?? diff.local");
       assertIncludes(files.structurePage, "diff.after ?? diff.ai");
       assertIncludes(files.structurePage, "const visibleDiffLines = structureDiffLines.some");
@@ -156,6 +161,7 @@ const checks = [
       assertIncludes(files.structurePage, "hasCodeDiffLines ? compareDiffLines : overlayDiffLines");
       assertNotIncludes(files.structurePage, "AI 文字提示");
       assertNotIncludes(files.structurePage, "列表只保留可决策摘要");
+      assertNotIncludes(files.structurePage, "查看详情");
       assertNotIncludes(files.structurePage, "structureReviewTextOnly");
       assertNotIncludes(files.styles, ".structureReviewTextOnly");
       assertIncludes(files.structurePage, "当前为${before || \"空\"}，AI 建议为${after || \"空\"}");
@@ -167,6 +173,8 @@ const checks = [
       assertIncludes(files.structurePage, "当前：{line.before || \"空\"}");
       assertIncludes(files.structurePage, "AI：{line.after || \"空\"}");
       assertIncludes(files.styles, ".structureCodeDiffLineDelete");
+      assertIncludes(files.styles, ".structureDiffContextBlock");
+      assertIncludes(files.styles, ".structureDiffContextLine.current");
       assertIncludes(files.styles, "background: #fff1f1;");
       assertIncludes(files.styles, ".structureCodeDiffLineAdd");
       assertIncludes(files.styles, "background: #edf9f0;");
