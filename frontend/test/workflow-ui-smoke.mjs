@@ -809,6 +809,9 @@ const checks = [
       assertIncludes(files.structureReviewPage, "整体结构复核被阻断");
       assertIncludes(files.structureReviewPage, "AI 返回未形成可拆分的结构修改");
       assertIncludes(files.structureReviewPage, "holisticTaskParagraphSummary");
+      assertIncludes(files.structureReviewPage, "AI 结果与本地结构存在差异。");
+      assertIncludes(files.structureReviewPage, 'beforeTitle: "当前本地结构"');
+      assertIncludes(files.structureReviewPage, 'afterTitle: "AI 候选结构"');
       assertNotIncludes(files.structureReviewPage, "当前对象类型不支持 AI 单条复核");
       assertNotIncludes(files.structureReviewPage, "AI 建议划分");
       assertNotIncludes(files.structureReviewPage, "结构分段发现");

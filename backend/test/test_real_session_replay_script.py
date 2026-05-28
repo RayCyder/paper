@@ -159,6 +159,35 @@ class RealSessionReplayScriptTests(unittest.TestCase):
 
         self.assertEqual(failures, [])
 
+    def test_structure_stage_rows_do_not_require_generated_delivery(self) -> None:
+        try:
+            from scripts.replay_real_sessions import replay_failures
+        except ModuleNotFoundError as error:
+            self.skipTest(f"script dependencies are not installed: {error.name}")
+
+        failures = replay_failures(
+            [
+                {
+                    "session_id": "structure-session",
+                    "stage": "structure",
+                    "current_stage": "structure",
+                    "recommended_stage": "structure",
+                    "session_http": 200,
+                    "preview_http": 200,
+                    "comparison_http": 404,
+                    "download_http": 409,
+                    "history_http": 200,
+                    "tasks_http": 200,
+                    "history_selected": True,
+                    "download_ready": False,
+                    "download_reason": "generated_docx_missing",
+                    "active_task_count": 0,
+                }
+            ]
+        )
+
+        self.assertEqual(failures, [])
+
     def test_replay_failures_report_endpoint_history_and_active_task_errors(self) -> None:
         try:
             from scripts.replay_real_sessions import replay_failures
@@ -183,10 +212,10 @@ class RealSessionReplayScriptTests(unittest.TestCase):
         )
 
         self.assertEqual(len(failures), 4)
-        self.assertIn("download_http=409", failures[0])
-        self.assertIn("tasks_http=500", failures[1])
-        self.assertIn("history_selected=false", failures[2])
-        self.assertIn("active_task_count=1", failures[3])
+        self.assertIn("tasks_http=500", failures[0])
+        self.assertIn("history_selected=false", failures[1])
+        self.assertIn("active_task_count=1", failures[2])
+        self.assertIn("download_http=409", failures[3])
 
 
 if __name__ == "__main__":

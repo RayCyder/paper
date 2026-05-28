@@ -4,6 +4,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Current real-session queue
 
+- [ ] `real.txt:451674ba...` confirm/apply the two holistic chapter structure blockers (`holistic:para-0279`, `holistic:para-0304`) and rerun rules after the structure gate is clear.
 - [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
 - [x] `real.txt:a0acabcf...` persist controlled source-DOCX reupload context for manual abstract/signature remediation without editing thesis content in Web.
 - [x] `real.txt:a0acabcf...` expose backend follow-up status for corrected-source reruns by comparing `manual_resolution_source` rule IDs with the new generated comparison.
@@ -68,6 +69,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt:451674ba...` holistic structure blocker diff display: added the new structure link to `real.txt`, verified the two chapter blockers are true `needs_human_review` diffs, rendered holistic `structure_tree_compare.before/after/diffs` in the frontend, and made real replay treat structure-stage missing generated delivery as expected.
 - [x] `real.txt` task timeline replay coverage: `backend/scripts/replay_real_sessions.py` now calls `/api/sessions/{id}/tasks`, reports task counts plus latest task phase, fails on queued/running active tasks, and records interrupted historical tasks separately. Current 7-session replay remains `failure_count=0`; `a5c23c19...` has one old `interrupted/task_lease_expired` structure-review task but no active task.
 - [x] `real.txt` session restore paragraph-unit metadata: `/api/sessions/{id}` now exposes active paper-structure-tree artifact metadata with `paragraph-units.json` presence and paragraph-unit-derived index counts only. The backend does not return `media_split_candidates` details, proposed units, or正文 text; structure semantics remain engine-owned.
 - [x] `real.txt` stale restored-session error visibility: frontend restored-session error hiding now lives in `workflowSupport.ts` with executable smoke coverage proving `session not found or expired` / `artifact not found: session.json` are hidden only after both a session and preview are restored; non-session artifact errors remain visible.

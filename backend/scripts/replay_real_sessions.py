@@ -201,8 +201,6 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
     required_http_fields = [
         "session_http",
         "preview_http",
-        "comparison_http",
-        "download_http",
         "history_http",
         "tasks_http",
     ]
@@ -216,7 +214,19 @@ def replay_failures(rows: list[dict[str, Any]]) -> list[str]:
             failures.append(f"{label}: history_selected=false")
         if int(row.get("active_task_count") or 0) > 0:
             failures.append(f"{label}: active_task_count={row.get('active_task_count')}")
+        if not _is_structure_review_stage(row):
+            for field in ("comparison_http", "download_http"):
+                value = row.get(field)
+                if value != 200:
+                    failures.append(f"{label}: {field}={value}")
     return failures
+
+
+def _is_structure_review_stage(row: dict[str, Any]) -> bool:
+    return (
+        str(row.get("current_stage") or row.get("stage") or "") == "structure"
+        and str(row.get("recommended_stage") or row.get("stage") or "") == "structure"
+    )
 
 
 def _summary(rows: list[dict[str, Any]], failures: list[str], real_txt: Path) -> dict[str, Any]:

@@ -20,6 +20,28 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实结构阻断 diff 展示回归
+
+本轮将 `paper_all/real.txt` 追加真实结构链接 `451674ba-e796-4de6-870a-286665453874`。真实 API 回放显示该 session 仍处于 `current_stage=structure`、`recommended_stage=structure`，结构 gate 被 `structure_review_pending` 阻断，`chapter_review_issue_count=2`，任务时间线已完成且无 active task。
+
+阻断判断：当前阻断是 engine-owned 的章节结构 AI 复核结果。`chapter-structure-ai-review.json` 中两个 blocker 分别是 `holistic:para-0279` 和 `holistic:para-0304`，均为 `needs_human_review`、`requires_user_confirmation=true`，`structure_tree_compare.status=changed`，且 `diffs[].blocking=true`。它们都是同一自然段上的标题编号/标题文本差异：本地结构为 `4.1.1 协同过滤算法的核心思想` 与 `4.2.管理员功能实现`，AI 候选分别为 `4.1 协同过滤推荐算法的核心思想以及算法逻辑` 和 `4.2 管理员功能实现`。在未人工确认采用 AI 或保留本地结构前，阻断是正确的。
+
+展示修复：前端 holistic 结构复核详情原本只展示 AI reason、目标 ID 和操作，没有使用已经存在的 `structure_tree_compare.before/after/diffs`，所以用户看到的信息不够，也会误以为没有 diff。本轮只在展示层补齐：整体结构复核建议现在展示“当前本地结构”“AI 候选结构”和差异摘要；engine diff 仍由 `paper-formater` 生成，React 不重新计算结构语义。
+
+同时调整真实回放脚本：`stage=structure` 且 workflow 仍推荐停留在 structure 时，没有 generated comparison/download 属于预期状态，不再按 fixes 阶段交付失败处理。
+
+验证：
+
+```bash
+PYTHONPATH=backend python -m pytest backend/test/test_real_session_replay_script.py
+node frontend/test/workflow-ui-smoke.mjs
+cd frontend && npm run build
+python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+backend/scripts/setup_backend.sh --check
+```
+
+结果：脚本单测 6 项、workflow smoke 11 项、React/Vite build、backend setup/engine contract 检查均通过；真实 8 session 回放 `failure_count=0`。后续优先处理该 session 的人工确认/应用闭环：确认采用 AI 结构或保留本地结构后，重新跑规则检查。
+
 ## 2026-05-28 真实任务时间线回放回归
 
 本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session。session、preview、generated-comparison、download、document history 和新增的 task timeline 检查均返回 200，`failure_count=0`。剩余 warning-only 项仍为 `0d7e88d8...` 的参考文献正文引用人工整改，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本人工整改；均按 `ready_with_warnings` 放行下载。

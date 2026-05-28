@@ -618,6 +618,12 @@ function HolisticReviewPreview({
   const suggestion = review?.suggestion;
   const modification = recordValue(recordValue(suggestion)?.holistic_modification);
   const compare = suggestion?.structure_tree_compare;
+  const baselineLines = sharedBaselineParagraphs(compare, "结构基线", item.path);
+  const structureDiffPreview = structureComparePreviewLines(compare, baselineLines, item, {
+    beforeTitle: "当前本地结构",
+    afterTitle: "AI 候选结构",
+  });
+  const diffLines = summarizeCompareDiffs(compare?.diffs);
   if (!modification) {
     return (
       <section className="reviewFindingPanel structureProposalPanel reviewContentPreview" aria-label="整体结构复核阻断详情">
@@ -673,9 +679,28 @@ function HolisticReviewPreview({
         title="AI 文字提示"
         lines={[
           { meta: "AI 建议结构角色", text: aiLines.map((line) => `${line.meta}：${line.text}`).join("；") },
+          ...diffLines.map((line, index) => ({ meta: `结构差异 ${index + 1}`, text: line })),
           ...detailCurrentParagraphs(item).slice(0, 2),
         ]}
         emptyText="AI 没有返回可展示的文字提示。"
+      />
+      {diffLines.length > 0 ? (
+        <div className="structureCompareWarning">
+          <strong>AI 结果与本地结构存在差异。</strong>
+          {diffLines.map((line, index) => (
+            <span key={`holistic-diff:${index}`}>{line}</span>
+          ))}
+        </div>
+      ) : null}
+      <ContentStructureDiffCards
+        title={structureDiffPreview.originalTitle}
+        cards={structurePreviewCards(structureDiffPreview.originalLines)}
+        emptyText="当前没有可展示的本地结构。"
+      />
+      <ContentStructureDiffCards
+        title={structureDiffPreview.aiTitle}
+        cards={structurePreviewCards(structureDiffPreview.aiLines)}
+        emptyText="AI 没有返回可展示的结构结果。"
       />
       <StructureReviewDecisionBar
         decision={decision}
