@@ -1,0 +1,68 @@
+#!/usr/bin/env python
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from app.api.system import build_engine_contract
+
+
+COMPARE_COMMANDS = (
+    "compare-generated-format-locator-attribution-markdown-display-contract",
+    "compare-generated-format-manual-resolution-plan-contract",
+)
+
+
+def _write_backend_contract(contract: dict[str, Any]) -> Path:
+    temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix="-engine-contract.json", delete=False)
+    with temp:
+        json.dump(contract, temp, ensure_ascii=False, sort_keys=True)
+    return Path(temp.name)
+
+
+def verify_engine_contract(*, keep_contract: bool = False) -> dict[str, Any]:
+    contract = build_engine_contract()
+    print("engine contract:", contract.get("status"), contract.get("checks"))
+    if contract.get("status") != "ok":
+        raise SystemExit(1)
+
+    contract_path = _write_backend_contract(contract)
+    try:
+        for command in COMPARE_COMMANDS:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "paper_formater.cli",
+                    command,
+                    "--backend-contract",
+                    str(contract_path),
+                ],
+                check=True,
+            )
+            print("engine contract drift:", command, "match")
+    finally:
+        if not keep_contract:
+            contract_path.unlink(missing_ok=True)
+    return contract
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verify backend engine contract and drift checks.")
+    parser.add_argument(
+        "--keep-contract",
+        action="store_true",
+        help="Keep the temporary /api/engine-contract JSON file for debugging.",
+    )
+    args = parser.parse_args(argv)
+    verify_engine_contract(keep_contract=args.keep_contract)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

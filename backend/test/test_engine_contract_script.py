@@ -1,0 +1,49 @@
+import importlib.util
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+def _load_script():
+    script_path = Path(__file__).resolve().parents[1] / "scripts" / "verify_engine_contract.py"
+    spec = importlib.util.spec_from_file_location("verify_engine_contract_under_test", script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class VerifyEngineContractScriptTests(unittest.TestCase):
+    def test_setup_backend_uses_drift_check_script(self) -> None:
+        setup_script = Path(__file__).resolve().parents[1] / "scripts" / "setup_backend.sh"
+
+        self.assertIn("scripts/verify_engine_contract.py", setup_script.read_text(encoding="utf-8"))
+
+    def test_verify_engine_contract_runs_engine_owned_drift_checks(self) -> None:
+        script = _load_script()
+        contract = {
+            "status": "ok",
+            "checks": {"format_rules_valid": True},
+            "generated_format": {
+                "locator_attribution_markdown_display": {"display_contract_hash": "sha256:" + "0" * 64},
+                "manual_resolution_plan": {"plan_contract_hash": "sha256:" + "1" * 64},
+            },
+        }
+
+        with (
+            patch.object(script, "build_engine_contract", return_value=contract),
+            patch.object(script.subprocess, "run") as run,
+        ):
+            script.verify_engine_contract()
+
+        commands = [" ".join(call.args[0]) for call in run.call_args_list]
+        self.assertEqual(len(commands), 2)
+        self.assertIn("compare-generated-format-locator-attribution-markdown-display-contract", commands[0])
+        self.assertIn("compare-generated-format-manual-resolution-plan-contract", commands[1])
+        for call in run.call_args_list:
+            self.assertIn("--backend-contract", call.args[0])
+            self.assertTrue(call.kwargs["check"])
+
+
+if __name__ == "__main__":
+    unittest.main()
