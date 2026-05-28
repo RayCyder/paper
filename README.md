@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实恢复错误可见性回归
+
+本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余 warning-only 项仍为 `0d7e88d8...` 的 `manual_reference_citation_update`，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本人工整改；均按 `ready_with_warnings` 放行下载。
+
+选择任务：固化恢复历史检查报告时陈旧 missing-session 错误的展示边界。前端现在把 `isStaleRestoredSessionError` 移到 `workflowSupport.ts` 并用可执行 smoke 覆盖：只有同时已有 session 和有效 preview 时，`session not found or expired` / `artifact not found: session.json` 才会从全局错误栏隐藏；其它 artifact 错误或 preview 尚未恢复时仍继续展示。React 只处理展示层错误可见性，不解释后端 session/task/artifact 语义。
+
+验证：
+
+```bash
+node frontend/test/document-history-smoke.mjs
+node frontend/test/workflow-ui-smoke.mjs
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：document history smoke、workflow UI smoke 11 项、React/Vite build、backend setup/engine contract 检查和真实 7 session 回放均通过，真实回放 `failure_count=0`。后续若仍没有修正后源 DOCX/签名资产，继续优先处理真实恢复链路中不需要人工内容输入的小型 contract 回归。
+
 ## 2026-05-28 真实 paragraph_units 恢复元数据回归
 
 本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余 warning-only 项仍为 `0d7e88d8...` 的 `manual_reference_citation_update`，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本人工整改；均按 `ready_with_warnings` 放行下载。

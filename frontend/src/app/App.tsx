@@ -12,6 +12,7 @@ import { StructureReviewPage } from "../pages/StructureReviewPage";
 import { UploadPage } from "../pages/UploadPage";
 import { structureAiReviewForItem } from "../lib/structure";
 import { stages, useWorkflowController } from "./useWorkflowController";
+import { isStaleRestoredSessionError } from "./workflowSupport";
 
 const mainStages = stages
   .filter((item) => item.group === "main" && !["generate", "download"].includes(item.id))
@@ -420,11 +421,6 @@ function rulesRunDisabledReason(workflow: ReturnType<typeof useWorkflowControlle
   if (!backendStageState(workflow)) return "等待后端同步 workflow 阶段状态。";
   if (!canOpenMainStage("rules", workflow)) return "请先在结构解析页完成前置门禁。";
   return "";
-}
-
-function isStaleRestoredSessionError(error: string, hasSession: boolean, hasPreview: boolean) {
-  if (!hasSession || !hasPreview) return false;
-  return error === "session not found or expired" || error.includes("artifact not found: session.json");
 }
 
 function markClickedButton(event: MouseEvent<HTMLElement>) {

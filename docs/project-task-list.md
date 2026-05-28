@@ -48,6 +48,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a share-link smoke check that restoring `stage=fixes` keeps the recovered session selected after document history loads.
 - [x] Add a structure page smoke check that paragraph-unit evidence counts are displayed from backend summaries only.
 - [x] Add a generation page smoke check that missing generated DOCX errors stay blocking even when comparison is clear.
+- [x] Add an executable smoke check that stale restored-session errors hide only after session and preview restore.
 
 ## Cross-boundary small slices
 
@@ -68,6 +69,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Completed 2026-05-28
 
 - [x] `real.txt` session restore paragraph-unit metadata: `/api/sessions/{id}` now exposes active paper-structure-tree artifact metadata with `paragraph-units.json` presence and paragraph-unit-derived index counts only. The backend does not return `media_split_candidates` details, proposed units, or正文 text; structure semantics remain engine-owned.
+- [x] `real.txt` stale restored-session error visibility: frontend restored-session error hiding now lives in `workflowSupport.ts` with executable smoke coverage proving `session not found or expired` / `artifact not found: session.json` are hidden only after both a session and preview are restored; non-session artifact errors remain visible.
 - [x] `/api/engine-contract` drift gate: `backend/scripts/setup_backend.sh --check` now calls `backend/scripts/verify_engine_contract.py`, which exports the backend contract JSON and runs engine-owned compare CLIs for locator-attribution Markdown display and manual-resolution-plan hashes/fields. The endpoint remains read-only; drift failures happen in setup verification, not in React or FastAPI semantic parsing.
 - [x] `real.txt` manual warning replay diagnostics: `backend/scripts/replay_real_sessions.py` now includes engine-owned manual resolution group summaries for warning-only sessions, including `resolution_type`, `rule_ids`, `post_checks`, and `allow_ai_suggestion`, so the replay output records whether the remaining work is source content edit, signature asset import, or other manual follow-up without FastAPI interpreting rule semantics.
 - [x] `real.txt` structure page paragraph-unit evidence display: structure page now receives backend `/api/engine-contract` summary and renders paragraph-unit schema/count fields without parsing structure artifacts or正文 content; workflow smoke locks the display boundary.

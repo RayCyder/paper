@@ -459,6 +459,11 @@ export function documentSessionsPathWithToken(documentId: string, token?: string
   return `/api/documents/${documentId}/sessions${query ? `?${query}` : ""}`;
 }
 
+export function isStaleRestoredSessionError(error: string, hasSession: boolean, hasPreview: boolean): boolean {
+  if (!hasSession || !hasPreview) return false;
+  return error === "session not found or expired" || error.includes("artifact not found: session.json");
+}
+
 function isStage(value: unknown): value is Stage {
   return stages.some((item) => item.id === value);
 }

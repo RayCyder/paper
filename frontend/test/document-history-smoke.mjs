@@ -39,6 +39,7 @@ globalThis.window = {
 
 const {
   documentSessionsPathWithToken,
+  isStaleRestoredSessionError,
   markDocumentHistoryUnavailable,
   readDocumentHistory,
   removeDocumentHistoryItem,
@@ -91,6 +92,22 @@ assertEqual(
   documentSessionsPathWithToken("doc-share", "tok-share", "session-share"),
   "/api/documents/doc-share/sessions?token=tok-share&selected_session_id=session-share",
   "expected selected share session to stay in document history request"
+);
+
+assertEqual(
+  isStaleRestoredSessionError("session not found or expired", true, false),
+  false,
+  "expected missing-session errors to stay visible until preview is restored"
+);
+assertEqual(
+  isStaleRestoredSessionError("artifact not found: session.json", true, true),
+  true,
+  "expected stale session artifact errors to hide after session and preview are restored"
+);
+assertEqual(
+  isStaleRestoredSessionError("artifact not found: generated.docx", true, true),
+  false,
+  "expected non-session artifact errors to stay visible"
 );
 
 console.log("document history smoke checks passed");
