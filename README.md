@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实语义层 contract 回归
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session：`failure_count=0`、`stage_mismatch_sessions=[]`、无 active task；剩余仍是 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。没有修正后源 DOCX 或签名资产时，不在 Web 或 engine 中静默改正文/资产。
+
+选择任务：完成 engine 侧“通用 Markdown-like 节点与论文媒体标签保持区分”的最小回归。`paper-formater` 现在把 `figure_body`、`figure_caption`、`table_caption`、`formula_body`、`formula_caption` 等论文扩展标签归到独立 `thesis_media_label` 摘要层；Web 侧无语义变更，只能通过 `/api/engine-contract` 与结构摘要只读消费。
+
+验证：
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_structure_tree_queries.py tests/test_paper_structure_tree.py tests/test_structure_contract.py -q
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-28 真实公式 paragraph_units 拆分回归
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session。`failure_count=0`、`stage_mismatch_sessions=[]`、无 active task；剩余仍是 warning-only 人工输入项：`0d7e88d8...` 的参考文献正文引用，以及 `a0acabcf...` 的英文摘要关键词、签名图片和签名文本。没有修正后源 DOCX 或签名资产时，本轮不在 Web 或 engine 中静默改正文/资产。
