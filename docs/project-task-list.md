@@ -57,6 +57,9 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a backend drift diagnostic test for missing `rule_issue_view_structured_fields` summary paths.
 - [ ] Add a backend session-history fixture that compares restored rule issue-view hashes before and after `/rule-report` hydration.
 - [x] Add a backend replay assertion that warning-only sessions still expose `rule_issue_view_structured_fields` from `/api/engine-contract`.
+- [ ] Add a backend `/rule-report` fixture that preserves issue-view top-level summary counts after session restore.
+- [ ] Add a backend replay assertion that issue-view contract hashes are present beside structured expected/actual counts.
+- [ ] Add a backend generated-comparison fixture linking manual-resolution post-check groups to rule issue summaries without parsing rule semantics.
 
 ## Frontend-owned slices
 
@@ -77,6 +80,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a diagnostics-page fixture showing structured issue counts from backend summaries only.
 - [x] Add a diagnostics-page smoke that displays rule issue-view structured-field contract status read-only.
 - [x] Add a rules-page smoke that keeps issue-card expected/actual stable when backend contract hashes are present.
+- [ ] Add a rules-page smoke for multiple issue-view issues preserving engine text while frontend sorting stays metadata-only.
+- [ ] Add a mobile rules-page smoke for long issue location/evidence text wrapping without overlap.
 
 ## Cross-boundary small slices
 
@@ -90,11 +95,13 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a backend/frontend smoke for template-fill post-check metadata display from `/api/engine-contract`.
 - [x] Add an engine/backend contract slice for rule issue-view structured expected/actual field summaries.
 - [x] Add a real-session replay assertion that selected rules retain structured detail fields after `check-formats`.
-- [ ] Add a cross-boundary fixture proving Web can display rule issue text without interpreting rule IDs or DOCX facts.
+- [x] Add a cross-boundary fixture proving Web can display rule issue text without interpreting rule IDs or DOCX facts.
 - [ ] Add a contract drift check for issue-view fields before expanding natural-language rule candidates.
 - [ ] Add a README-backed acceptance gate for source-DOCX reruns that change issue-view wording but not rule status.
 - [ ] Add an engine/backend contract slice for structured `failure_details` coverage by rule family.
-- [ ] Add a Web smoke proving `raw_failure` fallback is hidden when structured expected/actual exists.
+- [x] Add a Web smoke proving `raw_failure` fallback is hidden when structured expected/actual exists.
+- [ ] Add a backend/frontend smoke that compares `/rule-report` issue-view summary counts with `/api/engine-contract` issue-view schema status.
+- [ ] Add an engine/backend fixture proving issue-view summary counts stay stable when issue rows are reordered by workflow rank.
 
 ## Documentation and governance
 
