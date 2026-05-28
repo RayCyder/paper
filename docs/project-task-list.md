@@ -4,6 +4,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Current real-session queue
 
+- [x] `link:41ba465b... stage=structure` recover structure AI review timeout so provider-progress timeout no longer leaves the session running.
+- [ ] `link:41ba465b... stage=structure` rerun structure AI review after provider/network stability is confirmed, then continue to rules only after the structure gate is clear.
 - [x] `real.txt:451674ba...` rerun structure parse/review with current engine, persist the refreshed artifacts, then run rules/generate after the structure gate is clear.
 - [x] `real.txt:451674ba...` verify `holistic:para-0304` blocker detail against current engine replay; fix engine diff metadata so unchanged heading roles are not reported as `changed_fields: role`.
 - [x] `real.txt:a0acabcf...` restore generated preview items from confirmed structure-tree `range` fallback; verify preview/download with real artifacts.
@@ -34,6 +36,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Backend-owned slices
 
+- [x] Add a task timeline regression for structure AI provider timeout converting running/interrupted task state into a blocked structure gate.
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.
 - [x] Add a session recovery regression for confirmed tree fallback when `source_refs` are absent but `range` exists.
 - [x] Add a session recovery regression for manual remediation follow-up status after source-DOCX reupload.

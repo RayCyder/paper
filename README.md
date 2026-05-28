@@ -20,6 +20,22 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 structure AI review provider timeout recovery
+
+本轮检查真实 structure 链接 `41ba465b-3253-4c2f-9bb1-b150a85a307b`：结构复核任务 `8d1a3efe...` 卡在 DeepSeek API socket，任务 progress 已声明 `timeout=300`，但后端只按 worker deadline/lease `600` 秒恢复，导致 session 长时间停在 `structure_ai_review_running`。
+
+修复位于 `paper/backend` 任务恢复层：`recover_task_execution_state()` 现在识别 AI/provider progress timeout，把 running 或历史 interrupted 的结构复核任务落为 `failed / TaskTimeoutError / task_timeout`，并把 session 写成 `structure_ai_review_failed`，附带 `structure_ai_review_gate.reason=structure_ai_review_timeout`。后端仍不解释章节结构语义，只维护任务、session 和 gate 状态。
+
+真实 session 已用同一恢复入口验证：`41ba465b...` 当前为 `structure_ai_review_failed`，gate `blocked`，timeout `300/provider_progress_timeout`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_structure_ai_review_progress_timeout_updates_session_gate backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_interrupted_structure_ai_review_timeout_recovers_session_gate -q
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_active_task_times_out_and_updates_session_status backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_inline_task_timeout_stops_action_at_progress_boundary backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_structure_ai_review_progress_timeout_updates_session_gate backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_interrupted_structure_ai_review_timeout_recovers_session_gate -q
+cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/app/services/tasks.py backend/test/test_task_timeline_contract.py
+```
+
 ## 2026-05-28 rule issue-view structured-field contract
 
 本轮先回放 `paper_all/real.txt` 8 条真实 session，仍为 `failure_count=0`、`stage_mismatch_sessions=[]`。剩余 warning-only 人工项保持不变：`0d7e88d8...` 参考文献正文引用源稿修改，`a0acabcf...` 摘要/签名资产输入。

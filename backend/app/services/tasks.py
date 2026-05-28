@@ -340,8 +340,13 @@ def complete_task(task_id: str, result: dict[str, Any]) -> dict[str, Any]:
     task = read_json(task_record_path(task_id))
     if _is_timeout_failure(task):
         return task
-    if _deadline_exceeded(task):
-        return _mark_task_timeout(task)
+    progress_timeout = _progress_timeout(task)
+    if _deadline_exceeded(task) or progress_timeout is not None:
+        return _mark_task_timeout(
+            task,
+            timeout_seconds=progress_timeout["timeout_seconds"] if progress_timeout else None,
+            enforced_by=progress_timeout["enforced_by"] if progress_timeout else "worker_deadline",
+        )
     now = now_iso()
     task.update(
         {
@@ -414,18 +419,37 @@ def ensure_task_not_timed_out(task_id: str, task: dict[str, Any] | None = None) 
     task = task or read_json(task_record_path(task_id))
     if task.get("status") not in {"queued", "running"}:
         return
-    if _deadline_exceeded(task):
-        timed_out = _mark_task_timeout(task)
+    progress_timeout = _progress_timeout(task)
+    if _deadline_exceeded(task) or progress_timeout is not None:
+        timed_out = _mark_task_timeout(
+            task,
+            timeout_seconds=progress_timeout["timeout_seconds"] if progress_timeout else None,
+            enforced_by=progress_timeout["enforced_by"] if progress_timeout else "worker_deadline",
+        )
         raise TaskTimeoutError((timed_out.get("error") or {}).get("message") or "task timed out")
 
 
 def expire_task_if_timed_out(task: dict[str, Any]) -> dict[str, Any]:
+    if task.get("status") == "interrupted":
+        progress_timeout = _progress_timeout(task)
+        if progress_timeout is None:
+            return task
+        return _mark_task_timeout(
+            task,
+            timeout_seconds=progress_timeout["timeout_seconds"],
+            enforced_by=progress_timeout["enforced_by"],
+        )
     if task.get("status") not in {"queued", "running"}:
         return task
-    if not _deadline_exceeded(task):
+    progress_timeout = _progress_timeout(task)
+    if not _deadline_exceeded(task) and progress_timeout is None:
         return task
 
-    return _mark_task_timeout(task)
+    return _mark_task_timeout(
+        task,
+        timeout_seconds=progress_timeout["timeout_seconds"] if progress_timeout else None,
+        enforced_by=progress_timeout["enforced_by"] if progress_timeout else "worker_deadline",
+    )
 
 
 def recover_task_execution_state(task: dict[str, Any]) -> dict[str, Any]:
@@ -469,12 +493,17 @@ def interrupt_expired_task_leases(*, limit: int | None = None) -> list[dict[str,
     return interrupted
 
 
-def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
+def _mark_task_timeout(
+    task: dict[str, Any],
+    *,
+    timeout_seconds: int | None = None,
+    enforced_by: str = "worker_deadline",
+) -> dict[str, Any]:
     task_id = str(task.get("task_id") or "")
     if _is_timeout_failure(task):
         return task
     execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
-    timeout_seconds = int(execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
+    timeout_seconds = int(timeout_seconds or execution.get("timeout_seconds") or TASK_TIMEOUT_SECONDS)
     now = now_iso()
     task.update(
         {
@@ -495,7 +524,7 @@ def _mark_task_timeout(task: dict[str, Any]) -> dict[str, Any]:
     progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
     progress["phase"] = "task_timeout"
     progress["timed_out_after_seconds"] = timeout_seconds
-    progress["timeout_enforced_by"] = "worker_deadline"
+    progress["timeout_enforced_by"] = enforced_by
     task["progress"] = progress
     _append_progress_event(task, progress, at=now)
     write_json(task_record_path(task_id), task)
@@ -1034,6 +1063,35 @@ def _deadline_exceeded(task: dict[str, Any]) -> bool:
     return datetime.now(timezone.utc) > parsed_deadline
 
 
+def _progress_timeout(task: dict[str, Any]) -> dict[str, Any] | None:
+    if task.get("status") not in {"running", "interrupted"}:
+        return None
+    progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+    phase = str(progress.get("phase") or "")
+    if "ai" not in phase and "provider" not in phase and not bool(progress.get("use_ai")):
+        return None
+    try:
+        timeout_seconds = int(progress.get("timeout") or 0)
+    except (TypeError, ValueError):
+        return None
+    if timeout_seconds <= 0:
+        return None
+    execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+    heartbeat = str(execution.get("heartbeat_at") or task.get("updated_at") or task.get("created_at") or "")
+    try:
+        parsed = datetime.fromisoformat(heartbeat)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) <= parsed + timedelta(seconds=timeout_seconds):
+        return None
+    return {
+        "timeout_seconds": timeout_seconds,
+        "enforced_by": "provider_progress_timeout",
+    }
+
+
 def _lease_exceeded(task: dict[str, Any]) -> bool:
     if task.get("status") != "running":
         return False
@@ -1087,6 +1145,77 @@ def _mark_session_timeout(task: dict[str, Any]) -> None:
     except Exception:
         return
     kind = str(task.get("kind") or "task")
-    session["status"] = "parse_timeout" if kind == "parse_document" else f"{kind}_timeout"
+    if kind == "parse_document":
+        session["status"] = "parse_timeout"
+    elif kind in {"run_structure_ai_review_batch", "run_structure_ai_review"}:
+        session["status"] = "structure_ai_review_failed"
+        session["structure_ai_review_gate"] = _structure_ai_review_timeout_gate(task)
+    else:
+        session["status"] = f"{kind}_timeout"
     session["updated_at"] = now_iso()
     write_json(session_path, session)
+
+
+def _structure_ai_review_timeout_gate(task: dict[str, Any]) -> dict[str, Any]:
+    progress = task.get("progress") if isinstance(task.get("progress"), dict) else {}
+    timeout_seconds = int(progress.get("timed_out_after_seconds") or 0)
+    enforced_by = str(progress.get("timeout_enforced_by") or "worker_deadline")
+    message = (
+        f"结构 AI 复核任务超过 {timeout_seconds} 秒未返回；"
+        "请重新运行结构复核，或检查 AI provider 网络/限流状态。"
+    )
+    return {
+        "status": "structure_ai_review_failed",
+        "gate_status": "blocked",
+        "summary": {
+            "reason": "structure_ai_review_timeout",
+            "issue_count": 1,
+            "chapter_issue_count": 1,
+            "content_issue_count": 0,
+            "failure_count": 1,
+            "timed_out_after_seconds": timeout_seconds,
+            "timeout_enforced_by": enforced_by,
+        },
+        "issues": [
+            {
+                "issue_id": "structure-ai-review-timeout",
+                "student": None,
+                "rule_id": "structure.ai.review_timeout",
+                "rule_description": "结构 AI 复核任务超时",
+                "status": "blocked_by_structure_ai_review",
+                "category": "structure",
+                "level": "blocking",
+                "node_id": "structure_ai_review",
+                "severity": "严重",
+                "severity_rank": 0,
+                "workflow_group": "结构阻断",
+                "workflow_rank": 0,
+                "title": "结构 AI 复核执行超时",
+                "location": "structure_ai_review",
+                "block_indexes": [],
+                "original_excerpt": "structure_ai_review",
+                "expected": "结构 AI 复核任务应在 provider 超时时间内完成或返回可处理错误。",
+                "actual": message,
+                "evidence": "structure_ai_review",
+                "fixability": "需重新运行",
+                "locator_quality": "全局问题",
+                "reason": message,
+                "suggested_action": "重新运行结构 AI 复核；若仍超时，检查 AI provider 网络、限流或超时配置。",
+                "raw_failure": "TaskTimeoutError",
+                "failure_details": [],
+                "raw": {
+                    "task_id": task.get("task_id"),
+                    "kind": task.get("kind"),
+                    "timeout_seconds": timeout_seconds,
+                    "timeout_enforced_by": enforced_by,
+                },
+            }
+        ],
+        "reviews": [],
+        "error": {
+            "type": "TaskTimeoutError",
+            "message": message,
+            "phase": "structure_ai_review",
+            "timeout_enforced_by": enforced_by,
+        },
+    }
