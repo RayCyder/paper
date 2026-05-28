@@ -22,7 +22,11 @@ export default function App() {
   const workflow = useWorkflowController();
   const currentStage = stages.find((item) => item.id === workflow.stage) ?? stages[0];
   const [supportOpen, setSupportOpen] = useState(currentStage.group === "support");
-  const visibleError = workflow.error === "session not found or expired" && workflow.session?.session_id
+  const visibleError = isStaleRestoredSessionError(
+    workflow.error,
+    Boolean(workflow.session?.session_id),
+    Boolean(workflow.preview)
+  )
     ? ""
     : workflow.error;
 
@@ -415,6 +419,11 @@ function rulesRunDisabledReason(workflow: ReturnType<typeof useWorkflowControlle
   if (!backendStageState(workflow)) return "等待后端同步 workflow 阶段状态。";
   if (!canOpenMainStage("rules", workflow)) return "请先在结构解析页完成前置门禁。";
   return "";
+}
+
+function isStaleRestoredSessionError(error: string, hasSession: boolean, hasPreview: boolean) {
+  if (!hasSession || !hasPreview) return false;
+  return error === "session not found or expired" || error.includes("artifact not found: session.json");
 }
 
 function markClickedButton(event: MouseEvent<HTMLElement>) {

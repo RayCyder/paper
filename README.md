@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实历史恢复陈旧错误展示回归
+
+本轮先用本地 TestClient 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。剩余真实问题仍是 `0d7e88d8...` 的参考文献正文引用人工 warning 和 `a0acabcf...` 的摘要/签名人工 warning；没有修正后源 DOCX 或签名资产前，Web 不自动改正文或生成资产。
+
+选择任务：补齐前端历史恢复 smoke，覆盖预览已恢复后陈旧 `session not found or expired` / `artifact not found: session.json` 错误不再继续占据全局错误栏。前端现在只在已有 session 且 preview 已成功恢复时隐藏这类陈旧恢复错误；其它错误仍照常展示。React 只做展示层错误收敛，不解释后端 session 状态或 engine artifact 语义。
+
+验证：
+
+```bash
+node frontend/test/workflow-ui-smoke.mjs
+node frontend/test/document-history-smoke.mjs
+npm run build
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python <real.txt TestClient replay>
+```
+
+结果：workflow UI smoke 11 项、document history smoke、React/Vite build、backend setup/engine contract 检查和真实 7 session 回放均通过。任务池已补充下一批小型 engine/backend/frontend 契约切片；下次若仍没有修正后源 DOCX，继续优先处理真实恢复链路中的小型 contract 回归。
+
 ## 2026-05-28 真实人工整改后验收展示回归
 
 本轮先用本地 TestClient 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。`a0acabcf...` 仍是 5 个摘要/签名源稿或资产 warning，当前没有修正后源 DOCX 可继续真实重传；其它 session 均可恢复并下载。

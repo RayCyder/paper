@@ -34,14 +34,29 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a download authorization regression that rejects missing generated DOCX even when comparison is clear.
 - [x] Add a history endpoint regression for document-level links with token and selected `session_id`.
 - [ ] Keep `/api/engine-contract` read-only and fail-fast when engine contract hashes drift.
+- [ ] Add a session restore regression that exposes `paragraph_units` artifact metadata without backend parsing paragraph semantics.
+- [ ] Add a preview/download error-contract regression that stale history links never leak raw artifact filenames.
+- [ ] Add a task timeline regression that generated-preview hydration clears missing-session UI errors only after a valid preview artifact.
 
 ## Frontend-owned slices
 
 - [x] Add a UI smoke check for preview content count after restoring a real generated session.
 - [x] Add a UI smoke check that download buttons require backend `preview.summary.download_ready`.
 - [x] Add a UI smoke check for warning-only manual remediation copy versus blocking remediation copy.
-- [ ] Add a history restore smoke check that hides stale `session not found` errors after preview recovery.
+- [x] Add a history restore smoke check that hides stale `session not found` errors after preview recovery.
 - [x] Add a compact report view for manual remediation groups without interpreting rule semantics.
+- [ ] Add a share-link smoke check that restoring `stage=fixes` keeps the recovered session selected after document history loads.
+- [ ] Add a structure page smoke check that paragraph-unit evidence counts are displayed from backend summaries only.
+- [ ] Add a generation page smoke check that missing generated DOCX errors stay blocking even when comparison is clear.
+
+## Cross-boundary small slices
+
+- [ ] Add an engine fixture proving `paragraph_units` separates display formulas from adjacent body text before structure inference.
+- [ ] Add an engine fixture proving generic Markdown-like nodes and thesis media labels remain distinct in `paper_structure_tree`.
+- [ ] Add an engine AI payload regression that compressed structure candidates never include full document body text.
+- [ ] Add a backend/frontend contract smoke for `manual_resolution_followup.post_checks` display after corrected-source reruns.
+- [ ] Add a README-backed command snippet for replaying all `real.txt` links through TestClient session/preview/download/history checks.
+- [ ] Add a contract snapshot for template-fill post-check metadata before the next rule family is added.
 
 ## Documentation and governance
 

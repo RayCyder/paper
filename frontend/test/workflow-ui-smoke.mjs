@@ -38,7 +38,10 @@ const checks = [
     name: "top task Gantt remains global",
     run: () => {
       assertIncludes(files.app, "<TaskStatusPanel");
-      assertIncludes(files.app, 'const visibleError = workflow.error === "session not found or expired" && workflow.session?.session_id');
+      assertIncludes(files.app, "isStaleRestoredSessionError(");
+      assertIncludes(files.app, "Boolean(workflow.session?.session_id)");
+      assertIncludes(files.app, "Boolean(workflow.preview)");
+      assertIncludes(files.app, 'error === "session not found or expired" || error.includes("artifact not found: session.json")');
       assertIncludes(files.app, "{visibleError && <div className=\"error\">{visibleError}</div>}");
       assertNotIncludes(files.app, "{workflow.error && <div className=\"error\">{workflow.error}</div>}");
       assertOrder(files.app, "<TaskStatusPanel", '<nav className="workflowNav"');
