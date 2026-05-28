@@ -329,6 +329,7 @@ export function GeneratedWorkflowPanel({
           downloadReady={downloadReady}
           canDownload={canDownloadDocx}
           hasBlockingDeliveryRisk={hasBlockingDeliveryRisk}
+          deliveryBlockReason={deliveryBlockReason}
           generationStatus={generationStatus}
           comparisonLabel={comparisonLabel}
           previewItemCount={previewItemCount}
@@ -443,6 +444,7 @@ function DownloadReadinessPanel({
   downloadReady,
   canDownload,
   hasBlockingDeliveryRisk,
+  deliveryBlockReason,
   generationStatus,
   comparisonLabel,
   previewItemCount
@@ -450,11 +452,31 @@ function DownloadReadinessPanel({
   downloadReady: boolean;
   canDownload: boolean;
   hasBlockingDeliveryRisk: boolean;
+  deliveryBlockReason: string;
   generationStatus: string;
   comparisonLabel: string;
   previewItemCount: number;
 }) {
-  const downloadStatus = !downloadReady ? "等待生成" : hasBlockingDeliveryRisk ? "阻断风险未清" : "可下载";
+  const downloadStatus = canDownload
+    ? "可下载"
+    : deliveryBlockReason === "generated_docx_missing"
+      ? "生成产物缺失"
+    : hasBlockingDeliveryRisk
+      ? "阻断风险未清"
+    : !downloadReady
+      ? "等待生成"
+    : "未就绪";
+  const downloadNotice = canDownload
+    ? hasBlockingDeliveryRisk
+      ? "修复版论文已生成，但生成后对比仍有结构或生成阻断风险。请先处理阻断项。"
+      : "修复版论文已生成，可以下载；人工整改项会继续展示为后续核对提示。"
+    : deliveryBlockReason === "generated_docx_missing"
+      ? "后端未找到可下载的修复版 DOCX 产物；即使生成稿复检已清，也必须重新生成或恢复产物后才能下载。"
+    : downloadReady && hasBlockingDeliveryRisk
+      ? "修复版论文已生成，但生成后对比仍有待处理风险。请先处理未解决、新增或源稿未检查问题。"
+    : hasBlockingDeliveryRisk
+      ? "后端预览未授权下载，请按交付门禁处理后再下载。"
+    : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。";
   return (
     <section className="subpanel downloadReadinessPanel" aria-label="下载论文状态">
       <div className="panelHeader compactHeader">
@@ -485,13 +507,7 @@ function DownloadReadinessPanel({
         </div>
       </div>
       <div className="notice">
-        {canDownload
-          ? hasBlockingDeliveryRisk
-            ? "修复版论文已生成，但生成后对比仍有结构或生成阻断风险。请先处理阻断项。"
-            : "修复版论文已生成，可以下载；人工整改项会继续展示为后续核对提示。"
-          : downloadReady && hasBlockingDeliveryRisk
-            ? "修复版论文已生成，但生成后对比仍有待处理风险。请先处理未解决、新增或源稿未检查问题。"
-          : "还没有可下载的修复版论文，请先生成修复版论文并等待生成后复查。"}
+        {downloadNotice}
       </div>
     </section>
   );

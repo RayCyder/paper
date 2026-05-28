@@ -47,7 +47,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a compact report view for manual remediation groups without interpreting rule semantics.
 - [x] Add a share-link smoke check that restoring `stage=fixes` keeps the recovered session selected after document history loads.
 - [ ] Add a structure page smoke check that paragraph-unit evidence counts are displayed from backend summaries only.
-- [ ] Add a generation page smoke check that missing generated DOCX errors stay blocking even when comparison is clear.
+- [x] Add a generation page smoke check that missing generated DOCX errors stay blocking even when comparison is clear.
 
 ## Cross-boundary small slices
 
@@ -67,6 +67,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] `real.txt` generated DOCX missing delivery display: frontend download readiness now carries backend `download_block_reason`, and `generated_docx_missing` is shown as a hard missing-artifact state even when generated comparison is otherwise clear.
 - [x] `real.txt` share-link restore selection: frontend document-history requests now carry backend `selected_session_id`, and restored session links preserve the URL-selected session in local history instead of falling back to the newest report after document history loads.
 - [x] `real.txt` manual remediation contract snapshot: `paper-formater` now exports `generated-format-manual-resolution-plan-contract` for `manual_resolution_plan` groups, `rule_ids`, `post_checks`, output locations and canonical hash; Web `/api/engine-contract` only exposes the summary and the frontend diagnostic page displays it read-only.
 - [x] `real.txt:0d7e88d8...` reference-citation repair DSL gate: `paper-formater` now defines `fix.reference_entries.manual_body_citation_update` as a manual-only `block_for_asset` rule, and preview/apply regression proves content-changing citation edits are skipped unless the user updates the source DOCX and reruns checks.

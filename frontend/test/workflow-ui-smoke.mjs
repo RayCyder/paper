@@ -610,6 +610,10 @@ const checks = [
       assertNotIncludes(files.generatePage, "preview?.summary?.download_ready || canDownload");
       assertIncludes(files.controller, "setPreview(loaded.result);\n      setError(\"\");");
       assertIncludes(files.generatePage, "后端预览未授权下载");
+      assertIncludes(files.generatePage, 'deliveryBlockReason={deliveryBlockReason}');
+      assertIncludes(files.generatePage, 'deliveryBlockReason === "generated_docx_missing"');
+      assertIncludes(files.generatePage, "生成产物缺失");
+      assertIncludes(files.generatePage, "即使生成稿复检已清，也必须重新生成或恢复产物后才能下载");
       assertIncludes(files.generatePage, 'manualResolutionBlocksDownload ? "statusPill blocked" : "statusPill advisory"');
       assertIncludes(files.generatePage, 'manualResolutionBlocksDownload ? "待人工处理" : "建议人工核对"');
       assertNotIncludes(files.generatePage, "人工整改和规则风险作为提示继续展示");

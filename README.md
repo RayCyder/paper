@@ -20,6 +20,24 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 真实生成产物缺失下载门禁展示回归
+
+本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200，`failure_count=0`。剩余真实项仍是 `0d7e88d8...` 的 1 个参考文献正文引用人工 warning 和 `a0acabcf...` 的 5 个摘要/签名人工 warning，均按 `ready_with_warnings` 放行下载。
+
+选择任务：固化前端下载页对后端硬门禁 `generated_docx_missing` 的展示。后端已有回归证明“复检比较已清但 generated DOCX 产物缺失”必须阻断下载；前端现在把 `preview.summary.download_block_reason` 传入下载状态面板，显示“生成产物缺失”，并明确即使生成稿复检已清，也必须重新生成或恢复产物后才能下载。React 只展示后端交付门禁，不推断 generated comparison 或 artifact 语义。
+
+验证：
+
+```bash
+node frontend/test/workflow-ui-smoke.mjs
+cd frontend && npm run build
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_generated_delivery_contract.GeneratedDeliveryContractTests.test_download_blocks_when_comparison_is_clear_but_generated_docx_is_missing
+backend/scripts/setup_backend.sh --check
+PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
+结果：workflow UI smoke 11 项、React/Vite build、目标后端交付门禁回归、backend setup/engine contract 检查和真实 7 session 回放均通过，真实回放 `failure_count=0`。后续继续优先处理 `real.txt` 恢复链路中不需要人工源稿/签名资产的小型 API/UI/contract 回归。
+
 ## 2026-05-28 真实分享链接恢复选中回归
 
 本轮先用 `backend/scripts/replay_real_sessions.py` 回放 `paper_all/real.txt` 7 条真实 session：session、preview、generated-comparison、download 和 document history 均返回 200。剩余真实项仍是 `0d7e88d8...` 的 1 个参考文献正文引用人工 warning 和 `a0acabcf...` 的 5 个摘要/签名人工 warning，均按 `ready_with_warnings` 放行下载。
