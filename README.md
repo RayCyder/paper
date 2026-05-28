@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-28 backend issue-view structured detail fixture
+
+本轮先回放 `paper_all/real.txt` 8 条真实 session，结果为 `failure_count=0`、`stage_mismatch_sessions=[]`，session/preview/generated-comparison/download/history/tasks 均可恢复；剩余仍只有 `0d7e88d8...` 的参考文献正文引用人工 warning，以及 `a0acabcf...` 的摘要/签名人工材料 warning。
+
+选择任务位于 `paper/backend`：为真实 `2a12ac37...` 英文关键词 issue wording 追加后端恢复 fixture。`/api/sessions/{session_id}/rule-report` 继续把规则报告交给 `paper-formater` 的 `build_rule_issue_view()`，后端不解析 failure 字符串；新增测试锁定当 engine report 同时包含 `expected=Keywords: ...` failure 字符串和 `failure_details.expected/actual` 时，返回 issue view 必须保留完整 `Keywords: movie recommendation; ...; Java language` 与 `Key Words: ...`，不能退回冒号分割 fallback。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_rule_report_paths.py -q
+```
+
 ## 2026-05-28 real 2a12ac37 English keywords issue wording
 
 本轮处理真实 rules 页面反馈：`abstract_en.format.keyword_separator` 在英文摘要第 73 行的 expected/actual 提示不清晰。根因在 engine 输出：failure 字符串中包含 `expected=Keywords: ...`，展示层会把 `Keywords:` 冒号误拆，导致页面只显示 `expected：Keywords` 和正文碎片。

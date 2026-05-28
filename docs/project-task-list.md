@@ -45,7 +45,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a preview/download error-contract regression that stale history links never leak raw artifact filenames.
 - [x] Add a real replay summary regression for stale `real.txt` link stages after a session has advanced.
 - [ ] Add a task timeline regression that generated-preview hydration clears missing-session UI errors only after a valid preview artifact.
-- [ ] Add a backend fixture that restores `issue_view` expected/actual fields from an engine report without parsing failure strings.
+- [x] Add a backend fixture that restores `issue_view` expected/actual fields from an engine report without parsing failure strings.
 - [ ] Add a backend session-summary regression that keeps rule `failure_details` available after history restore.
 - [ ] Add a backend generated-comparison regression that preserves engine issue-view text when warning-only manual groups are hydrated.
 - [ ] Add an `/api/engine-contract` smoke for rule issue-view structured-field availability once the engine exports the contract.
@@ -93,6 +93,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-28
 
+- [x] Backend issue-view structured detail fixture: after a clean 8-session `real.txt` replay, `backend/test/test_rule_report_paths.py` now locks that restored rule reports for `abstract_en.format.keyword_separator` keep engine-owned `failure_details.expected` / `failure_details.actual` intact. The test uses the real `Keywords: ...` / `Key Words: ...` shape from `2a12ac37...` and proves `/rule-report` delegates issue wording to `paper-formater` instead of parsing the colon-bearing failure string in FastAPI.
 - [x] `real.txt:2a12ac37...` English keywords issue wording: `paper-formater` now carries structured `failure_details.expected` / `failure_details.actual` for `abstract_en.format.keyword_separator`, so Web issue views can display the full `Keywords: movie recommendation; ...; Java language` expected text without parsing the colon inside `Keywords:`. Web remains read-only and does not repair or reinterpret keyword semantics.
 - [x] Template-fill post-check metadata contract: `paper-formater` now exports `template-fill-post-check-metadata.v1` for `filled-template-draft.figure_caption_numbering_normalization.post_check_plan`; Web `/api/engine-contract` exposes only summary counts/hash and `backend/scripts/setup_backend.sh --check` runs the engine-owned compare CLI.
 - [x] Generated-format locator attribution helper split: `paper-formater` moved locator attribution counting, Markdown summary, display contract, and drift compare helpers into `generation/generated_format_locator_attribution.py`. The old generated-format comparison entry points remain compatible; Web/backend still consume engine-owned `locator_attribution` and contract summaries read-only.

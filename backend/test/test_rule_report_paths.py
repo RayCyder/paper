@@ -131,6 +131,102 @@ class RuleReportPathContractTests(unittest.TestCase):
             self.assertEqual(batch["structure_context_counts"], {"confirmed_structure_tree": 2})
             self.assertEqual(len(reports), 2)
 
+    def test_rule_report_issue_view_prefers_engine_structured_expected_actual(self) -> None:
+        try:
+            from app.api import rules as rules_api
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            artifacts_dir = Path(tmp)
+            student_dir = artifacts_dir / "student-a"
+            student_dir.mkdir()
+            report_path = student_dir / "format-check-report.json"
+            expected_text = (
+                "Keywords: movie recommendation; review community platform; "
+                "Spring Boot framework; MySQL database; Java language"
+            )
+            actual_text = (
+                "Key Words: movie recommendation; review community platform; "
+                "Spring Boot framework; MySQL database; Java language"
+            )
+            report_path.write_text(
+                json.dumps(
+                    {
+                        "student": "student-a",
+                        "summary": {"status_counts": {"failed": 1}},
+                        "rule_results": [
+                            {
+                                "rule_id": "abstract_en.format.keyword_separator",
+                                "rule_description": "英文关键词格式",
+                                "status": "failed",
+                                "category": "format",
+                                "level": "required",
+                                "checked_target_count": 1,
+                                "failures": [
+                                    f"block:73:english_keywords_format_invalid:expected={expected_text}"
+                                ],
+                                "failure_details": [
+                                    {
+                                        "failure": f"block:73:english_keywords_format_invalid:expected={expected_text}",
+                                        "block_index": 73,
+                                        "line_number": 73,
+                                        "region_label": "英文摘要",
+                                        "expected": expected_text,
+                                        "actual": actual_text,
+                                        "text": actual_text,
+                                    }
+                                ],
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            batch_path = artifacts_dir / "format-check-batch.json"
+            batch_path.write_text(
+                json.dumps(
+                    {
+                        "results_dir": str(artifacts_dir),
+                        "rule_scope": "all",
+                        "student_count": 1,
+                        "parse_ready_count": 1,
+                        "status_counts": {"failed": 1},
+                        "results": [
+                            {
+                                "student": "student-a",
+                                "parse_ready": True,
+                                "summary": {"status_counts": {"failed": 1}},
+                                "format_report_path": str(report_path),
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            session = {
+                "session_id": "session-a",
+                "artifacts_dir": str(artifacts_dir),
+                "rules": {"format_check_batch_path": str(batch_path)},
+            }
+
+            original_get_authorized_session = rules_api.get_authorized_session
+            rules_api.get_authorized_session = lambda session_id, token=None: session
+            try:
+                response = rules_api.get_rule_report("session-a", token="share-token")
+            finally:
+                rules_api.get_authorized_session = original_get_authorized_session
+
+        issue = response["issue_view"]["issues"][0]
+        self.assertEqual(issue["rule_id"], "abstract_en.format.keyword_separator")
+        self.assertEqual(issue["expected"], f"应改为“{expected_text}”。")
+        self.assertEqual(issue["actual"], f"当前为“{actual_text}”。")
+        self.assertNotIn("期望：Keywords", issue["expected"])
+        self.assertEqual(issue["failure_details"][0]["expected"], expected_text)
+        self.assertEqual(issue["failure_details"][0]["actual"], actual_text)
+
     def test_structure_ai_review_issues_are_prepended_to_issue_view(self) -> None:
         try:
             from app.api.rules import _prepend_structure_ai_review_issues
