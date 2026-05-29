@@ -10094,3 +10094,27 @@ node frontend/test/workflow-ui-smoke.mjs
 cd frontend && npm run build
 backend/scripts/setup_backend.sh --check
 ```
+
+### 2026-05-29 统一出错重试入口落地
+
+本轮完成从前端到后端的统一恢复入口。失败恢复现在由 backend 根据 task/session/workflow gate 状态选择动作，frontend 只展示一个全局 `从失败处继续` 入口，不再由各页面各自发明重试按钮。
+
+处理：
+
+1. 新增 `POST /api/sessions/{session_id}/recover`，优先跟踪仍 active 的任务；否则从最近 failed/interrupted/timed_out 或业务 blocked 的任务恢复。
+2. backend 统一映射恢复动作：解析失败继续 `/parse/resume`，结构复核失败重试批量结构 AI，规则失败在结构未 ready 时先回到结构复核，否则重跑规则；生成、生成稿复核、校验和修复重跑分别从对应任务继续。
+3. 复用既有 route 提交逻辑，抽出 backend helper，避免 `/recover` 复制 parse/rules/fixes/generate 的编排细节。
+4. 前端全局任务面板显示 `从失败处继续`，调用 `/recover` 后根据 `result.recovery_action.id` 切换到结构、规则或修复阶段。
+5. 保留 `/parse/resume`、`/structure/ai-review/retry` 等后端接口和测试，作为统一入口下的底层能力。
+
+验证：
+
+```bash
+python -m py_compile backend/app/api/sessions.py backend/app/api/rules.py backend/app/api/fixes.py backend/test/test_task_timeline_contract.py
+python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_structure_ai_review_retry_submits_batch_task backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_workflow_recover_resumes_failed_parse_from_unified_endpoint backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_workflow_recover_reroutes_failed_rules_to_structure_when_gate_not_ready -q
+node frontend/test/workflow-ui-smoke.mjs
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```
+
+结果：统一入口已覆盖解析续跑和规则失败回到结构复核两个关键回归；前端 smoke 锁定全局按钮和 `/recover` 调用。未做浏览器视觉 QA，后续如出现具体样例页面上的按钮显示异常，再补真实页面截图回归。

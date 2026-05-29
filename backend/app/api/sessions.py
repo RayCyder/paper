@@ -73,6 +73,17 @@ STALE_STRUCTURE_REVIEW_STATUSES = {
     "structure_ai_review_running",
     "structure_ai_review_queued",
 }
+RECOVERABLE_TASK_STATUSES = {"failed", "interrupted", "timed_out"}
+RECOVERY_ACTION_LABELS = {
+    "track_active_task": "跟踪当前任务",
+    "resume_parse": "继续解析",
+    "retry_structure_ai_review": "重新执行结构 AI 复核",
+    "run_rules": "重新运行规则检查",
+    "generate_document": "重新生成论文",
+    "review_generated_document": "重新复核生成稿",
+    "validate_document": "重新验收生成稿",
+    "apply_preview_fixes_and_rerun": "重新应用修复并复跑",
+}
 
 
 def _structure_application_succeeded(result: dict[str, Any], *, expected_status: str) -> bool:
@@ -944,6 +955,10 @@ def get_structure(session_id: str, token: str | None = None) -> dict[str, Any]:
 @router.post("/{session_id}/parse/resume")
 def resume_parse_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_resume_parse_for_session(session_id, session, token=token)
+
+
+def submit_resume_parse_for_session(session_id: str, session: dict[str, Any], token: str | None = None) -> dict[str, Any]:
     parse = session.get("parse") or {}
     tree_path = str(parse.get("paper_structure_tree_path") or "").strip()
     if tree_path:
@@ -1197,6 +1212,10 @@ def review_structure_item(
 @router.post("/{session_id}/structure/ai-review/retry")
 def retry_structure_ai_review_batch(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_structure_ai_review_retry_for_session(session_id, session)
+
+
+def submit_structure_ai_review_retry_for_session(session_id: str, session: dict[str, Any]) -> dict[str, Any]:
     with session_task_lock(session_id, "structure-ai-review-retry"):
         active_task = find_active_session_task(session_id, RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION) or find_active_session_task(
             session_id, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION
@@ -1658,6 +1677,14 @@ def handle_generate_document_dispatch(dispatch: dict[str, Any], task_id: str) ->
 @router.post("/{session_id}/generate")
 def generate_document(session_id: str, payload: GenerationRequest | None = None, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_generate_document_for_session(session_id, session, payload)
+
+
+def submit_generate_document_for_session(
+    session_id: str,
+    session: dict[str, Any],
+    payload: GenerationRequest | None = None,
+) -> dict[str, Any]:
     payload = payload or GenerationRequest()
     with session_task_lock(session_id, "generate"):
         blocking_task = find_active_workspace_task(session_id, exclude_kinds={GENERATE_DOCUMENT_ACTION})
@@ -1690,6 +1717,10 @@ def generate_document(session_id: str, payload: GenerationRequest | None = None,
 @router.post("/{session_id}/generated-review")
 def review_generated_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_generated_review_for_session(session_id, session)
+
+
+def submit_generated_review_for_session(session_id: str, session: dict[str, Any]) -> dict[str, Any]:
     with session_task_lock(session_id, "generated-review"):
         blocking_task = find_active_workspace_task(session_id, exclude_kinds={REVIEW_GENERATED_DOCUMENT_ACTION})
         if blocking_task:
@@ -1753,6 +1784,10 @@ register_task_action(VALIDATE_DOCUMENT_ACTION, handle_validate_document_dispatch
 @router.post("/{session_id}/validate")
 def validate_document(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_validate_document_for_session(session_id, session)
+
+
+def submit_validate_document_for_session(session_id: str, session: dict[str, Any]) -> dict[str, Any]:
     with session_task_lock(session_id, "validate"):
         blocking_task = find_active_workspace_task(session_id, exclude_kinds={VALIDATE_DOCUMENT_ACTION})
         if blocking_task:
@@ -1778,6 +1813,186 @@ def validate_document(session_id: str, token: str | None = None) -> dict[str, An
             phase=VALIDATE_DOCUMENT_ACTION,
         )
     return {"session_id": session_id, "task_id": submitted.task["task_id"], "result": submitted.accepted}
+
+
+@router.post("/{session_id}/recover")
+def recover_workflow_from_failure(session_id: str, token: str | None = None) -> dict[str, Any]:
+    session = get_authorized_session(session_id, token=token)
+    active_task = find_active_workspace_task(session_id)
+    if active_task:
+        return _recovery_response(
+            session_id,
+            _recovery_action("track_active_task", "已有任务正在执行，继续跟踪该任务。", active_task),
+            blocked_by_active_workspace_task_payload(session_id, active_task),
+        )
+
+    tasks = list_session_tasks(session_id, limit=20, include_result=True)
+    source_task = _latest_recovery_source_task(tasks)
+    action_id = _workflow_recovery_action_id(session, source_task)
+    if not action_id:
+        raise HTTPException(status_code=409, detail="no recoverable failed workflow step")
+
+    action = _recovery_action(action_id, _workflow_recovery_reason(session, source_task, action_id), source_task)
+    response = _submit_workflow_recovery_action(session_id, session, action_id, token=token)
+    return _recovery_response(session_id, action, response)
+
+
+def _latest_recovery_source_task(tasks: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for task in tasks:
+        if str(task.get("status") or "") in RECOVERABLE_TASK_STATUSES:
+            return task
+        if _task_blocked_by_missing_parse(task) or _task_blocked_by_structure(task):
+            return task
+    return None
+
+
+def _workflow_recovery_action_id(session: dict[str, Any], task: dict[str, Any] | None) -> str:
+    if task:
+        if _task_blocked_by_missing_parse(task):
+            return "resume_parse"
+        if _task_blocked_by_structure(task):
+            return "retry_structure_ai_review"
+        kind = str(task.get("kind") or "")
+        if kind == PARSE_DOCUMENT_ACTION:
+            return "resume_parse" if not current_structure_tree_path(session) else "retry_structure_ai_review"
+        if kind in {RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION}:
+            return "retry_structure_ai_review"
+        if kind == "run_rules":
+            stage_facts = workflow_stage_facts(session)
+            if not stage_facts.get("parse_ready") and not current_structure_tree_path(session):
+                return "resume_parse"
+            gate_status = workflow_structure_gate_status(session)
+            if not stage_facts.get("structure_ready") and not gate_status.get("ready"):
+                return "retry_structure_ai_review"
+            return "run_rules"
+        if kind == GENERATE_DOCUMENT_ACTION:
+            return "generate_document"
+        if kind == REVIEW_GENERATED_DOCUMENT_ACTION:
+            return "review_generated_document"
+        if kind == VALIDATE_DOCUMENT_ACTION:
+            return "validate_document"
+        if kind == "apply_preview_fixes_and_rerun":
+            return "apply_preview_fixes_and_rerun"
+
+    status = str(session.get("status") or "")
+    if status in {"parse_failed", "parse_timeout"}:
+        return "resume_parse"
+    if status in {"structure_ai_review_failed", "structure_ai_review_blocked"}:
+        return "retry_structure_ai_review"
+    if status in {"rules_failed", "rules_blocked_by_structure_ai_review"}:
+        return "retry_structure_ai_review" if status.endswith("structure_ai_review") else "run_rules"
+    if status in {"generate_failed", "generation_failed"}:
+        return "generate_document"
+    if status == "generated_review_failed":
+        return "review_generated_document"
+    if status == "validate_failed":
+        return "validate_document"
+    if status == "fix_rerun_failed":
+        return "apply_preview_fixes_and_rerun"
+
+    stage_facts = workflow_stage_facts(session)
+    if not stage_facts.get("parse_ready") and not current_structure_tree_path(session):
+        return "resume_parse"
+    if stage_facts.get("parse_ready") and not stage_facts.get("structure_ready"):
+        return "retry_structure_ai_review"
+    if stage_facts.get("structure_ready") and not stage_facts.get("rules_ready"):
+        return "run_rules"
+    if stage_facts.get("rules_ready") and not stage_facts.get("fixes_ready"):
+        return "generate_document"
+    return ""
+
+
+def _task_result_status(task: dict[str, Any] | None) -> str:
+    result = task.get("result") if isinstance(task, dict) and isinstance(task.get("result"), dict) else {}
+    status = str(result.get("status") or "").strip()
+    if status:
+        return status
+    generation = result.get("generation") if isinstance(result.get("generation"), dict) else {}
+    return str(generation.get("status") or "").strip()
+
+
+def _task_result_gate_status(task: dict[str, Any] | None) -> str:
+    result = task.get("result") if isinstance(task, dict) and isinstance(task.get("result"), dict) else {}
+    return str(result.get("gate_status") or "").strip()
+
+
+def _task_blocked_by_missing_parse(task: dict[str, Any] | None) -> bool:
+    status = _task_result_status(task)
+    gate_status = _task_result_gate_status(task)
+    return "blocked_by_missing_parse" in {status, gate_status} or status.endswith("_blocked_by_missing_parse")
+
+
+def _task_blocked_by_structure(task: dict[str, Any] | None) -> bool:
+    status = _task_result_status(task)
+    gate_status = _task_result_gate_status(task)
+    return (
+        "blocked_by_structure_ai_review" in {status, gate_status}
+        or status.endswith("_blocked_by_structure_ai_review")
+        or gate_status == "blocked"
+    )
+
+
+def _workflow_recovery_reason(session: dict[str, Any], task: dict[str, Any] | None, action_id: str) -> str:
+    if task:
+        kind = str(task.get("kind") or "workflow task")
+        status = str(task.get("status") or _task_result_status(task) or "unknown")
+        return f"从最近的 {kind} 任务状态 {status} 继续。"
+    return f"根据 session 状态 {session.get('status') or 'unknown'} 继续。"
+
+
+def _recovery_action(action_id: str, reason: str, task: dict[str, Any] | None = None) -> dict[str, Any]:
+    action = {
+        "id": action_id,
+        "label": RECOVERY_ACTION_LABELS.get(action_id, action_id),
+        "reason": reason,
+    }
+    if task:
+        action.update(
+            {
+                "source_task_id": task.get("task_id"),
+                "source_task_kind": task.get("kind"),
+                "source_task_status": task.get("status"),
+            }
+        )
+    return {key: value for key, value in action.items() if value not in (None, "", {}, [])}
+
+
+def _recovery_response(session_id: str, action: dict[str, Any], response: dict[str, Any]) -> dict[str, Any]:
+    result = response.get("result") if isinstance(response.get("result"), dict) else {}
+    result = {**result, "recovery_action": action}
+    return {
+        **response,
+        "session_id": session_id,
+        "action": action,
+        "result": result,
+    }
+
+
+def _submit_workflow_recovery_action(
+    session_id: str,
+    session: dict[str, Any],
+    action_id: str,
+    token: str | None = None,
+) -> dict[str, Any]:
+    if action_id == "resume_parse":
+        return submit_resume_parse_for_session(session_id, session, token=token)
+    if action_id == "retry_structure_ai_review":
+        return submit_structure_ai_review_retry_for_session(session_id, session)
+    if action_id == "run_rules":
+        from app.api.rules import submit_run_rules_for_session
+
+        return submit_run_rules_for_session(session_id, session)
+    if action_id == "generate_document":
+        return submit_generate_document_for_session(session_id, session, GenerationRequest())
+    if action_id == "review_generated_document":
+        return submit_generated_review_for_session(session_id, session)
+    if action_id == "validate_document":
+        return submit_validate_document_for_session(session_id, session)
+    if action_id == "apply_preview_fixes_and_rerun":
+        from app.api.fixes import submit_apply_preview_fixes_and_rerun_for_session
+
+        return submit_apply_preview_fixes_and_rerun_for_session(session_id, session)
+    raise HTTPException(status_code=409, detail=f"unsupported recovery action: {action_id}")
 
 
 @router.get("/{session_id}/preview")

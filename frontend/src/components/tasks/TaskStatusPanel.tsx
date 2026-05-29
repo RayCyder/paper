@@ -6,8 +6,8 @@ type Props = {
   taskId: string;
   history: TaskRecord[];
   autoRefresh: boolean;
-  onRetryStructureAiReview?: (sessionId?: string) => void | Promise<void>;
-  retryStructureAiReviewDisabled?: boolean;
+  onRecoverWorkflow?: (sessionId?: string) => void | Promise<void>;
+  recoverWorkflowDisabled?: boolean;
 };
 
 export function TaskStatusPanel({
@@ -15,8 +15,8 @@ export function TaskStatusPanel({
   taskId,
   history,
   autoRefresh,
-  onRetryStructureAiReview,
-  retryStructureAiReviewDisabled = false
+  onRecoverWorkflow,
+  recoverWorkflowDisabled = false
 }: Props) {
   const [selectedGanttTaskId, setSelectedGanttTaskId] = useState("");
   const taskFeed = mergeTasks(task, history);
@@ -32,8 +32,8 @@ export function TaskStatusPanel({
   const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
   const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
-  const canRetryStructureAiReview = Boolean(
-    onRetryStructureAiReview && isStructureAiReviewRetryVisible(currentTask) && !activeTaskBlocksRetry
+  const canRecoverWorkflow = Boolean(
+    onRecoverWorkflow && isWorkflowRecoveryVisible(currentTask) && !activeTaskBlocksRetry
   );
   const retrySessionId = taskSessionId(currentTask);
   if (!taskId && history.length === 0) return null;
@@ -46,17 +46,17 @@ export function TaskStatusPanel({
           <div>
             <span className="taskTitleLine">
               <strong>{activeTask ? `当前执行：${current.title}` : `最近任务：${current.title}`}</strong>
-              {canRetryStructureAiReview && (
+              {canRecoverWorkflow && (
                 <button
                   type="button"
                   className="taskRetryButton"
-                  title="重新执行结构 AI 批量复核"
-                  aria-label="重新执行结构 AI 批量复核"
-                  disabled={retryStructureAiReviewDisabled}
+                  title="从失败处继续"
+                  aria-label="从失败处继续"
+                  disabled={recoverWorkflowDisabled}
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    void onRetryStructureAiReview?.(retrySessionId || undefined);
+                    void onRecoverWorkflow?.(retrySessionId || undefined);
                   }}
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
@@ -588,20 +588,16 @@ function isTaskActive(task: TaskRecord | null) {
   return task?.status === "queued" || task?.status === "running";
 }
 
-function isRetryableStructureAiReviewTask(task: TaskRecord | null) {
-  if (!isStructureAiReviewTask(task)) return false;
+function isRecoverableWorkflowTask(task: TaskRecord | null) {
+  if (!task) return false;
   const result = asRecord(task.result);
   const businessStatus = String(result?.status ?? task.progress?.status ?? "");
   const gateStatus = String(result?.gate_status ?? "");
   return task.status === "failed" || (task.status === "completed" && (businessStatus.includes("blocked") || gateStatus === "blocked"));
 }
 
-function isStructureAiReviewRetryVisible(task: TaskRecord | null) {
-  return isRetryableStructureAiReviewTask(task) || (isStructureAiReviewTask(task) && isTaskActive(task));
-}
-
-function isStructureAiReviewTask(task: TaskRecord | null): task is TaskRecord {
-  return task?.kind === "run_structure_ai_review_batch" || task?.kind === "run_structure_ai_review";
+function isWorkflowRecoveryVisible(task: TaskRecord | null) {
+  return isRecoverableWorkflowTask(task);
 }
 
 function taskSessionId(task: TaskRecord | null) {

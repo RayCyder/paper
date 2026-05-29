@@ -56,8 +56,8 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "progress_events");
       assertIncludes(files.taskStatusPanel, "buildPhaseGanttRows");
       assertIncludes(files.taskStatusPanel, "selectedGanttTaskId");
-      assertIncludes(files.taskStatusPanel, "isRetryableStructureAiReviewTask");
-      assertIncludes(files.taskStatusPanel, "isStructureAiReviewRetryVisible");
+      assertIncludes(files.taskStatusPanel, "isRecoverableWorkflowTask");
+      assertIncludes(files.taskStatusPanel, "isWorkflowRecoveryVisible");
       assertIncludes(files.taskStatusPanel, "activeTaskBlocksRetry");
       assertIncludes(files.taskStatusPanel, "structure_content_ai_review_progress");
       assertIncludes(files.taskStatusPanel, "content_review_completed_count");
@@ -66,9 +66,9 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "taskTitleLine");
       assertIncludes(files.taskStatusPanel, "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"");
       assertIncludes(files.taskStatusPanel, "taskSessionId(currentTask)");
-      assertIncludes(files.taskStatusPanel, "onRetryStructureAiReview?.(retrySessionId || undefined)");
+      assertIncludes(files.taskStatusPanel, "onRecoverWorkflow?.(retrySessionId || undefined)");
       assertIncludes(files.taskStatusPanel, 'task.status === "failed"');
-      assertIncludes(files.taskStatusPanel, "重新执行结构 AI 批量复核");
+      assertIncludes(files.taskStatusPanel, "从失败处继续");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(currentTask)");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(detailTask)");
       assertIncludes(files.taskStatusPanel, "task?.token_usage_summary");
@@ -81,9 +81,13 @@ const checks = [
       assertIncludes(files.workflowTypes, "provider_total_tokens?: number;");
       assertIncludes(files.workflowTypes, "estimated_total_tokens?: number;");
       assertIncludes(files.workflowTypes, "token_usage_summary?: TokenUsageSummary;");
-      assertIncludes(files.app, "onRetryStructureAiReview={workflow.retryStructureAiReview}");
-      assertIncludes(files.app, "retryStructureAiReviewDisabled={workflow.busy}");
+      assertIncludes(files.app, "onRecoverWorkflow={workflow.recoverWorkflow}");
+      assertIncludes(files.app, "recoverWorkflowDisabled={workflow.busy}");
       assertNotIncludes(files.app, "retryStructureAiReviewDisabled={workflow.busy || workflow.isStructureAiReviewTaskRunning}");
+      assertIncludes(files.controller, "/recover");
+      assertIncludes(files.controller, 'actionId: "workflow.recover"');
+      assertIncludes(files.controller, "正在从失败处继续");
+      assertIncludes(files.controller, "recovered.result.recovery_action");
       assertIncludes(files.controller, "/structure/ai-review/retry");
       assertIncludes(files.controller, "taskContextSessionId(lastTask)");
       assertIncludes(files.controller, "lastTaskSessionId");

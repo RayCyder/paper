@@ -376,6 +376,10 @@ register_task_action(RUN_AI_RULES_ACTION, handle_run_ai_rules_dispatch)
 @router.post("/sessions/{session_id}/rules/run")
 def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_run_rules_for_session(session_id, session)
+
+
+def submit_run_rules_for_session(session_id: str, session: dict[str, Any]) -> dict[str, Any]:
     with session_task_lock(session_id, "rules"):
         blocking_task = find_active_workspace_task(session_id, exclude_kinds={RUN_RULES_ACTION})
         if blocking_task:
@@ -388,7 +392,8 @@ def run_rules(session_id: str, token: str | None = None) -> dict[str, Any]:
                 "result": accepted_task_payload(active_task, deduplicated=True),
             }
         stage_facts = workflow_stage_facts(session)
-        if not stage_facts.get("structure_ready"):
+        gate_status = workflow_structure_gate_status(session)
+        if not stage_facts.get("structure_ready") and not gate_status.get("ready"):
             from app.services.parse_tasks import RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, _submit_structure_ai_review_task
 
             structure_task = _submit_structure_ai_review_task(session_id, trigger="manual_rules_rerun_structure_ai_review")

@@ -99,7 +99,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Display task-level `token_usage_summary` in the global task panel without parsing full task results.
 - [x] Expand generated-structure field mismatch rows with source/generated before-after values from backend `field_changes`.
 - [x] Make every generated-comparison risk warning-only for download; only missing generated DOCX remains a hard delivery blocker.
-- [ ] Design and implement one unified error-retry entry that owns parse resume, structure refresh, structure AI retry, rules rerun, generation retry, and stale-session recovery actions. Individual pages may show status-specific hints, but should not each invent separate retry buttons.
+- [x] Design and implement one unified error-retry entry that owns parse resume, structure refresh, structure AI retry, rules rerun, generation retry, and stale-session recovery actions. Individual pages may show status-specific hints, but should not each invent separate retry buttons.
 
 ## Cross-boundary small slices
 
@@ -131,6 +131,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-29
 
+- [x] Unified workflow recovery entry: backend now owns `POST /api/sessions/{session_id}/recover`, choosing the next safe action from active task, latest failed/blocked task, session status, parse artifacts, and structure gate state. The global task panel exposes one `从失败处继续` action for recoverable workflow failures, while structure/rules/fixes pages keep their local read-only refresh or status hints.
 - [x] Structure parse maintenance UI: the structure page now keeps only `刷新解析` as a read-only reload action, shown for missing structure payloads, completed-parse-without-structure recovery, or active parse tasks when auto-refresh is not running. The page no longer exposes `继续解析`; backend `/api/sessions/{session_id}/parse/resume` and controller support remain available for the future unified error-retry entry.
 - [x] Historical structure review list restore: reviewed restored session loading after user feedback that review problem lists were empty. Root cause was the 2026-05-22 lightweight restore split: `/api/sessions/{session_id}` intentionally omits full `structure_ai_reviews`, while `/structure` only exposed compact previews for current gate issues. When a historical session had `structure_ai_review_gate.gate_status=ready` and `issues=[]`, stored review records still existed but the frontend had no lightweight preview map to build the list. `/structure` now backfills bounded compact `structure_ai_review_previews` from stored reviews without exposing full session AI payloads.
 - [x] Empty heading content rule: real upload link `bba2a1e6...` is now in `paper_all/real.txt`; sibling `paper-formater` added `body.structure.no_empty_heading_content` so 1/2/3-level headings must contain allowed content or child headings by level. The current real tree checks 53 headings and fails only `4.1.1管理员功能实现 [310-310]`, while `4.1.2 用户管理 [311-321]` passes because it owns body/media/code content.

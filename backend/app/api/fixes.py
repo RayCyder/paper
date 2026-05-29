@@ -472,6 +472,15 @@ def apply_preview_fixes_and_rerun(
     token: str | None = None,
 ) -> dict[str, Any]:
     session = get_authorized_session(session_id, token=token)
+    return submit_apply_preview_fixes_and_rerun_for_session(session_id, session, payload)
+
+
+def submit_apply_preview_fixes_and_rerun_for_session(
+    session_id: str,
+    session: dict[str, Any],
+    payload: ApplyPreviewAndRerunRequest | None = None,
+) -> dict[str, Any]:
+    payload = payload or _fix_rerun_request_from_session(session)
     with session_task_lock(session_id, "fix-rerun"):
         blocking_task = find_active_workspace_task(session_id, exclude_kinds={APPLY_PREVIEW_AND_RERUN_ACTION})
         if blocking_task:

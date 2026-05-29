@@ -2124,6 +2124,44 @@ export function useWorkflowController() {
     }
   }
 
+  async function recoverWorkflow(sessionId = taskContextSessionId(lastTask) || session?.session_id) {
+    if (!sessionId) return;
+    const actionKey = `recover_workflow:${sessionId}`;
+    if (runningActions.current.has(actionKey)) return;
+    runningActions.current.add(actionKey);
+    try {
+      const recovered = await run(
+        () => apiPost<ApiResult<Record<string, unknown>>>(`/api/sessions/${sessionId}/recover`),
+        {
+          actionId: "workflow.recover",
+          label: "正在从失败处继续"
+        }
+      );
+      if (recovered?.task_id) {
+        await rememberTask(recovered.task_id, sessionId);
+      }
+      const action = recovered?.result && typeof recovered.result === "object"
+        ? (recovered.result.recovery_action as { id?: string } | undefined)
+        : undefined;
+      const actionId = String(action?.id || "");
+      if (actionId === "resume_parse" || actionId === "retry_structure_ai_review") {
+        setWorkflowStage("structure", { manual: true, sessionId });
+      } else if (actionId === "run_rules") {
+        setWorkflowStage("rules", { manual: true, sessionId });
+      } else if (
+        actionId === "generate_document"
+        || actionId === "review_generated_document"
+        || actionId === "validate_document"
+        || actionId === "apply_preview_fixes_and_rerun"
+      ) {
+        setWorkflowStage("fixes", { manual: true, sessionId });
+      }
+      await loadTaskHistory(sessionId, { silent: true });
+    } finally {
+      runningActions.current.delete(actionKey);
+    }
+  }
+
   async function runAiRules(sessionId = session?.session_id) {
     if (!sessionId) return;
     const actionKey = `run_ai_rules:${sessionId}`;
@@ -2718,6 +2756,7 @@ export function useWorkflowController() {
     repairRerun,
     replayUserMarkDrafts,
     resumeParse,
+    recoverWorkflow,
     retryStructureAiReview,
     reviewUserMarkCandidate,
     ruleReport,

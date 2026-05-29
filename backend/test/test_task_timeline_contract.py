@@ -1512,6 +1512,166 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_workflow_recover_resumes_failed_parse_from_unified_endpoint(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"recover-parse-doc-{uuid4().hex[:8]}"
+        session_id = f"recover-parse-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "recover-parse.docx",
+                    "sha256": "e" * 64,
+                    "path": str(document_dir / "recover-parse.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "parse_failed",
+                    "student": "recover-parse",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"status": "parse_failed"},
+                },
+            )
+            create_task(
+                "parse_document",
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": "parse_document", "payload": {"session_id": session_id}},
+                phase="parse_document",
+                execution_mode="broker",
+                status="failed",
+            )
+
+            client = TestClient(app)
+            with patch("app.services.tasks.TASK_BACKEND", "file"):
+                response = client.post(f"/api/sessions/{session_id}/recover", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["action"]["id"], "resume_parse")
+            self.assertEqual(payload["result"]["recovery_action"]["id"], "resume_parse")
+
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["kind"], "parse_document")
+            self.assertEqual(task["context"]["resumed"], True)
+            self.assertEqual(task["dispatch"]["payload"]["resume"], True)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+                    task_message_path(payload["task_id"]).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_workflow_recover_reroutes_failed_rules_to_structure_when_gate_not_ready(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"recover-rules-doc-{uuid4().hex[:8]}"
+        session_id = f"recover-rules-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "recover-rules")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "recover-rules.docx",
+                    "sha256": "f" * 64,
+                    "path": str(document_dir / "recover-rules.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "rules_failed",
+                    "student": "recover-rules",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "paper_structure_tree_path": str(artifacts_dir / "recover-rules" / "paper-structure-tree.json"),
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                        "issues": [],
+                    },
+                },
+            )
+            create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": rules.RUN_RULES_ACTION, "payload": {"session_id": session_id}},
+                phase=rules.RUN_RULES_ACTION,
+                execution_mode="broker",
+                status="failed",
+            )
+
+            client = TestClient(app)
+            with patch("app.services.tasks.TASK_BACKEND", "file"):
+                response = client.post(f"/api/sessions/{session_id}/recover", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["action"]["id"], "retry_structure_ai_review")
+            self.assertEqual(payload["result"]["recovery_action"]["id"], "retry_structure_ai_review")
+
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["kind"], "run_structure_ai_review_batch")
+            self.assertEqual(task["dispatch"]["payload"]["trigger"], "manual_structure_ai_review_retry")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+                    task_message_path(payload["task_id"]).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_workspace_tasks_block_fix_and_generate_while_rules_active(self) -> None:
         try:
             from fastapi.testclient import TestClient
