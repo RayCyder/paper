@@ -695,6 +695,8 @@ const checks = [
       assertIncludes(files.generatePage, "如果源稿已有正文，回到结构解析证据修正标题/正文归属后复跑");
       assertIncludes(files.generatePage, "应满足：{issue.expected}");
       assertIncludes(files.generatePage, "当前情况：{issue.actual}");
+      assertIncludes(files.generatePage, "{issue.recommendation && <p>{issue.recommendation}</p>}");
+      assertNotIncludes(files.generatePage, "{issue.description && <p>{issue.description}</p>}");
       assertIncludes(files.generatePage, "查看规则与复核项");
       assertIncludes(files.generatePage, "manualResolutionTechnicalLabel(group.ruleIds)");
       assertIncludes(files.generatePage, "manualResolutionTechnicalLabel(group.postChecks)");

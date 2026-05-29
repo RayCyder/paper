@@ -285,7 +285,7 @@ export function GeneratedWorkflowPanel({
                         {issue.target && <p>{issue.target}</p>}
                         {issue.expected && <p>应满足：{issue.expected}</p>}
                         {issue.actual && <p>当前情况：{issue.actual}</p>}
-                        {issue.description && <p>{issue.description}</p>}
+                        {issue.recommendation && <p>{issue.recommendation}</p>}
                       </li>
                     ))}
                   </ul>

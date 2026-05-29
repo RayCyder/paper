@@ -32,7 +32,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 真实 fixes 链接 `document_id=abeff80bd69b61a8 / session_id=4e1d274a-ed3a-4734-aee8-3f251cc5cc60 / stage=fixes` 仍暴露人工整改卡片描述不完整：顶部只说“人工更新源 DOCX”，用户无法判断具体要改什么。artifact 中实际剩余项是 engine-owned `body.structure.no_empty_heading_content`：`第4章 系统实现 / 4.3.2 批量发布与定时发布` 三级标题下没有识别到正文，块号 244，下一同级标题为 `4.3.3 任务撤销与强制删除`。
 
-修复位于 `paper/frontend` 展示层：人工整改卡片现在从 `remaining_action_queue.failure_details` 展示具体规则、章节/块号、目标、期望、当前情况和处理建议；对空标题正文问题增加可执行步骤，提示用户补写正文、删除空标题、并入相邻小节，或在源稿已有正文时回到结构归属修正后复跑。React 仍只展示 engine/backend 已返回的字段，不解释论文语义、不修改 DOCX。
+修复位于 `paper/frontend` 展示层：人工整改卡片现在从 `remaining_action_queue.failure_details` 展示具体规则、章节/块号、目标、期望、当前情况和处理建议；对空标题正文问题增加可执行步骤，提示用户补写正文、删除空标题、并入相邻小节，或在源稿已有正文时回到结构归属修正后复跑。随后补充去重：当同一整改项同时出现在 summary 和 result 队列时只展示一次，并把长描述收敛为单独处理建议，避免重复展示 expected/actual。React 仍只展示 engine/backend 已返回的字段，不解释论文语义、不修改 DOCX。
 
 验证：
 

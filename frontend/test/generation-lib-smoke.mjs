@@ -354,15 +354,45 @@ const headingManualPlan = buildGeneratedManualResolutionPlan({
           next_action: "人工修改源 DOCX 后重新上传或重新解析，不能由生成稿复检自动写入正文。"
         }
       }
+    ],
+    results: [
+      {
+        remaining_action_queue: [
+          {
+            student: "张鹏峰",
+            status: "unresolved",
+            rule_id: "body.structure.no_empty_heading_content",
+            failure_count: 1,
+            failures: [
+              "block:244:empty_heading_content:level=3:number=4.3.2:title=4.3.2 批量发布与定时发布:next_sibling=4.3.3:next_sibling_block=247"
+            ],
+            failure_details: [
+              {
+                chapter_title: "第4章 系统实现",
+                section_title: "4.3.2 批量发布与定时发布",
+                role: "subsection_heading",
+                block_index: 244,
+                text: "4.3.2 批量发布与定时发布",
+                expected: "三级标题下必须有正文内容。",
+                actual: "当前三级标题只有标题块，未发现正文内容，下一同级标题 4.3.3 任务撤销与强制删除 从块 247 开始。"
+              }
+            ],
+            manual_resolution: {
+              resolution_type: "source_docx_manual_update"
+            }
+          }
+        ]
+      }
     ]
   }
 });
-assert(headingManualPlan.groups[0].issues.length === 1, "manual plan should attach concrete queue issue details");
+assert(headingManualPlan.groups[0].issues.length === 1, "manual plan should dedupe summary and result queue issue details");
 assertIncludes(headingManualPlan.groups[0].issues[0].location, "第4章 系统实现");
 assertIncludes(headingManualPlan.groups[0].issues[0].target, "4.3.2 批量发布与定时发布");
 assertIncludes(headingManualPlan.groups[0].issues[0].expected, "三级标题下必须有正文内容");
 assertIncludes(headingManualPlan.groups[0].issues[0].actual, "当前三级标题只有标题块");
-assertIncludes(headingManualPlan.groups[0].issues[0].description, "补写正文、删除标题或并入相邻小节");
+assertIncludes(headingManualPlan.groups[0].issues[0].recommendation, "补写正文、删除该标题或并入相邻小节");
+assert(!("description" in headingManualPlan.groups[0].issues[0]), "manual issue card should not repeat expected/actual in a long description");
 
 const manualFollowup = buildManualResolutionFollowupSummary({
   status: "manual_actions_remaining",

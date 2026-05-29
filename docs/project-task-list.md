@@ -133,7 +133,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-30
 
-- [x] Manual remediation card detail: real fixes link `4e1d274a...` still showed only `人工更新源 DOCX` for a warning-only manual item. The frontend now attaches concrete queue item details to each manual resolution group, including `body.structure.no_empty_heading_content`, `第4章 系统实现 / 4.3.2 批量发布与定时发布`, block 244, expected/actual text, and source-DOCX repair steps, while keeping Web read-only over engine/backend fields.
+- [x] Manual remediation card detail: real fixes link `4e1d274a...` still showed only `人工更新源 DOCX` for a warning-only manual item. The frontend now attaches concrete queue item details to each manual resolution group, including `body.structure.no_empty_heading_content`, `第4章 系统实现 / 4.3.2 批量发布与定时发布`, block 244, expected/actual text, and source-DOCX repair steps. Follow-up removed duplicate summary/result queue rendering and replaced the repeated long description with one concise recommendation, while keeping Web read-only over engine/backend fields.
 
 ## Completed 2026-05-29
 

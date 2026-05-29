@@ -34,7 +34,7 @@ export type ManualResolutionIssue = {
   ruleId: string;
   location: string;
   target: string;
-  description: string;
+  recommendation: string;
   expected: string;
   actual: string;
   blockIndexes: number[];
@@ -377,7 +377,11 @@ function manualResolutionIssuesForGroup(group: Record<string, unknown>, summary:
       const itemRuleId = firstString(item, ["rule_id"]);
       return (resolutionType && itemResolutionType === resolutionType) || (itemRuleId && ruleIds.has(itemRuleId));
     })
-    .map(toManualResolutionIssue);
+    .map(toManualResolutionIssue)
+    .filter((issue, index, issues) => {
+      const key = manualResolutionIssueKey(issue);
+      return issues.findIndex((candidate) => manualResolutionIssueKey(candidate) === key) === index;
+    });
 }
 
 function toManualResolutionIssue(item: Record<string, unknown>): ManualResolutionIssue {
@@ -389,11 +393,33 @@ function toManualResolutionIssue(item: Record<string, unknown>): ManualResolutio
     ruleId: firstString(item, ["rule_id"]),
     location: buildIssueLocation(student, item, failures),
     target: buildIssueTarget(item, failures, failureCount),
-    description: buildIssueDescription(item, failures),
+    recommendation: manualResolutionIssueRecommendation(item),
     expected: firstStringFromRecords(details, ["expected"]),
     actual: firstStringFromRecords(details, ["actual"]),
     blockIndexes: buildIssueBlockIndexes(item, failures)
   };
+}
+
+function manualResolutionIssueKey(issue: ManualResolutionIssue) {
+  return [
+    issue.ruleId,
+    issue.location,
+    issue.target,
+    issue.expected,
+    issue.actual,
+    issue.blockIndexes.join(",")
+  ].join("|");
+}
+
+function manualResolutionIssueRecommendation(item: Record<string, unknown>) {
+  const ruleId = firstString(item, ["rule_id"]);
+  if (ruleId === EMPTY_HEADING_CONTENT_RULE_ID) {
+    return "处理建议：先确认源稿是否确实缺正文；若缺失，补写正文、删除该标题或并入相邻小节；若源稿已有正文，修正结构归属后复跑。";
+  }
+  const manualResolution = firstRecord(item.manual_resolution);
+  const nextAction = firstString(manualResolution, ["next_action"]);
+  const recommendedAction = firstString(item, ["recommended_action", "suggested_action"]);
+  return nextAction || recommendedAction;
 }
 
 function stringList(value: unknown) {
