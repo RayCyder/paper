@@ -63,6 +63,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a backend task timeline summary that reports total token usage per task without exposing full task results.
 - [x] Add an engine/backend generated-comparison regression that keeps source synthetic heading placeholders as warning-only manual follow-up instead of resolved template repairs.
 - [x] Add an engine structure-rule regression that keeps `4.1.1管理员功能实现 [310-310]` as an empty third-level heading failure while `4.1.2 用户管理 [311-321]` passes.
+- [x] Add an engine style-rule regression that accepts Word `标题 3 字符` run style as `heading 3` for subsection titles and keeps heading failure details anchored to the title block.
 
 ## Frontend-owned slices
 

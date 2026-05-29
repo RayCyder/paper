@@ -20,6 +20,14 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-29 subsection heading style false positive
+
+真实 rules 链接 `document_id=abeff80bd69b61a8 / session_id=4e1d274a-ed3a-4734-aee8-3f251cc5cc60 / stage=rules` 中，`3.1.2 非功能性需求` 被显示为“小节标题使用 heading 3 样式”失败，位置显示为 `body / 行 110`，且该问题无法像其它问题一样跳转到论文标题。
+
+根因位于 sibling engine `paper-formater`，不是 Web 展示层：确认结构树和 raw facts 已有 block 110 的 `标题 3 字符` run 样式证据，但旧的 heading target 未把该证据带给规则检查，且失败详情在同 block 上可能被内容子节点覆盖为 `body`。Web 只能展示 engine 返回的旧 failure details，因此定位和跳转语义都变差。
+
+修复已在 `paper-formater` 完成：标题 target 保留 run-level 样式证据，`标题 3 字符` 归一匹配 `heading 3`，标题 block 的失败详情优先返回 `subsection_heading` 与真实标题文本。当前 engine 本地重算该 session 的 `subsection_title.style.heading_3` 后，检查 `49` 个小节标题并整体通过，`failures=[]`。旧已保存 rules artifact 需要重新运行规则检查后才会反映新结果。
+
 ## 2026-05-30 manual remediation card detail
 
 真实 fixes 链接 `document_id=abeff80bd69b61a8 / session_id=4e1d274a-ed3a-4734-aee8-3f251cc5cc60 / stage=fixes` 仍暴露人工整改卡片描述不完整：顶部只说“人工更新源 DOCX”，用户无法判断具体要改什么。artifact 中实际剩余项是 engine-owned `body.structure.no_empty_heading_content`：`第4章 系统实现 / 4.3.2 批量发布与定时发布` 三级标题下没有识别到正文，块号 244，下一同级标题为 `4.3.3 任务撤销与强制删除`。
