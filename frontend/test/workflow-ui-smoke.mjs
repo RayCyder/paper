@@ -10,6 +10,7 @@ const files = {
   workflow: read("src/app/workflowSupport.ts"),
   workflowTypes: read("src/types/workflow.ts"),
   structureLib: read("src/lib/structure.ts"),
+  tokenUsageLib: read("src/lib/tokenUsage.ts"),
   rulesLib: read("src/lib/rules.ts"),
   generationLib: read("src/lib/generation.ts"),
   taskStatusPanel: read("src/components/tasks/TaskStatusPanel.tsx"),
@@ -77,6 +78,13 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "tokenUsage.compact");
       assertIncludes(files.taskStatusPanel, "summary.record_count");
       assertNotIncludes(files.taskStatusPanel, "result?.token_usage");
+      assertIncludes(files.tokenUsageLib, "export function providerTokenUsageLabel");
+      assertIncludes(files.tokenUsageLib, "provider_total_tokens");
+      assertIncludes(files.tokenUsageLib, "providerUsage?.total_tokens");
+      assertIncludes(files.structurePage, 'import { providerTokenUsageLabel } from "../lib/tokenUsage";');
+      assertIncludes(files.structurePage, "providerTokenUsageLabel(record)");
+      assertIncludes(files.structureReviewPage, 'import { providerTokenUsageLabel } from "../lib/tokenUsage";');
+      assertIncludes(files.structureReviewPage, "providerTokenUsageLabel(record)");
       assertIncludes(files.workflowTypes, "export type TokenUsageSummary");
       assertIncludes(files.workflowTypes, "provider_total_tokens?: number;");
       assertIncludes(files.workflowTypes, "estimated_total_tokens?: number;");

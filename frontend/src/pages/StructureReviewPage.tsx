@@ -1,6 +1,7 @@
 import { JsonPreview, LoadingButton } from "../components/common";
 import type { StructurePreviewLine } from "../components/structure/StructureContentPreview";
 import { canAiReviewStructureItem, isResolvedStructureAiReview } from "../lib/structure";
+import { providerTokenUsageLabel } from "../lib/tokenUsage";
 import type { StructureAiReviewPayload, StructureDecision, StructureReviewItem } from "../types/workflow";
 
 export function StructureReviewPage({
@@ -741,7 +742,8 @@ function holisticBlockedAiLines(review: StructureAiReviewPayload | undefined, it
       const record = recordValue(provider) ?? {};
       const name = firstNonEmptyText(record.provider) || "provider";
       const ok = record.ok === true ? "已返回" : "未返回";
-      return `${name} ${ok}`;
+      const tokenUsage = providerTokenUsageLabel(record);
+      return [`${name} ${ok}`, tokenUsage].filter(Boolean).join(" · ");
     })
     .join("；");
   return [

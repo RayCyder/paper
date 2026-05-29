@@ -7,6 +7,7 @@ import {
   extractResolvedStructureReviewItems,
   extractStructureReviewItems
 } from "../lib/structure";
+import { providerTokenUsageLabel } from "../lib/tokenUsage";
 import type {
   EngineContractPayload,
   PaperStructureNode,
@@ -807,7 +808,8 @@ function holisticBlockedWorkspaceItem(
       const record = asRecord(provider) ?? {};
       const name = firstText(record.provider) || "provider";
       const ok = record.ok === true ? "已返回" : "未返回";
-      return `${name} ${ok}`;
+      const tokenUsage = providerTokenUsageLabel(record);
+      return [`${name} ${ok}`, tokenUsage].filter(Boolean).join(" · ");
     })
     .join("；");
   if (verdict === "keep_current" || verdict === "no_change") {

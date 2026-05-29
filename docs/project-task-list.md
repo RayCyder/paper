@@ -98,6 +98,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [ ] Add a rules-page smoke for multiple issue-view issues preserving engine text while frontend sorting stays metadata-only.
 - [ ] Add a mobile rules-page smoke for long issue location/evidence text wrapping without overlap.
 - [x] Display task-level `token_usage_summary` in the global task panel without parsing full task results.
+- [x] Restore structure AI provider token usage display from provider result `token_usage` in structure review summaries.
 - [x] Expand generated-structure field mismatch rows with source/generated before-after values from backend `field_changes`.
 - [x] Make every generated-comparison risk warning-only for download; only missing generated DOCX remains a hard delivery blocker.
 - [x] Design and implement one unified error-retry entry that owns parse resume, structure refresh, structure AI retry, rules rerun, generation retry, and stale-session recovery actions. Individual pages may show status-specific hints, but should not each invent separate retry buttons.
@@ -133,6 +134,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-30
 
+- [x] Structure AI token usage display: structure workspace cards and structure review details now include provider result token usage (`Token` or `估算 Token`, plus elapsed seconds) beside the provider status. Task-level usage remains owned by backend `token_usage_summary`; React only formats existing provider metadata and does not inspect prompt/body content.
 - [x] Manual remediation card detail: real fixes link `4e1d274a...` still showed only `人工更新源 DOCX` for a warning-only manual item. The frontend now attaches concrete queue item details to each manual resolution group, including `body.structure.no_empty_heading_content`, `第4章 系统实现 / 4.3.2 批量发布与定时发布`, and block 244. Follow-up removed duplicate summary/result queue rendering and reduced the problem text to the rule requirement line only, while keeping Web read-only over engine/backend fields.
 
 ## Completed 2026-05-29

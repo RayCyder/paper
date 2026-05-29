@@ -20,6 +20,18 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 structure AI token usage display
+
+本轮修复前端结构复核视图中 AI token 消耗字段丢失的问题。任务看板仍通过 backend `token_usage_summary` 展示任务级消耗；结构工作区和结构复核详情现在只读展示 engine/provider result 中已有的 `token_usage`，在 provider 摘要旁显示 `Token` / `估算 Token` 和耗时，不解析 prompt 正文、不改变结构复核语义。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && git diff --check
+```
+
 ## 2026-05-29 subsection heading style false positive
 
 真实 rules 链接 `document_id=abeff80bd69b61a8 / session_id=4e1d274a-ed3a-4734-aee8-3f251cc5cc60 / stage=rules` 中，`3.1.2 非功能性需求` 被显示为“小节标题使用 heading 3 样式”失败，位置显示为 `body / 行 110`，且该问题无法像其它问题一样跳转到论文标题。
