@@ -10068,3 +10068,29 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：新增回归证明 gate issues 为空、stored review 存在时，`/structure` 返回 compact `structure_ai_review_previews`，但 `/api/sessions/{session_id}` 仍不暴露完整 `structure_ai_reviews`；恢复性能边界和前端列表入口同时保留。
+
+### 2026-05-29 结构页解析维护入口收敛
+
+结构解析页原本同时展示 `刷新解析` 和 `继续解析`，但两者语义不同：`刷新解析` 只是重新读取当前 session 的 `/structure` 结果，`继续解析` 会提交 `/parse/resume` 续跑任务。把它们并排放在主结构页会让普通刷新、失败恢复和重新执行混在一起。
+
+处理：
+
+1. 结构页只保留 `刷新解析`，并限定在结构 payload 缺失、解析任务已完成但结构尚未加载、或解析任务仍 active 且前端没有自动刷新时显示。
+2. 删除结构页 `继续解析` 按钮和 `onResumeParse` 属性传递。
+3. 保留前端 controller 的 `resumeParse()` 与后端 `POST /api/sessions/{session_id}/parse/resume`，作为后续统一错误重试入口的底层动作。
+
+统一出错重试入口设计约束：
+
+1. 入口位置应归一到全局任务/错误区域，而不是散落在结构、规则、修复、生成页面。
+2. 入口只展示当前最合适的一个主动作：刷新当前 artifact、重试失败 task、继续解析、重新运行结构 AI、重新运行规则、重新生成、或回到上传/历史选择。
+3. 页面内只保留状态解释和局部只读刷新；会启动任务的恢复动作统一由任务/错误入口发起。
+4. 动作来源必须来自 backend/task/session 状态，不由 React 解析 engine 语义；前端只做状态到动作的映射。
+5. 下一步实现应先抽出 `WorkflowRecoveryAction` 描述模型，再把 `resumeParse()`、`retryStructureAiReview()`、`runRules()`、`generateDocument()` 等挂到同一个 action renderer。
+
+验证：
+
+```bash
+node frontend/test/workflow-ui-smoke.mjs
+cd frontend && npm run build
+backend/scripts/setup_backend.sh --check
+```

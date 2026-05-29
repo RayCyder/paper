@@ -26,7 +26,6 @@ export function StructurePage({
   engineContract,
   canConfirm,
   onReload,
-  onResumeParse,
   onSelectKeepItems,
   onSelectAiItems,
   onConfirmStructure,
@@ -49,7 +48,6 @@ export function StructurePage({
   engineContract: EngineContractPayload | null;
   canConfirm: boolean;
   onReload: () => void;
-  onResumeParse: () => void;
   onSelectKeepItems: (items: StructureReviewItem[]) => void;
   onSelectAiItems: (items: StructureReviewItem[]) => void;
   onConfirmStructure: (items: StructureReviewItem[]) => void;
@@ -194,8 +192,10 @@ export function StructurePage({
     : 0;
   const parseTask = latestTaskByKind("parse_document", lastTask, taskHistory);
   const parseTaskStatus = buildParseTaskStatus(parseTask, autoRefresh, Boolean(structure));
-  const canResumeParse = Boolean(parseTask && parseTask.kind === "parse_document" && parseTask.status === "failed" && !structure);
-  const showParseMaintenance = !structure || canResumeParse || parseTask?.status === "failed";
+  const parseTaskActive = parseTask?.status === "queued" || parseTask?.status === "running";
+  const parseCompletedWithoutStructure = parseTask?.status === "completed" && !structure;
+  const parseAutoRefreshAbnormal = Boolean(parseTaskActive && !autoRefresh);
+  const showParseMaintenance = !structure || parseCompletedWithoutStructure || parseAutoRefreshAbnormal;
   const canFinalizeStructure = canConfirm
     && chapterGateReady
     && allConfirmableItems.length > 0
@@ -293,15 +293,6 @@ export function StructurePage({
                   loadingLabel="刷新中"
                 >
                   刷新解析
-                </LoadingButton>
-                <LoadingButton
-                  type="button"
-                  onClick={onResumeParse}
-                  disabled={!canResumeParse}
-                  loading={loadingActions["structure.resumeParse"]}
-                  loadingLabel="继续中"
-                >
-                  继续解析
                 </LoadingButton>
               </div>
             )}

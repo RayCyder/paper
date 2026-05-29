@@ -134,6 +134,13 @@ const checks = [
       assertIncludes(files.workflow, 'id: "download"');
       assertIncludes(files.workflow, "已合并到修复论文页");
       assertIncludes(files.structurePage, "结构解析页负责承接结构阻断、章节骨架复核和局部结构处理");
+      assertIncludes(files.structurePage, "parseAutoRefreshAbnormal");
+      assertIncludes(files.structurePage, "parseCompletedWithoutStructure");
+      assertIncludes(files.structurePage, "showParseMaintenance");
+      assertIncludes(files.structurePage, "刷新解析");
+      assertNotIncludes(files.structurePage, "继续解析");
+      assertNotIncludes(files.structurePage, "onResumeParse");
+      assertNotIncludes(files.app, "onResumeParse={workflow.resumeParse}");
       assertIncludes(files.styles, ".primaryFlowButtons");
       assertNotIncludes(files.styles, ".returnUploadButton");
     }
