@@ -391,7 +391,7 @@ assertIncludes(headingManualPlan.groups[0].issues[0].location, "第4章 系统�
 assertIncludes(headingManualPlan.groups[0].issues[0].target, "4.3.2 批量发布与定时发布");
 assertIncludes(headingManualPlan.groups[0].issues[0].expected, "三级标题下必须有正文内容");
 assertIncludes(headingManualPlan.groups[0].issues[0].actual, "当前三级标题只有标题块");
-assertIncludes(headingManualPlan.groups[0].issues[0].recommendation, "补写正文、删除该标题或并入相邻小节");
+assert(!("recommendation" in headingManualPlan.groups[0].issues[0]), "manual issue card should not add another recommendation paragraph");
 assert(!("description" in headingManualPlan.groups[0].issues[0]), "manual issue card should not repeat expected/actual in a long description");
 
 const manualFollowup = buildManualResolutionFollowupSummary({

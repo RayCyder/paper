@@ -282,10 +282,7 @@ export function GeneratedWorkflowPanel({
                       <li key={`${issue.ruleId}:${issue.location}:${issue.target}`}>
                         <span>{issue.ruleId || "人工整改项"}</span>
                         {issue.location && <p>{issue.location}</p>}
-                        {issue.target && <p>{issue.target}</p>}
-                        {issue.expected && <p>应满足：{issue.expected}</p>}
-                        {issue.actual && <p>当前情况：{issue.actual}</p>}
-                        {issue.recommendation && <p>{issue.recommendation}</p>}
+                        {issue.expected && <p>规则要求：{issue.expected}</p>}
                       </li>
                     ))}
                   </ul>
