@@ -266,6 +266,116 @@ class HistoryRestorePerformanceContractTests(unittest.TestCase):
 
                 shutil.rmtree(session_dir)
 
+    def test_structure_restore_previews_stored_reviews_when_gate_issues_are_empty(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = "resolved-review-history-doc"
+        session_id = "resolved-review-history-session"
+        token = "resolved-review-history-token"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        tree_path = artifacts_dir / "paper-structure-tree.json"
+        review_id = "content:paper_structure_tree:chapters[3].sections[0].subsections[0]"
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "resolved-review.docx",
+                    "sha256": "d" * 64,
+                    "share_token": token,
+                },
+            )
+            write_json(
+                tree_path,
+                {
+                    "schema_version": "paper-structure-tree.v2",
+                    "root": {"id": "document", "type": "document", "children": []},
+                    "indexes": {},
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ready",
+                    "student": "resolved-review",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(tree_path)},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0, "resolved_issue_count": 1},
+                        "issues": [],
+                    },
+                    "structure_ai_reviews": {
+                        review_id: {
+                            "status": "suggested",
+                            "suggestion": {
+                                "review_id": review_id,
+                                "review_kind": "content_structure",
+                                "status": "needs_confirmation",
+                                "verdict": "suggest_change",
+                                "reason": "三级标题下缺少正文，需要人工确认。",
+                                "requires_user_confirmation": True,
+                                "structure_tree_compare": {
+                                    "status": "changed",
+                                    "compare_mode": "semantic_structure_unit_diff",
+                                    "shared_source_content": {"source_markdown": "4.1.1 管理员功能实现"},
+                                    "before": {
+                                        "structure_tree": {
+                                            "unit": {"type": "subsection", "title": "4.1.1 管理员功能实现"}
+                                        }
+                                    },
+                                    "after": {
+                                        "structure_tree": {
+                                            "unit": {"type": "subsection", "title": "4.1.1 管理员功能实现"}
+                                        }
+                                    },
+                                },
+                                "large": "x" * 100_000,
+                            },
+                        }
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            restored = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(restored.status_code, 200, restored.text)
+            self.assertNotIn("structure_ai_reviews", restored.json()["session"])
+
+            structure = client.get(f"/api/sessions/{session_id}/structure", params={"token": token})
+            self.assertEqual(structure.status_code, 200, structure.text)
+            payload = structure.json()
+            self.assertNotIn("structure_ai_reviews", payload["session"])
+            previews = payload["structure_ai_review_previews"]
+            self.assertIn(review_id, previews)
+            preview = previews[review_id]
+            self.assertEqual(preview["suggestion"]["review_id"], review_id)
+            self.assertEqual(preview["suggestion"]["structure_tree_compare"]["status"], "changed")
+            self.assertNotIn("large", preview["suggestion"])
+        finally:
+            if document_dir.exists():
+                import shutil
+
+                shutil.rmtree(document_dir)
+            if session_dir.exists():
+                import shutil
+
+                shutil.rmtree(session_dir)
+
     def test_document_session_listing_skips_unrelated_large_session_json(self) -> None:
         from app.storage import filesystem
         from app.storage.filesystem import list_document_sessions, write_json

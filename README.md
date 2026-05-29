@@ -10051,3 +10051,20 @@ backend/scripts/setup_backend.sh --check
 ```
 
 结果：新增回归覆盖 `holistic:para-0323` 已采用、剩余 5 项 accepted 后 confirmation artifact 仍报告历史未覆盖项的场景；session 状态收敛为 `structure_confirmed`，结构 gate/confirmation 均为 `ready`，不再暴露 1 个虚假阻断。
+
+### 2026-05-29 历史结构复核问题列表恢复
+
+review 加载历史 session 后问题列表为空的根因在恢复轻量化边界：`/api/sessions/{session_id}` 按设计不返回完整 `structure_ai_reviews`，`/api/sessions/{session_id}/structure` 只为当前 `gate.issues` 生成 compact previews。历史 session 如果已经把 `structure_ai_review_gate` 收敛到 `ready` 且 `issues=[]`，但仍保留可展示的 stored review 记录，前端就没有 `structure_ai_review_previews` 来构造列表。
+
+处理：后端 `/structure` 在保持 session summary 轻量的前提下，继续优先返回 gate issue 对应 previews，并在剩余容量内从 stored `structure_ai_reviews` 补齐最多 50 条 compact preview。完整 AI review 仍只通过 `/structure/reviews/{review_id}` 按需读取；前端不解析 session 大对象，也不推断结构语义。
+
+验证：
+
+```bash
+python -m pytest backend/test/test_history_restore_performance_contract.py::HistoryRestorePerformanceContractTests::test_structure_restore_previews_stored_reviews_when_gate_issues_are_empty -q
+python -m pytest backend/test/test_history_restore_performance_contract.py -q
+node frontend/test/structure-lib-smoke.mjs
+backend/scripts/setup_backend.sh --check
+```
+
+结果：新增回归证明 gate issues 为空、stored review 存在时，`/structure` 返回 compact `structure_ai_review_previews`，但 `/api/sessions/{session_id}` 仍不暴露完整 `structure_ai_reviews`；恢复性能边界和前端列表入口同时保留。

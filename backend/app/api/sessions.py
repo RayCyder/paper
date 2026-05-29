@@ -421,6 +421,9 @@ def _session_structure_gate_summary(session: dict[str, Any], stage_state: dict[s
     return {**result, "summary": merged_summary}
 
 
+STRUCTURE_REVIEW_PREVIEW_LIMIT = 50
+
+
 def _structure_gate_review_previews(session: dict[str, Any], chapter_phase: dict[str, Any]) -> dict[str, Any]:
     reviews = session.get("structure_ai_reviews") if isinstance(session.get("structure_ai_reviews"), dict) else {}
     gate = chapter_phase.get("gate") if isinstance(chapter_phase.get("gate"), dict) else {}
@@ -436,6 +439,16 @@ def _structure_gate_review_previews(session: dict[str, Any], chapter_phase: dict
         if review is None:
             continue
         previews[stored_review_id] = _compact_structure_review_preview(review)
+    if len(previews) >= STRUCTURE_REVIEW_PREVIEW_LIMIT:
+        return previews
+    for stored_review_id, review in reviews.items():
+        if len(previews) >= STRUCTURE_REVIEW_PREVIEW_LIMIT:
+            break
+        if stored_review_id in previews or not isinstance(review, dict):
+            continue
+        preview = _compact_structure_review_preview(review)
+        if preview:
+            previews[str(stored_review_id)] = preview
     return previews
 
 
