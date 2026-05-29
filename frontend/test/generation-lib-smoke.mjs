@@ -1137,6 +1137,64 @@ assertIncludes(manualAbstractRewrite.fixGateLabel, "需人工批准");
 assertIncludes(manualAbstractRewrite.fixGateLabel, "人工改写摘要/关键词");
 assertIncludes(manualAbstractRewrite.fixGateLabel, "可由 AI 给出建议");
 
+const emptyHeadingRows = buildGeneratedVerificationRows({
+  status: "generated_rules_unresolved",
+  summary: {
+    unresolved_rule_count: 1,
+    remaining_action_queue: [
+      {
+        student: "论文",
+        status: "unresolved",
+        rule_id: "body.structure.no_empty_heading_content",
+        rule_description: "正文结构树中，一级标题下有正文或二级标题，二级标题下有正文或三级标题，三级标题下有正文内容。",
+        node_id: "body",
+        category: "structure",
+        level: "required",
+        failure_count: 1,
+        failures: [
+          "block:244:empty_heading_content:level=3:number=4.3.2:title=4.3.2 批量发布与定时发布:next_sibling=4.3.3:next_sibling_block=247"
+        ],
+        failure_details: [
+          {
+            chapter: "第4章 系统实现",
+            section: "4.3.2 批量发布与定时发布",
+            role: "subsection_heading",
+            block_index: 244,
+            text: "4.3.2 批量发布与定时发布",
+            expected: "三级标题下必须有正文内容。",
+            actual: "当前三级标题只有标题块，未发现正文内容，下一同级标题 4.3.3 任务撤销与强制删除 从块 247 开始。",
+            next_sibling_number: "4.3.3",
+            next_sibling_title: "任务撤销与强制删除",
+            next_sibling_block: 247
+          }
+        ],
+        fix_gate: {
+          disposition: "manual_approval_required",
+          fix_strategy: "manual_confirm_or_fill_empty_heading",
+          approval_required: true,
+          auto_apply: false,
+          allow_ai_suggestion: false
+        },
+        fix_strategy: "manual_confirm_or_fill_empty_heading",
+        requires_human_approval: true,
+        recommended_action: "人工确认该标题下是否确实缺少正文；若确实缺失，请补写正文、删除标题或并入相邻小节；若源稿已有正文，请回到结构解析证据修正文档归属后复跑。"
+      }
+    ]
+  }
+});
+assert(emptyHeadingRows.length === 1, `expected one empty heading row, got ${emptyHeadingRows.length}`);
+const emptyHeadingIssue = emptyHeadingRows[0];
+assertIncludes(emptyHeadingIssue.location, "第4章 系统实现");
+assertIncludes(emptyHeadingIssue.location, "4.3.2 批量发布与定时发布");
+assertIncludes(emptyHeadingIssue.target, "当前识别：三级标题");
+assertIncludes(emptyHeadingIssue.target, "标题块：244");
+assertIncludes(emptyHeadingIssue.target, "识别到的子内容：0 项");
+assertIncludes(emptyHeadingIssue.target, "下一同级标题：4.3.3 任务撤销与强制删除（块 247）");
+assertIncludes(emptyHeadingIssue.description, "问题：4.3.2 批量发布与定时发布 是标题节点");
+assertIncludes(emptyHeadingIssue.description, "当前识别：当前三级标题只有标题块");
+assertIncludes(emptyHeadingIssue.description, "处理建议：人工确认该标题下是否确实缺少正文");
+assertIncludes(emptyHeadingIssue.fixGateLabel, "待确认：标题下无正文");
+
 const queueResolvedIssue = queueBackedRows.find((item) => item.ruleId === "abstract_en_body.style.en_abstract_body");
 assert(!queueResolvedIssue, "repair report summary should not appear when comparison or action queue rows exist");
 

@@ -17,6 +17,8 @@ export type GeneratedVerificationRow = {
   aiEvidence?: string;
 };
 
+const EMPTY_HEADING_CONTENT_RULE_ID = "body.structure.no_empty_heading_content";
+
 export type ManualResolutionGroup = {
   resolutionType: string;
   actionLabel: string;
@@ -663,6 +665,9 @@ function buildIssueTarget(item: Record<string, unknown>, failures: string[], fai
   const details = readFailureDetails(item);
   const chapterPath = buildIssueChapterPath(item, details, failures);
   const ruleId = firstString(item, ["rule_id"]);
+  if (ruleId === EMPTY_HEADING_CONTENT_RULE_ID) {
+    return buildEmptyHeadingContentTarget(item, details, failures);
+  }
   const nodeId = firstString(item, ["node_id"]);
   const caption = firstString(item, [
     "caption_text",
@@ -719,6 +724,9 @@ function buildIssueChapterPath(item: Record<string, unknown>, details: Array<Rec
 }
 
 function buildIssueDescription(item: Record<string, unknown>, failures: string[]) {
+  if (firstString(item, ["rule_id"]) === EMPTY_HEADING_CONTENT_RULE_ID) {
+    return buildEmptyHeadingContentDescription(item, failures);
+  }
   const ruleDescription = firstString(item, ["rule_description", "description"]) || firstString(item, ["node_id"]) || "规则检查问题";
   const evidence = failureEvidence(failures);
   const diagnosis = failureDiagnosis(item, failures);
@@ -739,6 +747,9 @@ function buildFixGateLabel(item: Record<string, unknown>) {
   const autoApply = booleanField(item, "auto_apply_fix") || booleanField(fixGate, "auto_apply");
   const allowAiSuggestion = booleanField(fixGate, "allow_ai_suggestion");
   if (!requiresHumanApproval && !autoApply && !strategy && !allowAiSuggestion) return "";
+  if (firstString(item, ["rule_id"]) === EMPTY_HEADING_CONTENT_RULE_ID) {
+    return requiresHumanApproval ? "待确认：标题下无正文" : "标题内容待核对";
+  }
   const labels = [
     requiresHumanApproval ? "需人工批准" : autoApply ? "可自动修复" : "",
     strategy === "block_for_asset" ? "补齐签名资产" : "",
@@ -747,6 +758,50 @@ function buildFixGateLabel(item: Record<string, unknown>) {
   ].filter(Boolean);
   if (labels.length > 0) return unique(labels).join(" / ");
   return strategy ? `策略：${strategy}` : "";
+}
+
+function buildEmptyHeadingContentTarget(
+  item: Record<string, unknown>,
+  details: Array<Record<string, unknown>>,
+  failures: string[]
+) {
+  const detail = details[0] ?? {};
+  const role = humanRole(firstString(detail, ["role"]) || firstString(item, ["role", "content_role"]));
+  const block = firstString(detail, ["block_index", "line_number"]) || firstMatch(failures, /(?:^|:)block:(\d+)(?::|$)/);
+  const childCount = firstString(detail, ["child_count", "content_child_count"]) || "0";
+  const nextNumber = firstString(detail, ["next_sibling_number"]) || firstMatch(failures, /next_sibling=([^:]+)/);
+  const nextTitle = firstString(detail, ["next_sibling_title"]);
+  const nextBlock = firstString(detail, ["next_sibling_block"]) || firstMatch(failures, /next_sibling_block=(\d+)/);
+  const nextHeading = [nextNumber, nextTitle].filter(Boolean).join(" ").trim();
+  const parts = [
+    role ? `当前识别：${role}` : "当前识别：标题",
+    block ? `标题块：${block}` : "",
+    `识别到的子内容：${childCount} 项`,
+    nextHeading ? `下一同级标题：${nextHeading}${nextBlock ? `（块 ${nextBlock}）` : ""}` : ""
+  ].filter(Boolean);
+  return unique(parts).join("；") || "当前标题下未识别到正文内容";
+}
+
+function buildEmptyHeadingContentDescription(item: Record<string, unknown>, failures: string[]) {
+  const details = readFailureDetails(item);
+  const detail = details[0] ?? {};
+  const heading = firstString(detail, ["heading_title", "section_title", "text"]) || textFromFailures(failures) || "该标题";
+  const expected = firstString(detail, ["expected"]);
+  const actual = firstString(detail, ["actual"]);
+  const recommendedAction = firstString(item, ["recommended_action", "suggested_action"]);
+  const manualResolution = firstRecord(item.manual_resolution);
+  const nextAction = firstString(manualResolution, ["next_action"]);
+  const action = recommendedAction.includes("人工确认该标题")
+    ? recommendedAction
+    : "先人工确认源稿是否确实缺正文；若缺失，补写正文、删除标题或并入相邻小节；若源稿已有正文，返回结构解析证据修正归属后复跑。";
+  const parts = [
+    `问题：${heading} 是标题节点，但当前结构树没有给它挂载正文、列表、图、表、公式或代码块。`,
+    expected ? `规则要求：${expected}` : "",
+    actual ? `当前识别：${actual}` : "",
+    `处理建议：${action}`,
+    nextAction && nextAction.includes("确认该标题") && nextAction !== action ? `人工后续：${nextAction}` : ""
+  ].filter(Boolean);
+  return parts.join(" ");
 }
 
 function buildIssueBlockIndexes(item: Record<string, unknown>, failures: string[]) {
@@ -842,6 +897,9 @@ function humanRole(role: string) {
     code_table: "代码框",
     abstract_zh_keywords: "中文关键词",
     abstract_en_keywords: "英文关键词",
+    chapter_heading: "一级标题",
+    section_heading: "二级标题",
+    subsection_heading: "三级标题",
     section_body: "正文段落",
     subsection_body: "正文段落",
     chapter_lead_text: "章节正文"

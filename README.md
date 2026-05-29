@@ -20,6 +20,18 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-29 empty heading manual follow-up display
+
+真实 fixes 链接 `document_id=abeff80bd69b61a8 / session_id=4e1d274a-ed3a-4734-aee8-3f251cc5cc60 / stage=fixes` 中，`body.structure.no_empty_heading_content` 的人工项显示为一条长句：既重复章节路径，又没有清楚说明“当前识别是什么、为什么失败、人工需要做什么”。本轮确认 backend artifact 已有 engine-owned `failure_details.expected/actual/block_index/role`，问题在 frontend 展示压缩。
+
+修复位于 `paper/frontend` 展示层：该规则现在显示为 `待确认：标题下无正文`，对象列拆成 `当前识别：三级标题 / 标题块 / 识别到的子内容 / 下一同级标题`，说明列拆成问题、规则要求、当前识别和处理建议。React 仍只展示 engine/backend 已返回的结构化定位；对旧 artifact 中的历史 `recommended_action` 长句做兼容，不再把它原样暴露成主建议。同步 sibling engine `paper-formater` 更新该规则的 manual resolution 文案，新生成的 comparison 会给出更清楚的源 DOCX 人工处理动作。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && node frontend/test/generation-lib-smoke.mjs
+```
+
 ## 2026-05-29 synthetic parent heading rule locator
 
 真实链接 `document_id=a92e963f42b3d3bb / session_id=bba2a1e6-d46f-42d4-85a0-566d51a0ff7a / stage=rules` 中，`body.structure.no_synthetic_missing_parent_heading` 在规则页显示为“当前检查对象 未满足...”，并且绑定论文位置错误。根因在 sibling engine 的规则结果缺少结构化 `failure_details` 和 `block:N` 定位；Web 只能展示 body/global 兜底。
