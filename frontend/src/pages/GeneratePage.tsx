@@ -276,6 +276,20 @@ export function GeneratedWorkflowPanel({
                   ))}
                 </ol>
                 {manualResolutionAiNote(group) ? <p className="manualResolutionNote">{manualResolutionAiNote(group)}</p> : null}
+                {group.issues.length > 0 && (
+                  <ul className="manualResolutionIssueList" aria-label="具体人工整改项">
+                    {group.issues.map((issue) => (
+                      <li key={`${issue.ruleId}:${issue.location}:${issue.target}`}>
+                        <span>{issue.ruleId || "人工整改项"}</span>
+                        {issue.location && <p>{issue.location}</p>}
+                        {issue.target && <p>{issue.target}</p>}
+                        {issue.expected && <p>应满足：{issue.expected}</p>}
+                        {issue.actual && <p>当前情况：{issue.actual}</p>}
+                        {issue.description && <p>{issue.description}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {(group.ruleIds.length > 0 || group.postChecks.length > 0) && (
                   <details>
                     <summary>查看规则与复核项</summary>
@@ -548,6 +562,14 @@ function manualResolutionSteps(group: ManualResolutionGroup) {
       "打开源 DOCX，找到未被正文引用的参考文献编号。",
       "如果该文献确实被论文使用，在对应正文位置补上相同的 [n] 引用。",
       "如果论文未使用该文献，从参考文献列表删除该条目。",
+      "上传修正后的源 DOCX，系统会重新解析、复跑规则并做生成稿复检。"
+    ];
+  }
+  if (group.resolutionType === "source_docx_heading_content_update" || group.ruleIds.includes("body.structure.no_empty_heading_content")) {
+    return [
+      "确认列出的标题下是否确实缺少正文内容。",
+      "如果缺少正文，在源 DOCX 中补写正文、删除该空标题或并入相邻小节。",
+      "如果源稿已有正文，回到结构解析证据修正标题/正文归属后复跑。",
       "上传修正后的源 DOCX，系统会重新解析、复跑规则并做生成稿复检。"
     ];
   }

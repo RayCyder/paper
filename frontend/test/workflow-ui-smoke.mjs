@@ -690,6 +690,11 @@ const checks = [
       assertIncludes(files.generatePage, "打开源 DOCX，找到未被正文引用的参考文献编号");
       assertIncludes(files.generatePage, "如果该文献确实被论文使用");
       assertIncludes(files.generatePage, "AI 只能辅助建议引用放置位置");
+      assertIncludes(files.generatePage, "具体人工整改项");
+      assertIncludes(files.generatePage, "确认列出的标题下是否确实缺少正文内容");
+      assertIncludes(files.generatePage, "如果源稿已有正文，回到结构解析证据修正标题/正文归属后复跑");
+      assertIncludes(files.generatePage, "应满足：{issue.expected}");
+      assertIncludes(files.generatePage, "当前情况：{issue.actual}");
       assertIncludes(files.generatePage, "查看规则与复核项");
       assertIncludes(files.generatePage, "manualResolutionTechnicalLabel(group.ruleIds)");
       assertIncludes(files.generatePage, "manualResolutionTechnicalLabel(group.postChecks)");
@@ -697,6 +702,7 @@ const checks = [
       assertIncludes(files.generatePage, "回到源规则检查");
       assertIncludes(files.generatePage, "manualResolutionActions");
       assertIncludes(files.styles, ".manualResolutionItem ol");
+      assertIncludes(files.styles, ".manualResolutionIssueList");
       assertIncludes(files.styles, ".manualResolutionItem details");
       assertIncludes(files.app, "onOpenUpload={workflow.openManualSourceUpload}");
       assertIncludes(files.controller, "function openManualSourceUpload()");

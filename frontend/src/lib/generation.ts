@@ -27,6 +27,17 @@ export type ManualResolutionGroup = {
   allowAiSuggestion: boolean;
   ruleIds: string[];
   postChecks: string[];
+  issues: ManualResolutionIssue[];
+};
+
+export type ManualResolutionIssue = {
+  ruleId: string;
+  location: string;
+  target: string;
+  description: string;
+  expected: string;
+  actual: string;
+  blockIndexes: number[];
 };
 
 export type ManualResolutionPlan = {
@@ -56,7 +67,7 @@ export function buildGeneratedManualResolutionPlan(comparison: GeneratedRuleComp
     return { manualActionCount: 0, groups: [] };
   }
   const groups = queueItems(plan.groups)
-    .map(toManualResolutionGroup)
+    .map((group) => toManualResolutionGroup(group, manualResolutionIssuesForGroup(group, summary)))
     .filter((group): group is ManualResolutionGroup => Boolean(group));
   return {
     manualActionCount: Number(plan.manual_action_count ?? groups.reduce((total, group) => total + group.actionCount, 0)),
@@ -337,7 +348,7 @@ function firstRecord(...values: unknown[]): Record<string, unknown> {
   return values.find((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value)) ?? {};
 }
 
-function toManualResolutionGroup(group: Record<string, unknown>): ManualResolutionGroup | null {
+function toManualResolutionGroup(group: Record<string, unknown>, issues: ManualResolutionIssue[]): ManualResolutionGroup | null {
   const resolutionType = String(group.resolution_type ?? "");
   if (!resolutionType) return null;
   return {
@@ -347,7 +358,41 @@ function toManualResolutionGroup(group: Record<string, unknown>): ManualResoluti
     actionCount: Number(group.action_count ?? 0),
     allowAiSuggestion: Boolean(group.allow_ai_suggestion),
     ruleIds: stringList(group.rule_ids),
-    postChecks: stringList(group.post_checks)
+    postChecks: stringList(group.post_checks),
+    issues
+  };
+}
+
+function manualResolutionIssuesForGroup(group: Record<string, unknown>, summary: Record<string, unknown>) {
+  const resolutionType = String(group.resolution_type ?? "");
+  const ruleIds = new Set(stringList(group.rule_ids));
+  const items = [
+    ...queueItems(summary.remaining_action_queue),
+    ...queueItems(summary.results).flatMap((result) => queueItems(result.remaining_action_queue))
+  ];
+  return items
+    .filter((item) => {
+      const manualResolution = firstRecord(item.manual_resolution);
+      const itemResolutionType = String(manualResolution.resolution_type ?? "");
+      const itemRuleId = firstString(item, ["rule_id"]);
+      return (resolutionType && itemResolutionType === resolutionType) || (itemRuleId && ruleIds.has(itemRuleId));
+    })
+    .map(toManualResolutionIssue);
+}
+
+function toManualResolutionIssue(item: Record<string, unknown>): ManualResolutionIssue {
+  const student = String(item.student ?? "论文");
+  const failures = readFailures(item);
+  const details = readFailureDetails(item);
+  const failureCount = String(item.failure_count ?? (failures.length ? failures.length : "-"));
+  return {
+    ruleId: firstString(item, ["rule_id"]),
+    location: buildIssueLocation(student, item, failures),
+    target: buildIssueTarget(item, failures, failureCount),
+    description: buildIssueDescription(item, failures),
+    expected: firstStringFromRecords(details, ["expected"]),
+    actual: firstStringFromRecords(details, ["actual"]),
+    blockIndexes: buildIssueBlockIndexes(item, failures)
   };
 }
 
@@ -768,6 +813,7 @@ function buildEmptyHeadingContentTarget(
   const detail = details[0] ?? {};
   const role = humanRole(firstString(detail, ["role"]) || firstString(item, ["role", "content_role"]));
   const block = firstString(detail, ["block_index", "line_number"]) || firstMatch(failures, /(?:^|:)block:(\d+)(?::|$)/);
+  const heading = firstString(detail, ["heading_title", "section_title", "text"]) || textFromFailures(failures);
   const childCount = firstString(detail, ["child_count", "content_child_count"]) || "0";
   const nextNumber = firstString(detail, ["next_sibling_number"]) || firstMatch(failures, /next_sibling=([^:]+)/);
   const nextTitle = firstString(detail, ["next_sibling_title"]);
@@ -775,6 +821,7 @@ function buildEmptyHeadingContentTarget(
   const nextHeading = [nextNumber, nextTitle].filter(Boolean).join(" ").trim();
   const parts = [
     role ? `当前识别：${role}` : "当前识别：标题",
+    heading ? `标题：${heading}` : "",
     block ? `标题块：${block}` : "",
     `识别到的子内容：${childCount} 项`,
     nextHeading ? `下一同级标题：${nextHeading}${nextBlock ? `（块 ${nextBlock}）` : ""}` : ""

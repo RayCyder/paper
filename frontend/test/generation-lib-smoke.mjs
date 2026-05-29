@@ -310,6 +310,60 @@ assert(referenceManualPlan.groups[0].actionLabel === "人工补齐正文引用",
 assert(referenceManualPlan.groups[0].ruleIds.includes("reference_entries.content.cited_in_body"), "reference citation group should expose rule id after restore");
 assert(referenceManualPlan.groups[0].postChecks.includes("body_citation_present_after_manual_fix"), "reference citation group should expose post-check gates after restore");
 
+const headingManualPlan = buildGeneratedManualResolutionPlan({
+  status: "generated_rules_unresolved",
+  summary: {
+    manual_resolution_plan: {
+      manual_action_count: 1,
+      groups: [
+        {
+          resolution_type: "source_docx_manual_update",
+          action_label: "人工更新源 DOCX",
+          next_action: "人工修改源 DOCX 后重新上传或重新解析，不能由生成稿复检自动写入正文。",
+          action_count: 1,
+          rule_ids: ["body.structure.no_empty_heading_content"],
+          post_checks: ["generated-format-comparison", "rerun_same_format_rule"],
+          allow_ai_suggestion: false
+        }
+      ]
+    },
+    remaining_action_queue: [
+      {
+        student: "张鹏峰",
+        status: "unresolved",
+        rule_id: "body.structure.no_empty_heading_content",
+        rule_description: "正文结构树中，三级标题下有正文内容。",
+        node_id: "body",
+        failure_count: 1,
+        failures: [
+          "block:244:empty_heading_content:level=3:number=4.3.2:title=4.3.2 批量发布与定时发布:next_sibling=4.3.3:next_sibling_block=247"
+        ],
+        failure_details: [
+          {
+            chapter_title: "第4章 系统实现",
+            section_title: "4.3.2 批量发布与定时发布",
+            role: "subsection_heading",
+            block_index: 244,
+            text: "4.3.2 批量发布与定时发布",
+            expected: "三级标题下必须有正文内容。",
+            actual: "当前三级标题只有标题块，未发现正文内容，下一同级标题 4.3.3 任务撤销与强制删除 从块 247 开始。"
+          }
+        ],
+        manual_resolution: {
+          resolution_type: "source_docx_manual_update",
+          next_action: "人工修改源 DOCX 后重新上传或重新解析，不能由生成稿复检自动写入正文。"
+        }
+      }
+    ]
+  }
+});
+assert(headingManualPlan.groups[0].issues.length === 1, "manual plan should attach concrete queue issue details");
+assertIncludes(headingManualPlan.groups[0].issues[0].location, "第4章 系统实现");
+assertIncludes(headingManualPlan.groups[0].issues[0].target, "4.3.2 批量发布与定时发布");
+assertIncludes(headingManualPlan.groups[0].issues[0].expected, "三级标题下必须有正文内容");
+assertIncludes(headingManualPlan.groups[0].issues[0].actual, "当前三级标题只有标题块");
+assertIncludes(headingManualPlan.groups[0].issues[0].description, "补写正文、删除标题或并入相邻小节");
+
 const manualFollowup = buildManualResolutionFollowupSummary({
   status: "manual_actions_remaining",
   source_session_id: "a0acabcf-9eb3-48d9-854f-4f429cad8f8e",

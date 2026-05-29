@@ -2110,6 +2110,26 @@ button.selectedAction {
   padding-left: 2px;
 }
 
+.manualResolutionIssueList {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid #ead7b6;
+  list-style: none;
+}
+
+.manualResolutionIssueList li {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+}
+
+.manualResolutionIssueList span {
+  color: #172b3d;
+  font-weight: 700;
+}
+
 .manualResolutionItem details {
   display: grid;
   gap: 5px;

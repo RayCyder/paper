@@ -100,6 +100,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Expand generated-structure field mismatch rows with source/generated before-after values from backend `field_changes`.
 - [x] Make every generated-comparison risk warning-only for download; only missing generated DOCX remains a hard delivery blocker.
 - [x] Design and implement one unified error-retry entry that owns parse resume, structure refresh, structure AI retry, rules rerun, generation retry, and stale-session recovery actions. Individual pages may show status-specific hints, but should not each invent separate retry buttons.
+- [x] Expand manual remediation cards with concrete `remaining_action_queue.failure_details` so users can see the exact heading/rule/source-DOCX action instead of only the grouped action label.
 
 ## Cross-boundary small slices
 
@@ -128,6 +129,10 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Document source-DOCX reupload acceptance gates before implementation.
 - [x] Document which manual actions are content edits, asset imports, or rule false-positive follow-ups.
 - [x] Record every real replay command and observed blocker before changing the next layer.
+
+## Completed 2026-05-30
+
+- [x] Manual remediation card detail: real fixes link `4e1d274a...` still showed only `人工更新源 DOCX` for a warning-only manual item. The frontend now attaches concrete queue item details to each manual resolution group, including `body.structure.no_empty_heading_content`, `第4章 系统实现 / 4.3.2 批量发布与定时发布`, block 244, expected/actual text, and source-DOCX repair steps, while keeping Web read-only over engine/backend fields.
 
 ## Completed 2026-05-29
 
