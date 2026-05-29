@@ -20,6 +20,18 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 paper_structure_tree role vocabulary contract
+
+本轮配合 sibling engine 的结构树接口收口：`paper-formater` 新增 `paper-structure-tree-role-vocabulary.v1`，声明 `paper_structure_tree` 公开输出 role 只使用统一 `body` 表达正文，`section_body/subsection_body/chapter_body` 等只作为 legacy input alias 归一读取。章节归属由 engine-owned `owner=chapter:* / section:* / subsection:*` 和结构树父子关系表达，Web/backend 不从 role 名推断章节层级。
+
+后端 `/api/engine-contract` 现在只读透传 `structure.paper_structure_tree.role_vocabulary` 的 schema、source artifact、canonical body role、role/alias 计数、hash 和 checksum；`backend/scripts/setup_backend.sh --check` 纳入 `compare-paper-structure-tree-role-vocabulary-contract`。FastAPI 不解析 `paper-structure-tree.json` artifact，也不重建 role 词表。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-05-30 structure AI token usage display
 
 本轮修复前端结构复核视图中 AI token 消耗字段丢失的问题。任务看板仍通过 backend `token_usage_summary` 展示任务级消耗；结构工作区和结构复核详情现在只读展示 engine/provider result 中已有的 `token_usage`，在 provider 摘要旁显示 `Token` / `估算 Token` 和耗时，不解析 prompt 正文、不改变结构复核语义。

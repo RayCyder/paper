@@ -47,6 +47,7 @@ def build_engine_contract() -> dict[str, Any]:
     paragraph_units_split_model = paragraph_units_contract.get("split_model") or {}
     paper_structure_tree_contract = structure_contract.get("paper_structure_tree") or {}
     paper_structure_tree_indexes = paper_structure_tree_contract.get("indexes") or {}
+    paper_structure_tree_role_vocabulary = paper_structure_tree_contract.get("role_vocabulary") or {}
     media_split_candidate_index = paper_structure_tree_indexes.get("media_split_candidates") or {}
     media_binding_split_summary = paper_structure_tree_indexes.get("media_binding_split_summary") or {}
     template_summary = template_catalog.get("summary") or {}
@@ -99,6 +100,18 @@ def build_engine_contract() -> dict[str, Any]:
             },
             "paper_structure_tree": {
                 "schema_version": paper_structure_tree_contract.get("schema_version"),
+                "role_vocabulary": {
+                    "schema_version": paper_structure_tree_role_vocabulary.get("schema_version"),
+                    "source_artifact": paper_structure_tree_role_vocabulary.get("source_artifact"),
+                    "canonical_body_role": paper_structure_tree_role_vocabulary.get("canonical_body_role"),
+                    "output_role_count": len(paper_structure_tree_role_vocabulary.get("output_roles") or []),
+                    "forbidden_output_role_count": len(
+                        paper_structure_tree_role_vocabulary.get("forbidden_output_roles") or []
+                    ),
+                    "legacy_input_alias_count": len(paper_structure_tree_role_vocabulary.get("legacy_input_aliases") or []),
+                    "role_vocabulary_hash": structure_summary.get("paper_structure_tree_role_vocabulary_hash"),
+                    "checksum_algorithm": paper_structure_tree_contract.get("checksum_algorithm"),
+                },
                 "media_split_candidates": {
                     "schema_version": media_split_candidate_index.get("schema_version"),
                     "index_name": media_split_candidate_index.get("index_name"),

@@ -24,6 +24,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Add a chaptermap.v2 heading candidate compression summary for 1/2/3 heading candidates without body text.
 - [x] Add a content-structure Markdown extension tags contract for AI-visible node roles without body text output.
+- [x] Add a paper-structure-tree role vocabulary contract and backend drift check so Web can audit that output prose roles are unified as `body`.
 - [x] Add a paragraph-unit contract fixture for figure/table/formula separation with captions adjacent to body text.
 - [x] Add a structure-tree fixture for list items under third-level headings, including AI demotion guard evidence.
 - [x] Add a generated-format comparison fixture for warning-only manual actions versus blocking manual actions.
@@ -134,6 +135,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-30
 
+- [x] Paper-structure-tree role vocabulary contract: `paper-formater` now exports `paper-structure-tree-role-vocabulary.v1`, and Web `/api/engine-contract` exposes `structure.paper_structure_tree.role_vocabulary` read-only with schema, source artifact, canonical body role, role/alias counts, hash and checksum. `backend/scripts/setup_backend.sh --check` runs the engine compare CLI. FastAPI does not parse `paper-structure-tree.json` or infer structure roles.
 - [x] Structure AI token usage display: structure workspace cards and structure review details now include provider result token usage (`Token` or `估算 Token`, plus elapsed seconds) beside the provider status. Task-level usage remains owned by backend `token_usage_summary`; React only formats existing provider metadata and does not inspect prompt/body content.
 - [x] Manual remediation card detail: real fixes link `4e1d274a...` still showed only `人工更新源 DOCX` for a warning-only manual item. The frontend now attaches concrete queue item details to each manual resolution group, including `body.structure.no_empty_heading_content`, `第4章 系统实现 / 4.3.2 批量发布与定时发布`, and block 244. Follow-up removed duplicate summary/result queue rendering and reduced the problem text to the rule requirement line only, while keeping Web read-only over engine/backend fields.
 
