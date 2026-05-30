@@ -115,7 +115,8 @@ def _structure_apply_readiness(session: dict[str, Any], result: dict[str, Any], 
     structure_ready = bool(
         stage_facts.get("parse_ready")
         and no_remaining_reviews
-        and (local_gate_ready or gate_status.get("ready") or stage_facts.get("structure_ready") or result_succeeded)
+        and result_succeeded
+        and (local_gate_ready or gate_status.get("ready") or stage_facts.get("structure_ready"))
     )
     return structure_ready, gate_status
 
