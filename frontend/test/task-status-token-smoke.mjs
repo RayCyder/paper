@@ -54,6 +54,16 @@ const html = renderToStaticMarkup(
         }
       }
     ],
+    sessionTokenUsage: {
+      task_count: 4,
+      token_task_count: 2,
+      record_count: 135,
+      provider_total_tokens: 276849,
+      estimated_total_tokens: 199629,
+      elapsed_seconds: 296.124,
+      providers: { "deepseek-api": 135 },
+      prompt_types: { "single_structure_review:subsection": 98, generated_format_review: 1 }
+    },
     autoRefresh: false
   })
 );
@@ -61,6 +71,9 @@ const html = renderToStaticMarkup(
 try {
   assertIncludes(html, "最近 AI 消耗：Token 181,500");
   assertIncludes(html, "Token 181,500");
+  assertIncludes(html, "本报告 AI 消耗：Token 276,849");
+  assertIncludes(html, "本报告 Token 276,849");
+  assertIncludes(html, "<dt>任务</dt><dd>2/4</dd>");
   console.log("task status token fallback smoke passed.");
 } finally {
   rmSync(outDir, { recursive: true, force: true });

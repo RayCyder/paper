@@ -491,6 +491,56 @@ def _task_with_token_usage_summary(task: dict[str, Any]) -> dict[str, Any]:
     return enriched
 
 
+TOKEN_USAGE_NUMERIC_FIELDS = (
+    "record_count",
+    "provider_usage_count",
+    "provider_prompt_tokens",
+    "provider_completion_tokens",
+    "provider_total_tokens",
+    "estimated_prompt_tokens",
+    "estimated_completion_tokens",
+    "estimated_total_tokens",
+    "prompt_chars",
+    "completion_chars",
+    "total_chars",
+)
+
+
+def _merge_count_map(target: dict[str, int], value: Any) -> None:
+    if not isinstance(value, dict):
+        return
+    for key, count in value.items():
+        label = str(key or "unknown")
+        target[label] = target.get(label, 0) + _int_usage(count)
+
+
+def aggregate_token_usage_summaries(summaries: list[Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {key: 0 for key in TOKEN_USAGE_NUMERIC_FIELDS}
+    result["elapsed_seconds"] = 0.0
+    result["task_count"] = 0
+    result["token_task_count"] = 0
+    providers: dict[str, int] = {}
+    prompt_types: dict[str, int] = {}
+    for summary in summaries:
+        if not isinstance(summary, dict):
+            continue
+        result["task_count"] += 1
+        if _int_usage(summary.get("record_count")) > 0:
+            result["token_task_count"] += 1
+        for key in TOKEN_USAGE_NUMERIC_FIELDS:
+            result[key] += _int_usage(summary.get(key))
+        try:
+            result["elapsed_seconds"] += float(summary.get("elapsed_seconds") or 0)
+        except (TypeError, ValueError):
+            pass
+        _merge_count_map(providers, summary.get("providers"))
+        _merge_count_map(prompt_types, summary.get("prompt_types"))
+    result["elapsed_seconds"] = round(result["elapsed_seconds"], 3)
+    result["providers"] = dict(sorted(providers.items()))
+    result["prompt_types"] = dict(sorted(prompt_types.items()))
+    return result
+
+
 def update_task_progress(task_id: str, progress: dict[str, Any]) -> dict[str, Any]:
     task = read_json(task_record_path(task_id))
     ensure_task_not_timed_out(task_id, task)
@@ -702,12 +752,7 @@ def summarize_task(task: dict[str, Any], *, include_result: bool = False) -> dic
     return summary
 
 
-def list_session_tasks(
-    session_id: str,
-    *,
-    limit: int = 50,
-    include_result: bool = False,
-) -> list[dict[str, Any]]:
+def _session_tasks(session_id: str) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     for path in sorted(TASKS_DIR.glob("*.json")):
         if not json_prefix_contains(path, "session_id", session_id):
@@ -717,6 +762,24 @@ def list_session_tasks(
         if context.get("session_id") == session_id:
             tasks.append(task)
     tasks.sort(key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""), reverse=True)
+    return tasks
+
+
+def session_token_usage_summary(session_id: str) -> dict[str, Any]:
+    summaries = [
+        summarize_task(task).get("token_usage_summary")
+        for task in _session_tasks(session_id)
+    ]
+    return aggregate_token_usage_summaries(summaries)
+
+
+def list_session_tasks(
+    session_id: str,
+    *,
+    limit: int = 50,
+    include_result: bool = False,
+) -> list[dict[str, Any]]:
+    tasks = _session_tasks(session_id)
     return [summarize_task(task, include_result=include_result) for task in tasks[:limit]]
 
 

@@ -74,6 +74,9 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "findLatestTokenUsageTask(taskFeed)");
       assertIncludes(files.taskStatusPanel, "最近 AI 消耗");
       assertIncludes(files.taskStatusPanel, "visibleTokenUsage.compact");
+      assertIncludes(files.taskStatusPanel, "sessionTokenUsage");
+      assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplayFromSummary");
+      assertIncludes(files.taskStatusPanel, "本报告 AI 消耗");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(detailTask)");
       assertIncludes(files.taskStatusPanel, "task?.token_usage_summary");
       assertIncludes(files.taskStatusPanel, "Provider token");
@@ -89,9 +92,12 @@ const checks = [
       assertIncludes(files.structureReviewPage, 'import { providerTokenUsageLabel } from "../lib/tokenUsage";');
       assertIncludes(files.structureReviewPage, "providerTokenUsageLabel(record)");
       assertIncludes(files.workflowTypes, "export type TokenUsageSummary");
+      assertIncludes(files.workflowTypes, "task_count?: number;");
+      assertIncludes(files.workflowTypes, "token_task_count?: number;");
       assertIncludes(files.workflowTypes, "provider_total_tokens?: number;");
       assertIncludes(files.workflowTypes, "estimated_total_tokens?: number;");
       assertIncludes(files.workflowTypes, "token_usage_summary?: TokenUsageSummary;");
+      assertIncludes(files.app, "sessionTokenUsage={workflow.session?.token_usage_summary}");
       assertIncludes(files.app, "onRecoverWorkflow={workflow.recoverWorkflow}");
       assertIncludes(files.app, "recoverWorkflowDisabled={workflow.busy}");
       assertNotIncludes(files.app, "retryStructureAiReviewDisabled={workflow.busy || workflow.isStructureAiReviewTaskRunning}");

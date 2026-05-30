@@ -38,9 +38,12 @@ cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
 
 后续真实链接复查发现，session 已进入规则检查后，顶部任务看板默认展示最近的 `run_rules` 任务，而结构 AI 批任务的 `181,500` provider token 被折叠到历史任务里，用户会误以为 token 字段丢失。前端现在在当前任务没有 token 记录时，回退显示最近一个带 `token_usage_summary` 的任务消耗，并通过 `aria-label/title` 标注为“最近 AI 消耗”。仍然只读取后端 task summary，不解析 task result 或 artifact 正文。
 
+本轮继续补 session 总消耗口径：`paper-formater` 仍负责单次 AI/provider 调用的 `token_usage` 记录，`paper/backend` 在 `/api/sessions/{session_id}` 中按同一 session 的 task summaries 汇总 `session.token_usage_summary`，前端任务看板只读展示“本报告 Token ...”。React 不遍历 task result、不读取 artifact 正文，也不自行估算 token。
+
 验证：
 
 ```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_session_summary_aggregates_token_usage_across_session_tasks
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:token-usage
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:task-status-token
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow

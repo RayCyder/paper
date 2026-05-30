@@ -89,6 +89,7 @@ export default function App() {
         task={workflow.lastTask}
         taskId={workflow.lastTaskId}
         history={workflow.taskHistory}
+        sessionTokenUsage={workflow.session?.token_usage_summary}
         autoRefresh={workflow.isTaskPolling}
         onRecoverWorkflow={workflow.recoverWorkflow}
         recoverWorkflowDisabled={workflow.busy}

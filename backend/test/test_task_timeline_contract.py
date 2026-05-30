@@ -1106,6 +1106,127 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_session_summary_aggregates_token_usage_across_session_tasks(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import complete_task, create_task
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"session-token-doc-{uuid4().hex[:8]}"
+        session_id = f"session-token-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "session-token.docx",
+                    "sha256": "3" * 64,
+                    "path": str(document_dir / "session-token.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "rules_ready",
+                    "student": "session-token",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(session_dir / "artifacts"),
+                    "parse": {},
+                },
+            )
+            first = create_task(
+                "run_structure_ai_review_batch",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="structure_ai_review",
+            )
+            complete_task(
+                first["task_id"],
+                {
+                    "status": "structure_ready",
+                    "provider_result": {
+                        "token_usage": {
+                            "provider": "deepseek-api",
+                            "prompt_type": "single_structure_review:subsection",
+                            "provider_usage_available": True,
+                            "provider_prompt_tokens": 100,
+                            "provider_completion_tokens": 20,
+                            "provider_total_tokens": 120,
+                            "estimated_total_tokens": 110,
+                            "elapsed_seconds": 2.5,
+                        },
+                    },
+                },
+            )
+            second = create_task(
+                "review_generated_document",
+                context={"document_id": document_id, "paper_id": document_id, "session_id": session_id},
+                phase="generated_review",
+            )
+            complete_task(
+                second["task_id"],
+                {
+                    "status": "generated_rules_compared",
+                    "provider_result": {
+                        "token_usage": {
+                            "provider": "deepseek-api",
+                            "prompt_type": "generated_format_review",
+                            "provider_usage_available": True,
+                            "provider_prompt_tokens": 30,
+                            "provider_completion_tokens": 5,
+                            "provider_total_tokens": 35,
+                            "estimated_total_tokens": 40,
+                            "elapsed_seconds": 1.25,
+                        },
+                    },
+                },
+            )
+
+            client = TestClient(app)
+            denied = client.get(f"/api/sessions/{session_id}")
+            self.assertEqual(denied.status_code, 403, denied.text)
+            response = client.get(f"/api/sessions/{session_id}", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            usage = response.json()["session"]["token_usage_summary"]
+            self.assertEqual(usage["task_count"], 2)
+            self.assertEqual(usage["token_task_count"], 2)
+            self.assertEqual(usage["record_count"], 2)
+            self.assertEqual(usage["provider_total_tokens"], 155)
+            self.assertEqual(usage["estimated_total_tokens"], 150)
+            self.assertEqual(usage["elapsed_seconds"], 3.75)
+            self.assertEqual(usage["providers"], {"deepseek-api": 2})
+            self.assertEqual(
+                usage["prompt_types"],
+                {
+                    "generated_format_review": 1,
+                    "single_structure_review:subsection": 1,
+                },
+            )
+            self.assertNotIn("result", response.json()["session"])
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_task_lease_claim_interrupt_and_reclaim_are_recoverable(self) -> None:
         try:
             from app.core.config import TASKS_DIR

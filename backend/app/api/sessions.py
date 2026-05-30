@@ -47,6 +47,7 @@ from app.services.tasks import (
     run_tracked_task,
     SESSION_WORKSPACE_RUNTIME_LOCK,
     session_task_lock,
+    session_token_usage_summary,
     submit_tracked_task,
     update_task_progress,
     find_active_session_task_in,
@@ -701,8 +702,9 @@ def _session_structure_confirmation_summary(session: dict[str, Any]) -> dict[str
 
 
 def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any]) -> dict[str, Any]:
+    session_id = str(session.get("session_id") or "")
     result: dict[str, Any] = {
-        "session_id": session.get("session_id"),
+        "session_id": session_id,
         "status": session.get("status"),
         "document_id": session.get("document_id"),
         "student": session.get("student"),
@@ -729,6 +731,8 @@ def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any
         else None,
         "structure_ai_review_gate": _session_structure_gate_summary(session, stage_state),
     }
+    if session_id:
+        result["token_usage_summary"] = session_token_usage_summary(session_id)
     generated = _summarize_generated_rule_comparison(session.get("generated_rule_comparison"))
     if generated:
         result["generated_rule_comparison"] = generated

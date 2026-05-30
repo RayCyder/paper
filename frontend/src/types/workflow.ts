@@ -50,6 +50,7 @@ export type SessionState = {
   session_id: string;
   status?: string;
   document_id?: string;
+  token_usage_summary?: TokenUsageSummary;
   workflow_stage_state?: WorkflowStageState;
   structure_ai_review_regex_summary?: {
     review_count?: number;
@@ -104,6 +105,8 @@ export type DocumentSessionsPayload = {
 };
 
 export type TokenUsageSummary = {
+  task_count?: number;
+  token_task_count?: number;
   record_count?: number;
   provider_usage_count?: number;
   provider_prompt_tokens?: number;

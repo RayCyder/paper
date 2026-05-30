@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import type { TaskRecord } from "../../types/workflow";
+import type { TaskRecord, TokenUsageSummary } from "../../types/workflow";
 
 type Props = {
   task: TaskRecord | null;
   taskId: string;
   history: TaskRecord[];
+  sessionTokenUsage?: TokenUsageSummary;
   autoRefresh: boolean;
   onRecoverWorkflow?: (sessionId?: string) => void | Promise<void>;
   recoverWorkflowDisabled?: boolean;
@@ -14,6 +15,7 @@ export function TaskStatusPanel({
   task,
   taskId,
   history,
+  sessionTokenUsage,
   autoRefresh,
   onRecoverWorkflow,
   recoverWorkflowDisabled = false
@@ -32,6 +34,7 @@ export function TaskStatusPanel({
   const latestTokenTask = currentTokenUsage ? currentTask : findLatestTokenUsageTask(taskFeed);
   const visibleTokenUsage = currentTokenUsage ?? buildTokenUsageDisplay(latestTokenTask);
   const visibleTokenTitle = currentTokenUsage ? "AI 消耗" : "最近 AI 消耗";
+  const sessionTokenUsageDisplay = buildTokenUsageDisplayFromSummary(sessionTokenUsage);
   const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
   const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
@@ -39,7 +42,7 @@ export function TaskStatusPanel({
     onRecoverWorkflow && isWorkflowRecoveryVisible(currentTask) && !activeTaskBlocksRetry
   );
   const retrySessionId = taskSessionId(currentTask);
-  if (!taskId && history.length === 0) return null;
+  if (!taskId && history.length === 0 && !sessionTokenUsageDisplay) return null;
 
   return (
     <details className="taskStatus" aria-label="工作流任务状态">
@@ -80,6 +83,15 @@ export function TaskStatusPanel({
                   aria-label={`${visibleTokenTitle}：${visibleTokenUsage.compact}`}
                 >
                   {visibleTokenUsage.compact}
+                </span>
+              )}
+              {sessionTokenUsageDisplay && (
+                <span
+                  className={`taskTokenBadge ${sessionTokenUsageDisplay.source}`}
+                  title="本报告 AI 消耗"
+                  aria-label={`本报告 AI 消耗：${sessionTokenUsageDisplay.compact}`}
+                >
+                  本报告 {sessionTokenUsageDisplay.compact}
                 </span>
               )}
             </span>
@@ -132,6 +144,16 @@ export function TaskStatusPanel({
                 {detailTokenUsage && (
                   <dl className="taskTokenFacts" aria-label="AI 消耗">
                     {detailTokenUsage.details.map((fact) => (
+                      <div key={fact.label}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {sessionTokenUsageDisplay && (
+                  <dl className="taskTokenFacts" aria-label="本报告 AI 消耗">
+                    {sessionTokenUsageDisplay.details.map((fact) => (
                       <div key={fact.label}>
                         <dt>{fact.label}</dt>
                         <dd>{fact.value}</dd>
@@ -551,7 +573,10 @@ function readProgressString(progress: Record<string, unknown>, key: string) {
 }
 
 function buildTokenUsageDisplay(task: TaskRecord | null) {
-  const summary = task?.token_usage_summary;
+  return buildTokenUsageDisplayFromSummary(task?.token_usage_summary);
+}
+
+function buildTokenUsageDisplayFromSummary(summary: TokenUsageSummary | undefined) {
   if (!summary || Number(summary.record_count ?? 0) <= 0) return null;
   const providerTotal = positiveNumber(summary.provider_total_tokens);
   const estimatedTotal = positiveNumber(summary.estimated_total_tokens);
@@ -561,6 +586,11 @@ function buildTokenUsageDisplay(task: TaskRecord | null) {
   const details: Array<{ label: string; value: string }> = [
     { label: "调用", value: `${formatInteger(summary.record_count)} 次` }
   ];
+  const tokenTaskCount = positiveNumber(summary.token_task_count);
+  const taskCount = positiveNumber(summary.task_count);
+  if (tokenTaskCount || taskCount) {
+    details.push({ label: "任务", value: `${formatInteger(tokenTaskCount || 0)}/${formatInteger(taskCount || 0)}` });
+  }
   if (providerTotal) details.push({ label: "Provider token", value: formatInteger(providerTotal) });
   if (estimatedTotal) details.push({ label: "估算 token", value: formatInteger(estimatedTotal) });
   const elapsed = positiveNumber(summary.elapsed_seconds);
