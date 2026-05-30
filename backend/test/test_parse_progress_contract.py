@@ -2239,6 +2239,57 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_structure_apply_readiness_trusts_resolved_local_gate_over_stale_engine_summary(self) -> None:
+        from app.api import sessions
+
+        session = {
+            "session_id": "stale-engine-structure-gate",
+            "structure_ai_review_gate": {
+                "status": "structure_ai_review_passed",
+                "gate_status": "ready",
+                "summary": {
+                    "issue_count": 0,
+                    "target_count": 47,
+                    "review_count": 47,
+                    "content_review": {"issue_count": 1},
+                    "chapter_content_review_issue_count": 1,
+                    "content_issue_count": 1,
+                },
+                "issues": [],
+            },
+        }
+        application_result = {
+            "status": "structure_ai_review_applied",
+            "summary": {"application_count": 1},
+            "blockers": [],
+        }
+        stale_engine_gate = {
+            "ready": False,
+            "issue_count": 0,
+            "gate_status": "blocked",
+            "gate": {
+                "summary": {
+                    "issue_count": 0,
+                    "chapter_content_review_issue_count": 1,
+                    "content_issue_count": 1,
+                }
+            },
+        }
+
+        with (
+            patch.object(sessions, "workflow_stage_facts", return_value={"parse_ready": True, "structure_ready": False}),
+            patch.object(sessions, "workflow_structure_gate_status", return_value=stale_engine_gate),
+        ):
+            ready, gate_status = sessions._structure_apply_readiness(
+                session,
+                application_result,
+                expected_status="structure_ai_review_applied",
+            )
+
+        self.assertTrue(ready)
+        self.assertEqual(gate_status["gate_status"], "ready")
+        self.assertEqual(gate_status["issue_count"], 0)
+
     def test_apply_structure_ai_review_keeps_structure_stage_when_other_reviews_remain(self) -> None:
         try:
             from fastapi.testclient import TestClient

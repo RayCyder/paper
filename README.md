@@ -26,9 +26,13 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复位于 `paper/frontend` 交互层：结构复核卡片把当前 `workspaceItem.review` 随单项决策透传给 controller，controller 优先使用该 payload 写入 `decision.ai_review_suggestion`，并继续调用 backend `/structure/ai-review/apply` 应用已持久化的 AI review。React 不解释结构语义、不修改正文，也不绕过 backend apply。
 
+后续复查真实链接 `document_id=b7586963a5a96dc0 / session_id=81fa8257-7755-4ef2-aa35-eeced28196a8` 发现，单项 apply 后顶层 `structure_ai_review_gate` 已经 `ready / issue_count=0`，但 engine workflow state 仍带旧的 `chapter_content_review_issue_count=1`，导致 session 停在 `structure_ai_review_apply_blocked`，不能提交自动规则任务。后端现在在单项 apply readiness 判断里优先信任已清空的本地结构复核 gate，并结合本次 `structure_ai_review_applied` 结果判定结构已可进入规则检查；旧 engine summary 不再阻断自动进入下一阶段。
+
 验证：
 
 ```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_structure_apply_readiness_trusts_resolved_local_gate_over_stale_engine_summary
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:../paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python -m unittest -v backend.test.test_parse_progress_contract.BackendParseProgressContractTests.test_apply_structure_ai_review_auto_submits_rules_when_gate_ready
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:structure
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper/frontend && npm run build

@@ -98,6 +98,16 @@ def _structure_application_succeeded(result: dict[str, Any], *, expected_status:
 def _structure_apply_readiness(session: dict[str, Any], result: dict[str, Any], *, expected_status: str) -> tuple[bool, dict[str, Any]]:
     stage_facts = workflow_stage_facts(session)
     gate_status = workflow_structure_gate_status(session)
+    local_gate_status = structure_ai_review_gate_status(session)
+    local_gate_ready = bool(local_gate_status.get("ready"))
+    if local_gate_ready:
+        gate_status = {
+            **gate_status,
+            "ready": True,
+            "issue_count": 0,
+            "gate_status": "ready",
+            "gate": local_gate_status.get("gate") or gate_status.get("gate"),
+        }
     remaining_issue_count = int(gate_status.get("issue_count") or 0)
     gate_state = str(gate_status.get("gate_status") or "").strip()
     no_remaining_reviews = remaining_issue_count == 0 and gate_state not in {"blocked", "incomplete", "pending", "queued", "running"}
@@ -105,7 +115,7 @@ def _structure_apply_readiness(session: dict[str, Any], result: dict[str, Any], 
     structure_ready = bool(
         stage_facts.get("parse_ready")
         and no_remaining_reviews
-        and (gate_status.get("ready") or stage_facts.get("structure_ready") or result_succeeded)
+        and (local_gate_ready or gate_status.get("ready") or stage_facts.get("structure_ready") or result_succeeded)
     )
     return structure_ready, gate_status
 
