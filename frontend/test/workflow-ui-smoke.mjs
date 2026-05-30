@@ -694,11 +694,16 @@ const checks = [
       assertIncludes(files.structurePage, "type StructureSummaryLine");
       assertIncludes(files.structurePage, "summarizeStructureTree");
       assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs)");
+      assertIncludes(files.structurePage, 'naturalStructureDiffText(structureDiffSideValue(diff, compare, "before"), sourceText, "before", 0)');
+      assertIncludes(files.structurePage, 'naturalStructureDiffText(structureDiffSideValue(diff, compare, "after"), sourceText, "after", 0)');
+      assertIncludes(files.structurePage, "if (limit <= 0) return trimmed;");
       assertIncludes(files.structurePage, "const canFinalizeStructure = canConfirm");
       assertIncludes(files.structurePage, "&& allConfirmableItems.length > 0");
       assertIncludes(files.controller, "function structureAiSuggestionForItem");
       assertIncludes(files.controller, "rawRecord.ai_subtree");
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
+      assertIncludes(files.styles, "grid-template-columns: minmax(0, 1fr) auto;");
+      assertIncludes(files.styles, ".structureIssueFooter {\n    grid-template-columns: minmax(0, 1fr);");
       assertIncludes(files.generatePage, "const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;");
       assertIncludes(files.generatePage, "const deliveryBlockingCount = Number(preview?.summary?.generated_comparison_blocking_count ?? 0);");
       assertIncludes(files.generatePage, "const deliveryBlockedByBackend = generatedReady && Boolean(preview?.summary) && !backendDownloadReady;");

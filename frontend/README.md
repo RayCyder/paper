@@ -70,6 +70,19 @@ npm run smoke:workflow
 npm run build
 ```
 
+## 2026-05-30 结构复核 diff 完整展示
+
+真实结构页 `b7586963a5a96dc0 / 81fa8257-7755-4ef2-aa35-eeced28196a8` 暴露了一个展示问题：块 392 的 SQL 被 AI 从正文识别为代码表，diff 列表只显示前 80 字符，且按钮会压缩 diff 区域，用户看不到完整 before/after。
+
+本轮只改展示层：`StructurePage` 构建红/绿 diff 行时对 before/after 使用完整文本，CSS 让 diff 区域占据卡片主宽度并自动换行。规则含义和是否采用 AI 结构仍由用户决策，前端不推断 engine 语义。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
 ## 2026-05-27 generated-format locator attribution Markdown 展示限制
 
 本轮把后端 `/api/engine-contract` 透传的 generated-format locator attribution Markdown 展示限制 contract 摘要展示在规则库诊断页。前端只显示 engine-owned 定义、schema、来源字段、Markdown 输出数量、boundary fact id 展示上限、溢出标记和原始 JSON 字段，不解析 generated-format comparison artifact 或 failure 字符串。

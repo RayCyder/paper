@@ -1254,8 +1254,8 @@ function buildDiffLines(
     const blocks = diffBlockIndexes(diff);
     const block = blocks[0];
     const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
-    const before = naturalStructureDiffText(structureDiffSideValue(diff, compare, "before"), sourceText, "before");
-    const after = naturalStructureDiffText(structureDiffSideValue(diff, compare, "after"), sourceText, "after");
+    const before = naturalStructureDiffText(structureDiffSideValue(diff, compare, "before"), sourceText, "before", 0);
+    const after = naturalStructureDiffText(structureDiffSideValue(diff, compare, "after"), sourceText, "after", 0);
     const changedFields = Array.isArray(diff.changed_fields)
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
@@ -1266,7 +1266,7 @@ function buildDiffLines(
       detail: String(diff.type || "") === "source_scope_mismatch"
         ? `共享正文 ${formatBlockRange(diff.source_block_range)}；当前树 ${formatBlockRange(diff.current_tree_block_range)}；AI 树 ${formatBlockRange(diff.ai_tree_block_range)}`
         : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed")),
-      sourceText: sourceText ? truncateStructureTreeText(sourceText) : undefined,
+      sourceText: sourceText ? truncateStructureTreeText(sourceText, 0) : undefined,
       lineNumber,
       before: before || undefined,
       after: after || undefined,
@@ -1297,12 +1297,15 @@ function structureDiffSideValue(
   return role ? { ...tree, role } : tree;
 }
 
-function naturalStructureDiffText(value: unknown, sourceText: string, side: "before" | "after") {
+function naturalStructureDiffText(value: unknown, sourceText: string, side: "before" | "after", limit = 80) {
   const fallback = diffValueSummary(value);
-  const normalizedSourceText = truncateStructureTreeText(sourceText || "");
+  const normalizedSourceText = truncateStructureTreeText(sourceText || "", limit);
   const record = asRecord(value);
   if (!record) return normalizedSourceText || fallback;
-  const explicitText = truncateStructureTreeText(firstText(record.display_line, record.display_text, record.visible_text, record.text, record.title, record.heading, record.name));
+  const explicitText = truncateStructureTreeText(
+    firstText(record.display_line, record.display_text, record.visible_text, record.text, record.title, record.heading, record.name),
+    limit
+  );
   const baseText = explicitText || normalizedSourceText || fallback;
   const role = firstText(record.role);
   const roleLabel = structureRoleLabel(role);
@@ -1742,6 +1745,7 @@ function structureTreeText(...values: unknown[]) {
 
 function truncateStructureTreeText(value: string, limit = 80) {
   const trimmed = value.trim();
+  if (limit <= 0) return trimmed;
   return trimmed.length > limit ? `${trimmed.slice(0, limit)}...` : trimmed;
 }
 

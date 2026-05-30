@@ -34,6 +34,21 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 cd /Volumes/Apple/code/tools/paper && git diff --check
 ```
 
+## 2026-05-30 structure review diff full display
+
+真实结构链接 `document_id=b7586963a5a96dc0 / session_id=81fa8257-7755-4ef2-aa35-eeced28196a8 / stage=structure` 中，唯一阻断项是 `paper_structure_tree:chapters[3].sections[8]`：块 392 从 `body` 调整为 `code_table`。该块是一整行 SQL，前端结构复核列表把 diff 文本截成 80 字符，并把 diff 与操作按钮放在同一 flex 行，导致用户只能看到 `CREATE INDEX ... idx_elder...`，无法完整判断 AI 候选是否合理。
+
+修复位于 `paper/frontend` 展示层：结构复核卡片的红/绿 diff 行不再对 before/after 文本做 80 字符截断，保留完整 block 文本并交给 CSS 换行；卡片底部改为 diff 优先的 grid 布局，按钮不再压缩 diff 区域。React 仍只展示 backend/engine 已返回的 `structure_tree_compare.diffs` 和 `shared_source_content.source_blocks`，不解释结构语义。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && git diff --check
+```
+
 ## 2026-05-30 paper_structure_tree role vocabulary contract
 
 本轮配合 sibling engine 的结构树接口收口：`paper-formater` 新增 `paper-structure-tree-role-vocabulary.v1`，声明 `paper_structure_tree` 公开输出 role 只使用统一 `body` 表达正文，`section_body/subsection_body/chapter_body` 等只作为 legacy input alias 归一读取。章节归属由 engine-owned `owner=chapter:* / section:* / subsection:*` 和结构树父子关系表达，Web/backend 不从 role 名推断章节层级。
