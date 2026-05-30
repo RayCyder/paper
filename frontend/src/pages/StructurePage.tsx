@@ -527,10 +527,18 @@ type StructureDiffLine = {
   detail: string;
   sourceText?: string;
   lineNumber?: string;
+  contextBefore?: StructureDiffContextLine[];
+  contextAfter?: StructureDiffContextLine[];
   before?: string;
   after?: string;
   beforeRoleRail?: StructureDiffRoleRail;
   afterRoleRail?: StructureDiffRoleRail;
+};
+
+type StructureDiffContextLine = {
+  lineNumber: string;
+  text: string;
+  roleRail?: StructureDiffRoleRail;
 };
 
 type StructureDiffRoleRail = {
@@ -538,12 +546,31 @@ type StructureDiffRoleRail = {
   meta: string[];
 };
 
+function renderStructureDiffContextLine(
+  reviewId: string,
+  lineTitle: string,
+  context: StructureDiffContextLine,
+  keySuffix: string
+) {
+  return (
+    <div key={`${reviewId}:${keySuffix}:${lineTitle}:${context.lineNumber}`} className="structureCodeDiffLine structureCodeDiffLineContext">
+      <span className="structureCodeDiffLineNumber" aria-label={`上下文块 ${context.lineNumber}`}>
+        {context.lineNumber}
+      </span>
+      <span className="structureCodeDiffSign" aria-hidden="true"> </span>
+      <code>{context.text}</code>
+      <StructureDiffRoleRailView label="上下文" rail={context.roleRail} />
+    </div>
+  );
+}
+
 function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keySuffix = "diff") {
   if (line.before || line.after) {
     return (
       <div key={`${reviewId}:${keySuffix}:${line.title}`} className="structureIssueFact structureIssueDiffBlock">
         <strong>{line.title}</strong>
         <div className="structureCodeDiff" aria-label={`${line.title} 结构差异`}>
+          {line.contextBefore?.map((context) => renderStructureDiffContextLine(reviewId, line.title, context, `${keySuffix}:before`))}
           <div className="structureCodeDiffLine structureCodeDiffLineDelete">
             <span className="structureCodeDiffLineNumber" aria-label={line.lineNumber ? `块 ${line.lineNumber}` : "无块号"}>
               {line.lineNumber || "-"}
@@ -560,6 +587,7 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
             <code>{line.after || "空"}</code>
             <StructureDiffRoleRailView label="AI" rail={line.afterRoleRail} />
           </div>
+          {line.contextAfter?.map((context) => renderStructureDiffContextLine(reviewId, line.title, context, `${keySuffix}:after`))}
         </div>
         <span className="structureDiffDetail">{line.detail}</span>
       </div>
@@ -1278,6 +1306,7 @@ function buildDiffLines(
   diffs: Array<Record<string, unknown>>,
   compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
 ) {
+  const contextLines = sourceBlockContextLines(compare);
   const sourceTextByBlock = sourceBlockTextByIndex(compare);
   return diffs.slice(0, 8).map((diff, index) => {
     const blocks = diffBlockIndexes(diff);
@@ -1299,6 +1328,8 @@ function buildDiffLines(
         : readableStructureDiffDetail(sourceText, before, after, changedFieldText, String(diff.type || "structure_changed")),
       sourceText: sourceText ? truncateStructureTreeText(sourceText, 0) : undefined,
       lineNumber,
+      contextBefore: structureDiffContextRows(contextLines, blocks, "before"),
+      contextAfter: structureDiffContextRows(contextLines, blocks, "after"),
       before: before || undefined,
       after: after || undefined,
       beforeRoleRail: structureDiffRoleRail(beforeValue),
@@ -1514,6 +1545,47 @@ function sourceBlockTextByIndex(
     }
   }
   return result;
+}
+
+function sourceBlockContextLines(
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined
+) {
+  const result: Array<StructureDiffContextLine & { blockIndex: number }> = [];
+  for (const block of sharedSourceBlocks(compare)) {
+    const blockIndex = numericValue(block.block_index ?? block.index);
+    const text = firstText(block.visible_text, block.text, block.text_preview);
+    if (blockIndex !== undefined && text) {
+      result.push({
+        blockIndex,
+        lineNumber: String(blockIndex),
+        text: truncateStructureTreeText(text, 160),
+        roleRail: structureDiffRoleRail(block),
+      });
+    }
+  }
+  return result.sort((left, right) => left.blockIndex - right.blockIndex);
+}
+
+function structureDiffContextRows(
+  contextLines: Array<StructureDiffContextLine & { blockIndex: number }>,
+  changedBlocks: number[],
+  side: "before" | "after",
+  contextSize = 2
+) {
+  if (contextLines.length === 0 || changedBlocks.length === 0) return [];
+  const changedBlockSet = new Set(changedBlocks);
+  const changedIndexes = changedBlocks
+    .map((block) => contextLines.findIndex((line) => line.blockIndex === block))
+    .filter((index) => index >= 0);
+  if (changedIndexes.length === 0) return [];
+  const firstChangedIndex = Math.min(...changedIndexes);
+  const lastChangedIndex = Math.max(...changedIndexes);
+  const start = side === "before" ? Math.max(0, firstChangedIndex - contextSize) : lastChangedIndex + 1;
+  const end = side === "before" ? firstChangedIndex : Math.min(contextLines.length, lastChangedIndex + contextSize + 1);
+  return contextLines
+    .slice(start, end)
+    .filter((line) => !changedBlockSet.has(line.blockIndex))
+    .map(({ blockIndex: _blockIndex, ...line }) => line);
 }
 
 function sharedSourceBlocks(

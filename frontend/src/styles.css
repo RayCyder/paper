@@ -2872,6 +2872,19 @@ button.selectedAction {
   color: #1f6b38;
 }
 
+.structureCodeDiffLineContext {
+  background: #f8fafc;
+}
+
+.structureCodeDiffLineContext .structureCodeDiffSign {
+  background: #edf2f7;
+  color: #8a99a8;
+}
+
+.structureCodeDiffLineContext code {
+  color: #53687c;
+}
+
 .structureDiffDetail {
   color: #607286;
   font-size: 12px;

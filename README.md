@@ -20,6 +20,23 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 structure review git-like diff context
+
+结构复核 diff 已从单纯红/绿 before-after 行扩展为 git-like 上下文展示：每个变更块前后各显示最多 2 个同源共享正文 block，帮助用户判断 AI 结构调整发生在什么附近位置。
+
+边界约束：
+
+1. 前端只消费后端/engine contract 中已有的 `shared_source_content.source_blocks` 或 `paragraphs`，按 `block_index` 排序展示邻近上下文。
+2. 变更行的 before/after 仍完整展示，不截断；上下文行使用短预览，避免长代码或 SQL 块压缩决策按钮。
+3. 角色定位继续显示在右侧 rail，React 不重新解释论文结构语义、不生成新的 diff 判断。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+```
+
 ## 2026-05-30 structure AI adopt blocked by generic owner
 
 真实链接 `350094f1c2f8092b / 170684e0-2e1b-4c50-b746-a82a5e77e7e1` 的“采用 AI 结构”不能进入下一阶段，并不是前端按钮未触发：最新 `apply_structure_ai_review` task 已完成，但 result 为 `structure_ai_review_apply_blocked`，`blockers` 显示 `AI review suggestion did not match chaptermap.v2 owners`。具体原因在 sibling engine：AI 建议的 content review segments 使用通用 `owner=section`，而应用到 `chaptermap.v2` 时只接受具体 `section:2.4` owner。

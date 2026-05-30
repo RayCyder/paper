@@ -216,6 +216,9 @@ const checks = [
       assertIncludes(files.structurePage, "diff.after ?? diff.ai");
       assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"before\")");
       assertIncludes(files.structurePage, "structureDiffSideValue(diff, compare, \"after\")");
+      assertIncludes(files.structurePage, "sourceBlockContextLines(compare)");
+      assertIncludes(files.structurePage, "structureDiffContextRows(contextLines, blocks, \"before\")");
+      assertIncludes(files.structurePage, "structureDiffContextRows(contextLines, blocks, \"after\")");
       assertIncludes(files.structurePage, "structureWorkspaceTitle(item, compare, reviewId)");
       assertIncludes(files.structurePage, "compare?.before?.structure_tree");
       assertIncludes(files.structurePage, "record.title");
@@ -232,9 +235,12 @@ const checks = [
       assertIncludes(files.structurePage, "figure_caption: \"图标题\"");
       assertIncludes(files.structurePage, "table_caption: \"表标题\"");
       assertIncludes(files.structurePage, "lineNumber?: string");
+      assertIncludes(files.structurePage, "contextBefore?: StructureDiffContextLine[]");
+      assertIncludes(files.structurePage, "contextAfter?: StructureDiffContextLine[]");
       assertIncludes(files.structurePage, "const lineNumber = blocks.length > 0 ? blocks.join(\",\") : \"\"");
       assertIncludes(files.structurePage, "className=\"structureCodeDiffLineNumber\"");
       assertIncludes(files.structurePage, "aria-label={line.lineNumber ? `块 ${line.lineNumber}` : \"无块号\"}");
+      assertIncludes(files.structurePage, "aria-label={`上下文块 ${context.lineNumber}`}");
       assertIncludes(files.structurePage, "const visibleDiffLines = structureDiffLines.some");
       assertIncludes(files.structurePage, "const compare = asRecord(evidence?.structure_tree_compare)");
       assertIncludes(files.structurePage, "hasCodeDiffLines ? compareDiffLines : overlayDiffLines");
@@ -252,6 +258,7 @@ const checks = [
       assertIncludes(files.structurePage, "normalizedKey === \"blocks\"");
       assertIncludes(files.structurePage, "structureCodeDiffLineDelete");
       assertIncludes(files.structurePage, "structureCodeDiffLineAdd");
+      assertIncludes(files.structurePage, "structureCodeDiffLineContext");
       assertIncludes(files.structurePage, "structureCodeDiffSign");
       assertIncludes(files.structurePage, "<code>{line.before || \"空\"}</code>");
       assertIncludes(files.structurePage, "<code>{line.after || \"空\"}</code>");
@@ -259,6 +266,7 @@ const checks = [
       assertNotIncludes(files.structurePage, "AI：{line.after || \"空\"}");
       assertNotIncludes(files.structurePage, "<code>{line.lineNumber");
       assertIncludes(files.styles, ".structureCodeDiffLineDelete");
+      assertIncludes(files.styles, ".structureCodeDiffLineContext");
       assertIncludes(files.styles, ".structureCodeDiffLineNumber");
       assertIncludes(files.styles, ".structureCodeDiffSign");
       assertIncludes(files.styles, "grid-template-columns: 44px 24px minmax(0, 1fr);");

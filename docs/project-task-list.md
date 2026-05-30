@@ -107,6 +107,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a paper-repair running-state notice for generation, generated-review, validation, and apply-preview rerun tasks so long comparisons are visible.
 - [x] Keep structure-review red/green diff rows untruncated for long one-line code blocks and prevent action buttons from squeezing the diff area.
 - [x] Move structure-review role positioning into a right-side rail so role labels do not pollute diff text.
+- [x] Render git-like neighboring source block context rows around structure-review diff changes.
 - [x] Stop submitting generation from the frontend `run_rules` completion effect; React now follows backend `auto_generate_task_id` and keeps automatic rules -> generate orchestration in FastAPI.
 - [x] Keep single-item AI adoption honest when backend apply is blocked: the frontend now records the local “adopt AI” decision only after `/structure/ai-review/apply` succeeds.
 - [ ] Replace scattered frontend task-completion stage jumps with one `requestedStage -> effectiveStage` reducer based on backend workflow state and explicit user navigation.
