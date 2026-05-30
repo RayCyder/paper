@@ -1819,12 +1819,13 @@ export function useWorkflowController() {
     return null;
   }
 
-  async function applyStructureAiReview(item: StructureReviewItem) {
+  async function applyStructureAiReview(item: StructureReviewItem, review?: StructureAiReviewPayload) {
     if (!session) return null;
+    const reviewId = explicitStructureAiReviewId(review) || item.review_id;
     const target = {
       source: item.source,
       path: item.path,
-      review_id: item.review_id,
+      review_id: reviewId,
       target_type: item.object_type,
       index: item.index,
       evidence: item.evidence
@@ -1833,7 +1834,7 @@ export function useWorkflowController() {
       () =>
         apiPost<ApiResult<StructureApplicationPayload>, StructureAiReviewApplyRequest>(
           `/api/sessions/${session.session_id}/structure/ai-review/apply`,
-          { review_id: item.review_id, target }
+          { review_id: reviewId, target }
         ),
       {
         actionId: "structure.aiReview.apply.persist",
@@ -2020,12 +2021,12 @@ export function useWorkflowController() {
     item: StructureReviewItem,
     reviewStatus: StructureDecision["review_status"],
     notes?: string,
-    options: { applyAiSuggestion?: boolean } = {}
+    options: { applyAiSuggestion?: boolean; aiReview?: StructureAiReviewPayload } = {}
   ) {
     const decision = buildStructureDecision(item, reviewStatus);
     if (notes) decision.notes = notes;
     if (options.applyAiSuggestion) {
-      const suggestion = structureAiSuggestionForItem(item);
+      const suggestion = structureAiSuggestionForItem(item, options.aiReview);
       if (suggestion) {
         decision.ai_review_suggestion = suggestion;
       }
@@ -2037,7 +2038,7 @@ export function useWorkflowController() {
     };
     setStructureDecisions(nextDecisions);
     if (options.applyAiSuggestion) {
-      await applyStructureAiReview(item);
+      await applyStructureAiReview(item, options.aiReview);
     } else if (reviewStatus === "accepted") {
       const sessionId = session?.session_id;
       const confirmed = await submitStructureAcceptanceDecisions(nextDecisions, {
@@ -2052,8 +2053,11 @@ export function useWorkflowController() {
     }
   }
 
-  function structureAiSuggestionForItem(item: StructureReviewItem): Record<string, unknown> | undefined {
-    const storedReview = structureAiReviewForItem(session?.structure_ai_reviews, item);
+  function structureAiSuggestionForItem(
+    item: StructureReviewItem,
+    review?: StructureAiReviewPayload
+  ): Record<string, unknown> | undefined {
+    const storedReview = review ?? structureAiReviewForItem(session?.structure_ai_reviews, item);
     if (storedReview?.suggestion) return storedReview.suggestion as Record<string, unknown>;
     const raw = item.evidence?.raw;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -2078,6 +2082,11 @@ export function useWorkflowController() {
         },
       structure_tree: tree,
     };
+  }
+
+  function explicitStructureAiReviewId(review?: StructureAiReviewPayload): string {
+    const reviewId = review?.suggestion?.review_id;
+    return typeof reviewId === "string" && reviewId.trim() ? reviewId.trim() : "";
   }
 
   async function runRules(sessionId = session?.session_id) {

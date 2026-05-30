@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 structure review single-item AI adopt
+
+本轮修复结构复核列表里单个问题的“采用 AI 结构”按钮失效感。结构页卡片已经通过 backend/engine payload 解析出对应 `StructureAiReviewPayload`，但点击时只把 `StructureReviewItem` 传给 workflow controller，controller 再从 session 缓存重查 suggestion；当页面展示来自 `structure_ai_review_previews` 或 content 前缀 review 时，决策可能拿不到 `ai_review_suggestion`，按钮点击后不会稳定显示为“最终采用：AI 结构”。
+
+修复位于 `paper/frontend` 交互层：结构复核卡片把当前 `workspaceItem.review` 随单项决策透传给 controller，controller 优先使用该 payload 写入 `decision.ai_review_suggestion`，并继续调用 backend `/structure/ai-review/apply` 应用已持久化的 AI review。React 不解释结构语义、不修改正文，也不绕过 backend apply。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:structure
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+```
+
 ## 2026-05-30 paper repair running-state notice
 
 本轮处理生成修复版论文后的前端等待感问题。`generate_document`、`review_generated_document`、`validate_document` 和 `apply_preview_fixes_and_rerun` 任务仍由 backend 任务状态驱动，React 只读消费 controller 已恢复的运行标记；`FixesPage` 在论文修复页顶部新增醒目的运行中提示，分别说明“正在生成修复版论文”“正在复核生成稿”“正在刷新生成稿状态”和“正在应用内容修复并复跑”，避免规则执行与生成后对比耗时较长时被误认为没有问题。

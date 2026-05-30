@@ -874,9 +874,15 @@ const checks = [
       assertIncludes(files.structureTree, "canAiReviewStructureNode(node)");
       assertIncludes(files.structureTree, "{canAiReview ? (");
       assertIncludes(files.controller, "canAiReviewStructureItem(item)");
-      assertIncludes(files.controller, "const suggestion = structureAiSuggestionForItem(item);");
+      assertIncludes(files.controller, "const suggestion = structureAiSuggestionForItem(item");
       assertIncludes(files.controller, "decision.ai_review_suggestion = suggestion");
       assertIncludes(files.controller, "applyStructureAiReview");
+      assertIncludes(files.structurePage, "aiReview?: StructureAiReviewPayload");
+      assertIncludes(files.structurePage, "aiReview: workspaceItem.review");
+      assertIncludes(files.app, "aiReview: options?.aiReview");
+      assertIncludes(files.controller, "options.aiReview");
+      assertIncludes(files.controller, "structureAiSuggestionForItem(item, options.aiReview)");
+      assertIncludes(files.controller, "applyStructureAiReview(item, options.aiReview)");
       assertIncludes(files.controller, "/structure/ai-review/apply");
       assertIncludes(files.controller, 'actionId: "structure.aiReview.apply.persist"');
       assertIncludes(files.controller, 'setWorkflowStage("structure")');
@@ -914,7 +920,7 @@ const checks = [
       assertIncludes(files.generationLib, "failure_details: [singleDetail]");
       assertIncludes(files.controller, "structureDecisionsByReviewId");
       assertIncludes(files.controller, "submitStructureAcceptanceDecisions");
-      assertIncludes(files.controller, "await applyStructureAiReview(item);");
+      assertIncludes(files.controller, "await applyStructureAiReview(item, options.aiReview);");
       assertNotIncludes(files.controller, 'actionId: "structure.aiReview.apply"');
       assertIncludes(files.structurePage, "结构复核列表");
       assertIncludes(files.structurePage, "结构复核阻断");

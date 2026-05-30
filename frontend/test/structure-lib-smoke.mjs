@@ -27,6 +27,7 @@ const {
   extractStructureReviewItems,
   isResolvedStructureAiReview,
   listBlockFromContentItem,
+  structureAiReviewForItem,
   structureAiReviewForReviewId,
   structureAiReviewLookupKeys
 } = await import(`file://${modulePath}?t=${Date.now()}`);
@@ -49,6 +50,20 @@ assertEqual(
   ),
   prefixedReview,
   "expected unprefixed overlay review id to resolve stored content review"
+);
+assertEqual(
+  structureAiReviewForItem(
+    { "content:paper_structure_tree:chapters[4].sections[1].subsections[1]": prefixedReview },
+    {
+      review_id: "paper_structure_tree:chapters[4].sections[1].subsections[1]",
+      source: "paper_structure_tree",
+      path: "chapters[4].sections[1].subsections[1]",
+      object_type: "subsection",
+      text: "4.1.1 用户管理"
+    }
+  ),
+  prefixedReview,
+  "expected single-item adopt path to resolve content-prefixed AI review from overlay item"
 );
 assertEqual(
   isResolvedStructureAiReview({ suggestion: { result: "no_change", verdict: "keep_current", requires_user_confirmation: false } }),

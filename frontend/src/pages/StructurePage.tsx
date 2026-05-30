@@ -67,7 +67,7 @@ export function StructurePage({
   onDecisionChange: (
     item: StructureReviewItem,
     reviewStatus: StructureDecision["review_status"],
-    options?: { applyAiSuggestion?: boolean; notes?: string }
+    options?: { applyAiSuggestion?: boolean; notes?: string; aiReview?: StructureAiReviewPayload }
   ) => void | Promise<void>;
   loadingActions: Record<string, boolean>;
 }) {
@@ -445,7 +445,11 @@ export function StructurePage({
                               : "AI 结构不满足可采纳约束，默认保留原结构"
                         }
                         onClick={() => {
-                          void onDecisionChange(workspaceItem.item, "accepted", { applyAiSuggestion: true, notes: "采用 AI 结构" });
+                          void onDecisionChange(workspaceItem.item, "accepted", {
+                            applyAiSuggestion: true,
+                            aiReview: workspaceItem.review,
+                            notes: "采用 AI 结构"
+                          });
                         }}
                       >
                         采用 AI 结构
@@ -479,6 +483,7 @@ export function StructurePage({
 type StructureWorkspaceItem = {
   reviewId: string;
   item: StructureReviewItem;
+  review?: StructureAiReviewPayload;
   title: string;
   summary: string;
   aiPromptText: string;
@@ -596,7 +601,7 @@ function buildStructureWorkspaceItems(
       const diffs = Array.isArray(compare.diffs) ? compare.diffs : [];
       const item = reviewItemById.get(reviewId) ?? reviewItemByNormalizedId.get(normalizeStructureReviewId(reviewId)) ?? fallbackReviewItem(reviewId, review);
       if (supportsTreeFirstAiReview(review)) {
-        return workspaceItemFromTreeFirstReview(reviewId, item, suggestion, compare, decisions[item.review_id] ?? decisions[reviewId]);
+        return workspaceItemFromTreeFirstReview(reviewId, item, review, suggestion, compare, decisions[item.review_id] ?? decisions[reviewId]);
       }
       const holisticIssue = holisticBlockedWorkspaceItem(reviewId, item, review, decisions[reviewId]);
       if (holisticIssue) {
@@ -611,6 +616,7 @@ function buildStructureWorkspaceItems(
       const fallbackItem: StructureWorkspaceItem = {
         reviewId,
         item,
+        review,
         title: item.text || reviewId,
         summary: "当前复核还没有稳定结构 diff，请打开详情查看原始任务和建议。",
         aiPromptText: reviewAiPromptText(review, item, "AI 尚未返回可展示的文字建议。"),
@@ -717,6 +723,7 @@ function hasNonAdoptableAiStructureReason(suggestion: NonNullable<StructureAiRev
 function workspaceItemFromTreeFirstReview(
   reviewId: string,
   item: StructureReviewItem,
+  review: StructureAiReviewPayload | undefined,
   suggestion: NonNullable<StructureAiReviewPayload["suggestion"]> | Record<string, unknown>,
   compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"],
   decision: StructureDecision | undefined
@@ -767,6 +774,7 @@ function workspaceItemFromTreeFirstReview(
   return {
     reviewId,
     item,
+    review,
     title: structureWorkspaceTitle(item, compare, reviewId),
     summary,
     aiPromptText,
@@ -834,6 +842,7 @@ function holisticBlockedWorkspaceItem(
     return {
       reviewId,
       item,
+      review,
       title: item.text || "整体结构复核",
       summary: `整体结构复核未发现需要调整的问题：${reason}`,
       aiPromptText: reason,
@@ -882,6 +891,7 @@ function holisticBlockedWorkspaceItem(
   return {
     reviewId,
     item,
+    review,
     title: item.text || "整体结构复核",
     summary: `AI 返回字段不符合约定：${reason}`,
     aiPromptText: reason,
@@ -959,6 +969,7 @@ function workspaceItemFromOverlayEvidence(
   return {
     reviewId,
     item,
+    review: undefined,
     title: item.text || reviewId,
     summary: overlayEvidence?.summary || "原结构与候选子结构存在差异，需要确认采用哪一侧。",
     aiPromptText: firstText(overlayEvidence?.actionText, item.reason, overlayEvidence?.summary) || "AI 未返回可展示的文字建议。",

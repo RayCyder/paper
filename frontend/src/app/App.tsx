@@ -187,7 +187,8 @@ export default function App() {
             autoRefresh={workflow.isTaskPolling}
             onDecisionChange={(item, status, options) =>
               workflow.saveStructureReviewDecision(item, status, options?.notes, {
-                applyAiSuggestion: options?.applyAiSuggestion
+                applyAiSuggestion: options?.applyAiSuggestion,
+                aiReview: options?.aiReview
               })
             }
             loadingActions={workflow.loadingActions}
