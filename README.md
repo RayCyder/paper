@@ -20,6 +20,28 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 unified retry entry restoration
+
+真实链接 `350094f1c2f8092b / 170684e0-2e1b-4c50-b746-a82a5e77e7e1` 恢复后，本地 session 状态为 `structure_ai_review_failed`，最新任务为失败的 `run_structure_ai_review_batch` / `TaskTimeoutError`。后端 `/api/sessions/{session_id}/recover` 已能正确选择 `retry_structure_ai_review`，入口丢失点在前端展示层：共享任务面板只看任务记录，历史恢复或任务历史尚未渲染时没有 session 级兜底。
+
+处理：
+
+1. 保持所有页面共享顶部任务面板的唯一 `从失败处继续` 按钮，不在结构页、规则页、修复页新增局部重试按钮。
+2. `TaskStatusPanel` 接收当前 session，并在任务历史缺失时用 session 的失败状态兜底显示同一个恢复入口；有 active 任务时不显示重试，避免把“跟踪进行中任务”误导成重复提交。
+3. 抽出前端 `workflowRecovery` 小工具，统一任务可恢复判定、session 可恢复状态和 task session id 读取，避免页面各自维护状态列表。
+4. 新增后端契约测试，锁定 `structure_ai_review_failed + failed run_structure_ai_review_batch` 通过统一 `/recover` 提交 `manual_structure_ai_review_retry`。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_workflow_recover_retries_failed_structure_ai_review_from_unified_endpoint backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_workflow_recover_resumes_failed_parse_from_unified_endpoint backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_workflow_recover_reroutes_failed_rules_to_structure_when_gate_not_ready -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
+真实样例只做只读验证：`/api/sessions/170684e0-2e1b-4c50-b746-a82a5e77e7e1` 返回 `structure_ai_review_failed`，`/tasks?limit=12` 最新任务为 failed structure AI review timeout。未对真实 session 执行 POST `/recover`，避免在用户样例上额外提交任务。
+
 ## 2026-05-30 workflow auto-handoff ownership
 
 本轮从架构角度复查全流程自动跳转，选择最小可验证切口：`run_rules` 完成后的生成任务提交。后端已经在自动规则任务达到 `rules_ready` 时通过 `_submit_auto_generate_task()` 持久化提交 `generate_document`，因此前端不应再在 `useEffect(lastTask.kind === "run_rules")` 中主动调用 `/generate`。

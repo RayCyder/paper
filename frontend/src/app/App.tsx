@@ -86,6 +86,7 @@ export default function App() {
       )}
 
       <TaskStatusPanel
+        session={workflow.session}
         task={workflow.lastTask}
         taskId={workflow.lastTaskId}
         history={workflow.taskHistory}

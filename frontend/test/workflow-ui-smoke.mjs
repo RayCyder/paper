@@ -9,6 +9,7 @@ const files = {
   controller: read("src/app/useWorkflowController.ts"),
   workflow: read("src/app/workflowSupport.ts"),
   workflowTypes: read("src/types/workflow.ts"),
+  workflowRecovery: read("src/lib/workflowRecovery.ts"),
   structureLib: read("src/lib/structure.ts"),
   tokenUsageLib: read("src/lib/tokenUsage.ts"),
   rulesLib: read("src/lib/rules.ts"),
@@ -98,8 +99,15 @@ const checks = [
       assertIncludes(files.workflowTypes, "estimated_total_tokens?: number;");
       assertIncludes(files.workflowTypes, "token_usage_summary?: TokenUsageSummary;");
       assertIncludes(files.app, "sessionTokenUsage={workflow.session?.token_usage_summary}");
+      assertIncludes(files.app, "session={workflow.session}");
       assertIncludes(files.app, "onRecoverWorkflow={workflow.recoverWorkflow}");
       assertIncludes(files.app, "recoverWorkflowDisabled={workflow.busy}");
+      assertIncludes(files.taskStatusPanel, "sessionRecoveryVisible");
+      assertIncludes(files.taskStatusPanel, "isRecoverableWorkflowState(session ?? undefined, null)");
+      assertIncludes(files.taskStatusPanel, "taskSessionId(currentTask) || session?.session_id");
+      assertIncludes(files.workflowRecovery, "structure_ai_review_failed");
+      assertIncludes(files.workflowRecovery, "isRecoverableWorkflowTask");
+      assertNotIncludes(files.structurePage, "onRecoverWorkflow");
       assertNotIncludes(files.app, "retryStructureAiReviewDisabled={workflow.busy || workflow.isStructureAiReviewTaskRunning}");
       assertIncludes(files.controller, "/recover");
       assertIncludes(files.controller, 'actionId: "workflow.recover"');

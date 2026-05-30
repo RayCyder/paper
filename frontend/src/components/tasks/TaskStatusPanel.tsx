@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import type { TaskRecord, TokenUsageSummary } from "../../types/workflow";
+import { isRecoverableWorkflowState, isRecoverableWorkflowTask, taskSessionId } from "../../lib/workflowRecovery";
+import type { SessionState, TaskRecord, TokenUsageSummary } from "../../types/workflow";
 
 type Props = {
+  session?: SessionState | null;
   task: TaskRecord | null;
   taskId: string;
   history: TaskRecord[];
@@ -12,6 +14,7 @@ type Props = {
 };
 
 export function TaskStatusPanel({
+  session,
   task,
   taskId,
   history,
@@ -38,11 +41,12 @@ export function TaskStatusPanel({
   const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
   const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
+  const sessionRecoveryVisible = isRecoverableWorkflowState(session ?? undefined, null);
   const canRecoverWorkflow = Boolean(
-    onRecoverWorkflow && isWorkflowRecoveryVisible(currentTask) && !activeTaskBlocksRetry
+    onRecoverWorkflow && !activeTask && (isWorkflowRecoveryVisible(currentTask) || sessionRecoveryVisible) && !activeTaskBlocksRetry
   );
-  const retrySessionId = taskSessionId(currentTask);
-  if (!taskId && history.length === 0 && !sessionTokenUsageDisplay) return null;
+  const retrySessionId = taskSessionId(currentTask) || session?.session_id || "";
+  if (!taskId && history.length === 0 && !sessionTokenUsageDisplay && !canRecoverWorkflow) return null;
 
   return (
     <details className="taskStatus" aria-label="工作流任务状态">
@@ -633,26 +637,8 @@ function isTaskActive(task: TaskRecord | null) {
   return task?.status === "queued" || task?.status === "running";
 }
 
-function isRecoverableWorkflowTask(task: TaskRecord | null) {
-  if (!task) return false;
-  const result = asRecord(task.result);
-  const businessStatus = String(result?.status ?? task.progress?.status ?? "");
-  const gateStatus = String(result?.gate_status ?? "");
-  return task.status === "failed" || (task.status === "completed" && (businessStatus.includes("blocked") || gateStatus === "blocked"));
-}
-
 function isWorkflowRecoveryVisible(task: TaskRecord | null) {
   return isRecoverableWorkflowTask(task);
-}
-
-function taskSessionId(task: TaskRecord | null) {
-  const context = asRecord(task?.context);
-  const result = asRecord(task?.result);
-  const contextSessionId = context?.session_id;
-  if (typeof contextSessionId === "string" && contextSessionId.trim()) return contextSessionId.trim();
-  const resultSessionId = result?.session_id;
-  if (typeof resultSessionId === "string" && resultSessionId.trim()) return resultSessionId.trim();
-  return "";
 }
 
 function taskTime(task: TaskRecord) {
