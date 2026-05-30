@@ -29,6 +29,9 @@ export function TaskStatusPanel({
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
   const currentTokenUsage = buildTokenUsageDisplay(currentTask);
+  const latestTokenTask = currentTokenUsage ? currentTask : findLatestTokenUsageTask(taskFeed);
+  const visibleTokenUsage = currentTokenUsage ?? buildTokenUsageDisplay(latestTokenTask);
+  const visibleTokenTitle = currentTokenUsage ? "AI 消耗" : "最近 AI 消耗";
   const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
   const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
@@ -70,7 +73,15 @@ export function TaskStatusPanel({
             </span>
             <span className="taskSummaryLine">
               <span>{current.summary}</span>
-              {currentTokenUsage && <span className={`taskTokenBadge ${currentTokenUsage.source}`}>{currentTokenUsage.compact}</span>}
+              {visibleTokenUsage && (
+                <span
+                  className={`taskTokenBadge ${visibleTokenUsage.source}`}
+                  title={visibleTokenTitle}
+                  aria-label={`${visibleTokenTitle}：${visibleTokenUsage.compact}`}
+                >
+                  {visibleTokenUsage.compact}
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -205,6 +216,10 @@ function mergeTasks(task: TaskRecord | null, history: TaskRecord[]) {
     byId.set(item.task_id || `${item.kind}-${item.created_at}`, item);
   }
   return Array.from(byId.values()).sort((a, b) => taskTime(b) - taskTime(a));
+}
+
+function findLatestTokenUsageTask(tasks: TaskRecord[]) {
+  return tasks.find((item) => Boolean(buildTokenUsageDisplay(item))) ?? null;
 }
 
 function buildTaskGanttRows(tasks: TaskRecord[], now: number) {

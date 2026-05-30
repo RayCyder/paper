@@ -1,0 +1,73 @@
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const root = new URL("..", import.meta.url);
+const sourcePath = new URL("src/components/tasks/TaskStatusPanel.tsx", root);
+const source = readFileSync(sourcePath, "utf8");
+const compiled = ts.transpileModule(source, {
+  compilerOptions: {
+    jsx: ts.JsxEmit.ReactJSX,
+    module: ts.ModuleKind.ES2022,
+    target: ts.ScriptTarget.ES2022,
+    verbatimModuleSyntax: false
+  }
+}).outputText;
+
+const outDir = join(fileURLToPath(root), ".tmp-task-status-smoke");
+mkdirSync(outDir, { recursive: true });
+const modulePath = join(outDir, "TaskStatusPanel.mjs");
+writeFileSync(modulePath, compiled);
+
+const { TaskStatusPanel } = await import(`file://${modulePath}?t=${Date.now()}`);
+
+const html = renderToStaticMarkup(
+  React.createElement(TaskStatusPanel, {
+    task: {
+      task_id: "rules-latest",
+      kind: "run_rules",
+      status: "completed",
+      created_at: "2026-05-30T01:00:00Z",
+      updated_at: "2026-05-30T01:01:00Z",
+      completed_at: "2026-05-30T01:01:00Z",
+      token_usage_summary: { record_count: 0 }
+    },
+    taskId: "rules-latest",
+    history: [
+      {
+        task_id: "structure-ai",
+        kind: "run_structure_ai_review_batch",
+        status: "completed",
+        created_at: "2026-05-30T00:50:00Z",
+        updated_at: "2026-05-30T00:59:00Z",
+        completed_at: "2026-05-30T00:59:00Z",
+        token_usage_summary: {
+          record_count: 134,
+          provider_total_tokens: 181500,
+          estimated_total_tokens: 104280,
+          elapsed_seconds: 198.624,
+          providers: { "deepseek-api": 134 },
+          prompt_types: { "single_structure_review:subsection": 98 }
+        }
+      }
+    ],
+    autoRefresh: false
+  })
+);
+
+try {
+  assertIncludes(html, "最近 AI 消耗：Token 181,500");
+  assertIncludes(html, "Token 181,500");
+  console.log("task status token fallback smoke passed.");
+} finally {
+  rmSync(outDir, { recursive: true, force: true });
+}
+
+function assertIncludes(haystack, needle) {
+  if (!haystack.includes(needle)) {
+    throw new Error(`expected rendered task status to include ${JSON.stringify(needle)}`);
+  }
+}

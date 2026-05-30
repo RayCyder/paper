@@ -36,9 +36,13 @@ cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
 
 本轮修复前端结构复核视图中 AI token 消耗字段丢失的问题。任务看板仍通过 backend `token_usage_summary` 展示任务级消耗；结构工作区和结构复核详情现在只读展示 engine/provider result 中已有的 `token_usage`，在 provider 摘要旁显示 `Token` / `估算 Token` 和耗时，不解析 prompt 正文、不改变结构复核语义。
 
+后续真实链接复查发现，session 已进入规则检查后，顶部任务看板默认展示最近的 `run_rules` 任务，而结构 AI 批任务的 `181,500` provider token 被折叠到历史任务里，用户会误以为 token 字段丢失。前端现在在当前任务没有 token 记录时，回退显示最近一个带 `token_usage_summary` 的任务消耗，并通过 `aria-label/title` 标注为“最近 AI 消耗”。仍然只读取后端 task summary，不解析 task result 或 artifact 正文。
+
 验证：
 
 ```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:token-usage
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:task-status-token
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 cd /Volumes/Apple/code/tools/paper && git diff --check

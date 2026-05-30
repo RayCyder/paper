@@ -71,6 +71,9 @@ const checks = [
       assertIncludes(files.taskStatusPanel, 'task.status === "failed"');
       assertIncludes(files.taskStatusPanel, "从失败处继续");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(currentTask)");
+      assertIncludes(files.taskStatusPanel, "findLatestTokenUsageTask(taskFeed)");
+      assertIncludes(files.taskStatusPanel, "最近 AI 消耗");
+      assertIncludes(files.taskStatusPanel, "visibleTokenUsage.compact");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(detailTask)");
       assertIncludes(files.taskStatusPanel, "task?.token_usage_summary");
       assertIncludes(files.taskStatusPanel, "Provider token");
