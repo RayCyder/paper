@@ -217,9 +217,9 @@ const checks = [
       assertIncludes(files.structurePage, "record.heading_number");
       assertIncludes(files.structurePage, "record.numbering_raw");
       assertIncludes(files.structurePage, "startsWithHeadingNumber");
-      assertIncludes(files.structurePage, "isHeadingRole(role)");
-      assertIncludes(files.structurePage, "shouldExposeStructureRoleInDiff(role)");
-      assertIncludes(files.structurePage, "textAlreadyIncludesRoleLabel(baseText, roleLabel)");
+      assertIncludes(files.structurePage, "function structureDiffRoleRail(value: unknown)");
+      assertIncludes(files.structurePage, "diffRailMeta(\"归属\", firstText(record.owner))");
+      assertIncludes(files.structurePage, "diffRailMeta(\"层级\", firstText(record.level, record.list_level))");
       assertIncludes(files.structurePage, "formula_caption: \"公式标题\"");
       assertIncludes(files.structurePage, "figure_caption: \"图标题\"");
       assertIncludes(files.structurePage, "table_caption: \"表标题\"");
@@ -694,8 +694,12 @@ const checks = [
       assertIncludes(files.structurePage, "type StructureSummaryLine");
       assertIncludes(files.structurePage, "summarizeStructureTree");
       assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs)");
-      assertIncludes(files.structurePage, 'naturalStructureDiffText(structureDiffSideValue(diff, compare, "before"), sourceText, "before", 0)');
-      assertIncludes(files.structurePage, 'naturalStructureDiffText(structureDiffSideValue(diff, compare, "after"), sourceText, "after", 0)');
+      assertIncludes(files.structurePage, 'const beforeValue = structureDiffSideValue(diff, compare, "before");');
+      assertIncludes(files.structurePage, 'const afterValue = structureDiffSideValue(diff, compare, "after");');
+      assertIncludes(files.structurePage, "beforeRoleRail: structureDiffRoleRail(beforeValue)");
+      assertIncludes(files.structurePage, "afterRoleRail: structureDiffRoleRail(afterValue)");
+      assertIncludes(files.structurePage, "function StructureDiffRoleRailView");
+      assertIncludes(files.structurePage, "aria-label={`${label}角色定位`}");
       assertIncludes(files.structurePage, "if (limit <= 0) return trimmed;");
       assertIncludes(files.structurePage, "const canFinalizeStructure = canConfirm");
       assertIncludes(files.structurePage, "&& allConfirmableItems.length > 0");
@@ -704,6 +708,9 @@ const checks = [
       assertIncludes(files.styles, ".structureIssueSummaryLine.changed");
       assertIncludes(files.styles, "grid-template-columns: minmax(0, 1fr) auto;");
       assertIncludes(files.styles, ".structureIssueFooter {\n    grid-template-columns: minmax(0, 1fr);");
+      assertIncludes(files.styles, "grid-template-columns: 44px 24px minmax(0, 1fr) minmax(118px, 150px);");
+      assertIncludes(files.styles, ".structureCodeDiffRoleRail");
+      assertIncludes(files.styles, "grid-column: 3;");
       assertIncludes(files.generatePage, "const hardBlockingRiskCount = generationBlockedRows.length + structureRows.length;");
       assertIncludes(files.generatePage, "const deliveryBlockingCount = Number(preview?.summary?.generated_comparison_blocking_count ?? 0);");
       assertIncludes(files.generatePage, "const deliveryBlockedByBackend = generatedReady && Boolean(preview?.summary) && !backendDownloadReady;");

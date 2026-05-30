@@ -76,6 +76,8 @@ npm run build
 
 本轮只改展示层：`StructurePage` 构建红/绿 diff 行时对 before/after 使用完整文本，CSS 让 diff 区域占据卡片主宽度并自动换行。规则含义和是否采用 AI 结构仍由用户决策，前端不推断 engine 语义。
 
+补充：角色定位从正文 diff 中拆出，放到最右侧 `structureCodeDiffRoleRail`。桌面四列为块号、增删符、正文、角色定位；移动端角色轨道折到正文下方。正文列不再追加 `（正文）/（代码表）`，右侧轨道显示 `当前：正文`、`AI：代码表` 和归属/层级短标签。
+
 验证：
 
 ```bash

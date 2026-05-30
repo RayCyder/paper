@@ -106,6 +106,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Expand manual remediation cards with concrete `remaining_action_queue.failure_details` so users can see the exact heading/rule/source-DOCX action instead of only the grouped action label.
 - [x] Add a paper-repair running-state notice for generation, generated-review, validation, and apply-preview rerun tasks so long comparisons are visible.
 - [x] Keep structure-review red/green diff rows untruncated for long one-line code blocks and prevent action buttons from squeezing the diff area.
+- [x] Move structure-review role positioning into a right-side rail so role labels do not pollute diff text.
 
 ## Cross-boundary small slices
 

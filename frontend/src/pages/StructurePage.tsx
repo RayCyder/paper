@@ -524,6 +524,13 @@ type StructureDiffLine = {
   lineNumber?: string;
   before?: string;
   after?: string;
+  beforeRoleRail?: StructureDiffRoleRail;
+  afterRoleRail?: StructureDiffRoleRail;
+};
+
+type StructureDiffRoleRail = {
+  label: string;
+  meta: string[];
 };
 
 function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keySuffix = "diff") {
@@ -538,6 +545,7 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
             </span>
             <span className="structureCodeDiffSign" aria-hidden="true">-</span>
             <code>{line.before || "空"}</code>
+            <StructureDiffRoleRailView label="当前" rail={line.beforeRoleRail} />
           </div>
           <div className="structureCodeDiffLine structureCodeDiffLineAdd">
             <span className="structureCodeDiffLineNumber" aria-label={line.lineNumber ? `块 ${line.lineNumber}` : "无块号"}>
@@ -545,6 +553,7 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
             </span>
             <span className="structureCodeDiffSign" aria-hidden="true">+</span>
             <code>{line.after || "空"}</code>
+            <StructureDiffRoleRailView label="AI" rail={line.afterRoleRail} />
           </div>
         </div>
         <span className="structureDiffDetail">{line.detail}</span>
@@ -556,6 +565,15 @@ function renderStructureDiffLine(reviewId: string, line: StructureDiffLine, keyS
       <strong>{line.title}</strong>
       <span>{line.detail}</span>
     </div>
+  );
+}
+
+function StructureDiffRoleRailView({ label, rail }: { label: string; rail?: StructureDiffRoleRail }) {
+  return (
+    <span className="structureCodeDiffRoleRail" aria-label={`${label}角色定位`}>
+      <strong>{rail?.label ? `${label}：${rail.label}` : `${label}：-`}</strong>
+      {rail?.meta.map((item) => <small key={`${label}:${item}`}>{item}</small>)}
+    </span>
   );
 }
 
@@ -1254,8 +1272,10 @@ function buildDiffLines(
     const blocks = diffBlockIndexes(diff);
     const block = blocks[0];
     const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
-    const before = naturalStructureDiffText(structureDiffSideValue(diff, compare, "before"), sourceText, "before", 0);
-    const after = naturalStructureDiffText(structureDiffSideValue(diff, compare, "after"), sourceText, "after", 0);
+    const beforeValue = structureDiffSideValue(diff, compare, "before");
+    const afterValue = structureDiffSideValue(diff, compare, "after");
+    const before = naturalStructureDiffText(beforeValue, sourceText, "before", 0);
+    const after = naturalStructureDiffText(afterValue, sourceText, "after", 0);
     const changedFields = Array.isArray(diff.changed_fields)
       ? diff.changed_fields.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
@@ -1270,6 +1290,8 @@ function buildDiffLines(
       lineNumber,
       before: before || undefined,
       after: after || undefined,
+      beforeRoleRail: structureDiffRoleRail(beforeValue),
+      afterRoleRail: structureDiffRoleRail(afterValue),
     };
   });
 }
@@ -1307,40 +1329,29 @@ function naturalStructureDiffText(value: unknown, sourceText: string, side: "bef
     limit
   );
   const baseText = explicitText || normalizedSourceText || fallback;
-  const role = firstText(record.role);
-  const roleLabel = structureRoleLabel(role);
-  if (baseText && shouldExposeStructureRoleInDiff(role) && roleLabel && !textAlreadyIncludesRoleLabel(baseText, roleLabel)) {
-    return `${baseText}（${roleLabel}）`;
-  }
   if (side === "before") return baseText;
   const headingNumber = firstText(record.heading_number, record.number, record.numbering_raw);
   if (headingNumber && baseText && !startsWithHeadingNumber(baseText, headingNumber)) {
     return `${headingNumber} ${stripLeadingHeadingNumber(baseText)}`.trim();
   }
-  if (baseText && isHeadingRole(role) && roleLabel && !explicitText && !headingNumber) {
-    return `${baseText}（${roleLabel}）`;
-  }
   return baseText;
 }
 
-function isHeadingRole(role: string) {
-  return role === "chapter_heading" || role === "section_heading" || role === "subsection_heading";
+function structureDiffRoleRail(value: unknown): StructureDiffRoleRail | undefined {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  const role = firstText(record.role, record.type, record.kind);
+  const label = structureRoleLabel(role) || structureTypeLabel(role);
+  const meta = [
+    diffRailMeta("归属", firstText(record.owner)),
+    diffRailMeta("层级", firstText(record.level, record.list_level)),
+  ].filter((item): item is string => Boolean(item));
+  if (!label && meta.length === 0) return undefined;
+  return { label: label || "-", meta };
 }
 
-function shouldExposeStructureRoleInDiff(role: string) {
-  return role === "figure_caption"
-    || role === "table_caption"
-    || role === "formula_caption"
-    || role === "figure"
-    || role === "table"
-    || role === "formula"
-    || role === "figure_body"
-    || role === "table_body"
-    || role === "formula_body";
-}
-
-function textAlreadyIncludesRoleLabel(text: string, roleLabel: string) {
-  return text.includes(`（${roleLabel}）`) || text.includes(`(${roleLabel})`);
+function diffRailMeta(label: string, value: string) {
+  return value ? `${label}：${value}` : "";
 }
 
 function startsWithHeadingNumber(text: string, number: string) {

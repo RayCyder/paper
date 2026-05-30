@@ -2792,7 +2792,7 @@ button.selectedAction {
 
 .structureCodeDiffLine {
   display: grid;
-  grid-template-columns: 44px 24px minmax(0, 1fr);
+  grid-template-columns: 44px 24px minmax(0, 1fr) minmax(118px, 150px);
   align-items: start;
   min-width: 0;
 }
@@ -2827,6 +2827,31 @@ button.selectedAction {
   color: #172b3d;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.structureCodeDiffRoleRail {
+  display: grid;
+  align-self: stretch;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-left: 1px solid rgba(216, 224, 232, 0.72);
+  color: #53687c;
+  background: rgba(255, 255, 255, 0.58);
+  overflow-wrap: anywhere;
+}
+
+.structureCodeDiffRoleRail strong {
+  color: #314a63;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.structureCodeDiffRoleRail small {
+  color: #7a8b9b;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .structureCodeDiffLineDelete {
@@ -4476,6 +4501,17 @@ button.selectedAction {
 
   .structureIssueFooter {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .structureCodeDiffLine {
+    grid-template-columns: 44px 24px minmax(0, 1fr);
+  }
+
+  .structureCodeDiffRoleRail {
+    grid-column: 3;
+    border-left: 0;
+    border-top: 1px dashed rgba(216, 224, 232, 0.88);
+    padding-top: 5px;
   }
 
   .structureCompareSummaryStrip {

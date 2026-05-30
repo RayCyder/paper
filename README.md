@@ -40,6 +40,8 @@ cd /Volumes/Apple/code/tools/paper && git diff --check
 
 修复位于 `paper/frontend` 展示层：结构复核卡片的红/绿 diff 行不再对 before/after 文本做 80 字符截断，保留完整 block 文本并交给 CSS 换行；卡片底部改为 diff 优先的 grid 布局，按钮不再压缩 diff 区域。React 仍只展示 backend/engine 已返回的 `structure_tree_compare.diffs` 和 `shared_source_content.source_blocks`，不解释结构语义。
 
+补充设计：角色定位不再拼进正文 diff 文本。结构复核 diff 行现在使用“块号 / +/- / 正文 / 角色定位”四列布局，最右侧角色轨道显示 `当前：正文`、`AI：代码表` 以及归属/层级等短标签。正文列只展示 block 文本，角色和 owner/level 属于定位辅助信息，避免污染论文内容阅读；窄屏下角色轨道折到正文下方。
+
 验证：
 
 ```bash
