@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,8 +7,10 @@ import ts from "typescript";
 
 const root = new URL("..", import.meta.url);
 const sourcePath = new URL("src/components/tasks/TaskStatusPanel.tsx", root);
-const source = readFileSync(sourcePath, "utf8");
-const compiled = ts.transpileModule(source, {
+const recoverySourcePath = new URL("src/lib/workflowRecovery.ts", root);
+
+function transpile(source) {
+  return ts.transpileModule(source, {
   compilerOptions: {
     jsx: ts.JsxEmit.ReactJSX,
     module: ts.ModuleKind.ES2022,
@@ -16,11 +18,17 @@ const compiled = ts.transpileModule(source, {
     verbatimModuleSyntax: false
   }
 }).outputText;
+}
+
+const compiledRecovery = transpile(readFileSync(recoverySourcePath, "utf8"));
+const compiledPanel = transpile(readFileSync(sourcePath, "utf8"))
+  .replace("../../lib/workflowRecovery", "./workflowRecovery.mjs");
 
 const outDir = join(fileURLToPath(root), ".tmp-task-status-smoke");
 mkdirSync(outDir, { recursive: true });
 const modulePath = join(outDir, "TaskStatusPanel.mjs");
-writeFileSync(modulePath, compiled);
+writeFileSync(modulePath, compiledPanel);
+writeFileSync(join(dirname(modulePath), "workflowRecovery.mjs"), compiledRecovery);
 
 const { TaskStatusPanel } = await import(`file://${modulePath}?t=${Date.now()}`);
 
@@ -68,12 +76,28 @@ const html = renderToStaticMarkup(
   })
 );
 
+const recoveryHtml = renderToStaticMarkup(
+  React.createElement(TaskStatusPanel, {
+    session: {
+      session_id: "recover-session",
+      status: "structure_ai_review_failed"
+    },
+    task: null,
+    taskId: "",
+    history: [],
+    autoRefresh: false,
+    onRecoverWorkflow: () => undefined
+  })
+);
+
 try {
   assertIncludes(html, "最近 AI 消耗：Token 181,500");
   assertIncludes(html, "Token 181,500");
   assertIncludes(html, "本报告 AI 消耗：Token 276,849");
   assertIncludes(html, "本报告 Token 276,849");
   assertIncludes(html, "<dt>任务</dt><dd>2/4</dd>");
+  assertIncludes(recoveryHtml, "从失败处继续");
+  assertIncludes(recoveryHtml, "尚未读取到任务状态");
   console.log("task status token fallback smoke passed.");
 } finally {
   rmSync(outDir, { recursive: true, force: true });
