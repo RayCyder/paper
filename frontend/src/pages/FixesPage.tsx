@@ -38,6 +38,10 @@ export function FixesPage({
   onOpenRules,
   onOpenUpload,
   canGenerate,
+  isGenerateTaskRunning,
+  isReviewGeneratedTaskRunning,
+  isValidateTaskRunning,
+  isApplyPreviewRerunTaskRunning,
   loadingActions
 }: {
   engineContract: EngineContractPayload | null;
@@ -62,6 +66,10 @@ export function FixesPage({
   onOpenRules?: () => void;
   onOpenUpload?: () => void;
   canGenerate: boolean;
+  isGenerateTaskRunning: boolean;
+  isReviewGeneratedTaskRunning: boolean;
+  isValidateTaskRunning: boolean;
+  isApplyPreviewRerunTaskRunning: boolean;
   loadingActions: Record<string, boolean>;
 }) {
   const catalogSummary = catalog?.summary ?? {};
@@ -84,6 +92,13 @@ export function FixesPage({
   const queueCount = fixRows.length || Number(queue?.queue.queue_count ?? 0);
   const visiblePostCheckPlan = postCheckPlan ?? repairRerun?.application?.post_check_plan ?? null;
   const generatedReady = Boolean(generated);
+  const runningState = buildRepairRunningState({
+    isGenerateTaskRunning: isGenerateTaskRunning || Boolean(loadingActions["generate.document"]),
+    isReviewGeneratedTaskRunning,
+    isValidateTaskRunning,
+    isApplyPreviewRerunTaskRunning: isApplyPreviewRerunTaskRunning || Boolean(loadingActions["fixes.applyPreview"]),
+    isPreviewReloading: Boolean(loadingActions["generate.preview.reload"])
+  });
 
   return (
     <div className="panel">
@@ -117,6 +132,16 @@ export function FixesPage({
           <p>3. 复跑检查并展示新增/未解决问题</p>
         </div>
       </section>
+
+      {runningState && (
+        <section className="repairRunningNotice" role="status" aria-live="polite">
+          <span className="repairRunningSpinner" aria-hidden="true" />
+          <div>
+            <strong>{runningState.title}</strong>
+            <p>{runningState.detail}</p>
+          </div>
+        </section>
+      )}
 
       <details className="subpanel repairStatusPanel">
         <summary>
@@ -299,6 +324,46 @@ export function FixesPage({
       )}
     </div>
   );
+}
+
+function buildRepairRunningState({
+  isGenerateTaskRunning,
+  isReviewGeneratedTaskRunning,
+  isValidateTaskRunning,
+  isApplyPreviewRerunTaskRunning,
+  isPreviewReloading
+}: {
+  isGenerateTaskRunning: boolean;
+  isReviewGeneratedTaskRunning: boolean;
+  isValidateTaskRunning: boolean;
+  isApplyPreviewRerunTaskRunning: boolean;
+  isPreviewReloading: boolean;
+}): { title: string; detail: string } | null {
+  if (isApplyPreviewRerunTaskRunning) {
+    return {
+      title: "正在应用内容修复并复跑",
+      detail: "正在写入已确认内容修复、重新生成修复版论文，并复核生成稿。"
+    };
+  }
+  if (isGenerateTaskRunning) {
+    return {
+      title: "正在生成修复版论文",
+      detail: "正在应用规则/格式修复并生成 DOCX，完成后会继续进入生成稿复核。"
+    };
+  }
+  if (isReviewGeneratedTaskRunning) {
+    return {
+      title: "正在复核生成稿",
+      detail: "正在执行生成后规则对比与结构差异检查；这一步耗时较长时请保持当前页面等待。"
+    };
+  }
+  if (isValidateTaskRunning || isPreviewReloading) {
+    return {
+      title: "正在刷新生成稿状态",
+      detail: "正在检查生成稿预览、下载入口和交付状态。"
+    };
+  }
+  return null;
 }
 
 function FixDslDistribution({ title, items }: { title: string; items: Array<[string, unknown]> }) {

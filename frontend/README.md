@@ -53,6 +53,23 @@
 
 # web frontend
 
+## 2026-05-30 论文修复运行中提示
+
+本轮把主流程 tab 从“修复论文”统一为“论文修复”，兼容 `fixes` stage 不变。顶部当前可见主流程为：
+
+```text
+上传论文 -> 规则检查报告 -> 论文修复 -> 查看对比报告 -> 下载论文
+```
+
+论文修复页新增 `repairRunningNotice`：当 `generate_document`、`review_generated_document`、`validate_document` 或 `apply_preview_fixes_and_rerun` 运行时，页面顶部明确提示正在生成、复核、刷新或复跑。该提示只消费 `useWorkflowController` 已恢复的任务运行状态，不读取 artifact 正文、不解释规则语义。
+
+验证：
+
+```bash
+npm run smoke:workflow
+npm run build
+```
+
 ## 2026-05-27 generated-format locator attribution Markdown 展示限制
 
 本轮把后端 `/api/engine-contract` 透传的 generated-format locator attribution Markdown 展示限制 contract 摘要展示在规则库诊断页。前端只显示 engine-owned 定义、schema、来源字段、Markdown 输出数量、boundary fact id 展示上限、溢出标记和原始 JSON 字段，不解析 generated-format comparison artifact 或 failure 字符串。
@@ -542,12 +559,12 @@ npm run build
 顶部当前可见主流程为：
 
 ```text
-上传论文 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文
+上传论文 -> 规则检查报告 -> 论文修复 -> 查看对比报告 -> 下载论文
 ```
 
 已完成：
 
-1. 顶部主流程导航暂时调整为：论文上传、规则检查报告、修复论文、对比报告、下载论文。
+1. 顶部主流程导航暂时调整为：论文上传、规则检查报告、论文修复、对比报告、下载论文。
 2. `structure` stage 仍保留，旧链接或内部结构维护动作仍可打开结构页，不删除结构解析能力。
 3. 新建解析和解析任务完成后默认进入规则检查报告；结构复核从规则报告中的论文内容和问题定位入口承接。
 4. Workflow smoke 固定“结构解析 tab 隐藏但 stage 保留”的契约。

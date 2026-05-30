@@ -20,6 +20,20 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 paper repair running-state notice
+
+本轮处理生成修复版论文后的前端等待感问题。`generate_document`、`review_generated_document`、`validate_document` 和 `apply_preview_fixes_and_rerun` 任务仍由 backend 任务状态驱动，React 只读消费 controller 已恢复的运行标记；`FixesPage` 在论文修复页顶部新增醒目的运行中提示，分别说明“正在生成修复版论文”“正在复核生成稿”“正在刷新生成稿状态”和“正在应用内容修复并复跑”，避免规则执行与生成后对比耗时较长时被误认为没有问题。
+
+主流程 tab 文案从“修复论文”调整为“论文修复”。兼容 stage 仍为 `fixes`，旧的 `generate/download` stage 仍合并到论文修复页，不改变 backend 编排和 engine contract。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && git diff --check
+```
+
 ## 2026-05-30 paper_structure_tree role vocabulary contract
 
 本轮配合 sibling engine 的结构树接口收口：`paper-formater` 新增 `paper-structure-tree-role-vocabulary.v1`，声明 `paper_structure_tree` 公开输出 role 只使用统一 `body` 表达正文，`section_body/subsection_body/chapter_body` 等只作为 legacy input alias 归一读取。章节归属由 engine-owned `owner=chapter:* / section:* / subsection:*` 和结构树父子关系表达，Web/backend 不从 role 名推断章节层级。

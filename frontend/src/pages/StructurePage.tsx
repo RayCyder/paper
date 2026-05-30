@@ -186,7 +186,7 @@ export function StructurePage({
     || backendRecommendedStage === "rules"
     || backendRecommendedStage === "fixes";
   const nextMainStage = backendRecommendedStage === "fixes" || backendCurrentStage === "fixes" ? "fixes" : "rules";
-  const nextMainStageLabel = nextMainStage === "fixes" ? "进入修复论文" : "进入规则检查";
+  const nextMainStageLabel = nextMainStage === "fixes" ? "进入论文修复" : "进入规则检查";
   const totalReviewCount = displayedWorkspaceItems.length;
   const confirmProgress = allConfirmableItems.length > 0
     ? Math.round((acceptedCount / allConfirmableItems.length) * 100)

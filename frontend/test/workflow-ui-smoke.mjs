@@ -139,7 +139,7 @@ const checks = [
       assertIncludes(files.app, "结构解析执行中，完成后才能检查规则。");
       assertIncludes(files.app, "结构 AI 复核执行中，完成后才能检查规则。");
       assertIncludes(files.app, "等待后端同步 workflow 阶段状态后再进入规则检查。");
-      assertIncludes(files.app, "等待后端同步 workflow 阶段状态后再进入修复论文。");
+      assertIncludes(files.app, "等待后端同步 workflow 阶段状态后再进入论文修复。");
       assertIncludes(files.app, "请先上传论文，并点击新建检查报告或选择历史检查报告。");
       assertIncludes(files.app, "请先在结构解析页完成前置门禁。");
       assertNotIncludes(files.app, 'workflow.setStage("download")');
@@ -149,11 +149,11 @@ const checks = [
       assertIncludes(files.workflow, 'label: "论文上传"');
       assertIncludes(files.workflow, 'label: "结构解析"');
       assertIncludes(files.workflow, 'label: "规则检查报告"');
-      assertIncludes(files.workflow, 'label: "修复论文"');
+      assertIncludes(files.workflow, 'label: "论文修复"');
       assertIncludes(files.workflow, 'label: "对比报告"');
       assertIncludes(files.workflow, 'label: "下载论文"');
       assertIncludes(files.workflow, 'id: "download"');
-      assertIncludes(files.workflow, "已合并到修复论文页");
+      assertIncludes(files.workflow, "已合并到论文修复页");
       assertIncludes(files.structurePage, "结构解析页负责承接结构阻断、章节骨架复核和局部结构处理");
       assertIncludes(files.structurePage, "parseAutoRefreshAbnormal");
       assertIncludes(files.structurePage, "parseCompletedWithoutStructure");
@@ -611,6 +611,14 @@ const checks = [
       assertIncludes(files.fixesPage, "规则修复和格式修复随生成流程执行");
       assertIncludes(files.fixesPage, "内容修复作为可选确认流程");
       assertIncludes(files.fixesPage, "repairHero");
+      assertIncludes(files.fixesPage, "buildRepairRunningState");
+      assertIncludes(files.fixesPage, "repairRunningNotice");
+      assertIncludes(files.fixesPage, "正在生成修复版论文");
+      assertIncludes(files.fixesPage, "正在复核生成稿");
+      assertIncludes(files.fixesPage, "正在执行生成后规则对比与结构差异检查");
+      assertIncludes(files.fixesPage, "正在应用内容修复并复跑");
+      assertIncludes(files.app, "isReviewGeneratedTaskRunning={workflow.isReviewGeneratedTaskRunning}");
+      assertIncludes(files.app, "isApplyPreviewRerunTaskRunning={workflow.isApplyPreviewRerunTaskRunning}");
       assertIncludes(files.fixesPage, "生成内容修复建议");
       assertIncludes(files.fixesPage, "应用已确认内容修复");
       assertIncludes(files.fixesPage, "生成修复版论文");
@@ -661,6 +669,8 @@ const checks = [
       assertIncludes(files.styles, ".sourceUncheckedAdvice");
       assertIncludes(files.styles, ".generatedPaperLocator .paperMarkdown");
       assertIncludes(files.styles, ".generatedIssueLocatorLayout.generatedPaperCollapsed");
+      assertIncludes(files.styles, ".repairRunningNotice");
+      assertIncludes(files.styles, ".repairRunningSpinner");
       assertNotIncludes(files.generatePage, "GenerationStatusCards");
       assertNotIncludes(files.generatePage, "当前问题");
       assertNotIncludes(files.styles, ".selectedIssueDetail");
@@ -1190,7 +1200,7 @@ const checks = [
     name: "README documents six-step direction",
     run: () => {
       assertIncludes(files.readme, "结构解析 tab 暂时隐藏结果");
-      assertIncludes(files.readme, "上传论文 -> 规则检查报告 -> 修复论文 -> 查看对比报告 -> 下载论文");
+      assertIncludes(files.readme, "上传论文 -> 规则检查报告 -> 论文修复 -> 查看对比报告 -> 下载论文");
       assertIncludes(files.readme, "结构解析仍是后台事实阶段");
       assertIncludes(files.readme, "对比报告优先展示已解决、未解决和新增问题");
       assertIncludes(files.readme, "下载页优先展示下载状态");

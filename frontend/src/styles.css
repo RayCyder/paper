@@ -1446,6 +1446,47 @@ button.clickSpinning:not(:disabled)::before {
   color: #18324a;
 }
 
+.repairRunningNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #d8b45f;
+  border-radius: 6px;
+  background: #fff8df;
+  color: #553a10;
+}
+
+.repairRunningNotice > div {
+  min-width: 0;
+}
+
+.repairRunningNotice strong {
+  display: block;
+  color: #3d2a0b;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.repairRunningNotice p {
+  margin: 5px 0 0;
+  color: #654a1a;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.repairRunningSpinner {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex: 0 0 auto;
+  border: 2px solid #c58b1f;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+
 .repairProgress {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

@@ -57,7 +57,7 @@ export const stages: Array<StageDefinition> = [
   },
   {
     id: "fixes",
-    label: "修复论文",
+    label: "论文修复",
     group: "main",
     order: 4,
     description: "以生成修复版论文为主，内容修复作为可选确认流程。",
@@ -73,12 +73,12 @@ export const stages: Array<StageDefinition> = [
     label: "对比报告",
     group: "main",
     order: 5,
-    description: "已合并到修复论文页，仅保留为旧链接兼容 stage。",
+    description: "已合并到论文修复页，仅保留为旧链接兼容 stage。",
     goal: "确认源论文问题是否已解决，是否存在未解决或新增问题。",
     nextAction: "确认对比风险后进入下载论文。",
     scope: "查看生成后验证、未解决问题、新增问题和已解决问题。",
     outOfScope: "不在这里重新审批修复或排查规则库定义。",
-    handoff: "若无阻断风险，进入下载论文；若仍有问题，回到规则检查报告或修复论文。",
+    handoff: "若无阻断风险，进入下载论文；若仍有问题，回到规则检查报告或论文修复。",
     actionOrder: ["查看未解决与新增问题", "定位风险块", "确认是否可下载"]
   },
   {
@@ -86,12 +86,12 @@ export const stages: Array<StageDefinition> = [
     label: "下载论文",
     group: "main",
     order: 6,
-    description: "已合并到修复论文页，仅保留为旧链接兼容 stage。",
+    description: "已合并到论文修复页，仅保留为旧链接兼容 stage。",
     goal: "确认生成稿可交付并下载论文。",
     nextAction: "下载 DOCX。",
     scope: "展示下载状态、生成状态和 DOCX 下载入口。",
     outOfScope: "不在这里重新运行修复或维护规则库。",
-    handoff: "下载后本次处理完成；若发现风险，回到对比报告或修复论文。",
+    handoff: "下载后本次处理完成；若发现风险，回到对比报告或论文修复。",
     actionOrder: ["确认下载状态", "下载 DOCX", "必要时回到对比报告"]
   },
   {

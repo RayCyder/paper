@@ -293,6 +293,10 @@ export default function App() {
             onOpenRules={() => workflow.setStage("rules")}
             onOpenUpload={workflow.openManualSourceUpload}
             canGenerate={canOpenMainStage("fixes", workflow)}
+            isGenerateTaskRunning={workflow.isGenerateTaskRunning}
+            isReviewGeneratedTaskRunning={workflow.isReviewGeneratedTaskRunning}
+            isValidateTaskRunning={workflow.isValidateTaskRunning}
+            isApplyPreviewRerunTaskRunning={workflow.isApplyPreviewRerunTaskRunning}
             loadingActions={workflow.loadingActions}
           />
         )}
@@ -415,9 +419,9 @@ function disabledMainStageTitle(stage: string, workflow?: ReturnType<typeof useW
   if (stage === "rules" && (!workflow || !backendStageState(workflow))) return "等待后端同步 workflow 阶段状态后再进入规则检查。";
   if (stage === "rules") return "请先在结构解析页完成前置门禁。";
   if (stage === "fixes" && !workflow?.session) return "请先进入一个检查报告。";
-  if (stage === "fixes" && workflow?.isParseTaskRunning) return "结构解析执行中，完成规则检查后才能修复论文。";
-  if (stage === "fixes" && workflow?.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成规则检查后才能修复论文。";
-  if (stage === "fixes" && (!workflow || !backendStageState(workflow))) return "等待后端同步 workflow 阶段状态后再进入修复论文。";
+  if (stage === "fixes" && workflow?.isParseTaskRunning) return "结构解析执行中，完成规则检查后才能进入论文修复。";
+  if (stage === "fixes" && workflow?.isStructureAiReviewTaskRunning) return "结构 AI 复核执行中，完成规则检查后才能进入论文修复。";
+  if (stage === "fixes" && (!workflow || !backendStageState(workflow))) return "等待后端同步 workflow 阶段状态后再进入论文修复。";
   if (stage === "fixes") return "请先完成结构解析与规则检查。";
   return "请先完成前置流程。";
 }

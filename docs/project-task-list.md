@@ -104,6 +104,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Make every generated-comparison risk warning-only for download; only missing generated DOCX remains a hard delivery blocker.
 - [x] Design and implement one unified error-retry entry that owns parse resume, structure refresh, structure AI retry, rules rerun, generation retry, and stale-session recovery actions. Individual pages may show status-specific hints, but should not each invent separate retry buttons.
 - [x] Expand manual remediation cards with concrete `remaining_action_queue.failure_details` so users can see the exact heading/rule/source-DOCX action instead of only the grouped action label.
+- [x] Add a paper-repair running-state notice for generation, generated-review, validation, and apply-preview rerun tasks so long comparisons are visible.
 
 ## Cross-boundary small slices
 
