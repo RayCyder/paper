@@ -511,7 +511,11 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                 patch.object(rules, "workflow_stage_facts", return_value={"parse_ready": True, "structure_ready": True}),
                 patch.object(rules, "_submit_auto_generate_task", return_value=auto_generate_payload) as submit_generate,
             ):
-                worker_result = run_task_worker_once(worker_id="worker:auto-generate-test", limit=10)
+                worker_result = run_task_worker_once(
+                    worker_id="worker:auto-generate-test",
+                    limit=1,
+                    task_ids=[task["task_id"]],
+                )
 
             self.assertIn(task["task_id"], {item["task_id"] for item in worker_result["processed"]})
             submit_generate.assert_called_once_with(session_id, trigger="auto_after_rules_ready")

@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -86,9 +86,15 @@ def execute_task_dispatch(task_id: str, dispatch: dict[str, Any] | None = None) 
     return _call_task_dispatch_handler(handler, payload, task_id)
 
 
-def run_task_worker_once(*, worker_id: str | None = None, limit: int = 1) -> dict[str, Any]:
+def run_task_worker_once(
+    *,
+    worker_id: str | None = None,
+    limit: int = 1,
+    task_ids: Iterable[str] | None = None,
+) -> dict[str, Any]:
     """Run one bounded file-message worker scan."""
     worker = worker_id or _default_worker_id()
+    target_task_ids = {str(task_id) for task_id in task_ids or []}
     interrupted = interrupt_expired_task_leases()
     processed: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
@@ -105,6 +111,8 @@ def run_task_worker_once(*, worker_id: str | None = None, limit: int = 1) -> dic
         if message.get("status") not in {"queued", "interrupted"}:
             continue
         task_id = str(message.get("task_id") or message.get("message_id") or message_path.stem)
+        if target_task_ids and task_id not in target_task_ids:
+            continue
         claimed = claim_task_lease(task_id, worker_id=worker)
         if claimed is None:
             skipped.append({"task_id": task_id, "reason": "claim_unavailable"})

@@ -20,6 +20,29 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 workflow auto-handoff ownership
+
+本轮从架构角度复查全流程自动跳转，选择最小可验证切口：`run_rules` 完成后的生成任务提交。后端已经在自动规则任务达到 `rules_ready` 时通过 `_submit_auto_generate_task()` 持久化提交 `generate_document`，因此前端不应再在 `useEffect(lastTask.kind === "run_rules")` 中主动调用 `/generate`。
+
+已完成：
+
+1. 前端 `run_rules` 完成后只刷新规则报告、跟踪后端返回的 `auto_generate_task_id`，并进入论文修复页展示进度；不再调用 `generate(targetSessionId)`。
+2. `workflow-ui-smoke` 改为锁定这个边界：允许 `rememberTask(autoGenerateTaskId)`，禁止 `autoGenerateRuleTasks` 和前端主动 `generate(targetSessionId)`。
+3. 后端文件 worker 的单次扫描新增可选 `task_ids` 过滤，默认行为不变；自动规则生成契约测试使用目标 task 过滤，避免真实 `.data/task_messages` 残留任务污染断言。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && conda run -n base python -m unittest backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_auto_run_rules_submits_generate_task_after_rules_ready backend.test.test_task_timeline_contract.BackendTaskTimelineContractTests.test_run_rules_worker_action_writes_session_and_sanitizes_dispatch
+cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/app/services/tasks.py backend/test/test_task_timeline_contract.py
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && git diff --check
+```
+
+二次分析：当前仍保留前端在规则任务完成后切到 `fixes` 的展示行为，但生成任务的创建权已经回到后端。下一步继续收敛自动跳转控制面：移除结构页静默 `accept/apply` 副作用，并把 URL stage、手动选择、后端推荐阶段统一到一个 `requestedStage -> effectiveStage` reducer。
+
 ## 2026-05-30 structure review single-item AI adopt
 
 本轮修复结构复核列表里单个问题的“采用 AI 结构”按钮失效感。结构页卡片已经通过 backend/engine payload 解析出对应 `StructureAiReviewPayload`，但点击时只把 `StructureReviewItem` 传给 workflow controller，controller 再从 session 缓存重查 suggestion；当页面展示来自 `structure_ai_review_previews` 或 content 前缀 review 时，决策可能拿不到 `ai_review_suggestion`，按钮点击后不会稳定显示为“最终采用：AI 结构”。

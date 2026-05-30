@@ -166,6 +166,14 @@ function autoRulesTaskIdFromResult(result: unknown): string {
   return "";
 }
 
+function autoGenerateTaskIdFromResult(result: unknown): string {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return "";
+  const payload = result as { auto_generate_task_id?: unknown; auto_generate_task?: { task_id?: unknown } };
+  if (typeof payload.auto_generate_task_id === "string") return payload.auto_generate_task_id;
+  if (typeof payload.auto_generate_task?.task_id === "string") return payload.auto_generate_task.task_id;
+  return "";
+}
+
 function autoRulesTaskIdFromAppliedResult(result: unknown): string {
   return autoRulesTaskIdFromResult(result);
 }
@@ -396,7 +404,6 @@ export function useWorkflowController() {
   const runningActions = useRef<Set<string>>(new Set());
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
   const autoRuleStructureReviewTasks = useRef<Set<string>>(new Set());
-  const autoGenerateRuleTasks = useRef<Set<string>>(new Set());
   const autoAdvanceStructureSessions = useRef<Set<string>>(new Set());
   const restoredTaskIds = useRef<Set<string>>(new Set());
   const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
@@ -643,12 +650,14 @@ export function useWorkflowController() {
     if (restoredTaskIds.current.has(lastTask.task_id)) return;
     const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
     const targetSessionId = contextSessionId || session?.session_id || "";
-    if (!targetSessionId || autoGenerateRuleTasks.current.has(lastTask.task_id)) return;
-    autoGenerateRuleTasks.current.add(lastTask.task_id);
+    if (!targetSessionId) return;
     void (async () => {
       await loadRuleReport(targetSessionId, { silent: true });
-      setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });
-      await generate(targetSessionId);
+      const autoGenerateTaskId = autoGenerateTaskIdFromResult(lastTask.result);
+      if (autoGenerateTaskId) {
+        await rememberTask(autoGenerateTaskId, targetSessionId);
+      }
+      setWorkflowStage("fixes", { sessionId: targetSessionId });
     })();
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 

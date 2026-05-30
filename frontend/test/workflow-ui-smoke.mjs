@@ -384,7 +384,7 @@ const checks = [
     }
   },
   {
-    name: "rules page auto-hands off to repair generation",
+    name: "rules page follows backend generation handoff",
     run: () => {
       assertIncludes(files.rulesPage, "规则检查报告");
       assertIncludes(files.rulesPage, "结构解析确认后生成规则检查报告");
@@ -410,12 +410,14 @@ const checks = [
       assertNotIncludes(files.rulesPage, "复核结构并刷新报告");
       assertNotIncludes(files.rulesPage, "onOpenFixes");
       assertNotIncludes(files.rulesPage, "onFixes");
-      assertIncludes(files.controller, "autoGenerateRuleTasks");
       assertIncludes(files.controller, "await loadRuleReport(targetSessionId, { silent: true })");
-      assertIncludes(files.controller, 'setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });');
-      assertIncludes(files.controller, "await generate(targetSessionId)");
-      assertOrder(files.controller, "await loadRuleReport(targetSessionId, { silent: true })", 'setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });');
-      assertOrder(files.controller, 'setWorkflowStage("fixes", { manual: true, sessionId: targetSessionId });', "await generate(targetSessionId)");
+      assertIncludes(files.controller, "autoGenerateTaskIdFromResult(lastTask.result)");
+      assertIncludes(files.controller, "await rememberTask(autoGenerateTaskId, targetSessionId)");
+      assertIncludes(files.controller, 'setWorkflowStage("fixes", { sessionId: targetSessionId });');
+      assertNotIncludes(files.controller, "autoGenerateRuleTasks");
+      assertNotIncludes(files.controller, "await generate(targetSessionId)");
+      assertOrder(files.controller, "await loadRuleReport(targetSessionId, { silent: true })", "await rememberTask(autoGenerateTaskId, targetSessionId)");
+      assertOrder(files.controller, "await rememberTask(autoGenerateTaskId, targetSessionId)", 'setWorkflowStage("fixes", { sessionId: targetSessionId });');
       assertIncludes(files.controller, 'setWorkflowStage("fixes", { manual: true, sessionId: session.session_id });');
       assertIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {\n        await runRules(session.session_id);\n      }");
       assertNotIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {\n        setStage(\"rules\");");

@@ -107,6 +107,9 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Add a paper-repair running-state notice for generation, generated-review, validation, and apply-preview rerun tasks so long comparisons are visible.
 - [x] Keep structure-review red/green diff rows untruncated for long one-line code blocks and prevent action buttons from squeezing the diff area.
 - [x] Move structure-review role positioning into a right-side rail so role labels do not pollute diff text.
+- [x] Stop submitting generation from the frontend `run_rules` completion effect; React now follows backend `auto_generate_task_id` and keeps automatic rules -> generate orchestration in FastAPI.
+- [ ] Replace scattered frontend task-completion stage jumps with one `requestedStage -> effectiveStage` reducer based on backend workflow state and explicit user navigation.
+- [ ] Remove or backend-own the structure page effect that silently accepts/applies ready structure sessions when the page is opened.
 
 ## Cross-boundary small slices
 
@@ -138,6 +141,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-30
 
+- [x] Workflow auto-handoff ownership: frontend no longer submits `generate_document` from the `run_rules` completion effect. It refreshes the rule report, follows backend `auto_generate_task_id`, and switches to the paper repair view for progress display. Backend remains the owner of automatic rules -> generate task creation, and worker contract tests can target their own task id to avoid live `.data` queue contamination.
 - [x] Structure review single-item AI adopt: the structure review list now passes the card's resolved `StructureAiReviewPayload` into `saveStructureReviewDecision`, so one problem's “采用 AI 结构” decision records `ai_review_suggestion` even when the visible review came from compact previews or content-prefixed IDs. The controller still applies through backend `/structure/ai-review/apply`; frontend remains display/interaction only.
 - [x] Structure review single-item auto handoff: real session `81fa8257...` showed local `structure_ai_review_gate.ready=true` after adopting AI, while stale engine workflow summary still exposed `chapter_content_review_issue_count=1` and blocked the rules handoff. Backend apply readiness now uses the resolved local gate to clear stale review counts, but still requires the current apply result to succeed before submitting the automatic rules task.
 - [x] Paper-structure-tree role vocabulary contract: `paper-formater` now exports `paper-structure-tree-role-vocabulary.v1`, and Web `/api/engine-contract` exposes `structure.paper_structure_tree.role_vocabulary` read-only with schema, source artifact, canonical body role, role/alias counts, hash and checksum. `backend/scripts/setup_backend.sh --check` runs the engine compare CLI. FastAPI does not parse `paper-structure-tree.json` or infer structure roles.
