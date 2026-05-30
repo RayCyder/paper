@@ -108,6 +108,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Keep structure-review red/green diff rows untruncated for long one-line code blocks and prevent action buttons from squeezing the diff area.
 - [x] Move structure-review role positioning into a right-side rail so role labels do not pollute diff text.
 - [x] Stop submitting generation from the frontend `run_rules` completion effect; React now follows backend `auto_generate_task_id` and keeps automatic rules -> generate orchestration in FastAPI.
+- [x] Keep single-item AI adoption honest when backend apply is blocked: the frontend now records the local “adopt AI” decision only after `/structure/ai-review/apply` succeeds.
 - [ ] Replace scattered frontend task-completion stage jumps with one `requestedStage -> effectiveStage` reducer based on backend workflow state and explicit user navigation.
 - [ ] Remove or backend-own the structure page effect that silently accepts/applies ready structure sessions when the page is opened.
 
@@ -141,6 +142,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Completed 2026-05-30
 
+- [x] Structure AI adopt generic-owner blocker: real link `350094f1c2f8092b / 170684e0...` did call backend apply, but engine returned `structure_ai_review_apply_blocked` because AI content segments used generic `owner=section` while `chaptermap.v2` used concrete `section:2.4`. `paper-formater` now allows generic `chapter/section/subsection` owners only when paragraph/block identity matches the concrete target owner, and frontend only marks a single-card AI adoption as accepted after backend apply succeeds.
 - [x] Unified retry entry restoration: real structure link `350094f1c2f8092b / 170684e0...` is `structure_ai_review_failed` with a failed `run_structure_ai_review_batch` timeout. The backend unified `/recover` path now has regression coverage for this exact shape, and the frontend keeps one shared top task-panel `从失败处继续` button with session-status fallback so restored historical sessions do not lose the retry entry before task history renders. Structure/rules/fixes pages do not add local retry buttons.
 - [x] Workflow auto-handoff ownership: frontend no longer submits `generate_document` from the `run_rules` completion effect. It refreshes the rule report, follows backend `auto_generate_task_id`, and switches to the paper repair view for progress display. Backend remains the owner of automatic rules -> generate task creation, and worker contract tests can target their own task id to avoid live `.data` queue contamination.
 - [x] Structure review single-item AI adopt: the structure review list now passes the card's resolved `StructureAiReviewPayload` into `saveStructureReviewDecision`, so one problem's “采用 AI 结构” decision records `ai_review_suggestion` even when the visible review came from compact previews or content-prefixed IDs. The controller still applies through backend `/structure/ai-review/apply`; frontend remains display/interaction only.

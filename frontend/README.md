@@ -31,6 +31,7 @@
 
 ## 本轮执行日志
 
+- 2026-05-30：复查真实结构链接 `350094f1c2f8092b / 170684e0...` 的“采用 AI 结构后无法进入下一阶段”。后端 apply 已被触发但返回 `structure_ai_review_apply_blocked`，根因在 sibling engine 的 AI segment owner 匹配；前端同步补防线，只有 apply 真成功时才把本地 decision 标为已采用 AI 结构，blocked 结果保留结构页状态，避免“已采用但没跳”的假象。验证：`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-30：检查真实结构链接 `350094f1c2f8092b / 170684e0...` 的统一出错重试入口。前端保持所有页面共享顶部任务面板的唯一 `从失败处继续` 按钮，不在结构页恢复局部重试按钮；任务面板现在接收 session 状态作为兜底，历史恢复时即使任务历史尚未渲染，也能通过同一个按钮调用 `/api/sessions/{session_id}/recover`。恢复状态判定抽到 `src/lib/workflowRecovery.ts`，页面只做展示。验证：`npm run smoke:workflow`、`npm run build`、后端结构 AI 失败 recover 契约测试和 `backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-30：按自动跳转架构 review 的第一刀收敛规则完成后的生成交接。`run_rules` 完成时，前端现在只刷新规则报告、读取后端返回的 `auto_generate_task_id` 并交给任务看板继续轮询；不再从 `useEffect` 主动调用 `generate()`。生成任务创建继续由 backend 自动规则任务编排负责，React 只做展示和任务跟踪。验证：`npm run smoke:workflow`、`npm run build`、后端自动生成契约测试和 `backend/scripts/setup_backend.sh --check` 通过。
 - 2026-05-28：先回放 `paper_all/real.txt` 8 条真实 session，`failure_count=0`、`stage_mismatch_sessions=[]`，真实 `2a12ac37...` 仍有 1 个 structured expected/actual 规则问题。前端新增 `npm run smoke:rules`，用 `abstract_en.format.keyword_separator` 的 `Keywords: ...` / `Key Words: ...` fixture 执行 `extractRuleIssues()`，锁定规则页模型直接展示 engine `issue_view` 和 `failure_details` 的 expected/actual，不按冒号解析 `raw_failure`。验证：`npm run smoke:rules`、`npm run build`、`backend/scripts/setup_backend.sh --check`、真实 8-session 回放通过。

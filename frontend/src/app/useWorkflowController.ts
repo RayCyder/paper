@@ -178,6 +178,14 @@ function autoRulesTaskIdFromAppliedResult(result: unknown): string {
   return autoRulesTaskIdFromResult(result);
 }
 
+function structureAiReviewApplicationSucceeded(result: StructureApplicationPayload | null | undefined) {
+  if (!result) return false;
+  const gateStatus = String(result.gate_status ?? "");
+  if (gateStatus === "ready" || gateStatus === "applied") return true;
+  const blockers = Array.isArray(result.blockers) ? result.blockers : [];
+  return result.status === "structure_ai_review_applied" && blockers.length === 0;
+}
+
 function structureDecisionsByReviewId(
   acceptance: StructureAcceptancePayload | null | undefined
 ): Record<string, StructureDecision> {
@@ -2039,6 +2047,8 @@ export function useWorkflowController() {
       if (suggestion) {
         decision.ai_review_suggestion = suggestion;
       }
+      const applied = await applyStructureAiReview(item, options.aiReview);
+      if (!structureAiReviewApplicationSucceeded(applied)) return;
     }
     const nextDecisions = {
       ...structureDecisionsByReviewId(structureAcceptance),
@@ -2046,9 +2056,7 @@ export function useWorkflowController() {
       [item.review_id]: decision
     };
     setStructureDecisions(nextDecisions);
-    if (options.applyAiSuggestion) {
-      await applyStructureAiReview(item, options.aiReview);
-    } else if (reviewStatus === "accepted") {
+    if (!options.applyAiSuggestion && reviewStatus === "accepted") {
       const sessionId = session?.session_id;
       const confirmed = await submitStructureAcceptanceDecisions(nextDecisions, {
         actionId: "structure.aiReview.keepOriginal",

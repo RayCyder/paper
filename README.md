@@ -20,6 +20,23 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-30 structure AI adopt blocked by generic owner
+
+真实链接 `350094f1c2f8092b / 170684e0-2e1b-4c50-b746-a82a5e77e7e1` 的“采用 AI 结构”不能进入下一阶段，并不是前端按钮未触发：最新 `apply_structure_ai_review` task 已完成，但 result 为 `structure_ai_review_apply_blocked`，`blockers` 显示 `AI review suggestion did not match chaptermap.v2 owners`。具体原因在 sibling engine：AI 建议的 content review segments 使用通用 `owner=section`，而应用到 `chaptermap.v2` 时只接受具体 `section:2.4` owner。
+
+已完成：
+
+1. `paper-formater` 在结构树 AI 应用时，只在段落 ID/块号匹配当前章节内容的前提下，允许通用 `section` 匹配具体 `section:*`，并把落树 owner 归一到具体章节 owner。
+2. `paper/frontend` 的单项“采用 AI 结构”交互增加失败防线：只有后端 apply 结果真正成功时才把本地 decision 标为已采用；如果 apply blocked，保留结构页并展示后端状态，避免出现“看起来已采用但没有跳转”的错觉。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper-formater && PYTHONPATH=src python -m pytest -q tests/test_paper_structure_tree.py tests/test_structure_single_review.py tests/test_structure_tree_queries.py
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+```
+
 ## 2026-05-30 unified retry entry restoration
 
 真实链接 `350094f1c2f8092b / 170684e0-2e1b-4c50-b746-a82a5e77e7e1` 恢复后，本地 session 状态为 `structure_ai_review_failed`，最新任务为失败的 `run_structure_ai_review_batch` / `TaskTimeoutError`。后端 `/api/sessions/{session_id}/recover` 已能正确选择 `retry_structure_ai_review`，入口丢失点在前端展示层：共享任务面板只看任务记录，历史恢复或任务历史尚未渲染时没有 session 级兜底。
