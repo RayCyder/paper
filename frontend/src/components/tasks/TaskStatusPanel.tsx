@@ -33,15 +33,6 @@ export function TaskStatusPanel({
   const current = describeTask(currentTask, taskId);
   const detail = describeTask(detailTask, taskId);
   const currentProgressFacts = buildProgressFacts(detailTask);
-  const currentTokenUsage = buildTokenUsageDisplay(currentTask);
-  const latestTokenTask = currentTokenUsage ? currentTask : findLatestTokenUsageTask(taskFeed);
-  const visibleTokenUsage = currentTokenUsage ?? buildTokenUsageDisplay(latestTokenTask);
-  const visibleTokenTitle = currentTokenUsage ? "AI 消耗" : "最近 AI 消耗";
-  const visibleTokenText = visibleTokenUsage
-    ? currentTokenUsage
-      ? visibleTokenUsage.compact
-      : `${visibleTokenTitle} ${visibleTokenUsage.compact}`
-    : "";
   const sessionTokenUsageDisplay = buildTokenUsageDisplayFromSummary(sessionTokenUsage);
   const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
@@ -85,20 +76,11 @@ export function TaskStatusPanel({
             </span>
             <span className="taskSummaryLine">
               <span>{current.summary}</span>
-              {visibleTokenUsage && (
-                <span
-                  className={`taskTokenBadge ${visibleTokenUsage.source}`}
-                  title={visibleTokenTitle}
-                  aria-label={`${visibleTokenTitle}：${visibleTokenUsage.compact}`}
-                >
-                  {visibleTokenText}
-                </span>
-              )}
               {sessionTokenUsageDisplay && (
                 <span
                   className={`taskTokenBadge ${sessionTokenUsageDisplay.source}`}
-                  title="本报告 AI 消耗"
-                  aria-label={`本报告 AI 消耗：${sessionTokenUsageDisplay.compact}`}
+                  title="本报告 Token 消耗"
+                  aria-label={`本报告 Token 消耗：${sessionTokenUsageDisplay.compact}`}
                 >
                   本报告 {sessionTokenUsageDisplay.compact}
                 </span>
@@ -153,16 +135,6 @@ export function TaskStatusPanel({
                 {detailTokenUsage && (
                   <dl className="taskTokenFacts" aria-label="AI 消耗">
                     {detailTokenUsage.details.map((fact) => (
-                      <div key={fact.label}>
-                        <dt>{fact.label}</dt>
-                        <dd>{fact.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {sessionTokenUsageDisplay && (
-                  <dl className="taskTokenFacts" aria-label="本报告 AI 消耗">
-                    {sessionTokenUsageDisplay.details.map((fact) => (
                       <div key={fact.label}>
                         <dt>{fact.label}</dt>
                         <dd>{fact.value}</dd>
@@ -247,10 +219,6 @@ function mergeTasks(task: TaskRecord | null, history: TaskRecord[]) {
     byId.set(item.task_id || `${item.kind}-${item.created_at}`, item);
   }
   return Array.from(byId.values()).sort((a, b) => taskTime(b) - taskTime(a));
-}
-
-function findLatestTokenUsageTask(tasks: TaskRecord[]) {
-  return tasks.find((item) => Boolean(buildTokenUsageDisplay(item))) ?? null;
 }
 
 function buildTaskGanttRows(tasks: TaskRecord[], now: number) {

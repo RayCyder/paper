@@ -71,13 +71,9 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "onRecoverWorkflow?.(retrySessionId || undefined)");
       assertIncludes(files.taskStatusPanel, 'task.status === "failed"');
       assertIncludes(files.taskStatusPanel, "从失败处继续");
-      assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(currentTask)");
-      assertIncludes(files.taskStatusPanel, "findLatestTokenUsageTask(taskFeed)");
-      assertIncludes(files.taskStatusPanel, "最近 AI 消耗");
-      assertIncludes(files.taskStatusPanel, "visibleTokenUsage.compact");
       assertIncludes(files.taskStatusPanel, "sessionTokenUsage");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplayFromSummary");
-      assertIncludes(files.taskStatusPanel, "本报告 AI 消耗");
+      assertIncludes(files.taskStatusPanel, "本报告 Token 消耗");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(detailTask)");
       assertIncludes(files.taskStatusPanel, "task?.token_usage_summary");
       assertIncludes(files.taskStatusPanel, "Provider token");

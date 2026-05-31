@@ -31,7 +31,7 @@
 
 ## 本轮执行日志
 
-- 2026-05-31：检查真实生成稿复核链接 `67f8a2d52c62ae41 / 1563834a...` 的任务面板 Token 展示。当前 `review_generated_document` 任务本身无 token，`Token 134,902` 来自最近一条结构 AI 任务；任务面板现在把这种兜底值显示为 `最近 AI 消耗 Token ...`，当前任务有自身 token 时仍显示 `Token ...`。React 只读消费后端 task `token_usage_summary`。验证：`npm run smoke:task-status-token`、`npm run smoke:workflow`、`npm run build` 通过。
+- 2026-05-31：检查真实生成稿复核链接 `67f8a2d52c62ae41 / 1563834a...` 的任务面板 Token 展示。当前 `review_generated_document` 任务本身无 token，历史 AI token 与 session 总 token 同时露出会造成误读；任务面板折叠摘要现在只显示 session 级 `本报告 Token ...`，阶段/单任务 token 留在展开后的任务时间线和选中任务详情。React 只读消费后端 `token_usage_summary`。验证：`npm run smoke:task-status-token`、`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-30：结构复核 diff 增加 git-like 附近区块展示。`StructurePage` 现在从 engine contract 已返回的 `shared_source_content.source_blocks/paragraphs` 中按 `block_index` 取变更块前后最多 2 个上下文块，作为 neutral diff 行显示；before/after 变更内容保持完整，角色定位仍在右侧 rail。React 只读展示 source blocks，不解释结构语义。验证：`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-30：复查真实结构链接 `350094f1c2f8092b / 170684e0...` 的“采用 AI 结构后无法进入下一阶段”。后端 apply 已被触发但返回 `structure_ai_review_apply_blocked`，根因在 sibling engine 的 AI segment owner 匹配；前端同步补防线，只有 apply 真成功时才把本地 decision 标为已采用 AI 结构，blocked 结果保留结构页状态，避免“已采用但没跳”的假象。验证：`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-30：检查真实结构链接 `350094f1c2f8092b / 170684e0...` 的统一出错重试入口。前端保持所有页面共享顶部任务面板的唯一 `从失败处继续` 按钮，不在结构页恢复局部重试按钮；任务面板现在接收 session 状态作为兜底，历史恢复时即使任务历史尚未渲染，也能通过同一个按钮调用 `/api/sessions/{session_id}/recover`。恢复状态判定抽到 `src/lib/workflowRecovery.ts`，页面只做展示。验证：`npm run smoke:workflow`、`npm run build`、后端结构 AI 失败 recover 契约测试和 `backend/scripts/setup_backend.sh --check` 通过。

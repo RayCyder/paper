@@ -91,14 +91,14 @@ const recoveryHtml = renderToStaticMarkup(
 );
 
 try {
-  assertIncludes(html, "最近 AI 消耗：Token 181,500");
-  assertIncludes(html, "最近 AI 消耗 Token 181,500");
-  assertIncludes(html, "本报告 AI 消耗：Token 276,849");
+  assertNotIncludes(html, "最近 AI 消耗");
+  assertIncludes(html, "本报告 Token 消耗：Token 276,849");
   assertIncludes(html, "本报告 Token 276,849");
-  assertIncludes(html, "<dt>任务</dt><dd>2/4</dd>");
+  assertIncludes(html, "Token 181,500");
+  assertNotIncludes(html, "<dt>任务</dt><dd>2/4</dd>");
   assertIncludes(recoveryHtml, "从失败处继续");
   assertIncludes(recoveryHtml, "尚未读取到任务状态");
-  console.log("task status token fallback smoke passed.");
+  console.log("task status token summary smoke passed.");
 } finally {
   rmSync(outDir, { recursive: true, force: true });
 }
@@ -106,5 +106,11 @@ try {
 function assertIncludes(haystack, needle) {
   if (!haystack.includes(needle)) {
     throw new Error(`expected rendered task status to include ${JSON.stringify(needle)}`);
+  }
+}
+
+function assertNotIncludes(haystack, needle) {
+  if (haystack.includes(needle)) {
+    throw new Error(`expected rendered task status to omit ${JSON.stringify(needle)}`);
   }
 }

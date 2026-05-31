@@ -144,7 +144,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Completed 2026-05-31
 
 - [x] Generated comparison stage recovery: real rules link `67f8a2d52c62ae41 / 1563834a...` had completed `review_generated_document` with `generated_structure_mismatch`, but restored workflow state still reported `structure -> rules` from stale engine state. Backend session recovery now overlays local fixes/generated workspace facts over stale engine workflow state, preserving generated comparison summary and keeping the user in fixes for warning/manual review. The real unresolved source issue remains engine-owned: `1.4 本文组织结构 [77-84]` is flagged as `source_structure_content_incomplete`.
-- [x] Task panel token attribution wording: when the current task has no token usage but an earlier AI task does, the shared task panel now visibly labels the fallback as `最近 AI 消耗 Token ...`; current task token usage still displays as plain `Token ...`.
+- [x] Task panel token summary priority: the shared task panel summary now shows only the current session total token usage as `本报告 Token ...`; per-task token usage stays available in the expanded task timeline and selected-task details.
 
 ## Completed 2026-05-30
 

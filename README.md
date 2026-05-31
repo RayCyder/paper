@@ -43,7 +43,7 @@ cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:/Volumes/Apple/code/too
 
 1. 后端 session workflow state 在 session 已进入 fixes/generation/generated comparison 阶段且本地 workspace 存在时，覆盖 stale engine stage 为 `fixes`，并保留 generated comparison summary。
 2. 该覆盖只发生在 Web 编排层的 session 恢复状态，不修改 engine artifact，不解释生成稿结构语义。
-3. 前端任务面板在当前任务没有 token、但历史 AI 任务有 token 时，显式显示 `最近 AI 消耗 Token ...`，避免把 `134,902` 误读成当前生成稿复核任务消耗。
+3. 前端任务面板折叠摘要只显示当前 session 总体 token 消耗；单任务/阶段 token 保留在展开后的任务时间线和选中任务详情里。
 
 验证：
 
@@ -202,7 +202,7 @@ cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
 
 本轮修复前端结构复核视图中 AI token 消耗字段丢失的问题。任务看板仍通过 backend `token_usage_summary` 展示任务级消耗；结构工作区和结构复核详情现在只读展示 engine/provider result 中已有的 `token_usage`，在 provider 摘要旁显示 `Token` / `估算 Token` 和耗时，不解析 prompt 正文、不改变结构复核语义。
 
-后续真实链接复查发现，session 已进入规则检查后，顶部任务看板默认展示最近的 `run_rules` 任务，而结构 AI 批任务的 `181,500` provider token 被折叠到历史任务里，用户会误以为 token 字段丢失。前端现在在当前任务没有 token 记录时，回退显示最近一个带 `token_usage_summary` 的任务消耗，并通过 `aria-label/title` 标注为“最近 AI 消耗”。仍然只读取后端 task summary，不解析 task result 或 artifact 正文。
+后续真实链接复查发现，session 已进入规则检查后，顶部任务看板同时展示最近 AI 任务 token 与 session 总 token，容易让用户误读为两个当前消耗。前端现在在折叠摘要只展示 session 级“本报告 Token ...”，单任务 token 保留到展开后的任务时间线和选中任务详情。仍然只读取后端 task summary，不解析 task result 或 artifact 正文。
 
 本轮继续补 session 总消耗口径：`paper-formater` 仍负责单次 AI/provider 调用的 `token_usage` 记录，`paper/backend` 在 `/api/sessions/{session_id}` 中按同一 session 的 task summaries 汇总 `session.token_usage_summary`，前端任务看板只读展示“本报告 Token ...”。React 不遍历 task result、不读取 artifact 正文，也不自行估算 token。
 
