@@ -37,6 +37,12 @@ class VerifyEngineContractScriptTests(unittest.TestCase):
             "template_generation_readiness": {
                 "post_check_metadata": {"metadata_contract_hash": "sha256:" + "3" * 64},
             },
+            "structure": {
+                "paper_structure_tree": {
+                    "role_vocabulary": {"role_vocabulary_hash": "sha256:" + "5" * 64},
+                    "validated_structure_patches": {"patch_contract_hash": "sha256:" + "6" * 64},
+                },
+            },
         }
 
         with (
@@ -46,12 +52,14 @@ class VerifyEngineContractScriptTests(unittest.TestCase):
             script.verify_engine_contract()
 
         commands = [" ".join(call.args[0]) for call in run.call_args_list]
-        self.assertEqual(len(commands), 5)
+        self.assertEqual(len(commands), 7)
         self.assertIn("compare-chapter-structure-ai-body-boundary-contract", commands[0])
         self.assertIn("compare-rule-issue-view-structured-fields-contract", commands[1])
         self.assertIn("compare-generated-format-locator-attribution-markdown-display-contract", commands[2])
         self.assertIn("compare-generated-format-manual-resolution-plan-contract", commands[3])
         self.assertIn("compare-template-fill-post-check-metadata-contract", commands[4])
+        self.assertIn("compare-paper-structure-tree-role-vocabulary-contract", commands[5])
+        self.assertIn("compare-validated-structure-patches-contract", commands[6])
         for call in run.call_args_list:
             self.assertIn("--backend-contract", call.args[0])
             self.assertTrue(call.kwargs["check"])
@@ -71,6 +79,12 @@ class VerifyEngineContractScriptTests(unittest.TestCase):
             },
             "template_generation_readiness": {
                 "post_check_metadata": {"metadata_contract_hash": "sha256:" + "3" * 64},
+            },
+            "structure": {
+                "paper_structure_tree": {
+                    "role_vocabulary": {"role_vocabulary_hash": "sha256:" + "5" * 64},
+                    "validated_structure_patches": {"patch_contract_hash": "sha256:" + "6" * 64},
+                },
             },
         }
 

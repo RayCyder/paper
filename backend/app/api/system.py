@@ -48,6 +48,7 @@ def build_engine_contract() -> dict[str, Any]:
     paper_structure_tree_contract = structure_contract.get("paper_structure_tree") or {}
     paper_structure_tree_indexes = paper_structure_tree_contract.get("indexes") or {}
     paper_structure_tree_role_vocabulary = paper_structure_tree_contract.get("role_vocabulary") or {}
+    validated_structure_patches = paper_structure_tree_contract.get("validated_structure_patches") or {}
     media_split_candidate_index = paper_structure_tree_indexes.get("media_split_candidates") or {}
     media_binding_split_summary = paper_structure_tree_indexes.get("media_binding_split_summary") or {}
     template_summary = template_catalog.get("summary") or {}
@@ -110,6 +111,31 @@ def build_engine_contract() -> dict[str, Any]:
                     ),
                     "legacy_input_alias_count": len(paper_structure_tree_role_vocabulary.get("legacy_input_aliases") or []),
                     "role_vocabulary_hash": structure_summary.get("paper_structure_tree_role_vocabulary_hash"),
+                    "checksum_algorithm": paper_structure_tree_contract.get("checksum_algorithm"),
+                },
+                "validated_structure_patches": {
+                    "schema_version": validated_structure_patches.get("schema_version"),
+                    "source_artifact_count": structure_summary.get("validated_structure_patch_source_artifact_count"),
+                    "action_count": structure_summary.get("validated_structure_patch_action_count"),
+                    "apply_policy_count": structure_summary.get("validated_structure_patch_apply_policy_count"),
+                    "set_node_role_validator_count": structure_summary.get(
+                        "validated_structure_patch_set_node_role_validator_count"
+                    ),
+                    "role_requirement_count": structure_summary.get("validated_structure_patch_role_requirement_count"),
+                    "caption_binding_kind_count": structure_summary.get(
+                        "validated_structure_patch_caption_binding_kind_count"
+                    ),
+                    "forbidden_field_count": structure_summary.get("validated_structure_patch_forbidden_field_count"),
+                    "body_list_marker_required": structure_summary.get(
+                        "validated_structure_patch_body_list_marker_required"
+                    ),
+                    "bind_caption_reclassifies_role": structure_summary.get(
+                        "validated_structure_patch_bind_caption_reclassifies_role"
+                    ),
+                    "no_implicit_paragraph_split": structure_summary.get(
+                        "validated_structure_patch_no_implicit_paragraph_split"
+                    ),
+                    "patch_contract_hash": structure_summary.get("validated_structure_patch_contract_hash"),
                     "checksum_algorithm": paper_structure_tree_contract.get("checksum_algorithm"),
                 },
                 "media_split_candidates": {

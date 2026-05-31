@@ -19,6 +19,7 @@ COMPARE_COMMANDS = (
     "compare-generated-format-manual-resolution-plan-contract",
     "compare-template-fill-post-check-metadata-contract",
     "compare-paper-structure-tree-role-vocabulary-contract",
+    "compare-validated-structure-patches-contract",
 )
 
 REQUIRED_DRIFT_FIELDS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -42,6 +43,10 @@ REQUIRED_DRIFT_FIELDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "structure.paper_structure_tree.role_vocabulary.role_vocabulary_hash",
         ("structure", "paper_structure_tree", "role_vocabulary", "role_vocabulary_hash"),
+    ),
+    (
+        "structure.paper_structure_tree.validated_structure_patches.patch_contract_hash",
+        ("structure", "paper_structure_tree", "validated_structure_patches", "patch_contract_hash"),
     ),
 )
 

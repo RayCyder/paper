@@ -20,6 +20,21 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-31 validated structure patch contract drift gate
+
+本轮接入 sibling engine 新增的 `validated-structure-patches-contract`。`/api/engine-contract` 现在只读透传 `structure.paper_structure_tree.validated_structure_patches` 的 schema、action/policy/validator/role/caption/forbidden 字段计数、`body_list_marker` 与 `no_implicit_paragraph_split` 门禁、patch hash 和 checksum；FastAPI 不解析 `chapter-content-ai-review.json`、不解释 patch action，也不重建 AI 结构复核语义。
+
+`backend/scripts/setup_backend.sh --check` 现在会运行 `compare-validated-structure-patches-contract`，并在调用 compare 前要求 `/api/engine-contract` 暴露 `structure.paper_structure_tree.validated_structure_patches.patch_contract_hash`。同轮把 engine-contract test 中内容结构 role 计数的硬编码断言改为对齐 engine summary，避免 Web 测试复制 semantic role 词表。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:/Volumes/Apple/code/tools/paper-formater/src python -m pytest backend/test/test_engine_contract.py backend/test/test_engine_contract_script.py -q
+cd /Volumes/Apple/code/tools/paper && python -m py_compile backend/app/api/system.py backend/scripts/verify_engine_contract.py backend/test/test_engine_contract.py backend/test/test_engine_contract_script.py
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:/Volumes/Apple/code/tools/paper-formater/src PAPER_WEB_TASK_BACKEND=inline PAPER_WEB_AI_ENABLED=0 python backend/scripts/replay_real_sessions.py --real-txt /Volumes/Apple/code/tools/paper_all/real.txt
+```
+
 ## 2026-05-31 generated comparison stage recovery
 
 真实链接 `67f8a2d52c62ae41 / 1563834a-5abe-46f8-bafe-00525c568077` 的最近任务为 `review_generated_document`，状态 `generated_structure_mismatch`。本地只读复核发现：生成稿对比 artifact 已存在，且仅剩 1 个 engine-owned 源结构问题 `source_structure_content_incomplete`，定位到 `1.4 本文组织结构 [77-84]`；下载仍为 `ready_with_warnings`。页面却被 `workflow_stage_state.current_stage=structure` 带回结构阶段，原因是 session summary 优先采用了过期 engine workflow state，没有用本地已生成/已复核的 fixes workspace 覆盖。

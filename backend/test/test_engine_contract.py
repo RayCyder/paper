@@ -81,6 +81,38 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(media_binding_split["forbidden_body_text_field_count"], 4)
         self.assertRegex(media_binding_split["index_model_hash"], r"^sha256:[0-9a-f]{64}$")
         self.assertEqual(media_binding_split["checksum_algorithm"], "sha256-canonical-json")
+        role_vocabulary = payload["structure"]["paper_structure_tree"]["role_vocabulary"]
+        self.assertEqual(role_vocabulary["schema_version"], "paper-structure-tree-role-vocabulary.v1")
+        self.assertEqual(role_vocabulary["source_artifact"], "paper-structure-tree.json")
+        self.assertEqual(role_vocabulary["canonical_body_role"], "body")
+        self.assertGreaterEqual(role_vocabulary["output_role_count"], 1)
+        self.assertGreaterEqual(role_vocabulary["forbidden_output_role_count"], 1)
+        self.assertGreaterEqual(role_vocabulary["legacy_input_alias_count"], 1)
+        self.assertRegex(role_vocabulary["role_vocabulary_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(role_vocabulary["checksum_algorithm"], "sha256-canonical-json")
+        engine_structure_contract = formatter_service.get_structure_parse_contract()
+        self.assertEqual(
+            role_vocabulary["role_vocabulary_hash"],
+            engine_structure_contract["summary"]["paper_structure_tree_role_vocabulary_hash"],
+        )
+        validated_structure_patches = payload["structure"]["paper_structure_tree"]["validated_structure_patches"]
+        self.assertEqual(validated_structure_patches["schema_version"], "validated-structure-patches.v1")
+        self.assertEqual(validated_structure_patches["source_artifact_count"], 3)
+        self.assertEqual(validated_structure_patches["action_count"], 2)
+        self.assertEqual(validated_structure_patches["apply_policy_count"], 2)
+        self.assertGreaterEqual(validated_structure_patches["set_node_role_validator_count"], 4)
+        self.assertEqual(validated_structure_patches["role_requirement_count"], 5)
+        self.assertEqual(validated_structure_patches["caption_binding_kind_count"], 3)
+        self.assertEqual(validated_structure_patches["forbidden_field_count"], 6)
+        self.assertEqual(validated_structure_patches["body_list_marker_required"], True)
+        self.assertEqual(validated_structure_patches["bind_caption_reclassifies_role"], False)
+        self.assertEqual(validated_structure_patches["no_implicit_paragraph_split"], True)
+        self.assertRegex(validated_structure_patches["patch_contract_hash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual(validated_structure_patches["checksum_algorithm"], "sha256-canonical-json")
+        self.assertEqual(
+            validated_structure_patches["patch_contract_hash"],
+            engine_structure_contract["summary"]["validated_structure_patch_contract_hash"],
+        )
 
         self.assertGreaterEqual(payload["format_rules"]["rule_count"], 1)
         self.assertEqual(payload["format_rules"]["validation"]["issue_count"], 0)
@@ -266,12 +298,18 @@ class BackendEngineContractTests(unittest.TestCase):
             content_structure_tags["source"],
             "chapter-content-ai-review.payload.source_content.source_markdown",
         )
-        self.assertEqual(content_structure_tags["generic_markdown_role_count"], 7)
-        self.assertEqual(content_structure_tags["thesis_extension_role_count"], 8)
+        engine_content_structure = formatter_service.get_content_structure_markdown_extension_contract()
+        self.assertEqual(
+            content_structure_tags["generic_markdown_role_count"],
+            engine_content_structure["summary"]["generic_markdown_role_count"],
+        )
+        self.assertEqual(
+            content_structure_tags["thesis_extension_role_count"],
+            engine_content_structure["summary"]["thesis_extension_role_count"],
+        )
         self.assertEqual(content_structure_tags["body_content_return_allowed"], False)
         self.assertRegex(content_structure_tags["contract_hash"], r"^sha256:[0-9a-f]{64}$")
         self.assertEqual(content_structure_tags["checksum_algorithm"], "sha256-canonical-json")
-        engine_content_structure = formatter_service.get_content_structure_markdown_extension_contract()
         self.assertEqual(
             content_structure_tags["contract_hash"],
             engine_content_structure["summary"]["contract_hash"],
