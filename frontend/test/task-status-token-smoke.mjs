@@ -92,7 +92,7 @@ const recoveryHtml = renderToStaticMarkup(
 
 try {
   assertIncludes(html, "最近 AI 消耗：Token 181,500");
-  assertIncludes(html, "Token 181,500");
+  assertIncludes(html, "最近 AI 消耗 Token 181,500");
   assertIncludes(html, "本报告 AI 消耗：Token 276,849");
   assertIncludes(html, "本报告 Token 276,849");
   assertIncludes(html, "<dt>任务</dt><dd>2/4</dd>");

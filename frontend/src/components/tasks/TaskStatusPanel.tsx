@@ -37,6 +37,11 @@ export function TaskStatusPanel({
   const latestTokenTask = currentTokenUsage ? currentTask : findLatestTokenUsageTask(taskFeed);
   const visibleTokenUsage = currentTokenUsage ?? buildTokenUsageDisplay(latestTokenTask);
   const visibleTokenTitle = currentTokenUsage ? "AI 消耗" : "最近 AI 消耗";
+  const visibleTokenText = visibleTokenUsage
+    ? currentTokenUsage
+      ? visibleTokenUsage.compact
+      : `${visibleTokenTitle} ${visibleTokenUsage.compact}`
+    : "";
   const sessionTokenUsageDisplay = buildTokenUsageDisplayFromSummary(sessionTokenUsage);
   const detailTokenUsage = buildTokenUsageDisplay(detailTask);
   const phaseRows = useMemo(() => buildPhaseGanttRows(detailTask, Date.now()), [detailTask]);
@@ -86,7 +91,7 @@ export function TaskStatusPanel({
                   title={visibleTokenTitle}
                   aria-label={`${visibleTokenTitle}：${visibleTokenUsage.compact}`}
                 >
-                  {visibleTokenUsage.compact}
+                  {visibleTokenText}
                 </span>
               )}
               {sessionTokenUsageDisplay && (

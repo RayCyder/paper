@@ -373,9 +373,76 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
             payload["current_stage"] = "rules"
         if payload.get("recommended_stage") == "structure":
             payload["recommended_stage"] = "rules"
+    status = str(session.get("status") or "").strip()
+    if _is_fixes_or_later_status(status) and _has_fixes_workspace(session):
+        _overlay_local_fixes_workspace_state(payload, session, merged_facts)
     payload["facts"] = merged_facts
     _sanitize_ready_structure_gate_summary(payload)
     return payload
+
+
+def _overlay_local_fixes_workspace_state(
+    payload: dict[str, Any],
+    session: dict[str, Any],
+    merged_facts: dict[str, Any],
+) -> None:
+    merged_facts["rules_ready"] = True
+    merged_facts["fixes_ready"] = True
+    generated_rule_comparison = (
+        session.get("generated_rule_comparison") if isinstance(session.get("generated_rule_comparison"), dict) else {}
+    )
+    generated_comparison_status = str(generated_rule_comparison.get("status") or "").strip()
+    if generated_comparison_status:
+        merged_facts["generated_comparison_status"] = generated_comparison_status
+
+    allowed_stages = [str(item) for item in (payload.get("allowed_stages") or []) if isinstance(item, str)]
+    merged_allowed = []
+    for stage in [*allowed_stages, "structure", "rules", "fixes"]:
+        if stage not in merged_allowed:
+            merged_allowed.append(stage)
+    payload["allowed_stages"] = merged_allowed
+    payload["current_stage"] = "fixes"
+    payload["recommended_stage"] = "fixes"
+
+    blockers = payload.get("blockers") if isinstance(payload.get("blockers"), dict) else {}
+    merged_blockers = dict(blockers)
+    merged_blockers["rules"] = [
+        item for item in (merged_blockers.get("rules") or []) if item not in {"rule_report_pending", "structure_review_pending"}
+    ]
+    merged_blockers["fixes"] = [
+        item for item in (merged_blockers.get("fixes") or []) if item not in {"rule_report_pending", "structure_review_pending"}
+    ]
+    merged_blockers.setdefault("structure", [])
+    payload["blockers"] = merged_blockers
+
+    gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
+    merged_gates = dict(gates)
+    rules_gate = merged_gates.get("rules") if isinstance(merged_gates.get("rules"), dict) else {}
+    merged_rules_gate = dict(rules_gate)
+    merged_rules_gate.update({"status": "ready", "ready": True, "blockers": []})
+    merged_gates["rules"] = merged_rules_gate
+
+    fixes_gate = merged_gates.get("fixes") if isinstance(merged_gates.get("fixes"), dict) else {}
+    merged_fixes_gate = dict(fixes_gate)
+    merged_fixes_gate.update({"status": "ready", "ready": True, "workspace_present": True, "blockers": []})
+    summary = merged_fixes_gate.get("summary") if isinstance(merged_fixes_gate.get("summary"), dict) else {}
+    merged_summary = dict(summary)
+    comparison_summary = generated_rule_comparison.get("summary") if isinstance(generated_rule_comparison.get("summary"), dict) else {}
+    if generated_comparison_status:
+        merged_summary["generated_comparison_status"] = generated_comparison_status
+    for key in (
+        "generated_structure_issue_count",
+        "unresolved_rule_count",
+        "new_failed_rule_count",
+        "generated_failed_rule_count",
+        "resolved_rule_count",
+    ):
+        if key in comparison_summary:
+            merged_summary[key] = comparison_summary.get(key)
+    if merged_summary:
+        merged_fixes_gate["summary"] = merged_summary
+    merged_gates["fixes"] = merged_fixes_gate
+    payload["gates"] = merged_gates
 
 
 def _mark_resolved_structure_gate_ready(structure_gate: dict[str, Any]) -> None:

@@ -20,6 +20,28 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-05-31 generated comparison stage recovery
+
+真实链接 `67f8a2d52c62ae41 / 1563834a-5abe-46f8-bafe-00525c568077` 的最近任务为 `review_generated_document`，状态 `generated_structure_mismatch`。本地只读复核发现：生成稿对比 artifact 已存在，且仅剩 1 个 engine-owned 源结构问题 `source_structure_content_incomplete`，定位到 `1.4 本文组织结构 [77-84]`；下载仍为 `ready_with_warnings`。页面却被 `workflow_stage_state.current_stage=structure` 带回结构阶段，原因是 session summary 优先采用了过期 engine workflow state，没有用本地已生成/已复核的 fixes workspace 覆盖。
+
+处理：
+
+1. 后端 session workflow state 在 session 已进入 fixes/generation/generated comparison 阶段且本地 workspace 存在时，覆盖 stale engine stage 为 `fixes`，并保留 generated comparison summary。
+2. 该覆盖只发生在 Web 编排层的 session 恢复状态，不修改 engine artifact，不解释生成稿结构语义。
+3. 前端任务面板在当前任务没有 token、但历史 AI 任务有 token 时，显式显示 `最近 AI 消耗 Token ...`，避免把 `134,902` 误读成当前生成稿复核任务消耗。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && python -m pytest backend/test/test_workflow_stage_state_contract.py::WorkflowStageStateContractTests::test_local_generated_structure_mismatch_overrides_stale_engine_rules_stage backend/test/test_workflow_stage_state_contract.py::WorkflowStageStateContractTests::test_generated_structure_mismatch_stays_in_backend_fixes_workspace -q
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:task-status-token
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
+真实样例只做 TestClient 读验证：`/api/sessions/1563834a-5abe-46f8-bafe-00525c568077` 修复后返回 `current_stage=fixes`、`allowed_stages=["structure","rules","fixes"]`、`generated_structure_issue_count=1`。未对真实 session 执行 POST 或重新提交任务。
+
 ## 2026-05-30 structure review git-like diff context
 
 结构复核 diff 已从单纯红/绿 before-after 行扩展为 git-like 上下文展示：每个变更块前后各显示最多 2 个同源共享正文 block，帮助用户判断 AI 结构调整发生在什么附近位置。

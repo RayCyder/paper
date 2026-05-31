@@ -225,6 +225,60 @@ class WorkflowStageStateContractTests(unittest.TestCase):
         self.assertEqual(state["current_stage"], "fixes")
         self.assertEqual(state["facts"]["generated_comparison_status"], "generated_structure_mismatch")
 
+    def test_local_generated_structure_mismatch_overrides_stale_engine_rules_stage(self) -> None:
+        from app.api.session_utils import workflow_stage_state
+
+        with TemporaryDirectory() as temp_dir:
+            tree_path = Path(temp_dir) / "paper-structure-tree.json"
+            batch_path = Path(temp_dir) / "format-check-batch.json"
+            tree_path.write_text("{}", encoding="utf-8")
+            batch_path.write_text("{}", encoding="utf-8")
+            session = {
+                "session_id": "s-generated-mismatch-stale-engine-rules",
+                "status": "generated_structure_mismatch",
+                "artifacts_dir": temp_dir,
+                "parse": {"paper_structure_tree_path": str(tree_path)},
+                "structure_ai_review_gate": {
+                    "gate_status": "ready",
+                    "summary": {"issue_count": 0},
+                },
+                "structure_application": {"gate_status": "applied"},
+                "rules": {"status": "rules_ready", "format_check_batch_path": str(batch_path)},
+                "generation": {"status": "generated"},
+                "validation": {"status": "validated"},
+                "generated_rule_comparison": {
+                    "status": "generated_structure_mismatch",
+                    "summary": {"generated_structure_issue_count": 1},
+                },
+            }
+            engine_state = {
+                "artifact": "paper-workflow-state",
+                "version": "v1",
+                "current_stage": "structure",
+                "recommended_stage": "rules",
+                "allowed_stages": ["structure", "rules"],
+                "aliases": {"generate": "fixes", "download": "fixes"},
+                "blockers": {"structure": [], "rules": [], "fixes": ["rule_report_pending"]},
+                "facts": {"parse_ready": True, "structure_ready": True, "rules_ready": False, "fixes_ready": False},
+                "gates": {
+                    "structure": {"status": "ready", "ready": True, "blockers": [], "summary": {}},
+                    "rules": {"status": "pending", "ready": False, "blockers": []},
+                    "fixes": {"status": "pending", "ready": False, "blockers": ["rule_report_pending"]},
+                },
+                "artifacts": {"results_dir": temp_dir},
+            }
+            with patch("app.api.session_utils.formatter_service.get_workflow_state", return_value=engine_state):
+                state = workflow_stage_state(session)
+
+        self.assertEqual(state["current_stage"], "fixes")
+        self.assertEqual(state["recommended_stage"], "fixes")
+        self.assertEqual(state["allowed_stages"], ["structure", "rules", "fixes"])
+        self.assertTrue(state["facts"]["rules_ready"])
+        self.assertTrue(state["facts"]["fixes_ready"])
+        self.assertEqual(state["facts"]["generated_comparison_status"], "generated_structure_mismatch")
+        self.assertEqual(state["gates"]["fixes"]["status"], "ready")
+        self.assertNotIn("rule_report_pending", state["blockers"]["fixes"])
+
     def test_fallback_state_does_not_unlock_fixes_from_stale_rule_report_when_structure_is_blocked(self) -> None:
         from app.api.session_utils import workflow_stage_state
 
