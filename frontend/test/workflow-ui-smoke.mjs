@@ -76,8 +76,12 @@ const checks = [
       assertIncludes(files.taskStatusPanel, "本报告 Token 消耗");
       assertIncludes(files.taskStatusPanel, "buildTokenUsageDisplay(detailTask)");
       assertIncludes(files.taskStatusPanel, "task?.token_usage_summary");
-      assertIncludes(files.taskStatusPanel, "Provider token");
+      assertIncludes(files.taskStatusPanel, 'label: "Token"');
       assertIncludes(files.taskStatusPanel, "估算 Token");
+      assertIncludes(files.taskStatusPanel, "isProviderProgressPhase");
+      assertIncludes(files.taskStatusPanel, "个阶段");
+      assertNotIncludes(files.taskStatusPanel, "AI 耗时");
+      assertNotIncludes(files.taskStatusPanel, "Prompt 类型");
       assertIncludes(files.taskStatusPanel, "tokenUsage.compact");
       assertIncludes(files.taskStatusPanel, "summary.record_count");
       assertNotIncludes(files.taskStatusPanel, "result?.token_usage");

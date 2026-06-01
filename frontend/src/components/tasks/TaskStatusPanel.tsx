@@ -154,7 +154,7 @@ export function TaskStatusPanel({
               <div className="taskPhaseGantt" aria-label="任务内阶段甘特图">
                 <div className="taskPhaseHeader">
                   <strong>阶段时间线</strong>
-                  <span>{phaseRows.length} 个 progress_events</span>
+                  <span>{phaseRows.length} 个阶段</span>
                 </div>
                 <ol className="taskPhaseRows">
                   {phaseRows.map((row) => (
@@ -254,10 +254,11 @@ function buildTaskGanttRows(tasks: TaskRecord[], now: number) {
 function buildPhaseGanttRows(task: TaskRecord | null, now: number) {
   if (!task?.progress_events?.length) return [];
   const taskEnd = readTaskEndTime(task, now, readTaskStartTime(task, now));
-  const normalized = task.progress_events
+  const visibleEvents = task.progress_events.filter((event) => !isProviderProgressPhase(String(event.phase ?? "")));
+  const normalized = visibleEvents
     .map((event, index) => {
       const start = readTaskTime(event.at ?? "") ?? readTaskStartTime(task, now);
-      const next = task.progress_events?.[index + 1];
+      const next = visibleEvents[index + 1];
       const end = readTaskTime(next?.at ?? "") ?? taskEnd;
       return {
         event,
@@ -482,8 +483,9 @@ function progressLabel(value?: string) {
     content_semantics_done: "正文语义解析完成",
     chapter_structure_running: "正在构建章节骨架",
     chapter_structure_done: "章节骨架解析完成",
-    ai_provider_call_start: "正在调用 AI provider",
-    ai_provider_call_end: "AI provider 调用结束",
+    ai_provider_call_start: "正在处理 AI 阶段",
+    ai_provider_call_end: "AI 阶段处理完成",
+    ai_provider_call_skipped: "AI 阶段已跳过",
     structure_ai_review_running: "正在复核章节结构",
     structure_content_ai_review_running: "正在复核章节内容结构",
     structure_content_ai_review_progress: "正在复核章节内容结构",
@@ -512,9 +514,6 @@ function buildProgressFacts(task: TaskRecord | null) {
 function buildProgressEventFacts(progress: Record<string, unknown>) {
   const facts: Array<{ label: string; value: string }> = [];
   const phase = readProgressString(progress, "phase");
-  const provider = readProgressString(progress, "provider");
-  const promptType = readProgressString(progress, "prompt_type");
-  const timeout = readProgressString(progress, "timeout");
   const timedOutAfter = readProgressString(progress, "timed_out_after_seconds");
   const contentBlockCount = readProgressString(progress, "content_block_count");
   const contentItemCount = readProgressString(progress, "content_item_count");
@@ -528,9 +527,6 @@ function buildProgressEventFacts(progress: Record<string, unknown>) {
   const contentReviewTotal = readProgressString(progress, "content_review_target_count");
   const contentReviewTitle = readProgressString(progress, "content_review_current_title");
   if (phase) facts.push({ label: "阶段", value: progressLabel(phase) });
-  if (provider) facts.push({ label: "AI provider", value: provider });
-  if (promptType) facts.push({ label: "Prompt 类型", value: promptType });
-  if (timeout) facts.push({ label: "超时", value: `${timeout} 秒` });
   if (timedOutAfter) facts.push({ label: "超时阈值", value: `${timedOutAfter} 秒` });
   if (contentBlockCount) facts.push({ label: "内容块", value: contentBlockCount });
   if (contentItemCount) facts.push({ label: "结构项", value: contentItemCount });
@@ -575,14 +571,8 @@ function buildTokenUsageDisplayFromSummary(summary: TokenUsageSummary | undefine
   if (tokenTaskCount || taskCount) {
     details.push({ label: "任务", value: `${formatInteger(tokenTaskCount || 0)}/${formatInteger(taskCount || 0)}` });
   }
-  if (providerTotal) details.push({ label: "Provider token", value: formatInteger(providerTotal) });
+  if (providerTotal) details.push({ label: "Token", value: formatInteger(providerTotal) });
   if (estimatedTotal) details.push({ label: "估算 token", value: formatInteger(estimatedTotal) });
-  const elapsed = positiveNumber(summary.elapsed_seconds);
-  if (elapsed) details.push({ label: "AI 耗时", value: `${formatDecimal(elapsed)} 秒` });
-  const providers = formatCountMap(summary.providers);
-  if (providers) details.push({ label: "Provider", value: providers });
-  const promptTypes = formatCountMap(summary.prompt_types);
-  if (promptTypes) details.push({ label: "Prompt", value: promptTypes });
   return {
     compact: `${source === "provider" ? "Token" : "估算 Token"} ${formatInteger(total)}`,
     details,
@@ -599,20 +589,6 @@ function formatInteger(value: unknown) {
   return Math.round(Number(value ?? 0)).toLocaleString("zh-CN");
 }
 
-function formatDecimal(value: number) {
-  return value >= 10 ? Math.round(value).toLocaleString("zh-CN") : value.toFixed(1);
-}
-
-function formatCountMap(value?: Record<string, number>) {
-  if (!value) return "";
-  const entries = Object.entries(value)
-    .map(([key, count]) => [key.trim(), Number(count)] as const)
-    .filter(([key, count]) => key && Number.isFinite(count) && count > 0)
-    .sort((a, b) => b[1] - a[1]);
-  if (entries.length === 0) return "";
-  return entries.slice(0, 3).map(([key, count]) => `${key} x${formatInteger(count)}`).join(" · ");
-}
-
 function isTaskActive(task: TaskRecord | null) {
   return task?.status === "queued" || task?.status === "running";
 }
@@ -621,6 +597,11 @@ function taskTime(task: TaskRecord) {
   const value = task.updated_at ?? task.completed_at ?? task.created_at ?? "";
   const time = new Date(value).getTime();
   return Number.isNaN(time) ? 0 : time;
+}
+
+function isProviderProgressPhase(phase: string) {
+  return /^ai_provider_call_(start|end|skipped)$/.test(phase)
+    || /_provider_call_(start|end|skipped)$/.test(phase);
 }
 
 function formatTaskTime(value: string) {

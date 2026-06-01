@@ -31,6 +31,7 @@
 
 ## 本轮执行日志
 
+- 2026-06-01：恢复任务详情的业务阶段展示粒度。`TaskStatusPanel` 仍消费后端完整 `progress_events`，但阶段时间线过滤 AI provider start/end/skipped 调用事件，避免把一个业务任务切成 provider 子任务；任务详情 token 明细不再展示 provider 耗时、provider/prompt 分布或 provider progress facts，只保留 session/task token 数量和业务进度事实。验证：`npm run smoke:task-status-token`、`npm run smoke:workflow`。
 - 2026-06-01：修复结构确认后的内容结构 AI 复核子任务展示。`useWorkflowController` 现在从 `/structure-confirmations/apply` 结果读取 `auto_content_review_task_id` 并追踪 `run_structure_content_ai_review_batch`，等该任务完成后再接后端 `auto_rules_task_id`；React 不再在结构 apply ready 时抢跑 `runRules()`，顶部任务面板会稳定显示“AI 复核章节内容结构”。验证：`npm run smoke:workflow`。
 - 2026-06-01：收敛结构复核“采用 AI 结构”入口。单条采用和一键采用现在都提交后端结构确认 decision，再调用 `/structure-confirmations/apply`；Web `/structure/ai-review/apply` API 已删除，避免人工确认绕回 engine direct candidate 全树应用。`structure.apply.sequence` 运行锁会在结构应用/规则运行期间禁用单条和批量按钮，避免连点产生重复任务。React 只编排用户动作，不解释 engine hard-fact blocker。验证：`npx tsc --noEmit --pretty false`、`npm run smoke:workflow` 通过。
 - 2026-06-01：跟随 engine 的无序号 AI 列表项策略调整，前端 smoke 锁定 `StructurePage` 的不可采用判定只拦截 `list_item_not_natural_paragraph` / `reject_ai_structure_keep_current`。`unnumbered_ai_list_item` 由 engine 表达为默认保留当前但可人工采用，React 不解释列表语义。验证：`npm run smoke:workflow`、`npm run build` 通过。
@@ -669,7 +670,7 @@ npm run build
 2. 每行展示任务名称、状态徽标、时间条、起止时间和耗时；运行中任务以 `updated_at` 或当前时间作为临时终点。
 3. 时间轴范围按当前任务集合自动计算，最小展示最近 8 到 12 个任务，避免顶部区域过高。
 4. 状态颜色沿用现有 `running/completed/failed/blocked/unknown`，不要新增另一套语义。
-5. 点击或聚焦某个任务条时，在同一区域展示现有 progress facts 和错误信息，保留 AI provider、Prompt 类型、内容块、章节、待复核等诊断字段。
+5. 点击或聚焦某个任务条时，在同一区域展示现有 progress facts 和错误信息；当前实现只保留业务进度事实，AI provider、Prompt 类型和 provider 耗时不再作为任务详情字段展示。
 6. 移动端优先横向滚动时间轴；窄屏下可降级为“任务名称 + 状态 + 耗时”的纵向列表。
 7. 阶段级甘特图作为后续增强，等后端有 `progress_events` 后再把一个 task 展开为多个阶段条。
 
@@ -4834,10 +4835,10 @@ npm run build
 
 已完成：
 
-1. `TaskStatusPanel` 当前任务区域新增 progress facts，展示阶段、AI provider、Prompt 类型、超时和超时阈值。
+1. `TaskStatusPanel` 当前任务区域新增 progress facts；当前实现只展示阶段、内容块、章节、待复核等业务事实，AI provider、Prompt 类型和 provider 耗时已从任务详情隐藏。
 2. 历史任务记录展示同一组 progress facts，配合 `/api/sessions/{session_id}/tasks` 默认 timeline 恢复。
 3. 阶段文案继续复用任务面板已有 `progressLabel()`，不增加第二套阶段解释。
-4. Workflow smoke 增加 `taskProgressFacts`、AI provider、Prompt 类型和 timeout 字段检查。
+4. Workflow smoke 覆盖 `taskProgressFacts`，当前断言要求任务详情不再展示 provider/prompt 字段。
 
 验证：
 
@@ -5218,7 +5219,7 @@ npm run build
 
 1. `TaskRecord` 类型补充 `progress_events`，保持与后端 task timeline 一致。
 2. `TaskStatusPanel` 从选中任务的事件列表计算阶段起止、耗时和显示标签。
-3. 阶段详情展示 `provider`、`prompt_type`、超时和对象计数等 facts。
+3. 阶段详情展示对象计数等业务 facts；provider-only 调用事件只保留在后端原始 `progress_events` 中，不渲染为阶段条。
 4. 移动端继续横向滚动阶段条，避免挤压顶部看板。
 5. `workflow-ui-smoke` 固定前端只消费 `progress_events`，不自行推断规则或修复语义。
 
@@ -5229,7 +5230,7 @@ npm run build
 1. `TaskRecord.progress_events` 类型已补齐。
 2. 顶部任务看板新增 `任务内阶段甘特图`，选中任务后展示阶段条。
 3. 阶段条使用相邻事件时间计算耗时，最后阶段使用任务完成时间或当前时间。
-4. 阶段 facts 展示 provider、prompt、超时、内容块、结构项、章节、图表对象和待复核数量。
+4. 阶段 facts 展示内容块、结构项、章节、图表对象和待复核数量；provider、prompt 和 provider 耗时不再出现在任务详情 UI。
 5. workflow smoke 固定 `buildPhaseGanttRows`、`progress_events` 和 `.taskPhaseGantt`。
 
 验证：
