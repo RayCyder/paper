@@ -439,6 +439,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     return_value=_passed_structure_review_result(str(document_dir / "chapter-structure-ai-review.json")),
                 ),
                 patch.object(parse_tasks.formatter_service, "run_rules", return_value=rules_result),
+                patch("app.api.rules._submit_auto_generate_task", return_value=None),
             ):
                 response = client.post(f"/api/documents/{document_id}/parse", params={"token": token})
                 self.assertEqual(response.status_code, 200, response.text)
@@ -1304,6 +1305,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     return_value=_passed_structure_review_result(str(document_dir / "chapter-structure-ai-review.json")),
                 ),
                 patch.object(sessions.formatter_service, "run_rules", return_value=rules_result),
+                patch("app.api.rules._submit_auto_generate_task", return_value=None),
             ):
                 response = client.post(f"/api/sessions/{session_id}/parse/resume", params={"token": token})
                 self.assertEqual(response.status_code, 200, response.text)
@@ -1520,6 +1522,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
                     return_value=_passed_structure_review_result(str(document_dir / "chapter-structure-ai-review.json")),
                 ),
                 patch.object(parse_tasks.formatter_service, "run_rules", return_value=rules_result),
+                patch("app.api.rules._submit_auto_generate_task", return_value=None),
             ):
                 worker_result = run_task_worker_once(worker_id="worker:parse-test", limit=10)
 
@@ -2327,6 +2330,141 @@ class BackendParseProgressContractTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertEqual(gate_status["gate_status"], "ready")
         self.assertEqual(gate_status["issue_count"], 0)
+
+    def test_structure_application_success_rejects_gate_only_ready_payload(self) -> None:
+        from app.api import sessions
+
+        gate_only_result = {
+            "status": "structure_ai_review_apply_blocked",
+            "gate_status": "ready",
+            "summary": {"application_count": 0},
+            "blockers": [],
+        }
+
+        self.assertFalse(
+            sessions._structure_application_succeeded(
+                gate_only_result,
+                expected_status="structure_ai_review_applied",
+            )
+        )
+
+    def test_blocked_structure_ai_review_apply_does_not_resolve_gate(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules, sessions
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.storage.filesystem import now_iso, read_json, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"blocked-single-review-doc-{uuid4().hex[:8]}"
+        session_id = f"blocked-single-review-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        student = "blocked-review"
+        review_id = "holistic:para-0105"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        student_dir = artifacts_dir / student
+
+        try:
+            document_dir.mkdir(parents=True, exist_ok=True)
+            student_dir.mkdir(parents=True, exist_ok=True)
+            write_json(student_dir / "content-map.json", {"items": []})
+            write_json(student_dir / "chapter-map.json", {"chapters": []})
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "blocked-review.docx",
+                    "sha256": "f" * 64,
+                    "path": str(document_dir / "blocked-review.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_blocked",
+                    "student": student,
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "student": student,
+                        "results_dir": str(artifacts_dir),
+                        "paper_structure_tree_path": _write_ready_structure_tree(write_json, artifacts_dir, student),
+                    },
+                    "structure_ai_reviews": {
+                        review_id: {
+                            "status": "suggested",
+                            "target": {"source": "paper_structure_tree", "path": "ch-2-3-3", "review_id": review_id},
+                            "suggestion": {
+                                "review_id": review_id,
+                                "target": {"source": "paper_structure_tree", "path": "ch-2-3-3", "review_id": review_id},
+                                "holistic_modification": {"operation": "set_heading", "heading_number": "2.3.3"},
+                            },
+                        }
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 1},
+                        "issues": [{"issue_id": f"structure-ai-review:{review_id}", "raw": {"target": {"review_id": review_id}}}],
+                    },
+                },
+            )
+
+            application_result = {
+                "status": "structure_ai_review_apply_blocked",
+                "gate_status": "blocked",
+                "application_path": str(student_dir / "structure-ai-review-application.json"),
+                "application_markdown_path": str(student_dir / "structure-ai-review-application.md"),
+                "summary": {"application_count": 0, "blocked_decision_count": 1},
+                "blockers": ["ai_candidate_hard_constraint_violation:hard_fact_role_violation:para-0007"],
+                "review_id": review_id,
+            }
+
+            client = TestClient(app)
+            with (
+                patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(sessions.formatter_service, "apply_structure_ai_review", return_value=application_result),
+                patch.object(rules.formatter_service, "run_rules") as run_rules,
+            ):
+                response = client.post(
+                    f"/api/sessions/{session_id}/structure/ai-review/apply",
+                    params={"token": token},
+                    json={"review_id": review_id},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                payload = response.json()
+
+            run_rules.assert_not_called()
+            self.assertEqual(payload["result"]["gate_status"], "blocked")
+            self.assertNotIn("auto_rules_task_id", payload["result"])
+            session = read_json(session_dir / "session.json")
+            self.assertEqual(session["structure_ai_review_gate"]["gate_status"], "blocked")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["issue_count"], 1)
+            stored_review = session["structure_ai_reviews"][review_id]
+            self.assertEqual(stored_review["application_status"], "structure_ai_review_apply_blocked")
+            self.assertIn("application_attempted_at", stored_review)
+            self.assertNotIn("applied_at", stored_review)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
 
     def test_apply_structure_ai_review_keeps_structure_stage_when_other_reviews_remain(self) -> None:
         try:

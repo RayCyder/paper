@@ -31,6 +31,7 @@
 
 ## 本轮执行日志
 
+- 2026-06-01：收敛结构复核“采用 AI 结构”入口。单条采用和一键采用现在都提交后端结构确认 decision，再调用 `/structure-confirmations/apply`，不再从人工按钮直接调用 `/structure/ai-review/apply`；`structure.apply.sequence` 运行锁会在结构应用/规则运行期间禁用单条和批量按钮，避免连点产生重复任务。React 只编排用户动作，不解释 engine hard-fact blocker。验证：`npx tsc --noEmit --pretty false`、`npm run smoke:workflow` 通过。
 - 2026-06-01：跟随 engine 的无序号 AI 列表项策略调整，前端 smoke 锁定 `StructurePage` 的不可采用判定只拦截 `list_item_not_natural_paragraph` / `reject_ai_structure_keep_current`。`unnumbered_ai_list_item` 由 engine 表达为默认保留当前但可人工采用，React 不解释列表语义。验证：`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-31：检查真实生成稿复核链接 `67f8a2d52c62ae41 / 1563834a...` 的任务面板 Token 展示。当前 `review_generated_document` 任务本身无 token，历史 AI token 与 session 总 token 同时露出会造成误读；任务面板折叠摘要现在只显示 session 级 `本报告 Token ...`，阶段/单任务 token 留在展开后的任务时间线和选中任务详情。React 只读消费后端 `token_usage_summary`。验证：`npm run smoke:task-status-token`、`npm run smoke:workflow`、`npm run build` 通过。
 - 2026-05-30：结构复核 diff 增加 git-like 附近区块展示。`StructurePage` 现在从 engine contract 已返回的 `shared_source_content.source_blocks/paragraphs` 中按 `block_index` 取变更块前后最多 2 个上下文块，作为 neutral diff 行显示；before/after 变更内容保持完整，角色定位仍在右侧 rail。React 只读展示 source blocks，不解释结构语义。验证：`npm run smoke:workflow`、`npm run build` 通过。

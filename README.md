@@ -22,7 +22,7 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 ## 2026-06-01 unnumbered AI list item adoption boundary
 
-本轮跟随 sibling engine 的 AI 结构复核策略调整：无可见列表序号的 AI `list_item` 不允许自动采用，但如果每个列表项仍对应独立自然段，会作为可人工确认的结构差异展示，用户可点击“采用 AI 结构”走既有 `/structure/ai-review/apply`。AI 把同一自然段拆成多个列表项仍由 engine 标为硬拒绝，前端继续禁用采用。
+本轮跟随 sibling engine 的 AI 结构复核策略调整：无可见列表序号的 AI `list_item` 不允许自动采用，但如果每个列表项仍对应独立自然段，会作为可人工确认的结构差异展示，用户可点击“采用 AI 结构”走结构确认 `/structure-confirmations` + `/structure-confirmations/apply`。AI 把同一自然段拆成多个列表项仍由 engine 标为硬拒绝，前端继续禁用采用。
 
 Web 只读消费 `non_adopted_ai_structure_reasons`：`StructurePage` 的不可采用判定只拦截 `list_item_not_natural_paragraph` / `reject_ai_structure_keep_current`，不会把 `unnumbered_ai_list_item` 当成硬拒绝。
 
@@ -31,6 +31,25 @@ Web 只读消费 `non_adopted_ai_structure_reasons`：`StructurePage` 的不可�
 ```bash
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+```
+
+## 2026-06-01 structure AI adoption convergence
+
+真实 session `96f0c1c8-3bce-43bf-a441-772a64316ec0` 显示，单条“采用 AI 结构”连续提交 5 次 `/structure/ai-review/apply`，均被 engine 以 `hard_fact_role_violation:para-0007` 阻止；随后一键采用走结构确认链路并进入规则阶段。复核 confirmed tree 后确认旧路径还存在“gate 通过但标题编号未真正写入 confirmed tree”的风险。
+
+处理：
+
+1. 前端单条采用和一键采用统一走 backend 结构确认链路：提交带 `ai_review_suggestion` 的 decision，再调用 `/structure-confirmations/apply`，不再从人工按钮调用 `/structure/ai-review/apply`。
+2. 前端增加 `structure.apply.sequence` 运行锁，结构应用、规则运行期间禁用单条/批量采用按钮，避免连点制造重复任务。
+3. backend 收紧结构应用成功判定：必须是预期 `status`、无 blockers、且 `summary.application_count > 0`；被阻止的直接 AI apply 不再清空 structure review gate。
+4. `/structure/ai-review/apply` 保留为 engine direct candidate 应用能力，但不再作为人工确认入口。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && python -m pytest -q backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_structure_application_success_rejects_gate_only_ready_payload backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_blocked_structure_ai_review_apply_does_not_resolve_gate backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_confirmation_auto_submits_rules_when_gate_ready
+cd /Volumes/Apple/code/tools/paper/frontend && npx tsc --noEmit --pretty false
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 ```
 
 ## 2026-05-31 validated structure patch contract drift gate

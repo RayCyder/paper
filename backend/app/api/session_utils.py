@@ -148,10 +148,16 @@ def workflow_structure_gate_status(session: dict[str, Any]) -> dict[str, Any]:
     structure_ready_fact = facts.get("structure_ready")
     structure_ready_from_fact = structure_ready_fact if isinstance(structure_ready_fact, bool) else None
     structure_gate_present = bool(structure_gate)
-    if structure_gate_present or structure_ready_from_fact is not None:
-        ready = bool(structure_gate.get("ready")) if structure_gate_present else bool(structure_ready_from_fact)
+    if structure_gate_present:
+        ready = bool(structure_gate.get("ready"))
         gate_status = str(
             structure_gate.get("status")
+            or ("ready" if ready else "blocked")
+        ).strip()
+    elif structure_ready_from_fact is not None:
+        ready = bool(local_gate_status.get("ready")) or bool(structure_ready_from_fact)
+        gate_status = str(
+            (local_gate_status.get("gate_status") if local_gate_present else None)
             or ("ready" if ready else "blocked")
         ).strip()
     else:
@@ -332,8 +338,7 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
         payload["allowed_stages"] = [item for item in (payload.get("allowed_stages") or ["structure"]) if item == "structure"]
         payload["current_stage"] = "structure"
         payload["recommended_stage"] = "structure"
-    local_structure_resolution_ready = _has_structure_application_ready(session) or _has_structure_confirmation_ready(session)
-    if local_structure_gate.get("ready") and local_structure_resolution_ready and bool(merged_facts.get("parse_ready")):
+    if local_structure_gate.get("ready") and bool(merged_facts.get("parse_ready")):
         merged_facts["structure_ready"] = True
         merged_facts["chapter_review_issue_count"] = 0
         merged_facts["chapter_content_review_issue_count"] = 0

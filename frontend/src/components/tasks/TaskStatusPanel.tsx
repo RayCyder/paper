@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { isRecoverableWorkflowState, isRecoverableWorkflowTask, taskSessionId } from "../../lib/workflowRecovery";
+import {
+  isRecoverableWorkflowState,
+  latestRecoverableWorkflowTask,
+  taskSessionId
+} from "../../lib/workflowRecovery";
 import type { SessionState, TaskRecord, TokenUsageSummary } from "../../types/workflow";
 
 type Props = {
@@ -28,6 +32,7 @@ export function TaskStatusPanel({
   const ganttRows = useMemo(() => buildTaskGanttRows(taskFeed, Date.now()), [taskFeed]);
   const activeTask = taskFeed.find(isTaskActive);
   const currentTask = activeTask ?? task ?? taskFeed[0] ?? null;
+  const recoverySourceTask = latestRecoverableWorkflowTask(task, history);
   const selectedGanttTask = taskFeed.find((item) => item.task_id === selectedGanttTaskId) ?? null;
   const detailTask = selectedGanttTask ?? currentTask;
   const current = describeTask(currentTask, taskId);
@@ -39,9 +44,9 @@ export function TaskStatusPanel({
   const activeTaskBlocksRetry = Boolean(activeTask && activeTask.task_id !== currentTask?.task_id);
   const sessionRecoveryVisible = isRecoverableWorkflowState(session ?? undefined, null);
   const canRecoverWorkflow = Boolean(
-    onRecoverWorkflow && !activeTask && (isWorkflowRecoveryVisible(currentTask) || sessionRecoveryVisible) && !activeTaskBlocksRetry
+    onRecoverWorkflow && !activeTask && (recoverySourceTask || sessionRecoveryVisible) && !activeTaskBlocksRetry
   );
-  const retrySessionId = taskSessionId(currentTask) || session?.session_id || "";
+  const retrySessionId = taskSessionId(recoverySourceTask ?? currentTask) || session?.session_id || "";
   if (!taskId && history.length === 0 && !sessionTokenUsageDisplay && !canRecoverWorkflow) return null;
 
   return (
@@ -608,10 +613,6 @@ function formatCountMap(value?: Record<string, number>) {
 
 function isTaskActive(task: TaskRecord | null) {
   return task?.status === "queued" || task?.status === "running";
-}
-
-function isWorkflowRecoveryVisible(task: TaskRecord | null) {
-  return isRecoverableWorkflowTask(task);
 }
 
 function taskTime(task: TaskRecord) {

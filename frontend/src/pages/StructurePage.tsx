@@ -197,13 +197,23 @@ export function StructurePage({
   const parseCompletedWithoutStructure = parseTask?.status === "completed" && !structure;
   const parseAutoRefreshAbnormal = Boolean(parseTaskActive && !autoRefresh);
   const showParseMaintenance = !structure || parseCompletedWithoutStructure || parseAutoRefreshAbnormal;
+  const canExportRevisionMarks = canConfirm && Boolean(acceptance) && needsRevisionCount > 0;
+  const structureApplyBusy = Boolean(
+    loadingActions["structure.apply.sequence"]
+    || loadingActions["structure.confirm.keepAndRun"]
+    || loadingActions["structure.confirm.aiAndRun"]
+    || loadingActions["structure.confirm.finalize"]
+    || loadingActions["structure.aiReview.keepOriginal"]
+    || loadingActions["structure.apply"]
+    || loadingActions["rules.run"]
+  );
   const canFinalizeStructure = canConfirm
     && chapterGateReady
     && allConfirmableItems.length > 0
-    && !structureAlreadyAdvanced;
-  const canExportRevisionMarks = canConfirm && Boolean(acceptance) && needsRevisionCount > 0;
-  const canBulkKeepCurrent = canConfirm && blockingReviewItems.length > 0 && !structureAlreadyAdvanced;
-  const canBulkAdoptAi = canConfirm && aiCandidateReviewItems.length > 0 && !structureAlreadyAdvanced;
+    && !structureAlreadyAdvanced
+    && !structureApplyBusy;
+  const canBulkKeepCurrent = canConfirm && blockingReviewItems.length > 0 && !structureAlreadyAdvanced && !structureApplyBusy;
+  const canBulkAdoptAi = canConfirm && aiCandidateReviewItems.length > 0 && !structureAlreadyAdvanced && !structureApplyBusy;
   const selectedReviewCount = allConfirmableItems.filter((item) => decisions[item.review_id]?.review_status === "accepted").length;
   const pendingReviewCount = Math.max(0, allConfirmableItems.length - selectedReviewCount);
   const nonAdoptableAiCount = structureWorkspaceItems.filter((item) => !item.canAdoptAi && item.aiStructureSummary.length > 0).length;
@@ -246,7 +256,7 @@ export function StructurePage({
               type="button"
               onClick={() => onConfirmStructure(allConfirmableItems)}
               disabled={!canFinalizeStructure}
-              loading={loadingActions["structure.confirm.finalize"] || loadingActions["structure.apply"]}
+              loading={loadingActions["structure.confirm.finalize"] || loadingActions["structure.apply"] || loadingActions["structure.apply.sequence"]}
               loadingLabel={loadingActions["structure.apply"] ? "进入规则检查中" : "确认中"}
             >
               确认结构并进入规则检查
@@ -422,11 +432,11 @@ export function StructurePage({
                     {workspaceItem.diffLines.slice(0, 3).map((line) => renderStructureDiffLine(workspaceItem.reviewId, line))}
                   </div>
                   <div className="structureIssueActions">
-                    <button
-                      type="button"
-                      className={decisionStatus === "accepted" && !currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
-                      disabled={structureAlreadyAdvanced}
-                      onClick={() => {
+                      <button
+                        type="button"
+                        className={decisionStatus === "accepted" && !currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
+                        disabled={structureAlreadyAdvanced || structureApplyBusy}
+                        onClick={() => {
                         void onDecisionChange(workspaceItem.item, "accepted", { notes: "保留原结构" });
                       }}
                     >
@@ -436,7 +446,7 @@ export function StructurePage({
                       <button
                         type="button"
                         className={decisionStatus === "accepted" && currentDecision?.ai_review_suggestion ? "selectedAction" : ""}
-                        disabled={!workspaceItem.canAdoptAi || structureAlreadyAdvanced}
+                        disabled={!workspaceItem.canAdoptAi || structureAlreadyAdvanced || structureApplyBusy}
                         title={
                           structureAlreadyAdvanced
                             ? "结构已确认并进入后续阶段，不能再次修改结构决策"

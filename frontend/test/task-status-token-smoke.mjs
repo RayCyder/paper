@@ -90,6 +90,37 @@ const recoveryHtml = renderToStaticMarkup(
   })
 );
 
+const failedHistoryRecoveryHtml = renderToStaticMarkup(
+  React.createElement(TaskStatusPanel, {
+    session: {
+      session_id: "latest-session",
+      status: "generated_rules_unresolved"
+    },
+    task: {
+      task_id: "generated-review",
+      kind: "review_generated_document",
+      status: "completed",
+      created_at: "2026-06-01T01:33:14Z",
+      updated_at: "2026-06-01T01:33:28Z",
+      completed_at: "2026-06-01T01:33:28Z"
+    },
+    taskId: "generated-review",
+    history: [
+      {
+        task_id: "failed-rules",
+        kind: "run_rules",
+        status: "failed",
+        created_at: "2026-06-01T01:23:09Z",
+        updated_at: "2026-06-01T01:33:09Z",
+        context: { session_id: "failed-rules-session" },
+        error: { type: "TaskTimeoutError" }
+      }
+    ],
+    autoRefresh: false,
+    onRecoverWorkflow: () => undefined
+  })
+);
+
 try {
   assertNotIncludes(html, "最近 AI 消耗");
   assertIncludes(html, "本报告 Token 消耗：Token 276,849");
@@ -98,6 +129,8 @@ try {
   assertNotIncludes(html, "<dt>任务</dt><dd>2/4</dd>");
   assertIncludes(recoveryHtml, "从失败处继续");
   assertIncludes(recoveryHtml, "尚未读取到任务状态");
+  assertIncludes(failedHistoryRecoveryHtml, "从失败处继续");
+  assertIncludes(failedHistoryRecoveryHtml, "最近任务：复核生成稿");
   console.log("task status token summary smoke passed.");
 } finally {
   rmSync(outDir, { recursive: true, force: true });

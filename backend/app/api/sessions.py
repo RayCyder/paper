@@ -90,9 +90,10 @@ RECOVERY_ACTION_LABELS = {
 def _structure_application_succeeded(result: dict[str, Any], *, expected_status: str) -> bool:
     blockers = result.get("blockers")
     has_blockers = bool(blockers) if isinstance(blockers, list) else False
-    gate_status = str(result.get("gate_status") or "").strip()
     status = str(result.get("status") or "").strip()
-    return gate_status in {"ready", "applied"} or (status == expected_status and not has_blockers)
+    summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    application_count = _safe_int(summary.get("application_count"))
+    return status == expected_status and not has_blockers and application_count > 0
 
 
 def _structure_apply_readiness(session: dict[str, Any], result: dict[str, Any], *, expected_status: str) -> tuple[bool, dict[str, Any]]:
@@ -503,7 +504,17 @@ def _compact_structure_review_preview(review: dict[str, Any]) -> dict[str, Any]:
             )
             if key in suggestion
         }
-    task_preview = {key: task[key] for key in ("review_id", "target", "source_paragraphs") if key in task}
+    task_preview = {
+        key: task[key]
+        for key in (
+            "artifact",
+            "review_id",
+            "target",
+            "source_paragraphs",
+            "evidence_packet",
+        )
+        if key in task
+    }
     if task_preview:
         preview["task"] = task_preview
     return {key: value for key, value in preview.items() if value is not None}
@@ -741,6 +752,10 @@ def _session_restore_summary(session: dict[str, Any], stage_state: dict[str, Any
         if isinstance(session.get("structure_ai_review_regex_summary"), dict)
         else None,
         "structure_ai_review_gate": _session_structure_gate_summary(session, stage_state),
+        "structure_ai_reviews": _structure_gate_review_previews(session, {"gate": session.get("structure_ai_review_gate")}),
+        "fix_post_check_plan": session.get("fix_post_check_plan")
+        if isinstance(session.get("fix_post_check_plan"), dict)
+        else None,
     }
     if session_id:
         result["token_usage_summary"] = session_token_usage_summary(session_id)
@@ -1379,11 +1394,13 @@ def apply_structure_ai_review(
                 suggestion=suggestion,
                 target=target if isinstance(target, dict) else {},
             )
-            review["applied_at"] = now_iso()
+            review["application_attempted_at"] = now_iso()
             review["application_path"] = result.get("application_path")
             review["application_markdown_path"] = result.get("application_markdown_path")
             review["application_status"] = result.get("status")
             review["structure_review_adjustment"] = review_adjustment
+            if _structure_application_succeeded(result, expected_status="structure_ai_review_applied"):
+                review["applied_at"] = now_iso()
             reviews[stored_review_id] = review
             existing_adjustments = current_session.get("structure_review_adjustments")
             if not isinstance(existing_adjustments, dict):
@@ -1393,7 +1410,8 @@ def apply_structure_ai_review(
             current_session["structure_review_last_adjustment"] = review_adjustment
             current_session["structure_ai_reviews"] = reviews
             current_session["structure_application"] = _merge_structure_application(current_session.get("structure_application"), result)
-            _mark_structure_ai_review_gate_resolved(current_session, stored_review_id)
+            if _structure_application_succeeded(result, expected_status="structure_ai_review_applied"):
+                _mark_structure_ai_review_gate_resolved(current_session, stored_review_id)
             current_session["status"] = result["status"]
             save_session(current_session)
             return result
@@ -1856,6 +1874,7 @@ def _latest_recovery_source_task(tasks: list[dict[str, Any]]) -> dict[str, Any] 
     for task in tasks:
         if str(task.get("status") or "") in RECOVERABLE_TASK_STATUSES:
             return task
+    for task in tasks:
         if _task_blocked_by_missing_parse(task) or _task_blocked_by_structure(task):
             return task
     return None
@@ -1877,7 +1896,13 @@ def _workflow_recovery_action_id(session: dict[str, Any], task: dict[str, Any] |
             if not stage_facts.get("parse_ready") and not current_structure_tree_path(session):
                 return "resume_parse"
             gate_status = workflow_structure_gate_status(session)
-            if not stage_facts.get("structure_ready") and not gate_status.get("ready"):
+            local_gate_status = structure_ai_review_gate_status(session)
+            structure_ready = bool(
+                stage_facts.get("structure_ready")
+                or gate_status.get("ready")
+                or local_gate_status.get("ready")
+            )
+            if not structure_ready:
                 return "retry_structure_ai_review"
             return "run_rules"
         if kind == GENERATE_DOCUMENT_ACTION:

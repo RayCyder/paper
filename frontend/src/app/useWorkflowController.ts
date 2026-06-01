@@ -9,7 +9,6 @@ import {
   type ApiResult,
   type ApplyPreviewAndRerunRequest,
   type GenerationRequest,
-  type StructureAiReviewApplyRequest,
   type StructureAiReviewRequest,
   type StructureConfirmationRequest,
   type StructureRevisionMarksRequest,
@@ -176,14 +175,6 @@ function autoGenerateTaskIdFromResult(result: unknown): string {
 
 function autoRulesTaskIdFromAppliedResult(result: unknown): string {
   return autoRulesTaskIdFromResult(result);
-}
-
-function structureAiReviewApplicationSucceeded(result: StructureApplicationPayload | null | undefined) {
-  if (!result) return false;
-  const gateStatus = String(result.gate_status ?? "");
-  if (gateStatus === "ready" || gateStatus === "applied") return true;
-  const blockers = Array.isArray(result.blockers) ? result.blockers : [];
-  return result.status === "structure_ai_review_applied" && blockers.length === 0;
 }
 
 function structureDecisionsByReviewId(
@@ -524,6 +515,23 @@ export function useWorkflowController() {
     }
   }
 
+  async function withStructureApplyLock<T>(action: () => Promise<T | null>): Promise<T | null> {
+    const lockId = "structure.apply.sequence";
+    if (runningActions.current.has(lockId) || runningActions.current.has("run_rules")) return null;
+    runningActions.current.add(lockId);
+    setActiveActions((current) => ({ ...current, [lockId]: "正在应用结构选择" }));
+    try {
+      return await action();
+    } finally {
+      runningActions.current.delete(lockId);
+      setActiveActions((current) => {
+        const next = { ...current };
+        delete next[lockId];
+        return next;
+      });
+    }
+  }
+
   async function loadTask(taskId = lastTaskId, options: { silent?: boolean; token?: string } = {}): Promise<TaskRecord | null> {
     if (!taskId) return null;
     const token = sessionRequestToken(undefined, options.token);
@@ -718,6 +726,7 @@ export function useWorkflowController() {
     if (stage !== "structure") return;
     if (manualStageSelection.current?.sessionId === sessionId && manualStageSelection.current?.stage === "structure") return;
     if (autoAdvanceStructureSessions.current.has(sessionId)) return;
+    if (runningActions.current.has("structure.apply.sequence") || runningActions.current.has("run_rules")) return;
     if (structure.chapter_structure_phase?.ready !== true) return;
     if (session?.structure_ai_review_gate?.gate_status !== "ready") return;
     if (!allStructureAiReviewsSame(session)) return;
@@ -726,14 +735,15 @@ export function useWorkflowController() {
     }
     autoAdvanceStructureSessions.current.add(sessionId);
     void (async () => {
-      const accepted = structureAcceptance?.gate_status === "ready"
-        ? structureAcceptance
-        : await acceptStructureItems(allStructureConfirmableItems(structure));
-      if (!accepted || accepted.gate_status !== "ready") {
-        autoAdvanceStructureSessions.current.delete(sessionId);
-        return;
-      }
-      const applied = await applyAcceptedStructureItems();
+      const applied = await withStructureApplyLock(async () => {
+        const accepted = structureAcceptance?.gate_status === "ready"
+          ? structureAcceptance
+          : await acceptStructureItems(allStructureConfirmableItems(structure));
+        if (!accepted || accepted.gate_status !== "ready") {
+          return null;
+        }
+        return applyAcceptedStructureItems();
+      });
       if (!applied || (applied.gate_status !== "ready" && applied.gate_status !== "applied")) {
         autoAdvanceStructureSessions.current.delete(sessionId);
       }
@@ -1735,76 +1745,82 @@ export function useWorkflowController() {
   }
 
   async function confirmBulkKeepStructureAndRunRules(itemsToKeep: StructureReviewItem[] = []) {
-    if (!session || !structure) return null;
-    const mergedDecisions = { ...structureDecisions };
-    for (const item of itemsToKeep) {
-      const decision = buildStructureDecision(item, "accepted");
-      decision.notes = "一键保留原结构";
-      mergedDecisions[item.review_id] = decision;
-    }
-    for (const item of allStructureConfirmableItems(structure)) {
-      if (!mergedDecisions[item.review_id]) {
+    return withStructureApplyLock(async () => {
+      if (!session || !structure) return null;
+      const mergedDecisions = { ...structureDecisions };
+      for (const item of itemsToKeep) {
         const decision = buildStructureDecision(item, "accepted");
-        decision.notes = "未单独选择，默认保留原结构";
+        decision.notes = "一键保留原结构";
         mergedDecisions[item.review_id] = decision;
       }
-    }
-    setStructureDecisions(mergedDecisions);
-    const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
-      actionId: "structure.confirm.keepAndRun",
-      label: "正在保留原结构并进入规则检查"
+      for (const item of allStructureConfirmableItems(structure)) {
+        if (!mergedDecisions[item.review_id]) {
+          const decision = buildStructureDecision(item, "accepted");
+          decision.notes = "未单独选择，默认保留原结构";
+          mergedDecisions[item.review_id] = decision;
+        }
+      }
+      setStructureDecisions(mergedDecisions);
+      const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
+        actionId: "structure.confirm.keepAndRun",
+        label: "正在保留原结构并进入规则检查"
+      });
+      if (!accepted || accepted.gate_status !== "ready") return accepted;
+      return applyAcceptedStructureItems();
     });
-    if (!accepted || accepted.gate_status !== "ready") return accepted;
-    return applyAcceptedStructureItems();
   }
 
   async function confirmBulkAiStructureAndRunRules(itemsToAccept: StructureReviewItem[] = []) {
-    if (!session || !structure) return null;
-    const mergedDecisions = { ...structureDecisions };
-    for (const item of itemsToAccept) {
-      const decision = buildStructureDecision(item, "accepted");
-      const suggestion = structureAiSuggestionForItem(item);
-      if (suggestion) {
-        decision.ai_review_suggestion = suggestion;
-        decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
-      } else {
-        decision.notes = "一键采用 AI 结构";
-      }
-      mergedDecisions[item.review_id] = decision;
-    }
-    for (const item of allStructureConfirmableItems(structure)) {
-      if (!mergedDecisions[item.review_id]) {
+    return withStructureApplyLock(async () => {
+      if (!session || !structure) return null;
+      const mergedDecisions = { ...structureDecisions };
+      for (const item of itemsToAccept) {
         const decision = buildStructureDecision(item, "accepted");
-        decision.notes = "未单独选择，默认保留原结构";
+        const suggestion = structureAiSuggestionForItem(item);
+        if (suggestion) {
+          decision.ai_review_suggestion = suggestion;
+          decision.notes = `采用 AI 复核结果：${suggestion.verdict ?? "-"}；${suggestion.reason ?? ""}`.trim();
+        } else {
+          decision.notes = "一键采用 AI 结构";
+        }
         mergedDecisions[item.review_id] = decision;
       }
-    }
-    setStructureDecisions(mergedDecisions);
-    const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
-      actionId: "structure.confirm.aiAndRun",
-      label: "正在采用 AI 结构并进入规则检查"
+      for (const item of allStructureConfirmableItems(structure)) {
+        if (!mergedDecisions[item.review_id]) {
+          const decision = buildStructureDecision(item, "accepted");
+          decision.notes = "未单独选择，默认保留原结构";
+          mergedDecisions[item.review_id] = decision;
+        }
+      }
+      setStructureDecisions(mergedDecisions);
+      const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
+        actionId: "structure.confirm.aiAndRun",
+        label: "正在采用 AI 结构并进入规则检查"
+      });
+      if (!accepted || accepted.gate_status !== "ready") return accepted;
+      return applyAcceptedStructureItems();
     });
-    if (!accepted || accepted.gate_status !== "ready") return accepted;
-    return applyAcceptedStructureItems();
   }
 
   async function confirmStructureAndRunRules(itemsToConfirm: StructureReviewItem[] = []) {
-    if (!session) return null;
-    const mergedDecisions = { ...structureDecisions };
-    for (const item of itemsToConfirm) {
-      if (!mergedDecisions[item.review_id]) {
-        const decision = buildStructureDecision(item, "accepted");
-        decision.notes = "未单独选择，默认保留原结构";
-        mergedDecisions[item.review_id] = decision;
+    return withStructureApplyLock(async () => {
+      if (!session) return null;
+      const mergedDecisions = { ...structureDecisions };
+      for (const item of itemsToConfirm) {
+        if (!mergedDecisions[item.review_id]) {
+          const decision = buildStructureDecision(item, "accepted");
+          decision.notes = "未单独选择，默认保留原结构";
+          mergedDecisions[item.review_id] = decision;
+        }
       }
-    }
-    setStructureDecisions(mergedDecisions);
-    const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
-      actionId: "structure.confirm.finalize",
-      label: "正在确认结构选择"
+      setStructureDecisions(mergedDecisions);
+      const accepted = await submitStructureAcceptanceDecisions(mergedDecisions, {
+        actionId: "structure.confirm.finalize",
+        label: "正在确认结构选择"
+      });
+      if (!accepted || accepted.gate_status !== "ready") return accepted;
+      return applyAcceptedStructureItems();
     });
-    if (!accepted || accepted.gate_status !== "ready") return accepted;
-    return applyAcceptedStructureItems();
   }
 
   async function applyAcceptedStructureItems(options: { reloadStructure?: boolean } = {}) {
@@ -1830,50 +1846,6 @@ export function useWorkflowController() {
       }
       if (applied.result.gate_status === "ready") {
         await runRules(session.session_id);
-      }
-      return applied.result;
-    }
-    return null;
-  }
-
-  async function applyStructureAiReview(item: StructureReviewItem, review?: StructureAiReviewPayload) {
-    if (!session) return null;
-    const reviewId = explicitStructureAiReviewId(review) || item.review_id;
-    const target = {
-      source: item.source,
-      path: item.path,
-      review_id: reviewId,
-      target_type: item.object_type,
-      index: item.index,
-      evidence: item.evidence
-    };
-    const applied = await run(
-      () =>
-        apiPost<ApiResult<StructureApplicationPayload>, StructureAiReviewApplyRequest>(
-          `/api/sessions/${session.session_id}/structure/ai-review/apply`,
-          { review_id: reviewId, target }
-        ),
-      {
-        actionId: "structure.aiReview.apply.persist",
-        label: "正在应用AI复核结构"
-      }
-    );
-    if (applied) {
-      await rememberTask(applied.task_id);
-      setStructureApplication(applied.result);
-      setSession((current) =>
-        current ? { ...current, status: String(applied.result.status ?? current.status) } : current
-      );
-      const autoRulesTaskId = String(applied.result.auto_rules_task_id ?? "");
-      if (autoRulesTaskId) {
-        await rememberTask(autoRulesTaskId);
-      }
-      await loadStructure(session.session_id, { silent: true });
-      if (autoRulesTaskId || applied.result.gate_status === "ready") {
-        await loadRuleReport(session.session_id, { silent: true });
-        setWorkflowStage("rules");
-      } else {
-        setWorkflowStage("structure");
       }
       return applied.result;
     }
@@ -2040,34 +2012,35 @@ export function useWorkflowController() {
     notes?: string,
     options: { applyAiSuggestion?: boolean; aiReview?: StructureAiReviewPayload } = {}
   ) {
-    const decision = buildStructureDecision(item, reviewStatus);
-    if (notes) decision.notes = notes;
-    if (options.applyAiSuggestion) {
-      const suggestion = structureAiSuggestionForItem(item, options.aiReview);
-      if (suggestion) {
-        decision.ai_review_suggestion = suggestion;
+    await withStructureApplyLock(async () => {
+      const decision = buildStructureDecision(item, reviewStatus);
+      if (notes) decision.notes = notes;
+      if (options.applyAiSuggestion) {
+        const suggestion = structureAiSuggestionForItem(item, options.aiReview);
+        if (suggestion) {
+          decision.ai_review_suggestion = suggestion;
+        }
       }
-      const applied = await applyStructureAiReview(item, options.aiReview);
-      if (!structureAiReviewApplicationSucceeded(applied)) return;
-    }
-    const nextDecisions = {
-      ...structureDecisionsByReviewId(structureAcceptance),
-      ...structureDecisions,
-      [item.review_id]: decision
-    };
-    setStructureDecisions(nextDecisions);
-    if (!options.applyAiSuggestion && reviewStatus === "accepted") {
-      const sessionId = session?.session_id;
-      const confirmed = await submitStructureAcceptanceDecisions(nextDecisions, {
-        actionId: "structure.aiReview.keepOriginal",
-        label: "正在保存保留原解析"
-      });
-      if (confirmed) {
-        await applyAcceptedStructureItems();
-      } else if (sessionId) {
-        await loadStructure(sessionId, { silent: true });
+      const nextDecisions = {
+        ...structureDecisionsByReviewId(structureAcceptance),
+        ...structureDecisions,
+        [item.review_id]: decision
+      };
+      setStructureDecisions(nextDecisions);
+      if (reviewStatus === "accepted") {
+        const sessionId = session?.session_id;
+        const confirmed = await submitStructureAcceptanceDecisions(nextDecisions, {
+          actionId: options.applyAiSuggestion ? "structure.confirm.aiAndRun" : "structure.aiReview.keepOriginal",
+          label: options.applyAiSuggestion ? "正在采用 AI 结构并进入规则检查" : "正在保存保留原解析"
+        });
+        if (confirmed?.gate_status === "ready") {
+          await applyAcceptedStructureItems();
+        } else if (sessionId) {
+          await loadStructure(sessionId, { silent: true });
+        }
       }
-    }
+      return null;
+    });
   }
 
   function structureAiSuggestionForItem(
@@ -2099,11 +2072,6 @@ export function useWorkflowController() {
         },
       structure_tree: tree,
     };
-  }
-
-  function explicitStructureAiReviewId(review?: StructureAiReviewPayload): string {
-    const reviewId = review?.suggestion?.review_id;
-    return typeof reviewId === "string" && reviewId.trim() ? reviewId.trim() : "";
   }
 
   async function runRules(sessionId = session?.session_id) {
