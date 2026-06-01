@@ -2355,6 +2355,91 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
+    def test_run_rules_does_not_commit_late_result_after_task_timeout(self) -> None:
+        try:
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.services.tasks import TaskTimeoutError, create_task, fail_task, run_task_worker_once
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"rules-late-timeout-doc-{uuid4().hex[:8]}"
+        session_id = f"rules-late-timeout-session-{uuid4().hex[:8]}"
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        task_id = ""
+
+        result_payload = {
+            "status": "rules_ready",
+            "format_check_batch_path": str(artifacts_dir / "format-check-batch.json"),
+            "summary": {"issue_count": 0},
+        }
+
+        try:
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "rules-late-timeout.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "rules-late-timeout.docx"),
+                    "created_at": now_iso(),
+                    "share_token": uuid4().hex,
+                },
+            )
+            _write_ready_parse_artifacts(write_json, artifacts_dir, student="rules-late-timeout")
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "structure_ai_review_passed",
+                    "student": "rules-late-timeout",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"paper_structure_tree_path": str(artifacts_dir / "rules-late-timeout" / "paper-structure-tree.json")},
+                    "structure_ai_review_gate": {"gate_status": "ready", "summary": {"issue_count": 0}},
+                },
+            )
+            task = create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": rules.RUN_RULES_ACTION, "payload": {"session_id": session_id}},
+                phase=rules.RUN_RULES_ACTION,
+                execution_mode="broker",
+                status="queued",
+            )
+            task_id = task["task_id"]
+
+            def slow_rule_engine_returns_after_timeout(**kwargs):
+                fail_task(task_id, TaskTimeoutError("task timed out after 600 seconds without completion"))
+                return result_payload
+
+            with (
+                patch.object(rules.formatter_service, "run_rules", side_effect=slow_rule_engine_returns_after_timeout),
+                patch.object(rules, "workflow_stage_facts", return_value={"parse_ready": True, "structure_ready": True}),
+                patch.object(rules, "_submit_auto_generate_task") as auto_generate,
+            ):
+                worker_result = run_task_worker_once(worker_id="worker:rules-late-timeout-test", limit=10)
+
+            self.assertIn(task_id, {item["task_id"] for item in worker_result["failed"]})
+            auto_generate.assert_not_called()
+            task_payload = read_json(TASKS_DIR / f"{task_id}.json")
+            self.assertEqual(task_payload["status"], "failed")
+            self.assertEqual(task_payload["error"]["type"], "TaskTimeoutError")
+            saved_session = read_json(session_dir / "session.json")
+            self.assertNotEqual(saved_session.get("status"), "rules_ready")
+            self.assertNotIn("rules", saved_session)
+        finally:
+            if task_id:
+                (TASKS_DIR / f"{task_id}.json").unlink(missing_ok=True)
+                task_message_path(task_id).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
     def test_structure_ai_review_progress_timeout_updates_session_gate(self) -> None:
         try:
             from fastapi.testclient import TestClient

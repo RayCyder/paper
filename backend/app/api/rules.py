@@ -17,8 +17,10 @@ from app.core.config import DATA_ROOT, PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TI
 from app.services.ai_options import build_ai_options, default_ai_options
 from app.services.formatter import formatter_service
 from app.services.tasks import (
+    TaskTimeoutError,
     accepted_task_payload,
     blocked_by_active_workspace_task_payload,
+    ensure_task_accepts_result,
     find_active_session_task,
     find_active_workspace_task,
     register_task_action,
@@ -185,6 +187,7 @@ def _run_rules_for_session(
                 ai_options=build_ai_options(use_ai=use_ai),
                 rule_scope=rule_scope,
             )
+            ensure_task_accepts_result(task_id)
             update_task_progress(
                 task_id,
                 {
@@ -204,6 +207,8 @@ def _run_rules_for_session(
                 and result.get("status") == "rules_ready"
                 and trigger in AUTO_RULE_TRIGGERS
             )
+        except TaskTimeoutError:
+            raise
         except Exception:
             failed_session = get_session(session_id)
             failed_session["status"] = "rules_failed"

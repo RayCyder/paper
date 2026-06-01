@@ -5621,3 +5621,11 @@ backend/scripts/setup_backend.sh --check
 - 处理：`/api/sessions/{session_id}` 仍保持轻量化，但对 generated comparison 的展示必要字段保留有限明细：`remaining_action_queue`、`manual_resolution_plan.groups`、结构对比 issue 和规则对比 display item。规则语义不在后端解释，仍只透传 artifact 中的复检结果。
 - 验证：`conda run -n base python -m unittest backend.test.test_history_restore_performance_contract backend.test.test_fixes_contract`、`backend/scripts/setup_backend.sh --check`。
 - 结果：5 项后端契约测试通过；setup check 与 engine contract 均通过。真实远端 API 已确认 `/generated-comparison` 和 `/fixes` 都含 1 个 `formula_caption.numbering.chapter_sequence` 待处理项。
+
+### 2026-06-01 真实结构复核慢任务诊断
+
+- 目标：检查真实 session `96f0c1c8-3bce-43bf-a441-772a64316ec0` 在 structure 页面看起来卡在 `run_structure_ai_review_batch` 的原因。
+- 诊断：结构 AI 复核任务实际已在 `2026-06-01T01:20:01Z` 完成，耗时约 112 秒；慢点是一轮 holistic DeepSeek provider 调用，压缩后的结构复核输入约 11k 字符。后续 `run_rules` 在 `2026-06-01T01:23:09Z` 启动，4 个 AI 规则调用导致任务超过 600 秒 worker deadline；本地进程当时处于外部 HTTPS `SYN_SENT`，不是 parse 或结构锁问题。
+- 处理：结构复核编排现在把 engine provider progress callback 写入 task timeline，页面可看到 `ai_provider_call_start/end` 等 provider 阶段；规则任务在 worker deadline 已超时后，会拒绝迟到 engine 结果继续写 session 或提交下游生成任务，避免出现 task failed 但 session 又进入生成链路的分裂状态。
+- 验证：`python -m pytest tests/test_structure_chapter_review.py::StructureChapterReviewTests::test_service_review_chapter_structure_batch_forwards_provider_progress -q`、`PYTHONPATH=backend python -m pytest backend/test/test_task_timeline_contract.py::BackendTaskTimelineContractTests::test_run_rules_does_not_commit_late_result_after_task_timeout -q`、`backend/scripts/setup_backend.sh --check`。
+- 后续：规则检查仍需要单独拆分非 AI 规则与 AI 规则 lane，或按 AI 调用数调整规则任务 deadline；本轮先保证 timeline 可解释且超时后不再写入迟到状态。

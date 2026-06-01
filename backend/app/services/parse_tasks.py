@@ -9,6 +9,7 @@ from app.services.ai_options import ai_runtime_summary, default_ai_options, defa
 from app.services.formatter import formatter_service
 from app.services.tasks import (
     TaskTimeoutError,
+    ensure_task_accepts_result,
     find_active_session_task,
     register_task_action,
     SESSION_WORKSPACE_RUNTIME_LOCK,
@@ -425,6 +426,13 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
         current_session["updated_at"] = now_iso()
         save_session(current_session)
         ai_options = default_ai_options()
+
+        chapter_progress_lock = threading.Lock()
+
+        def chapter_progress(progress: dict[str, Any]) -> None:
+            with chapter_progress_lock:
+                update_task_progress(task_id, progress)
+
         update_task_progress(
             task_id,
             {
@@ -438,7 +446,9 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
             result = formatter_service.review_chapter_structure_batch(
                 results_dir=Path(current_session["artifacts_dir"]),
                 ai_options=ai_options,
+                progress_callback=chapter_progress,
             )
+            ensure_task_accepts_result(task_id)
         except Exception as error:
             failed_session = get_session(session_id)
             failed_session["structure_ai_review_gate"] = _structure_ai_review_failure_gate(
@@ -472,6 +482,7 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
                     ai_options=ai_options,
                     progress_callback=content_progress,
                 )
+                ensure_task_accepts_result(task_id)
             except Exception as error:
                 failed_session = get_session(session_id)
                 failed_result = _merge_structure_review_results(

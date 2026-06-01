@@ -594,6 +594,16 @@ def ensure_task_not_timed_out(task_id: str, task: dict[str, Any] | None = None) 
         raise TaskTimeoutError((timed_out.get("error") or {}).get("message") or "task timed out")
 
 
+def ensure_task_accepts_result(task_id: str) -> dict[str, Any]:
+    task = expire_task_if_timed_out(read_json(task_record_path(task_id)))
+    if _is_timeout_failure(task):
+        message = (task.get("error") or {}).get("message") or "task timed out"
+        raise TaskTimeoutError(str(message))
+    if task.get("status") not in {"queued", "running"}:
+        raise TaskLeaseClaimError(f"task is no longer active: {task_id}")
+    return task
+
+
 def expire_task_if_timed_out(task: dict[str, Any]) -> dict[str, Any]:
     if task.get("status") == "interrupted":
         progress_timeout = _progress_timeout(task)
