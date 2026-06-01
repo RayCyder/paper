@@ -5,7 +5,8 @@ import {
   buildPaperStructureTree,
   extractChapterStructureGateItems,
   extractResolvedStructureReviewItems,
-  extractStructureReviewItems
+  extractStructureReviewItems,
+  isChapterStructureGateReady
 } from "../lib/structure";
 import { providerTokenUsageLabel } from "../lib/tokenUsage";
 import type {
@@ -74,7 +75,7 @@ export function StructurePage({
   const [reviewListMode, setReviewListMode] = useState<"attention" | "all">("attention");
   const hasStructurePayload = Boolean(structure);
   const chapterStructurePhase = structure?.chapter_structure_phase ?? null;
-  const chapterGateReady = hasStructurePayload && chapterStructurePhase?.ready !== false;
+  const chapterGateReady = isChapterStructureGateReady(structure);
   const chapterGateIssueCount = Number(chapterStructurePhase?.issue_count ?? 0);
   const chapterGateItems = useMemo(() => extractChapterStructureGateItems(structure), [structure]);
   const supportedAiReviewEntries = useMemo(

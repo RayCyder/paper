@@ -1077,6 +1077,7 @@ const checks = [
       assertIncludes(files.structureLib, "buildPaperStructureTreeFromArtifact");
       assertIncludes(files.structureLib, "treeArtifactChildrenToStructureNodes");
       assertIncludes(files.structureLib, "extractChapterStructureGateItems");
+      assertIncludes(files.structureLib, "isChapterStructureGateReady");
       assertIncludes(files.structureLib, "extractStructureReviewItems");
       assertIncludes(files.structureLib, "allStructureConfirmableItems");
       assertNotIncludes(files.structureLib, "normalizeServiceReviewItem");
@@ -1097,6 +1098,7 @@ const checks = [
       assertIncludes(files.structurePage, "一键保留原结构");
       assertIncludes(files.structurePage, "一键采用 AI 结构");
       assertIncludes(files.structurePage, "hasStructurePayload && structureWorkspaceCandidates.length > 0");
+      assertIncludes(files.structurePage, "isChapterStructureGateReady(structure)");
       assertNotIncludes(files.structurePage, "hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0");
       assertIncludes(files.structurePage, "保留原结构");
       assertIncludes(files.structurePage, "采用 AI 结构");

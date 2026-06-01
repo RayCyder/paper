@@ -359,12 +359,24 @@ export function isResolvedStructureAiReview(review: StructureAiReviewPayload | u
   return requiresUserConfirmation === false || result === "no_change" || verdict === "keep_current";
 }
 
+export function isChapterStructureGateReady(structure: StructurePayload | null): boolean {
+  if (!structure) return false;
+  const phase = structure.chapter_structure_phase;
+  if (!phase) return true;
+  const gate = isRecord(phase.gate) ? phase.gate : {};
+  const gateStatus = firstText(phase.gate_status, gate.gate_status, gate.status).toLowerCase();
+  const issueCount = numericValue(phase.issue_count) ?? numericValue(gate.issue_count) ?? numericValue(isRecord(gate.summary) ? gate.summary.issue_count : undefined) ?? 0;
+  if (phase.ready === false) return false;
+  if (gateStatus === "blocked" || gateStatus.endsWith("_blocked")) return false;
+  return issueCount <= 0;
+}
+
 export function extractChapterStructureGateItems(structure: StructurePayload | null): StructureReviewItem[] {
   if (!structure) return [];
-  const overlayItems = overlayChapterReviewItems(structure);
-  if (overlayItems.length > 0) return overlayItems;
   const gate = structure.chapter_structure_phase?.gate;
   const issues = Array.isArray(gate?.issues) ? gate.issues : [];
+  const overlayItems = overlayChapterReviewItems(structure);
+  if (issues.length === 0 && overlayItems.length > 0) return overlayItems;
   const treeByPath = new Map<string, PaperStructureNode>();
   for (const node of buildPaperStructureTree(structure)) {
     collectTreeNodes(node, treeByPath);

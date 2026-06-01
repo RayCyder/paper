@@ -25,6 +25,7 @@ const {
   extractChapterStructureGateItems,
   extractResolvedStructureReviewItems,
   extractStructureReviewItems,
+  isChapterStructureGateReady,
   isResolvedStructureAiReview,
   listBlockFromContentItem,
   structureAiReviewForItem,
@@ -234,12 +235,76 @@ const compactGatePayload = {
     },
   },
 };
+assertEqual(
+  isChapterStructureGateReady(compactGatePayload),
+  false,
+  "expected blocked gate to stay in chapter gate review even when payload has phase data"
+);
 const compactGateItems = extractChapterStructureGateItems(compactGatePayload);
 assertEqual(compactGateItems.length, 2, "expected compact chapter gate issues to remain visible");
 assertEqual(compactGateItems[0].review_id, "holistic:para-0332", "expected compact review id");
 assertEqual(compactGateItems[0].path, "ch-4-1-4", "expected compact issue path");
 assertEqual(compactGateItems[0].index, 332, "expected compact issue block index");
 assertIncludes(compactGateItems[0].text, "4.1.4 电影资讯管理");
+
+const detailedContentBlockedPayload = {
+  structure_tree: {
+    review_overlay: {
+      chapter_review_items: [
+        {
+          review_id: "holistic:para-0105",
+          target: { path: "ch-2-3-3", target_type: "subsection_heading", title: "2.3.3 软件总体设计" },
+          status: "needs_confirmation",
+          verdict: "suggest_change",
+          requires_user_confirmation: true,
+          reason: "历史整体结构复核项不应覆盖当前 gate issue。",
+          current_subtree: { unit: { type: "subsection", title: "2.3.3 软件总体设计" } },
+          ai_subtree: { unit: { type: "subsection", title: "2.3.3 软件总体设计" } },
+          structure_tree_compare: { status: "changed", diffs: [] },
+        },
+      ],
+    },
+  },
+  chapter_structure_phase: {
+    stage: "detailed_structure_review",
+    ready: true,
+    gate_status: "blocked",
+    issue_count: 1,
+    gate: {
+      gate_status: "blocked",
+      issue_count: 1,
+      issues: [
+        {
+          issue_id: "structure-content-ai-review:paper_structure_tree:chapters[1].sections[2].subsections[1]",
+          review_id: "paper_structure_tree:chapters[1].sections[2].subsections[1]",
+          path: "chapters[1].sections[2].subsections[1]",
+          title: "章节内容复核需确认：模块硬件选型",
+          status: "blocked_by_structure_ai_review",
+          block_indexes: [101, 104],
+        },
+      ],
+    },
+  },
+};
+assertEqual(
+  isChapterStructureGateReady(detailedContentBlockedPayload),
+  false,
+  "expected detailed content review issue to keep structure gate actionable"
+);
+const detailedContentGateItems = extractChapterStructureGateItems(detailedContentBlockedPayload);
+assertEqual(detailedContentGateItems.length, 1, "expected blocked detailed content issue to be visible");
+assertEqual(
+  detailedContentGateItems[0].review_id,
+  "paper_structure_tree:chapters[1].sections[2].subsections[1]",
+  "expected current content gate review id to take precedence over stale overlay item"
+);
+assertIncludes(detailedContentGateItems[0].text, "模块硬件选型");
+
+assertEqual(
+  isChapterStructureGateReady({ chapter_structure_phase: { ready: true, gate_status: "ready", issue_count: 0 } }),
+  true,
+  "expected ready zero-issue phase to enter detailed structure workspace"
+);
 
 const realTreePath = new URL(
   "../backend/.data/sessions/8c2d37c4-9238-4202-a323-88c71296e7ee/artifacts/协同过滤推荐算法的电影推荐与评论社区平台-202604122124/paper-structure-tree.json",
