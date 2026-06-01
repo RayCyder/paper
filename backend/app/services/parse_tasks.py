@@ -213,10 +213,12 @@ def _content_review_issue(review: dict[str, Any], index: int) -> dict[str, Any]:
 def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any]]:
     existing_issues = [item for item in (content_result.get("issues") or []) if isinstance(item, dict)]
     if existing_issues:
-        return existing_issues
+        return [item for item in existing_issues if not _content_review_issue_is_inconclusive(item)]
     issues: list[dict[str, Any]] = []
     for index, review in enumerate(content_result.get("reviews") or [], start=1):
         if not isinstance(review, dict):
+            continue
+        if _content_review_is_inconclusive(review):
             continue
         suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
         verdict = str(suggestion.get("verdict") or "")
@@ -227,6 +229,8 @@ def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any
         issues.append(_content_review_issue(review, index))
     if issues:
         return issues
+    if _content_reviews_are_all_inconclusive(content_result):
+        return []
     if _review_result_has_open_issues(content_result):
         summary = content_result.get("summary") if isinstance(content_result.get("summary"), dict) else {}
         reason = "章节内容复核未完成或被阻断，但没有返回可直接确认的局部 review 项。"
@@ -264,6 +268,26 @@ def _content_review_issues(content_result: dict[str, Any]) -> list[dict[str, Any
     return issues
 
 
+def _content_review_issue_is_inconclusive(issue: dict[str, Any]) -> bool:
+    raw = issue.get("raw") if isinstance(issue.get("raw"), dict) else {}
+    suggestion = raw.get("suggestion") if isinstance(raw.get("suggestion"), dict) else {}
+    return _content_review_suggestion_is_ai_unavailable(suggestion)
+
+
+def _content_review_is_inconclusive(review: dict[str, Any]) -> bool:
+    suggestion = review.get("suggestion") if isinstance(review.get("suggestion"), dict) else {}
+    return _content_review_suggestion_is_ai_unavailable(suggestion) or str(review.get("status") or "") == "ai_unavailable"
+
+
+def _content_review_suggestion_is_ai_unavailable(suggestion: dict[str, Any]) -> bool:
+    return str(suggestion.get("status") or "") == "ai_unavailable"
+
+
+def _content_reviews_are_all_inconclusive(content_result: dict[str, Any]) -> bool:
+    reviews = [item for item in (content_result.get("reviews") or []) if isinstance(item, dict)]
+    return bool(reviews) and all(_content_review_is_inconclusive(item) for item in reviews)
+
+
 def _merge_structure_review_results(chapter_result: dict[str, Any], content_result: dict[str, Any] | None) -> dict[str, Any]:
     if not content_result:
         return chapter_result
@@ -271,6 +295,8 @@ def _merge_structure_review_results(chapter_result: dict[str, Any], content_resu
     content_summary = content_result.get("summary") if isinstance(content_result.get("summary"), dict) else {}
     content_issues = _content_review_issues(content_result)
     chapter_issues = [item for item in (chapter_result.get("issues") or []) if isinstance(item, dict)]
+    chapter_issue_count = int(chapter_summary.get("issue_count") or 0)
+    content_issue_count = len(content_issues)
     combined_summary = {
         **chapter_summary,
         "chapter_review": chapter_summary,
@@ -278,15 +304,14 @@ def _merge_structure_review_results(chapter_result: dict[str, Any], content_resu
         "target_count": int(chapter_summary.get("target_count") or 0) + int(content_summary.get("target_count") or 0),
         "review_count": int(chapter_summary.get("reviewed_count") or chapter_summary.get("review_count") or 0)
         + int(content_summary.get("reviewed_count") or content_summary.get("review_count") or 0),
-        "issue_count": int(chapter_summary.get("issue_count") or 0) + int(content_summary.get("issue_count") or len(content_issues) or 0),
-        "chapter_issue_count": int(chapter_summary.get("issue_count") or 0),
-        "content_issue_count": int(content_summary.get("issue_count") or len(content_issues) or 0),
+        "issue_count": chapter_issue_count + content_issue_count,
+        "chapter_issue_count": chapter_issue_count,
+        "content_issue_count": content_issue_count,
     }
     has_open_issues = bool(
         chapter_issues
         or content_issues
         or _review_result_has_open_issues(chapter_result)
-        or _review_result_has_open_issues(content_result)
     )
     return {
         **chapter_result,

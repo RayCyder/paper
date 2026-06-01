@@ -71,6 +71,56 @@ def _passed_structure_review_result(review_path: str) -> dict:
 
 
 class BackendParseProgressContractTests(unittest.TestCase):
+    def test_content_ai_unavailable_does_not_block_structure_gate(self) -> None:
+        from app.services import parse_tasks
+
+        chapter_result = {
+            "status": "structure_ai_review_passed",
+            "gate_status": "ready",
+            "summary": {"issue_count": 0, "target_count": 1, "review_count": 1},
+            "issues": [],
+            "reviews": [],
+        }
+        content_result = {
+            "status": "structure_content_ai_review_ready",
+            "gate_status": "blocked",
+            "summary": {
+                "issue_count": 1,
+                "target_count": 1,
+                "review_count": 1,
+                "ai_unavailable_count": 1,
+                "inconclusive_count": 1,
+            },
+            "reviews": [
+                {
+                    "review_id": "paper_structure_tree:chapters[1].sections[2].subsections[1]",
+                    "status": "ai_unavailable",
+                    "target": {
+                        "source": "paper_structure_tree",
+                        "path": "chapters[1].sections[2].subsections[1]",
+                        "target_type": "subsection",
+                        "title": "模块硬件选型",
+                    },
+                    "suggestion": {
+                        "status": "ai_unavailable",
+                        "verdict": "needs_human_review",
+                        "reason": "No provider returned parseable single-structure-review JSON.",
+                        "requires_user_confirmation": True,
+                    },
+                }
+            ],
+        }
+
+        merged = parse_tasks._merge_structure_review_results(chapter_result, content_result)
+
+        self.assertEqual(merged["status"], "structure_ai_review_passed")
+        self.assertEqual(merged["gate_status"], "ready")
+        self.assertEqual(merged["summary"]["issue_count"], 0)
+        self.assertEqual(merged["summary"]["content_issue_count"], 0)
+        self.assertEqual(merged["summary"]["content_review"]["ai_unavailable_count"], 1)
+        self.assertEqual(merged["issues"], [])
+        self.assertEqual(merged["reviews"][0]["review_source"], "chapter_content_ai_review_batch")
+
     def test_keep_current_structure_adjustment_downgrades_changed_compare(self) -> None:
         from app.api.sessions import _derive_structure_review_adjustment
 

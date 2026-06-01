@@ -20,6 +20,18 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-06-01 content AI unavailable gate compatibility
+
+真实结构复核样例 `84cae8f3-042b-47b7-a4ab-3e5269b7f4dc` 中，`3.2 模块硬件选型` 的内容结构复核没有可解析的 AI 结果，也没有可应用的 AI structure tree。该状态应作为 `ai_unavailable/inconclusive` 诊断保留，不能默认阻断流程；否则前端会展示一个无法“采用 AI 结构”的阻断项。
+
+本轮 backend 合并章节复核与内容复核结果时，兼容旧 engine artifact：纯 `ai_unavailable` 内容 review 不再计入 gate issue，也不会因为历史 `summary.issue_count=1` 把结构 gate 重新置为 blocked。`suggest_change` 或带可确认结构差异的内容 review 仍保持阻断，语义仍由 `paper-formater` 产出，FastAPI 只做 gate 兼容与状态编排。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && python -m pytest backend/test/test_parse_progress_contract.py -k 'content_ai_unavailable_does_not_block_structure_gate or content_structure_ai_review_blocks_auto_rules'
+```
+
 ## 2026-06-01 structure content AI review continuation
 
 真实 session `96f0c1c8-3bce-43bf-a441-772a64316ec0` 暴露流程缺口：`run_structure_ai_review_batch` 在章节结构复核出现待确认项时会跳过章节内容结构复核；用户确认/应用章节结构后，后端旧逻辑直接提交 `run_rules`，导致 `chapter-content-ai-review.json` 和对应 AI 调用永远不生成。
