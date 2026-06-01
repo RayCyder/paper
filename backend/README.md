@@ -38,6 +38,7 @@
 
 ## 本轮执行日志
 
+- 2026-06-01：DashScope provider 默认显式关闭 thinking：后端新增 `PAPER_WEB_DASHSCOPE_THINKING_TYPE=disabled` 默认值，engine 请求体向阿里云百炼兼容接口发送 `enable_thinking: false`，不发送 DeepSeek 专属 `thinking` 字段。验证：engine DashScope payload 单测、backend AI runtime contract 单测、`backend/scripts/setup_backend.sh --check`。
 - 2026-06-01：项目默认 AI provider 切换为 `dashscope-api`；未设置 `PAPER_WEB_AI_PROVIDERS` 时后端会使用阿里云百炼兼容接口和 `deepseek-v4-flash`，仍可通过环境变量显式切回 `deepseek-api`。验证：backend AI runtime contract 单测、`backend/scripts/setup_backend.sh --check`。
 - 2026-06-01：新增阿里云百炼 OpenAI 兼容 provider `dashscope-api`，默认 endpoint `https://dashscope.aliyuncs.com/compatible-mode/v1`、模型 `deepseek-v4-flash`，密钥读取 `PAPER_WEB_DASHSCOPE_API_KEY` / `DASHSCOPE_API_KEY`；后端只透传 provider 配置和脱敏 runtime summary，不把 `deepseek-api` 静默替换成 DashScope。验证：engine AI provider/options 单测、backend AI runtime 单测、`backend/scripts/setup_backend.sh --check`。
 - 2026-06-01：排查 DeepSeek 调用变慢后确认真实任务中 `chaptermap_v2_holistic_structure_review` 单次 provider 调用可达 `294.506s`，章节内容复核 `37` 个 target 在固定 `600s` worker deadline 下会于 `32/37` 被判超时。后端现在只读调用 engine workload 摘要，按 `ceil(target_count / review_concurrency) * provider_timeout` 给 `run_structure_ai_review_batch` / `run_structure_content_ai_review_batch` 设置 deadline；provider 单次超时仍由 engine progress timeout 约束。验证：目标 parse-progress 回归、`backend/scripts/setup_backend.sh --check`、禁用 live AI 的 `real.txt` 回放 `failure_count=0`。
@@ -431,12 +432,13 @@ tmux capture-pane -pt paper-backend
 10. `PAPER_WEB_DASHSCOPE_API_KEY` 或 `DASHSCOPE_API_KEY`：阿里云百炼 API key，前者优先。
 11. `PAPER_WEB_DASHSCOPE_BASE_URL`：默认 `https://dashscope.aliyuncs.com/compatible-mode/v1`。
 12. `PAPER_WEB_DASHSCOPE_MODEL`：默认 `deepseek-v4-flash`。
-13. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `1`；结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。如需临时关闭可设为 `0`。
-14. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
-15. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
-16. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
-17. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
-18. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
+13. `PAPER_WEB_DASHSCOPE_THINKING_TYPE`：默认 `disabled`，DashScope 请求体会发送 `enable_thinking: false`；可显式设为 `enabled`。
+14. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `1`；结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。如需临时关闭可设为 `0`。
+15. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
+16. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
+17. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
+18. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+19. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
 
 配置原则：
 
@@ -1556,6 +1558,7 @@ PAPER_WEB_AI_PROVIDERS=dashscope-api
 PAPER_WEB_DASHSCOPE_API_KEY=sk-xxx
 PAPER_WEB_DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 PAPER_WEB_DASHSCOPE_MODEL=deepseek-v4-flash
+PAPER_WEB_DASHSCOPE_THINKING_TYPE=disabled
 ```
 
 `dashscope-api` 不会改写 `deepseek-api` 的直连配置；两者只通过 `PAPER_WEB_AI_PROVIDERS` 选择。需要直连 DeepSeek 时显式设置 `PAPER_WEB_AI_PROVIDERS=deepseek-api`。
@@ -1572,6 +1575,7 @@ PAPER_WEB_DASHSCOPE_MODEL=deepseek-v4-flash
     "deepseek_api_key_configured": false,
     "dashscope_base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "dashscope_model": "deepseek-v4-flash",
+    "dashscope_thinking_type": "disabled",
     "dashscope_api_key_configured": false,
     "timeout": 300
   }

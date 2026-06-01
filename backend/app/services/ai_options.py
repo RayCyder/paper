@@ -11,6 +11,7 @@ from app.core.config import (
     AI_DASHSCOPE_API_KEY,
     AI_DASHSCOPE_BASE_URL,
     AI_DASHSCOPE_MODEL,
+    AI_DASHSCOPE_THINKING_TYPE,
     AI_ENABLED,
     AI_GEMINI_COMMAND,
     AI_PROVIDERS,
@@ -47,6 +48,7 @@ def build_ai_options(*, use_ai: bool) -> AiOptions:
         dashscope_api_key=AI_DASHSCOPE_API_KEY,
         dashscope_base_url=AI_DASHSCOPE_BASE_URL,
         dashscope_model=AI_DASHSCOPE_MODEL,
+        dashscope_thinking_type=AI_DASHSCOPE_THINKING_TYPE,
         timeout=provider_timeout,
     )
 
@@ -61,6 +63,7 @@ def ai_runtime_summary() -> dict[str, Any]:
         "deepseek_api_key_configured": bool(AI_DEEPSEEK_API_KEY),
         "dashscope_base_url": AI_DASHSCOPE_BASE_URL,
         "dashscope_model": AI_DASHSCOPE_MODEL,
+        "dashscope_thinking_type": AI_DASHSCOPE_THINKING_TYPE,
         "dashscope_api_key_configured": bool(AI_DASHSCOPE_API_KEY),
         "parse_use_ai": PARSE_AI_ENABLED,
         "structure_ai_review_enabled": STRUCTURE_AI_REVIEW_ENABLED,

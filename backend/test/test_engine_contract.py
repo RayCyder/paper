@@ -18,6 +18,7 @@ class BackendEngineContractTests(unittest.TestCase):
                 "PAPER_WEB_AI_PROVIDERS": "dashscope-api",
                 "DASHSCOPE_API_KEY": "dashscope-env-key",
                 "PAPER_WEB_DASHSCOPE_API_KEY": "paper-web-key",
+                "PAPER_WEB_DASHSCOPE_THINKING_TYPE": "disabled",
             },
         ):
             importlib.reload(config)
@@ -32,9 +33,11 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(options.dashscope_api_key, "paper-web-key")
         self.assertEqual(options.dashscope_base_url, "https://dashscope.aliyuncs.com/compatible-mode/v1")
         self.assertEqual(options.dashscope_model, "deepseek-v4-flash")
+        self.assertEqual(options.dashscope_thinking_type, "disabled")
         self.assertEqual(summary["providers"], ["dashscope-api"])
         self.assertEqual(summary["dashscope_base_url"], "https://dashscope.aliyuncs.com/compatible-mode/v1")
         self.assertEqual(summary["dashscope_model"], "deepseek-v4-flash")
+        self.assertEqual(summary["dashscope_thinking_type"], "disabled")
         self.assertTrue(summary["dashscope_api_key_configured"])
         self.assertNotIn("dashscope_api_key", summary)
 
@@ -55,6 +58,7 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(payload["ai"]["deepseek_model"], "deepseek-v4-flash")
         self.assertEqual(payload["ai"]["deepseek_thinking_type"], "disabled")
         self.assertEqual(payload["ai"]["dashscope_model"], "deepseek-v4-flash")
+        self.assertEqual(payload["ai"]["dashscope_thinking_type"], "disabled")
         self.assertEqual(payload["ai"]["dashscope_base_url"], "https://dashscope.aliyuncs.com/compatible-mode/v1")
         self.assertNotIn("deepseek_api_key", payload["ai"])
         self.assertNotIn("dashscope_api_key", payload["ai"])

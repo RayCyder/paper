@@ -45,6 +45,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 - [x] Scale structure/content AI review task deadlines from engine workload summaries so long DeepSeek batches do not hit the fixed 600s worker shell before provider calls finish.
 - [x] Add backend DashScope provider wiring so `PAPER_WEB_AI_PROVIDERS=dashscope-api` uses `PAPER_WEB_DASHSCOPE_API_KEY` / `DASHSCOPE_API_KEY`, the DashScope compatible base URL, and the existing `deepseek-v4-flash` model.
 - [x] Switch the backend default AI provider to `dashscope-api` while preserving `PAPER_WEB_AI_PROVIDERS` override for direct DeepSeek.
+- [x] Add `PAPER_WEB_DASHSCOPE_THINKING_TYPE=disabled` default so DashScope requests explicitly send `enable_thinking=false`.
 - [x] Harden task timeline tests and worker scans against stale queued-task files while preserving structure-gate prerequisites.
 - [x] Add a task timeline regression for structure AI provider timeout converting running/interrupted task state into a blocked structure gate.
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.
