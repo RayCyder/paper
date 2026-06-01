@@ -227,6 +227,7 @@ const checks = [
       assertIncludes(files.structurePage, "function structureDiffRoleRail(value: unknown)");
       assertIncludes(files.structurePage, "diffRailMeta(\"归属\", firstText(record.owner))");
       assertIncludes(files.structurePage, "diffRailMeta(\"层级\", firstText(record.level, record.list_level))");
+      assertIncludes(files.structurePage, "return type === \"list_item_not_natural_paragraph\" || action === \"reject_ai_structure_keep_current\";");
       assertIncludes(files.structurePage, "formula_caption: \"公式标题\"");
       assertIncludes(files.structurePage, "figure_caption: \"图标题\"");
       assertIncludes(files.structurePage, "table_caption: \"表标题\"");

@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-06-01 unnumbered AI list item adoption boundary
+
+本轮跟随 sibling engine 的 AI 结构复核策略调整：无可见列表序号的 AI `list_item` 不允许自动采用，但如果每个列表项仍对应独立自然段，会作为可人工确认的结构差异展示，用户可点击“采用 AI 结构”走既有 `/structure/ai-review/apply`。AI 把同一自然段拆成多个列表项仍由 engine 标为硬拒绝，前端继续禁用采用。
+
+Web 只读消费 `non_adopted_ai_structure_reasons`：`StructurePage` 的不可采用判定只拦截 `list_item_not_natural_paragraph` / `reject_ai_structure_keep_current`，不会把 `unnumbered_ai_list_item` 当成硬拒绝。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
+cd /Volumes/Apple/code/tools/paper/frontend && npm run build
+```
+
 ## 2026-05-31 validated structure patch contract drift gate
 
 本轮接入 sibling engine 新增的 `validated-structure-patches-contract`。`/api/engine-contract` 现在只读透传 `structure.paper_structure_tree.validated_structure_patches` 的 schema、action/policy/validator/role/caption/forbidden 字段计数、`body_list_marker` 与 `no_implicit_paragraph_split` 门禁、patch hash 和 checksum；FastAPI 不解析 `chapter-content-ai-review.json`、不解释 patch action，也不重建 AI 结构复核语义。
