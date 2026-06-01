@@ -42,6 +42,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 - [x] Remove the redundant Web `/structure/ai-review/apply` endpoint and keep human AI adoption on structure confirmation/application only.
 - [x] Add a backend task regression that structure confirmation/application schedules chapter-content AI review before auto rules when content review artifacts are still missing.
+- [x] Scale structure/content AI review task deadlines from engine workload summaries so long DeepSeek batches do not hit the fixed 600s worker shell before provider calls finish.
 - [x] Harden task timeline tests and worker scans against stale queued-task files while preserving structure-gate prerequisites.
 - [x] Add a task timeline regression for structure AI provider timeout converting running/interrupted task state into a blocked structure gate.
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.

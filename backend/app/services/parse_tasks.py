@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import threading
 from pathlib import Path
 from typing import Any
@@ -100,6 +101,30 @@ def _submit_auto_rules_task(session_id: str, *, trigger: str = "auto_after_parse
         timeout_seconds=RULES_TASK_TIMEOUT_SECONDS,
     )
     return submitted.accepted
+
+
+def _structure_review_task_timeout_seconds(
+    session: dict[str, Any],
+    *,
+    include_chapter_review: bool,
+) -> int:
+    ai_options = default_ai_options()
+    base_timeout = max(int(RULES_TASK_TIMEOUT_SECONDS or 0), int(ai_options.timeout or 0))
+    target_count = 0
+    review_concurrency = 5
+    try:
+        workload = formatter_service.structure_content_review_workload(results_dir=Path(session["artifacts_dir"]))
+        summary = workload.get("summary") if isinstance(workload.get("summary"), dict) else {}
+        target_count = int(summary.get("target_count") or 0)
+        review_concurrency = max(1, int(summary.get("review_concurrency") or review_concurrency))
+    except Exception:
+        target_count = 0
+    content_waves = math.ceil(target_count / review_concurrency) if target_count else 1
+    provider_call_waves = content_waves + (1 if include_chapter_review else 0)
+    provider_timeout = int(ai_options.timeout or 0)
+    if provider_timeout <= 0:
+        return base_timeout
+    return max(base_timeout, provider_timeout * provider_call_waves + 120)
 
 
 def _structure_ai_review_has_open_issues(session: dict[str, Any]) -> bool:
@@ -420,7 +445,7 @@ def _submit_structure_ai_review_task(session_id: str, *, trigger: str = "auto_af
             },
         },
         phase=RUN_STRUCTURE_AI_REVIEW_ACTION,
-        timeout_seconds=RULES_TASK_TIMEOUT_SECONDS,
+        timeout_seconds=_structure_review_task_timeout_seconds(current_session, include_chapter_review=True),
     )
     return submitted.accepted
 
@@ -452,7 +477,7 @@ def _submit_structure_content_ai_review_task(session_id: str, *, trigger: str = 
             },
         },
         phase=RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION,
-        timeout_seconds=RULES_TASK_TIMEOUT_SECONDS,
+        timeout_seconds=_structure_review_task_timeout_seconds(current_session, include_chapter_review=False),
     )
     return submitted.accepted
 

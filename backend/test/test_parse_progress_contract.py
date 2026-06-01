@@ -2041,6 +2041,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             from app.api import rules, sessions
             from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
             from app.main import app
+            from app.services import parse_tasks
             from app.storage.filesystem import now_iso, read_json, write_json
         except ModuleNotFoundError as error:
             self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
@@ -2114,10 +2115,28 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "summary": {"target_count": 1, "review_count": 1, "issue_count": 0},
                 "reviews": [],
             }
+            ai_options = SimpleNamespace(
+                use_ai=True,
+                providers=("deepseek-api",),
+                codex_command="codex",
+                gemini_command="gemini",
+                deepseek_api_key="test-key",
+                deepseek_base_url="https://api.deepseek.com",
+                deepseek_model="deepseek-v4-flash",
+                deepseek_thinking_type="disabled",
+                timeout=300,
+            )
 
             client = TestClient(app)
             with (
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
+                patch.object(parse_tasks, "RULES_TASK_TIMEOUT_SECONDS", 600),
+                patch.object(parse_tasks, "default_ai_options", return_value=ai_options),
+                patch.object(
+                    parse_tasks.formatter_service,
+                    "structure_content_review_workload",
+                    return_value={"summary": {"target_count": 37, "review_concurrency": 5}},
+                ),
                 patch.object(sessions.formatter_service, "apply_structure_confirmation", return_value=application_result),
                 patch.object(sessions.formatter_service, "review_structure_content_batch", return_value=content_review_result) as content_review,
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
@@ -2145,6 +2164,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             content_task = read_json(TASKS_DIR / f"{payload['result']['auto_content_review_task_id']}.json")
             self.assertEqual(content_task["kind"], "run_structure_content_ai_review_batch")
             self.assertEqual(content_task["context"]["trigger"], "auto_after_structure_confirmation_apply")
+            self.assertEqual(content_task["execution"]["timeout_seconds"], 2520)
             rules_task = None
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
