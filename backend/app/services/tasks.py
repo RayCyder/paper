@@ -12,6 +12,8 @@ from inspect import signature
 from typing import Any
 from uuid import uuid4
 
+from fastapi import HTTPException
+
 from app.core.config import (
     SESSIONS_DIR,
     TASK_BACKEND,
@@ -658,10 +660,25 @@ def _worker_id_process_gone(worker_id: str) -> bool:
     return False
 
 
+def _read_scanned_task_record(path: Any) -> dict[str, Any] | None:
+    """Read a task found by directory scan, tolerating concurrent cleanup."""
+    try:
+        return read_json(path)
+    except HTTPException as error:
+        if error.status_code == 404:
+            return None
+        raise
+    except FileNotFoundError:
+        return None
+
+
 def interrupt_expired_task_leases(*, limit: int | None = None) -> list[dict[str, Any]]:
     interrupted: list[dict[str, Any]] = []
     for path in sorted(TASKS_DIR.glob("*.json")):
-        task = recover_task_execution_state(read_json(path))
+        task = _read_scanned_task_record(path)
+        if task is None:
+            continue
+        task = recover_task_execution_state(task)
         if task.get("status") == "interrupted" and task.get("progress", {}).get("phase") == "task_lease_expired":
             interrupted.append(summarize_task(task, include_result=True))
             if limit is not None and len(interrupted) >= limit:
@@ -776,7 +793,10 @@ def _session_tasks(session_id: str) -> list[dict[str, Any]]:
     for path in sorted(TASKS_DIR.glob("*.json")):
         if not json_prefix_contains(path, "session_id", session_id):
             continue
-        task = recover_task_execution_state(read_json(path))
+        task = _read_scanned_task_record(path)
+        if task is None:
+            continue
+        task = recover_task_execution_state(task)
         context = task.get("context") or {}
         if context.get("session_id") == session_id:
             tasks.append(task)
@@ -806,7 +826,10 @@ def find_active_session_task(session_id: str, kind: str) -> dict[str, Any] | Non
     for path in sorted(TASKS_DIR.glob("*.json")):
         if not json_prefix_contains(path, "session_id", session_id):
             continue
-        task = recover_task_execution_state(read_json(path))
+        task = _read_scanned_task_record(path)
+        if task is None:
+            continue
+        task = recover_task_execution_state(task)
         context = task.get("context") or {}
         if context.get("session_id") == session_id and task.get("kind") == kind and task.get("status") in {"queued", "running", "interrupted"}:
             return summarize_task(task, include_result=True)
@@ -826,7 +849,10 @@ def find_active_session_task_in(
     for path in sorted(TASKS_DIR.glob("*.json")):
         if not json_prefix_contains(path, "session_id", session_id):
             continue
-        task = recover_task_execution_state(read_json(path))
+        task = _read_scanned_task_record(path)
+        if task is None:
+            continue
+        task = recover_task_execution_state(task)
         context = task.get("context") or {}
         kind = str(task.get("kind") or "")
         if (

@@ -571,6 +571,12 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {"paper_structure_tree_path": str(artifacts_dir / "rules-worker-fail" / "paper-structure-tree.json")},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                        "issues": [],
+                    },
                 },
             )
             task = create_task(
@@ -584,7 +590,11 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             task_id = task["task_id"]
 
             with patch.object(rules.formatter_service, "run_rules", side_effect=RuntimeError("rules boom")):
-                worker_result = run_task_worker_once(worker_id="worker:run-rules-fail-test", limit=10)
+                worker_result = run_task_worker_once(
+                    worker_id="worker:run-rules-fail-test",
+                    limit=10,
+                    task_ids=[task_id],
+                )
 
             failed_ids = {item["task_id"] for item in worker_result["failed"]}
             self.assertIn(task_id, failed_ids)
@@ -649,6 +659,12 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {"paper_structure_tree_path": str(artifacts_dir / "fix-rerun-worker" / "paper-structure-tree.json")},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                        "issues": [],
+                    },
                     "rules": {"format_check_batch_path": str(artifacts_dir / "format-check-batch.json")},
                     "fix_preview": {"preview_path": str(preview_path)},
                     "fix_rerun_request": {
@@ -1758,10 +1774,10 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                         "paper_structure_tree_path": str(artifacts_dir / "recover-rules" / "paper-structure-tree.json"),
                     },
                     "structure_ai_review_gate": {
-                        "status": "structure_ai_review_passed",
-                        "gate_status": "ready",
-                        "summary": {"issue_count": 0},
-                        "issues": [],
+                        "status": "structure_ai_review_blocked",
+                        "gate_status": "blocked",
+                        "summary": {"issue_count": 1},
+                        "issues": [{"issue_id": "structure-blocker"}],
                     },
                 },
             )
@@ -1785,6 +1801,194 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
             self.assertEqual(task["kind"], "run_structure_ai_review_batch")
             self.assertEqual(task["dispatch"]["payload"]["trigger"], "manual_structure_ai_review_retry")
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+                    task_message_path(payload["task_id"]).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_workflow_recover_retries_failed_rules_before_later_generated_tasks(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"recover-rules-priority-doc-{uuid4().hex[:8]}"
+        session_id = f"recover-rules-priority-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "recover-rules-priority")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "recover-rules-priority.docx",
+                    "sha256": "9" * 64,
+                    "path": str(document_dir / "recover-rules-priority.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "generated_rules_unresolved",
+                    "student": "recover-rules-priority",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {
+                        "status": "parsed",
+                        "paper_structure_tree_path": str(
+                            artifacts_dir / "recover-rules-priority" / "paper-structure-tree.json"
+                        ),
+                    },
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                        "issues": [],
+                    },
+                    "rules": {"status": "rules_ready"},
+                    "generation": {"status": "generated"},
+                    "generated_comparison": {"status": "generated_rules_unresolved"},
+                },
+            )
+            failed_rules_task = create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": rules.RUN_RULES_ACTION, "payload": {"session_id": session_id}},
+                phase="task_timeout",
+                execution_mode="broker",
+                status="failed",
+            )
+            create_task(
+                "generate_document",
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": "generate_document", "payload": {"session_id": session_id}},
+                phase="generate_document_done",
+                execution_mode="broker",
+                status="completed",
+            )
+            create_task(
+                "review_generated_document",
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": "review_generated_document", "payload": {"session_id": session_id}},
+                phase="generated_compare_rules_done",
+                execution_mode="broker",
+                status="completed",
+            )
+
+            client = TestClient(app)
+            with patch("app.services.tasks.TASK_BACKEND", "file"):
+                response = client.post(f"/api/sessions/{session_id}/recover", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["action"]["id"], "run_rules")
+            self.assertEqual(payload["action"]["source_task_id"], failed_rules_task["task_id"])
+            self.assertEqual(payload["result"]["recovery_action"]["id"], "run_rules")
+
+            task = read_json(TASKS_DIR / f"{payload['task_id']}.json")
+            self.assertEqual(task["kind"], rules.RUN_RULES_ACTION)
+            self.assertEqual(task["dispatch"]["payload"]["session_id"], session_id)
+        finally:
+            for task_path in TASKS_DIR.glob("*.json"):
+                try:
+                    payload = read_json(task_path)
+                except Exception:
+                    continue
+                if (payload.get("context") or {}).get("session_id") == session_id:
+                    task_path.unlink(missing_ok=True)
+                    task_message_path(payload["task_id"]).unlink(missing_ok=True)
+            rmtree(document_dir, ignore_errors=True)
+            rmtree(session_dir, ignore_errors=True)
+
+    def test_workflow_recover_tracks_active_task_instead_of_retrying_failed_rules(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+
+            from app.api import rules
+            from app.core.config import DOCUMENTS_DIR, SESSIONS_DIR, TASKS_DIR
+            from app.main import app
+            from app.services.tasks import create_task
+            from app.storage.filesystem import now_iso, read_json, task_message_path, write_json
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        document_id = f"recover-active-doc-{uuid4().hex[:8]}"
+        session_id = f"recover-active-session-{uuid4().hex[:8]}"
+        token = uuid4().hex
+        document_dir = DOCUMENTS_DIR / document_id
+        session_dir = SESSIONS_DIR / session_id
+        artifacts_dir = session_dir / "artifacts"
+        try:
+            _write_ready_parse_artifacts(write_json, artifacts_dir, "recover-active")
+            write_json(
+                document_dir / "document.json",
+                {
+                    "document_id": document_id,
+                    "filename": "recover-active.docx",
+                    "sha256": "8" * 64,
+                    "path": str(document_dir / "recover-active.docx"),
+                    "created_at": now_iso(),
+                    "share_token": token,
+                },
+            )
+            write_json(
+                session_dir / "session.json",
+                {
+                    "session_id": session_id,
+                    "document_id": document_id,
+                    "status": "rules_failed",
+                    "student": "recover-active",
+                    "created_at": now_iso(),
+                    "updated_at": now_iso(),
+                    "artifacts_dir": str(artifacts_dir),
+                    "parse": {"status": "parsed"},
+                },
+            )
+            failed_rules_task = create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": rules.RUN_RULES_ACTION, "payload": {"session_id": session_id}},
+                phase="task_timeout",
+                execution_mode="broker",
+                status="failed",
+            )
+            active_rules_task = create_task(
+                rules.RUN_RULES_ACTION,
+                context={"session_id": session_id, "document_id": document_id},
+                dispatch={"action": rules.RUN_RULES_ACTION, "payload": {"session_id": session_id}},
+                phase=rules.RUN_RULES_ACTION,
+                execution_mode="broker",
+                status="running",
+            )
+
+            client = TestClient(app)
+            response = client.post(f"/api/sessions/{session_id}/recover", params={"token": token})
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["action"]["id"], "track_active_task")
+            self.assertEqual(payload["action"]["source_task_id"], active_rules_task["task_id"])
+            self.assertEqual(payload["blocked_by"], rules.RUN_RULES_ACTION)
+            self.assertNotEqual(payload.get("task_id"), failed_rules_task["task_id"])
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:
@@ -1972,33 +2176,34 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
         def action() -> dict[str, object]:
             return {"status": "ok"}
 
-        submitted = submit_tracked_task(
-            "dispatch_ready",
-            action,
-            context={
-                "session_id": session_id,
-                "document_id": "dispatch-doc",
-                "share_token": "secret-token",
-                "artifact_path": "/tmp/private.json",
-            },
-            dispatch={
-                "action": "parse_document",
-                "payload": {
+        with patch("app.services.tasks.TASK_BACKEND", "inline"):
+            submitted = submit_tracked_task(
+                "dispatch_ready",
+                action,
+                context={
                     "session_id": session_id,
                     "document_id": "dispatch-doc",
                     "share_token": "secret-token",
-                    "prompt": "full prompt text",
                     "artifact_path": "/tmp/private.json",
-                    "retry": 1,
                 },
-            },
-            phase="dispatch_ready",
-        )
+                dispatch={
+                    "action": "parse_document",
+                    "payload": {
+                        "session_id": session_id,
+                        "document_id": "dispatch-doc",
+                        "share_token": "secret-token",
+                        "prompt": "full prompt text",
+                        "artifact_path": "/tmp/private.json",
+                        "retry": 1,
+                    },
+                },
+                phase="dispatch_ready",
+            )
         task_id = submitted.task["task_id"]
 
         try:
             self.assertEqual(submitted.accepted["dispatch"]["schema"], "paper_web_task_dispatch.v1")
-            self.assertEqual(submitted.accepted["dispatch"]["status"], "queued")
+            self.assertEqual(submitted.accepted["dispatch"]["status"], "completed")
             self.assertEqual(submitted.accepted["dispatch"]["action"], "parse_document")
             self.assertEqual(submitted.accepted["dispatch"]["payload"]["retry"], 1)
             self.assertNotIn("share_token", submitted.accepted["dispatch"]["payload"])
@@ -2009,7 +2214,7 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
 
             message = read_json(task_message_path(task_id))
             self.assertEqual(message["message_id"], task_id)
-            self.assertEqual(message["status"], "queued")
+            self.assertEqual(message["status"], "completed")
             self.assertEqual(message["action"], "parse_document")
             self.assertNotIn("secret-token", str(message))
             self.assertNotIn("/tmp/private.json", str(message))
@@ -2977,7 +3182,13 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {"paper_structure_tree_path": str(artifacts_dir / "timeline-student" / "paper-structure-tree.json")},
-                    "structure_application": {"status": "structure_applied"},
+                    "structure_application": {"status": "structure_applied", "gate_status": "ready"},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                        "issues": [],
+                    },
                     "rules": {"format_check_batch_path": str(artifacts_dir / "format-check-batch.json")},
                 },
             )
@@ -3073,7 +3284,13 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
                     "updated_at": now_iso(),
                     "artifacts_dir": str(artifacts_dir),
                     "parse": {"paper_structure_tree_path": str(artifacts_dir / "generate-worker" / "paper-structure-tree.json")},
-                    "structure_application": {"status": "structure_applied"},
+                    "structure_application": {"status": "structure_applied", "gate_status": "ready"},
+                    "structure_ai_review_gate": {
+                        "status": "structure_ai_review_passed",
+                        "gate_status": "ready",
+                        "summary": {"issue_count": 0},
+                        "issues": [],
+                    },
                     "generation_request": {
                         "strict": True,
                         "strict_level": "standard",
@@ -3217,7 +3434,11 @@ class BackendTaskTimelineContractTests(unittest.TestCase):
             task_id = task["task_id"]
 
             with patch.object(sessions.formatter_service, "generate_document") as generate:
-                worker_result = run_task_worker_once(worker_id="worker:generate-missing-parse-test", limit=10)
+                worker_result = run_task_worker_once(
+                    worker_id="worker:generate-missing-parse-test",
+                    limit=10,
+                    task_ids=[task_id],
+                )
 
             self.assertIn(task_id, {item["task_id"] for item in worker_result["processed"]})
             generate.assert_not_called()

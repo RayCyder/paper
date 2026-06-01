@@ -32,9 +32,12 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 ```bash
 cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:/Volumes/Apple/code/tools/paper-formater/src python -m pytest backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_confirmation_runs_content_review_before_rules_when_gate_ready -q
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend python -m pytest backend/test/test_task_timeline_contract.py -q --tb=short
 cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 ```
+
+测试回归补充：任务 worker 扫描现在容忍测试/清理过程中的任务 JSON 消失竞态；相关 worker fixture 明确声明结构 gate ready 后再期望进入规则或生成阶段，避免绕过结构复核前置条件。
 
 ## 2026-06-01 unnumbered AI list item adoption boundary
 
