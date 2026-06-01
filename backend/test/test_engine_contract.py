@@ -38,7 +38,7 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertTrue(summary["dashscope_api_key_configured"])
         self.assertNotIn("dashscope_api_key", summary)
 
-    def test_health_reports_default_deepseek_flash_model(self) -> None:
+    def test_health_reports_default_dashscope_flash_model(self) -> None:
         try:
             from fastapi.testclient import TestClient
 
@@ -51,7 +51,7 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
 
         payload = response.json()
-        self.assertEqual(payload["ai"]["providers"], ["deepseek-api"])
+        self.assertEqual(payload["ai"]["providers"], ["dashscope-api"])
         self.assertEqual(payload["ai"]["deepseek_model"], "deepseek-v4-flash")
         self.assertEqual(payload["ai"]["deepseek_thinking_type"], "disabled")
         self.assertEqual(payload["ai"]["dashscope_model"], "deepseek-v4-flash")
