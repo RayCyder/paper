@@ -33,8 +33,10 @@ from app.services.parse_tasks import (
     PARSE_DOCUMENT_ACTION,
     RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION,
     _submit_auto_rules_task,
+    _submit_structure_content_ai_review_task,
     _submit_structure_ai_review_task,
     run_parse_for_session,
+    structure_content_ai_review_completed,
 )
 from app.services.preview import build_session_preview
 from app.services.tasks import (
@@ -120,6 +122,19 @@ def _structure_apply_readiness(session: dict[str, Any], result: dict[str, Any], 
         and (local_gate_ready or gate_status.get("ready") or stage_facts.get("structure_ready"))
     )
     return structure_ready, gate_status
+
+
+def _submit_next_after_structure_ready(session_id: str, session: dict[str, Any], result: dict[str, Any], *, trigger: str) -> None:
+    if structure_content_ai_review_completed(session):
+        auto_rules_task = _submit_auto_rules_task(session_id, trigger=trigger)
+        if auto_rules_task:
+            result["auto_rules_task"] = auto_rules_task
+            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
+        return
+    content_task = _submit_structure_content_ai_review_task(session_id, trigger=trigger)
+    if content_task:
+        result["auto_content_review_task"] = content_task
+        result["auto_content_review_task_id"] = content_task.get("task_id")
 
 
 def _request_payload(payload: GenerationRequest) -> dict[str, Any]:
@@ -1495,10 +1510,12 @@ def apply_structure_confirmation(session_id: str, token: str | None = None) -> d
             structure_application["gate_status"] = "ready"
             refreshed["structure_application"] = structure_application
             save_session(refreshed)
-        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_confirmation_apply")
-        if auto_rules_task:
-            result["auto_rules_task"] = auto_rules_task
-            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
+        _submit_next_after_structure_ready(
+            session_id,
+            refreshed,
+            result,
+            trigger="auto_after_structure_confirmation_apply",
+        )
     return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 

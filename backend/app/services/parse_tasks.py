@@ -29,6 +29,7 @@ PARSE_DOCUMENT_ACTION = "parse_document"
 RUN_RULES_ACTION = "run_rules"
 RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION = "run_structure_ai_review_batch"
 RUN_STRUCTURE_AI_REVIEW_ACTION = RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION
+RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION = "run_structure_content_ai_review_batch"
 LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION = "run_structure_ai_review"
 
 
@@ -123,6 +124,17 @@ def _review_result_has_open_issues(result: dict[str, Any]) -> bool:
         incomplete_review
         or int(summary.get("issue_count") or 0) > 0
         or result.get("gate_status") in {"blocked", "blocked_by_structure_ai_review"}
+    )
+
+
+def structure_content_ai_review_completed(session: dict[str, Any]) -> bool:
+    gate = session.get("structure_ai_review_gate") if isinstance(session.get("structure_ai_review_gate"), dict) else {}
+    summary = gate.get("summary") if isinstance(gate.get("summary"), dict) else {}
+    return bool(
+        isinstance(summary.get("content_review"), dict)
+        or gate.get("content_review_path")
+        or "content_issue_count" in summary
+        or "chapter_content_review_issue_count" in summary
     )
 
 
@@ -413,6 +425,38 @@ def _submit_structure_ai_review_task(session_id: str, *, trigger: str = "auto_af
     return submitted.accepted
 
 
+def _submit_structure_content_ai_review_task(session_id: str, *, trigger: str = "auto_after_structure_resolved") -> dict[str, Any] | None:
+    if find_active_session_task(session_id, RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION):
+        return None
+    current_session = get_session(session_id)
+    parse = current_session.get("parse") if isinstance(current_session.get("parse"), dict) else {}
+    if not _parse_result_ready_for_rules(parse):
+        return None
+    current_session["status"] = "structure_content_ai_review_queued"
+    current_session["updated_at"] = now_iso()
+    save_session(current_session)
+    submitted = submit_tracked_task(
+        RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION,
+        lambda task_id: run_structure_content_ai_review_for_session(session_id, task_id),
+        context={
+            "document_id": current_session.get("document_id"),
+            "paper_id": current_session.get("document_id"),
+            "session_id": session_id,
+            "trigger": trigger,
+        },
+        dispatch={
+            "action": RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION,
+            "payload": {
+                "session_id": session_id,
+                "trigger": trigger,
+            },
+        },
+        phase=RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION,
+        timeout_seconds=RULES_TASK_TIMEOUT_SECONDS,
+    )
+    return submitted.accepted
+
+
 def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[str, Any]:
     should_submit_rules = False
     with session_task_lock(
@@ -520,6 +564,93 @@ def run_structure_ai_review_for_session(session_id: str, task_id: str) -> dict[s
     return result
 
 
+def run_structure_content_ai_review_for_session(session_id: str, task_id: str) -> dict[str, Any]:
+    should_submit_rules = False
+    with session_task_lock(
+        session_id,
+        SESSION_WORKSPACE_RUNTIME_LOCK,
+        owner=f"task:{task_id}",
+        stale_seconds=max(float(max(PARSE_TASK_TIMEOUT_SECONDS, RULES_TASK_TIMEOUT_SECONDS) + 60), 60.0),
+    ):
+        current_session = get_session(session_id)
+        current_session["status"] = "structure_content_ai_review_running"
+        current_session["updated_at"] = now_iso()
+        save_session(current_session)
+        ai_options = default_ai_options()
+        update_task_progress(
+            task_id,
+            {
+                "phase": "structure_content_ai_review_running",
+                "use_ai": ai_options.use_ai,
+                "providers": list(ai_options.providers),
+                "timeout": ai_options.timeout,
+            },
+        )
+
+        progress_lock = threading.Lock()
+
+        def content_progress(progress: dict[str, Any]) -> None:
+            with progress_lock:
+                update_task_progress(task_id, progress)
+
+        chapter_result = (
+            current_session.get("structure_ai_review_gate")
+            if isinstance(current_session.get("structure_ai_review_gate"), dict)
+            else {
+                "status": "structure_ai_review_passed",
+                "gate_status": "ready",
+                "summary": {"issue_count": 0, "target_count": 0, "review_count": 0},
+                "issues": [],
+                "reviews": [],
+            }
+        )
+        try:
+            content_result = formatter_service.review_structure_content_batch(
+                results_dir=Path(current_session["artifacts_dir"]),
+                ai_options=ai_options,
+                progress_callback=content_progress,
+            )
+            ensure_task_accepts_result(task_id)
+        except Exception as error:
+            failed_session = get_session(session_id)
+            failed_result = _merge_structure_review_results(
+                chapter_result,
+                _structure_ai_review_failure_gate(error, phase="structure_content_ai_review"),
+            )
+            failed_session["structure_ai_review_gate"] = failed_result
+            failed_session["status"] = "structure_ai_review_failed"
+            failed_session["updated_at"] = now_iso()
+            save_session(failed_session)
+            raise
+
+        result = _merge_structure_review_results(chapter_result, content_result)
+        update_task_progress(
+            task_id,
+            {
+                "phase": "structure_ai_review_done",
+                "status": result.get("status"),
+                "issue_count": (result.get("summary") or {}).get("issue_count"),
+                "review_path": result.get("content_review_path"),
+            },
+        )
+        current_session = get_session(session_id)
+        current_session["structure_ai_review_gate"] = result
+        _persist_structure_ai_reviews(current_session, result)
+        current_session["status"] = (
+            "structure_ai_review_blocked" if _structure_ai_review_has_open_issues(current_session) else "structure_ai_review_passed"
+        )
+        should_submit_rules = current_session["status"] == "structure_ai_review_passed"
+        current_session["updated_at"] = now_iso()
+        save_session(current_session)
+    if should_submit_rules:
+        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_content_ai_review_passed")
+        if auto_rules_task:
+            result = dict(result)
+            result["auto_rules_task"] = auto_rules_task
+            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
+    return result
+
+
 def run_parse_for_session(session_id: str, task_id: str, *, resume: bool = False) -> dict[str, Any]:
     with session_task_lock(
         session_id,
@@ -603,6 +734,15 @@ def handle_structure_ai_review_dispatch(dispatch: dict[str, Any], task_id: str) 
     return run_structure_ai_review_for_session(session_id, task_id)
 
 
+def handle_structure_content_ai_review_dispatch(dispatch: dict[str, Any], task_id: str) -> dict[str, Any]:
+    payload = dispatch.get("payload") if isinstance(dispatch.get("payload"), dict) else {}
+    session_id = str(payload.get("session_id") or "").strip()
+    if not session_id:
+        raise ValueError("run_structure_content_ai_review_batch dispatch requires session_id")
+    return run_structure_content_ai_review_for_session(session_id, task_id)
+
+
 register_task_action(PARSE_DOCUMENT_ACTION, handle_parse_document_dispatch)
 register_task_action(RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, handle_structure_ai_review_dispatch)
 register_task_action(LEGACY_RUN_STRUCTURE_AI_REVIEW_ACTION, handle_structure_ai_review_dispatch)
+register_task_action(RUN_STRUCTURE_CONTENT_AI_REVIEW_BATCH_ACTION, handle_structure_content_ai_review_dispatch)

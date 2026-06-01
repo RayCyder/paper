@@ -5,6 +5,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Current real-session queue
 
 - [x] `real.txt:96f0c1c8...` converge single-item and one-click AI structure adoption onto the same backend confirmation/apply path; blocked direct AI candidate application no longer clears the gate or triggers rules.
+- [x] `real.txt:96f0c1c8...` restore the skipped chapter-content AI review after chapter-structure confirmation/application before rules run.
 - [x] `link:41ba465b... stage=structure` recover structure AI review timeout so provider-progress timeout no longer leaves the session running.
 - [ ] `link:41ba465b... stage=structure` rerun structure AI review after provider/network stability is confirmed, then continue to rules only after the structure gate is clear.
 - [x] `real.txt:451674ba...` rerun structure parse/review with current engine, persist the refreshed artifacts, then run rules/generate after the structure gate is clear.
@@ -39,7 +40,8 @@ This list keeps future automation slices small, verifiable, and aligned with the
 
 ## Backend-owned slices
 
-- [x] Add a backend contract regression that `structure_ai_review_apply_blocked` with hard-fact blockers does not resolve `structure_ai_review_gate`, does not submit rules, and is not considered a successful structure application from gate status alone.
+- [x] Remove the redundant Web `/structure/ai-review/apply` endpoint and keep human AI adoption on structure confirmation/application only.
+- [x] Add a backend task regression that structure confirmation/application schedules chapter-content AI review before auto rules when content review artifacts are still missing.
 - [x] Add a task timeline regression for structure AI provider timeout converting running/interrupted task state into a blocked structure gate.
 - [x] Persist preview hydration summaries after loading generated comparison artifacts from disk.
 - [x] Add a session recovery regression for confirmed tree fallback when `source_refs` are absent but `range` exists.

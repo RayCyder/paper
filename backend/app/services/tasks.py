@@ -30,6 +30,7 @@ SESSION_WORKSPACE_TASK_KINDS = {
     "parse_document",
     "run_structure_ai_review_batch",
     "run_structure_ai_review",
+    "run_structure_content_ai_review_batch",
     "run_rules",
     "run_ai_rules",
     "apply_preview_fixes_and_rerun",
@@ -1354,7 +1355,7 @@ def _mark_session_timeout(task: dict[str, Any]) -> None:
     kind = str(task.get("kind") or "task")
     if kind == "parse_document":
         session["status"] = "parse_timeout"
-    elif kind in {"run_structure_ai_review_batch", "run_structure_ai_review"}:
+    elif kind in {"run_structure_ai_review_batch", "run_structure_ai_review", "run_structure_content_ai_review_batch"}:
         if _session_has_downstream_delivery(session):
             return
         session["status"] = "structure_ai_review_failed"

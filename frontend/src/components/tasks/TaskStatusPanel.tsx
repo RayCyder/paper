@@ -370,6 +370,8 @@ function describeTask(task: TaskRecord | null, fallbackId = "") {
 function taskTitle(kind?: string) {
   const titles: Record<string, string> = {
     parse_document: "解析论文",
+    run_structure_ai_review_batch: "AI 复核章节结构",
+    run_structure_content_ai_review_batch: "AI 复核章节内容结构",
     confirm_structure: "确认结构选择",
     apply_structure_confirmation: "进入规则检查",
     review_structure_item: "AI 复核结构项",

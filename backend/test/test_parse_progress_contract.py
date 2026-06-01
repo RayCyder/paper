@@ -2593,7 +2593,7 @@ class BackendParseProgressContractTests(unittest.TestCase):
             rmtree(document_dir, ignore_errors=True)
             rmtree(session_dir, ignore_errors=True)
 
-    def test_apply_structure_confirmation_auto_submits_rules_when_gate_ready(self) -> None:
+    def test_apply_structure_confirmation_runs_content_review_before_rules_when_gate_ready(self) -> None:
         try:
             from fastapi.testclient import TestClient
 
@@ -2665,11 +2665,20 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 "format_check_batch_path": str(artifacts_dir / "format-check-batch.json"),
                 "summary": {"failed": 0},
             }
+            content_review_result = {
+                "status": "structure_content_ai_review_ready",
+                "gate_status": "ready",
+                "report_path": str(artifacts_dir / "chapter-content-ai-review.json"),
+                "report_markdown_path": str(artifacts_dir / "chapter-content-ai-review.md"),
+                "summary": {"target_count": 1, "review_count": 1, "issue_count": 0},
+                "reviews": [],
+            }
 
             client = TestClient(app)
             with (
                 patch("app.services.tasks.TASK_BACKEND", "inline"),
                 patch.object(sessions.formatter_service, "apply_structure_confirmation", return_value=application_result),
+                patch.object(sessions.formatter_service, "review_structure_content_batch", return_value=content_review_result) as content_review,
                 patch.object(rules.formatter_service, "run_rules", return_value=rules_result) as run_rules,
                 patch.object(rules, "_submit_auto_generate_task", return_value={"status": "completed", "task_id": "generate-task"}),
             ):
@@ -2680,19 +2689,28 @@ class BackendParseProgressContractTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 payload = response.json()
 
+            content_review.assert_called_once()
             run_rules.assert_called_once()
             self.assertEqual(run_rules.call_args.kwargs["rule_scope"], "all")
             self.assertTrue(run_rules.call_args.kwargs["ai_options"].use_ai)
             self.assertNotIn("content_map_overrides", run_rules.call_args.kwargs)
             self.assertNotIn("chapter_map_overrides", run_rules.call_args.kwargs)
             self.assertEqual(payload["result"]["gate_status"], "ready")
-            self.assertTrue(payload["result"]["auto_rules_task_id"])
+            self.assertTrue(payload["result"]["auto_content_review_task_id"])
             session = read_json(session_dir / "session.json")
             self.assertEqual(session["status"], "rules_ready")
+            self.assertEqual(session["structure_ai_review_gate"]["summary"]["content_review"]["issue_count"], 0)
             self.assertEqual(session["rules"]["status"], "rules_ready")
-            rules_task = read_json(TASKS_DIR / f"{payload['result']['auto_rules_task_id']}.json")
-            self.assertEqual(rules_task["kind"], "run_rules")
-            self.assertEqual(rules_task["context"]["trigger"], "auto_after_structure_confirmation_apply")
+            content_task = read_json(TASKS_DIR / f"{payload['result']['auto_content_review_task_id']}.json")
+            self.assertEqual(content_task["kind"], "run_structure_content_ai_review_batch")
+            self.assertEqual(content_task["context"]["trigger"], "auto_after_structure_confirmation_apply")
+            rules_task = next(
+                read_json(task_path)
+                for task_path in TASKS_DIR.glob("*.json")
+                if (read_json(task_path).get("context") or {}).get("session_id") == session_id
+                and read_json(task_path).get("kind") == "run_rules"
+            )
+            self.assertEqual(rules_task["context"]["trigger"], "auto_after_structure_content_ai_review_passed")
         finally:
             for task_path in TASKS_DIR.glob("*.json"):
                 try:

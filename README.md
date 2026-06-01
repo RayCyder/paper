@@ -20,6 +20,19 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 修复方案的人工编辑入口是 `paper-formater/docs/fix-rule-definition.md`。后端后续如需支持在线编辑或导入修复方案，必须调用 `paper-formater` 的文档编译/校验能力，把 Markdown 编译成 JSON DSL 后再预览；FastAPI 路由和 React 组件都不得自行解释 Markdown 表格。
 
+## 2026-06-01 structure content AI review continuation
+
+真实 session `96f0c1c8-3bce-43bf-a441-772a64316ec0` 暴露流程缺口：`run_structure_ai_review_batch` 在章节结构复核出现待确认项时会跳过章节内容结构复核；用户确认/应用章节结构后，后端旧逻辑直接提交 `run_rules`，导致 `chapter-content-ai-review.json` 和对应 AI 调用永远不生成。
+
+处理：后端新增 `run_structure_content_ai_review_batch` 任务，作为章节结构 gate 清理后的自动下一步。`/structure-confirmations/apply` 在结构 ready 但尚未完成内容复核时，先提交内容结构 AI 复核；该复核 ready 后再自动进入规则检查。若历史 session 已经有 content review summary/path，则保持原有直接进规则行为。前端只补充任务标题展示，不解释内容结构语义。
+
+验证：
+
+```bash
+cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:/Volumes/Apple/code/tools/paper-formater/src python -m pytest backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_confirmation_runs_content_review_before_rules_when_gate_ready -q
+cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+```
+
 ## 2026-06-01 unnumbered AI list item adoption boundary
 
 本轮跟随 sibling engine 的 AI 结构复核策略调整：无可见列表序号的 AI `list_item` 不允许自动采用，但如果每个列表项仍对应独立自然段，会作为可人工确认的结构差异展示，用户可点击“采用 AI 结构”走结构确认 `/structure-confirmations` + `/structure-confirmations/apply`。AI 把同一自然段拆成多个列表项仍由 engine 标为硬拒绝，前端继续禁用采用。
@@ -41,13 +54,13 @@ cd /Volumes/Apple/code/tools/paper/frontend && npm run build
 
 1. 前端单条采用和一键采用统一走 backend 结构确认链路：提交带 `ai_review_suggestion` 的 decision，再调用 `/structure-confirmations/apply`，不再从人工按钮调用 `/structure/ai-review/apply`。
 2. 前端增加 `structure.apply.sequence` 运行锁，结构应用、规则运行期间禁用单条/批量采用按钮，避免连点制造重复任务。
-3. backend 收紧结构应用成功判定：必须是预期 `status`、无 blockers、且 `summary.application_count > 0`；被阻止的直接 AI apply 不再清空 structure review gate。
-4. `/structure/ai-review/apply` 保留为 engine direct candidate 应用能力，但不再作为人工确认入口。
+3. backend 只保留结构确认应用入口；`/structure/ai-review/apply` Web API 已删除，避免前端或外部调用绕回 engine direct candidate 全树应用语义。
+4. engine direct candidate 应用能力仍留在 `paper-formater` 内部，不作为 Web 人工确认 API 暴露。
 
 验证：
 
 ```bash
-cd /Volumes/Apple/code/tools/paper && python -m pytest -q backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_structure_application_success_rejects_gate_only_ready_payload backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_blocked_structure_ai_review_apply_does_not_resolve_gate backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_ai_review_auto_submits_rules_when_gate_ready backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_confirmation_auto_submits_rules_when_gate_ready
+cd /Volumes/Apple/code/tools/paper && python -m pytest -q backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_structure_application_success_rejects_gate_only_ready_payload backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_confirmation_runs_content_review_before_rules_when_gate_ready
 cd /Volumes/Apple/code/tools/paper/frontend && npx tsc --noEmit --pretty false
 cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 ```
