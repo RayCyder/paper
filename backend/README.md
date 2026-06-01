@@ -38,6 +38,7 @@
 
 ## 本轮执行日志
 
+- 2026-06-01：废弃 Web 旧 `/api/sessions/{session_id}/structure/ai-review/apply` 入口，人工“采用 AI 结构”只允许经结构确认 `/structure-confirmations` 与 `/structure-confirmations/apply` 应用；`run_structure_ai_review_batch` 仍是章节结构批量复核主流程。结构确认应用后若尚未生成章节内容结构复核产物，会先排队 `run_structure_content_ai_review_batch`，再由内容复核通过后自动进入规则检查。验证：目标 parse-progress 回归 2 项、`npm run smoke:workflow`、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-06-01：同步 engine-owned `generated-format-manual-resolution-plan-contract` 新字段计数，`group_field_count=10`、`list_field_count=5`，并在 backend contract test 中继续断言 `/api/engine-contract` 只读透传 engine summary/hash，不解释 generated-format 语义。该修复配套 `paper-formater` 的 manual_resolution Markdown 明细展示。
 - 2026-05-28：真实 `real.txt` 8 条 session 的 session/preview/rule-report/generated-comparison/download/history/task timeline 恢复仍可用，`failure_count=0`、`stage_mismatch_sessions=[]`。本轮让 replay 对选定 structured rule 增加真实断言：`abstract_en.format.keyword_separator` 在已有检查目标或 detail 时必须保留 engine `failure_details.expected/actual`，否则输出 `selected_rule_structured_details_missing`；target-not-found 且 `checked_target_count=0` 不误报。验证：回放脚本单测 10 项、py_compile、真实 8-session 回放通过。
 - 2026-05-28：真实 `real.txt` 回放发现 `a5c23c19-6803-4cbc-a90d-abb170cc54e0` 已经预览/下载/生成稿复检 clear，却被历史 `run_structure_ai_review_batch` timeout gate 拉回 `current_stage=structure`。任务恢复层现在只把旧结构任务本身标为 `TaskTimeoutError`，当 session 已有生成/复检下游交付时不再覆盖 session 状态；workflow 恢复在 engine 已到 `fixes_ready` 时忽略旧本地 timeout gate。验证：目标 workflow/task timeline 回归 25 项通过，真实 8-session 回放 `failure_count=0`、`stage_mismatch_sessions=[]`。

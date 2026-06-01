@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, HTTPException
 from app.api.session_utils import (
     current_structure_tree_path,
     missing_parse_block_result,
+    structure_ai_review_gate_status,
     structure_ai_review_block_result,
     workflow_parse_status,
     workflow_stage_facts,
@@ -45,7 +46,6 @@ AUTO_RULE_TRIGGERS = {
     "auto_after_parse",
     "auto_after_structure_ai_review_passed",
     "auto_after_structure_confirmation_apply",
-    "auto_after_structure_ai_review_apply",
 }
 
 
@@ -398,7 +398,13 @@ def submit_run_rules_for_session(session_id: str, session: dict[str, Any]) -> di
             }
         stage_facts = workflow_stage_facts(session)
         gate_status = workflow_structure_gate_status(session)
-        if not stage_facts.get("structure_ready") and not gate_status.get("ready"):
+        local_gate_status = structure_ai_review_gate_status(session)
+        structure_ready = bool(
+            stage_facts.get("structure_ready")
+            or gate_status.get("ready")
+            or local_gate_status.get("ready")
+        )
+        if not structure_ready:
             from app.services.parse_tasks import RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, _submit_structure_ai_review_task
 
             structure_task = _submit_structure_ai_review_task(session_id, trigger="manual_rules_rerun_structure_ai_review")

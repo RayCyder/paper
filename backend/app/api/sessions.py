@@ -20,7 +20,6 @@ from app.api.session_utils import (
 from app.core.config import DEFAULT_TEMPLATE_DOCX, PARSE_TASK_TIMEOUT_SECONDS
 from app.schemas.requests import (
     GenerationRequest,
-    StructureAiReviewApplyRequest,
     StructureAiReviewRequest,
     StructureConfirmationRequest,
     StructureRevisionMarksRequest,
@@ -461,6 +460,21 @@ def _session_structure_gate_summary(session: dict[str, Any], stage_state: dict[s
 
 
 STRUCTURE_REVIEW_PREVIEW_LIMIT = 50
+
+
+def _structure_ai_review_lookup_keys(review_id: str) -> list[str]:
+    normalized_review_id = review_id.removeprefix("content:")
+    return list(dict.fromkeys([review_id, normalized_review_id, f"content:{normalized_review_id}"]))
+
+
+def _get_structure_ai_review(reviews: Any, review_id: str) -> tuple[str, dict[str, Any] | None]:
+    if not isinstance(reviews, dict):
+        return review_id, None
+    for key in _structure_ai_review_lookup_keys(review_id):
+        review = reviews.get(key)
+        if isinstance(review, dict):
+            return key, review
+    return review_id, None
 
 
 def _structure_gate_review_previews(session: dict[str, Any], chapter_phase: dict[str, Any]) -> dict[str, Any]:
@@ -1363,104 +1377,6 @@ def _structure_issue_review_id(issue: dict[str, Any]) -> str:
     raw = issue.get("raw") if isinstance(issue.get("raw"), dict) else {}
     target = raw.get("target") if isinstance(raw.get("target"), dict) else {}
     return str(target.get("review_id") or "")
-
-
-def _structure_ai_review_lookup_keys(review_id: str) -> list[str]:
-    normalized_review_id = review_id.removeprefix("content:")
-    return list(dict.fromkeys([review_id, normalized_review_id, f"content:{normalized_review_id}"]))
-
-
-def _get_structure_ai_review(reviews: Any, review_id: str) -> tuple[str, dict[str, Any] | None]:
-    if not isinstance(reviews, dict):
-        return review_id, None
-    for key in _structure_ai_review_lookup_keys(review_id):
-        review = reviews.get(key)
-        if isinstance(review, dict):
-            return key, review
-    return review_id, None
-
-
-@router.post("/{session_id}/structure/ai-review/apply")
-def apply_structure_ai_review(
-    session_id: str,
-    payload: StructureAiReviewApplyRequest,
-    token: str | None = None,
-) -> dict[str, Any]:
-    session = get_authorized_session(session_id, token=token)
-    review_id = str(payload.review_id or payload.target.get("review_id") or "").strip()
-    if not review_id:
-        raise HTTPException(status_code=400, detail="review_id is required")
-
-    def action(task_id: str) -> dict[str, Any]:
-        with session_task_lock(session_id, SESSION_WORKSPACE_RUNTIME_LOCK, owner=f"task:{task_id}"):
-            current_session = get_session(session_id)
-            reviews = current_session.get("structure_ai_reviews") if isinstance(current_session.get("structure_ai_reviews"), dict) else {}
-            stored_review_id, review = _get_structure_ai_review(reviews, review_id)
-            if not isinstance(review, dict):
-                raise HTTPException(status_code=404, detail="structure ai review result not found")
-            suggestion = review.get("suggestion")
-            if not isinstance(suggestion, dict) or not suggestion:
-                raise HTTPException(status_code=400, detail="structure ai review has no suggestion to apply")
-            target = payload.target or review.get("target") or suggestion.get("target") or {}
-            review_adjustment = _derive_structure_review_adjustment(stored_review_id, suggestion, target if isinstance(target, dict) else None)
-            result = formatter_service.apply_structure_ai_review(
-                results_dir=Path(current_session["artifacts_dir"]),
-                review_id=stored_review_id,
-                suggestion=suggestion,
-                target=target if isinstance(target, dict) else {},
-            )
-            review["application_attempted_at"] = now_iso()
-            review["application_path"] = result.get("application_path")
-            review["application_markdown_path"] = result.get("application_markdown_path")
-            review["application_status"] = result.get("status")
-            review["structure_review_adjustment"] = review_adjustment
-            if _structure_application_succeeded(result, expected_status="structure_ai_review_applied"):
-                review["applied_at"] = now_iso()
-            reviews[stored_review_id] = review
-            existing_adjustments = current_session.get("structure_review_adjustments")
-            if not isinstance(existing_adjustments, dict):
-                existing_adjustments = {}
-            existing_adjustments[stored_review_id] = review_adjustment
-            current_session["structure_review_adjustments"] = existing_adjustments
-            current_session["structure_review_last_adjustment"] = review_adjustment
-            current_session["structure_ai_reviews"] = reviews
-            current_session["structure_application"] = _merge_structure_application(current_session.get("structure_application"), result)
-            if _structure_application_succeeded(result, expected_status="structure_ai_review_applied"):
-                _mark_structure_ai_review_gate_resolved(current_session, stored_review_id)
-            current_session["status"] = result["status"]
-            save_session(current_session)
-            return result
-
-    with session_task_lock(session_id, "structure-ai-review-apply"):
-        blocking_task = find_active_workspace_task(session_id)
-        if blocking_task:
-            return blocked_by_active_workspace_task_payload(session_id, blocking_task)
-        task, result = run_tracked_task(
-            "apply_structure_ai_review",
-            action,
-            context=task_context_for_session(session),
-            phase="apply_structure_ai_review",
-        )
-    refreshed = get_session(session_id)
-    structure_ready, gate_status = _structure_apply_readiness(
-        refreshed,
-        result,
-        expected_status="structure_ai_review_applied",
-    )
-    result["gate_status"] = "ready" if structure_ready else gate_status.get("gate_status") or result.get("gate_status") or "blocked"
-    if structure_ready:
-        structure_application = (
-            refreshed.get("structure_application") if isinstance(refreshed.get("structure_application"), dict) else {}
-        )
-        if structure_application.get("gate_status") != "ready":
-            structure_application["gate_status"] = "ready"
-            refreshed["structure_application"] = structure_application
-            save_session(refreshed)
-        auto_rules_task = _submit_auto_rules_task(session_id, trigger="auto_after_structure_ai_review_apply")
-        if auto_rules_task:
-            result["auto_rules_task"] = auto_rules_task
-            result["auto_rules_task_id"] = auto_rules_task.get("task_id")
-    return {"session_id": session_id, "task_id": task["task_id"], "result": result}
 
 
 @router.post("/{session_id}/structure-confirmations/apply")

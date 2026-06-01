@@ -22,11 +22,6 @@ export type StructureAiReviewRequest = {
   target: JsonObject;
 };
 
-export type StructureAiReviewApplyRequest = {
-  review_id: string;
-  target?: JsonObject;
-};
-
 export type GenerationRequest = {
   template_docx?: string | null;
   strict?: boolean;
