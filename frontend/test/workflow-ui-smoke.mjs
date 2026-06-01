@@ -27,6 +27,7 @@ const files = {
   ruleCatalogPage: read("src/pages/RuleCatalogPage.tsx"),
   ruleDetailPage: read("src/pages/RuleDetailPage.tsx"),
   structureReviewPage: read("src/pages/StructureReviewPage.tsx"),
+  structurePageGateSmoke: read("test/structure-page-gate-smoke.mjs"),
   aiAuditPage: read("src/pages/AiAuditPage.tsx"),
   aiRepairPage: read("src/pages/AiRepairPage.tsx"),
   marksPage: read("src/pages/MarksPage.tsx"),
@@ -1100,6 +1101,9 @@ const checks = [
       assertIncludes(files.structurePage, "hasStructurePayload && structureWorkspaceCandidates.length > 0");
       assertIncludes(files.structurePage, "isChapterStructureGateReady(structure)");
       assertNotIncludes(files.structurePage, "hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0");
+      assertIncludes(files.structurePageGateSmoke, "章节内容复核需确认：模块硬件选型");
+      assertIncludes(files.structurePageGateSmoke, "2.3.3 软件总体设计");
+      assertIncludes(files.structurePageGateSmoke, "assertNotIncludes(html, \"2.3.3 软件总体设计\")");
       assertIncludes(files.structurePage, "保留原结构");
       assertIncludes(files.structurePage, "采用 AI 结构");
       assertNotIncludes(files.structurePage, "structureBlockerPanel");
