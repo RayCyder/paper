@@ -26,11 +26,14 @@ Web 不直接操作 OOXML，不硬编码格式规则，不绕过 `paper-formater
 
 处理：后端新增 `run_structure_content_ai_review_batch` 任务，作为章节结构 gate 清理后的自动下一步。`/structure-confirmations/apply` 在结构 ready 但尚未完成内容复核时，先提交内容结构 AI 复核；该复核 ready 后再自动进入规则检查。若历史 session 已经有 content review summary/path，则保持原有直接进规则行为。前端只补充任务标题展示，不解释内容结构语义。
 
+后续补齐 Web 展示链路：前端现在读取结构应用结果里的 `auto_content_review_task_id`，把 `run_structure_content_ai_review_batch` 作为当前自动子任务追踪；该任务完成后再接住后端返回的 `auto_rules_task_id`。这样顶部任务时间线会稳定展示“AI 复核章节内容结构”，同时避免结构应用后由 React 抢跑 `runRules()`。
+
 验证：
 
 ```bash
 cd /Volumes/Apple/code/tools/paper && PYTHONPATH=backend:/Volumes/Apple/code/tools/paper-formater/src python -m pytest backend/test/test_parse_progress_contract.py::BackendParseProgressContractTests::test_apply_structure_confirmation_runs_content_review_before_rules_when_gate_ready -q
 cd /Volumes/Apple/code/tools/paper && backend/scripts/setup_backend.sh --check
+cd /Volumes/Apple/code/tools/paper/frontend && npm run smoke:workflow
 ```
 
 ## 2026-06-01 unnumbered AI list item adoption boundary

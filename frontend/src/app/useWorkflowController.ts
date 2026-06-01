@@ -165,6 +165,17 @@ function autoRulesTaskIdFromResult(result: unknown): string {
   return "";
 }
 
+function autoContentReviewTaskIdFromResult(result: unknown): string {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return "";
+  const payload = result as {
+    auto_content_review_task_id?: unknown;
+    auto_content_review_task?: { task_id?: unknown };
+  };
+  if (typeof payload.auto_content_review_task_id === "string") return payload.auto_content_review_task_id;
+  if (typeof payload.auto_content_review_task?.task_id === "string") return payload.auto_content_review_task.task_id;
+  return "";
+}
+
 function autoGenerateTaskIdFromResult(result: unknown): string {
   if (!result || typeof result !== "object" || Array.isArray(result)) return "";
   const payload = result as { auto_generate_task_id?: unknown; auto_generate_task?: { task_id?: unknown } };
@@ -403,6 +414,7 @@ export function useWorkflowController() {
   const runningActions = useRef<Set<string>>(new Set());
   const autoRuleParseTasks = useRef<Set<string>>(new Set());
   const autoRuleStructureReviewTasks = useRef<Set<string>>(new Set());
+  const autoRuleStructureContentReviewTasks = useRef<Set<string>>(new Set());
   const autoAdvanceStructureSessions = useRef<Set<string>>(new Set());
   const restoredTaskIds = useRef<Set<string>>(new Set());
   const restoredGeneratedTaskIds = useRef<Set<string>>(new Set());
@@ -721,6 +733,23 @@ export function useWorkflowController() {
   }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
 
   useEffect(() => {
+    if (lastTask?.kind !== "run_structure_content_ai_review_batch") return;
+    if (lastTask.status !== "completed") return;
+    if (restoredTaskIds.current.has(lastTask.task_id)) return;
+    const contextSessionId = typeof lastTask.context?.session_id === "string" ? lastTask.context.session_id : "";
+    const targetSessionId = contextSessionId || session?.session_id || "";
+    if (!targetSessionId || autoRuleStructureContentReviewTasks.current.has(lastTask.task_id)) return;
+    autoRuleStructureContentReviewTasks.current.add(lastTask.task_id);
+    void (async () => {
+      await loadStructure(targetSessionId, { silent: true });
+      await loadTaskHistory(targetSessionId, { silent: true });
+      const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result);
+      if (autoRulesTaskId) await rememberTask(autoRulesTaskId, targetSessionId);
+      await loadRuleReport(targetSessionId, { silent: true });
+    })();
+  }, [lastTask?.task_id, lastTask?.kind, lastTask?.status, session?.session_id]);
+
+  useEffect(() => {
     const sessionId = session?.session_id || "";
     if (!sessionId || !structure) return;
     if (stage !== "structure") return;
@@ -831,7 +860,10 @@ export function useWorkflowController() {
   const hasActiveTaskKind = (kind: string) =>
     isActiveTaskKind(lastTask, kind) || taskHistory.some((task) => task.task_id !== lastTask?.task_id && isActiveTaskKind(task, kind));
   const isParseTaskRunning = hasActiveTaskKind("parse_document");
-  const isStructureAiReviewTaskRunning = hasActiveTaskKind("run_structure_ai_review_batch") || hasActiveTaskKind("run_structure_ai_review");
+  const isStructureAiReviewTaskRunning =
+    hasActiveTaskKind("run_structure_ai_review_batch")
+    || hasActiveTaskKind("run_structure_ai_review")
+    || hasActiveTaskKind("run_structure_content_ai_review_batch");
   const isRulesTaskRunning = hasActiveTaskKind("run_rules");
   const isAiRulesTaskRunning = hasActiveTaskKind("run_ai_rules");
   const isAiRuleReadinessTaskRunning = hasActiveTaskKind("audit_ai_rule_readiness");
@@ -1845,7 +1877,15 @@ export function useWorkflowController() {
         await loadStructure(session.session_id, { silent: true });
       }
       if (applied.result.gate_status === "ready") {
-        await runRules(session.session_id);
+        const autoContentReviewTaskId = autoContentReviewTaskIdFromResult(applied.result);
+        const autoRulesTaskId = autoRulesTaskIdFromAppliedResult(applied.result);
+        if (autoContentReviewTaskId) {
+          await rememberTask(autoContentReviewTaskId, session.session_id);
+        } else if (autoRulesTaskId) {
+          await rememberTask(autoRulesTaskId, session.session_id);
+        } else {
+          await runRules(session.session_id);
+        }
       }
       return applied.result;
     }

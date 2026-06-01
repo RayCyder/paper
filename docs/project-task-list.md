@@ -73,6 +73,7 @@ This list keeps future automation slices small, verifiable, and aligned with the
 ## Frontend-owned slices
 
 - [x] Add a workflow smoke check that single-card “采用 AI 结构” no longer calls `/structure/ai-review/apply`, and that structure apply buttons are disabled by the shared `structure.apply.sequence` lock.
+- [x] Add a workflow smoke check that structure confirmation/application tracks `auto_content_review_task_id` before rules, so `run_structure_content_ai_review_batch` remains visible in the task timeline.
 - [x] Add a UI smoke check for preview content count after restoring a real generated session.
 - [x] Add a UI smoke check that download buttons require backend `preview.summary.download_ready`.
 - [x] Add a UI smoke check for warning-only manual remediation copy versus blocking remediation copy.

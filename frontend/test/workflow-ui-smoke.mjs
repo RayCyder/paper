@@ -369,6 +369,9 @@ const checks = [
       assertIncludes(files.controller, "autoStructureAiReviewTaskIdFromParseTask");
       assertIncludes(files.controller, "auto_structure_ai_review_task_id");
       assertIncludes(files.controller, "autoRuleStructureReviewTasks");
+      assertIncludes(files.controller, "autoRuleStructureContentReviewTasks");
+      assertIncludes(files.controller, "autoContentReviewTaskIdFromResult");
+      assertIncludes(files.controller, "auto_content_review_task_id");
       assertIncludes(files.controller, "await loadTaskHistory(targetSessionId");
       assertNotIncludes(files.controller, 'await runRules(targetSessionId)');
       assertOrder(files.controller, "await loadStructure(targetSessionId", "await loadTaskHistory(targetSessionId");
@@ -377,6 +380,7 @@ const checks = [
       assertIncludes(files.controller, "await rememberTask(autoStructureTaskId, targetSessionId)");
       assertIncludes(files.controller, 'lastTask?.kind !== "run_structure_ai_review_batch"');
       assertIncludes(files.controller, 'lastTask?.kind !== "run_structure_ai_review"');
+      assertIncludes(files.controller, 'lastTask?.kind !== "run_structure_content_ai_review_batch"');
       assertIncludes(files.controller, "const autoRulesTaskId = autoRulesTaskIdFromResult(lastTask.result)");
       assertIncludes(files.controller, "await rememberTask(autoRulesTaskId, targetSessionId)");
       assertIncludes(files.controller, 'setWorkflowStage("structure")');
@@ -413,7 +417,7 @@ const checks = [
       assertIncludes(files.controller, "/rules/run-ai");
       assertIncludes(files.taskStatusPanel, "run_ai_rules");
       assertIncludes(files.controller, 'const isParseTaskRunning = hasActiveTaskKind("parse_document");');
-      assertIncludes(files.controller, 'const isStructureAiReviewTaskRunning = hasActiveTaskKind("run_structure_ai_review_batch") || hasActiveTaskKind("run_structure_ai_review");');
+      assertIncludes(files.controller, 'hasActiveTaskKind("run_structure_content_ai_review_batch");');
       assertIncludes(files.rulesPage, "runDisabledReason");
       assertIncludes(files.rulesPage, 'title={!canRun ? runDisabledReason : undefined}');
       assertIncludes(files.rulesPage, "{runDisabledReason}");
@@ -432,7 +436,10 @@ const checks = [
       assertOrder(files.controller, "await loadRuleReport(targetSessionId, { silent: true })", "await rememberTask(autoGenerateTaskId, targetSessionId)");
       assertOrder(files.controller, "await rememberTask(autoGenerateTaskId, targetSessionId)", 'setWorkflowStage("fixes", { sessionId: targetSessionId });');
       assertIncludes(files.controller, 'setWorkflowStage("fixes", { manual: true, sessionId: session.session_id });');
-      assertIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {\n        await runRules(session.session_id);\n      }");
+      assertIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {");
+      assertIncludes(files.controller, "const autoContentReviewTaskId = autoContentReviewTaskIdFromResult(applied.result);");
+      assertIncludes(files.controller, "await rememberTask(autoContentReviewTaskId, session.session_id);");
+      assertIncludes(files.controller, "await runRules(session.session_id);");
       assertNotIncludes(files.controller, "if (applied.result.gate_status === \"ready\") {\n        setStage(\"rules\");");
       assertNotIncludes(files.controller, "await loadRuleReport(targetSessionId, { silent: true });\n      setStage(\"structure\");");
       assertNotIncludes(files.rulesPage, "ruleWorkflowConsole");
@@ -916,6 +923,10 @@ const checks = [
       assertIncludes(files.controller, "confirmBulkKeepStructureAndRunRules");
       assertIncludes(files.controller, "confirmBulkAiStructureAndRunRules");
       assertIncludes(files.controller, "await applyAcceptedStructureItems();");
+      assertIncludes(files.controller, "const autoContentReviewTaskId = autoContentReviewTaskIdFromResult(applied.result);");
+      assertIncludes(files.controller, "await rememberTask(autoContentReviewTaskId, session.session_id);");
+      assertOrder(files.controller, "const autoContentReviewTaskId = autoContentReviewTaskIdFromResult(applied.result);", "await rememberTask(autoContentReviewTaskId, session.session_id);");
+      assertOrder(files.controller, "await rememberTask(autoContentReviewTaskId, session.session_id);", "await runRules(session.session_id);");
       assertIncludes(files.controller, "autoRulesTaskId");
       assertIncludes(files.controller, "setWorkflowStage(\"rules\"");
       assertIncludes(files.controller, "confirmStructureAndRunRules");
