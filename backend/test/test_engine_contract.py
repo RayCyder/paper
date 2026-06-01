@@ -1,8 +1,43 @@
 import json
+import importlib
 import unittest
+from unittest.mock import patch
 
 
 class BackendEngineContractTests(unittest.TestCase):
+    def test_ai_options_support_dashscope_provider_env(self) -> None:
+        try:
+            from app.core import config
+            from app.services import ai_options
+        except ModuleNotFoundError as error:
+            self.skipTest(f"FastAPI test dependencies are not installed: {error.name}")
+
+        with patch.dict(
+            "os.environ",
+            {
+                "PAPER_WEB_AI_PROVIDERS": "dashscope-api",
+                "DASHSCOPE_API_KEY": "dashscope-env-key",
+                "PAPER_WEB_DASHSCOPE_API_KEY": "paper-web-key",
+            },
+        ):
+            importlib.reload(config)
+            reloaded_ai_options = importlib.reload(ai_options)
+            options = reloaded_ai_options.default_ai_options()
+            summary = reloaded_ai_options.ai_runtime_summary()
+
+        importlib.reload(config)
+        importlib.reload(ai_options)
+
+        self.assertEqual(options.providers, ("dashscope-api",))
+        self.assertEqual(options.dashscope_api_key, "paper-web-key")
+        self.assertEqual(options.dashscope_base_url, "https://dashscope.aliyuncs.com/compatible-mode/v1")
+        self.assertEqual(options.dashscope_model, "deepseek-v4-flash")
+        self.assertEqual(summary["providers"], ["dashscope-api"])
+        self.assertEqual(summary["dashscope_base_url"], "https://dashscope.aliyuncs.com/compatible-mode/v1")
+        self.assertEqual(summary["dashscope_model"], "deepseek-v4-flash")
+        self.assertTrue(summary["dashscope_api_key_configured"])
+        self.assertNotIn("dashscope_api_key", summary)
+
     def test_health_reports_default_deepseek_flash_model(self) -> None:
         try:
             from fastapi.testclient import TestClient
@@ -19,7 +54,10 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(payload["ai"]["providers"], ["deepseek-api"])
         self.assertEqual(payload["ai"]["deepseek_model"], "deepseek-v4-flash")
         self.assertEqual(payload["ai"]["deepseek_thinking_type"], "disabled")
+        self.assertEqual(payload["ai"]["dashscope_model"], "deepseek-v4-flash")
+        self.assertEqual(payload["ai"]["dashscope_base_url"], "https://dashscope.aliyuncs.com/compatible-mode/v1")
         self.assertNotIn("deepseek_api_key", payload["ai"])
+        self.assertNotIn("dashscope_api_key", payload["ai"])
 
     def test_engine_contract_endpoint_returns_summary_only(self) -> None:
         try:

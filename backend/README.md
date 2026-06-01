@@ -38,6 +38,7 @@
 
 ## 本轮执行日志
 
+- 2026-06-01：新增阿里云百炼 OpenAI 兼容 provider `dashscope-api`，默认 endpoint `https://dashscope.aliyuncs.com/compatible-mode/v1`、模型 `deepseek-v4-flash`，密钥读取 `PAPER_WEB_DASHSCOPE_API_KEY` / `DASHSCOPE_API_KEY`；后端只透传 provider 配置和脱敏 runtime summary，不把 `deepseek-api` 静默替换成 DashScope。验证：engine AI provider/options 单测、backend AI runtime 单测、`backend/scripts/setup_backend.sh --check`。
 - 2026-06-01：排查 DeepSeek 调用变慢后确认真实任务中 `chaptermap_v2_holistic_structure_review` 单次 provider 调用可达 `294.506s`，章节内容复核 `37` 个 target 在固定 `600s` worker deadline 下会于 `32/37` 被判超时。后端现在只读调用 engine workload 摘要，按 `ceil(target_count / review_concurrency) * provider_timeout` 给 `run_structure_ai_review_batch` / `run_structure_content_ai_review_batch` 设置 deadline；provider 单次超时仍由 engine progress timeout 约束。验证：目标 parse-progress 回归、`backend/scripts/setup_backend.sh --check`、禁用 live AI 的 `real.txt` 回放 `failure_count=0`。
 - 2026-06-01：废弃 Web 旧 `/api/sessions/{session_id}/structure/ai-review/apply` 入口，人工“采用 AI 结构”只允许经结构确认 `/structure-confirmations` 与 `/structure-confirmations/apply` 应用；`run_structure_ai_review_batch` 仍是章节结构批量复核主流程。结构确认应用后若尚未生成章节内容结构复核产物，会先排队 `run_structure_content_ai_review_batch`，再由内容复核通过后自动进入规则检查。验证：目标 parse-progress 回归 2 项、`npm run smoke:workflow`、`backend/scripts/setup_backend.sh --check` 通过。
 - 2026-06-01：同步 engine-owned `generated-format-manual-resolution-plan-contract` 新字段计数，`group_field_count=10`、`list_field_count=5`，并在 backend contract test 中继续断言 `/api/engine-contract` 只读透传 engine summary/hash，不解释 generated-format 语义。该修复配套 `paper-formater` 的 manual_resolution Markdown 明细展示。
@@ -421,17 +422,20 @@ tmux capture-pane -pt paper-backend
 2. `PAPER_FORMATER_ROOT`：后续用于显式指定引擎源码或安装路径；当前实现优先尝试 sibling `../../paper-formater/src`。
 3. `PAPER_WEB_TEMPLATE_DOCX`：后续用于覆盖默认模板；当前实现使用 `../../paper-formater/广州科技职业技术大学.docx`。
 4. `PAPER_WEB_AI_ENABLED`：后端工具链默认启用 AI，默认值为 `1`；如需离线或排障可设为 `0`。
-5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔。
+5. `PAPER_WEB_AI_PROVIDERS`：默认 `deepseek-api`，多个 provider 用英文逗号分隔；阿里百炼兼容接口使用 `dashscope-api`。
 6. `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`：DeepSeek API key，前者优先。
 7. `PAPER_WEB_DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
 8. `PAPER_WEB_DEEPSEEK_MODEL`：默认 `deepseek-v4-flash`。
 9. `PAPER_WEB_DEEPSEEK_THINKING_TYPE`：默认 `disabled`，DeepSeek 请求体会发送 `thinking: {"type": "disabled"}`；仅接受 `enabled` 或 `disabled`。
-10. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `1`；结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。如需临时关闭可设为 `0`。
-11. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
-12. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
-13. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
-14. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
-15. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
+10. `PAPER_WEB_DASHSCOPE_API_KEY` 或 `DASHSCOPE_API_KEY`：阿里云百炼 API key，前者优先。
+11. `PAPER_WEB_DASHSCOPE_BASE_URL`：默认 `https://dashscope.aliyuncs.com/compatible-mode/v1`。
+12. `PAPER_WEB_DASHSCOPE_MODEL`：默认 `deepseek-v4-flash`。
+13. `PAPER_WEB_STRUCTURE_AI_REVIEW_ENABLED`：默认 `1`；结构解析完成会先按内容导航的最小章节节点执行章节结构 AI 复核，通过后再自动运行规则检查。如需临时关闭可设为 `0`。
+14. `PAPER_WEB_AI_TIMEOUT`：AI provider 调用超时秒数，默认 `300`。
+15. `PAPER_WEB_TASK_TIMEOUT_SECONDS`：异步任务无更新超时秒数，默认 `600`；超时任务会落库为 `failed`，错误类型为 `TaskTimeoutError`。
+16. `PAPER_WEB_CODEX_COMMAND`、`PAPER_WEB_GEMINI_COMMAND`：仅在 provider 列表包含 `codex-cli` 或 `gemini-cli` 时使用。
+17. AI provider 相关密钥只允许在后端环境变量或后端配置文件中出现，不能写入前端代码、session JSON 或 README 示例。
+18. `PAPER_WEB_TASK_BACKEND=file`：用于文件 worker 模式；API 只写 queued task 和 `task_messages`，由 `backend/scripts/run_task_worker.py` 或 smoke 中的 worker tick 执行。
 
 配置原则：
 
@@ -1544,6 +1548,17 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
 
 后端默认启用 AI，并默认使用 `deepseek-api`。上传解析、规则检查、AI 修复建议生成、修复后生成稿规则复检都会通过 `app.services.ai_options.default_ai_options()` 传入统一工具链配置。若环境中没有配置 `PAPER_WEB_DEEPSEEK_API_KEY` 或 `DEEPSEEK_API_KEY`，DeepSeek 调用会按引擎 provider 失败路径记录错误；本地离线排障时可设置 `PAPER_WEB_AI_ENABLED=0`。
 
+阿里云百炼 OpenAI 兼容接口使用独立 provider：
+
+```bash
+PAPER_WEB_AI_PROVIDERS=dashscope-api
+PAPER_WEB_DASHSCOPE_API_KEY=sk-xxx
+PAPER_WEB_DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+PAPER_WEB_DASHSCOPE_MODEL=deepseek-v4-flash
+```
+
+`dashscope-api` 不会改写 `deepseek-api` 的直连配置；两者只通过 `PAPER_WEB_AI_PROVIDERS` 选择。
+
 `GET /api/health` 返回脱敏 AI 运行状态：
 
 ```json
@@ -1554,6 +1569,9 @@ AI provider 只在后端配置。前端只能看到 provider 状态和 AI 输出
     "deepseek_base_url": "https://api.deepseek.com",
     "deepseek_model": "deepseek-v4-flash",
     "deepseek_api_key_configured": false,
+    "dashscope_base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "dashscope_model": "deepseek-v4-flash",
+    "dashscope_api_key_configured": false,
     "timeout": 300
   }
 }
