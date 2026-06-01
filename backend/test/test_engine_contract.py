@@ -201,9 +201,9 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertEqual(manual_resolution_plan["json_output_count"], 2)
         self.assertEqual(manual_resolution_plan["markdown_output_count"], 1)
         self.assertEqual(manual_resolution_plan["status_value_count"], 2)
-        self.assertEqual(manual_resolution_plan["group_field_count"], 7)
+        self.assertEqual(manual_resolution_plan["group_field_count"], 10)
         self.assertEqual(manual_resolution_plan["required_group_field_count"], 4)
-        self.assertEqual(manual_resolution_plan["list_field_count"], 2)
+        self.assertEqual(manual_resolution_plan["list_field_count"], 5)
         self.assertEqual(
             manual_resolution_plan["post_check_source"],
             "remaining_action_queue[].manual_resolution.post_checks",
@@ -211,6 +211,14 @@ class BackendEngineContractTests(unittest.TestCase):
         self.assertRegex(manual_resolution_plan["plan_contract_hash"], r"^sha256:[0-9a-f]{64}$")
         self.assertEqual(manual_resolution_plan["checksum_algorithm"], "sha256-canonical-json")
         engine_manual_resolution_plan = formatter_service.get_generated_format_manual_resolution_plan_contract()
+        self.assertEqual(
+            manual_resolution_plan["group_field_count"],
+            engine_manual_resolution_plan["summary"]["group_field_count"],
+        )
+        self.assertEqual(
+            manual_resolution_plan["list_field_count"],
+            engine_manual_resolution_plan["summary"]["list_field_count"],
+        )
         self.assertEqual(
             manual_resolution_plan["plan_contract_hash"],
             engine_manual_resolution_plan["summary"]["plan_contract_hash"],
