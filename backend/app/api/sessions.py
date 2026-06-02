@@ -1828,14 +1828,7 @@ def _workflow_recovery_action_id(session: dict[str, Any], task: dict[str, Any] |
             stage_facts = workflow_stage_facts(session)
             if not stage_facts.get("parse_ready") and not current_structure_tree_path(session):
                 return "resume_parse"
-            gate_status = workflow_structure_gate_status(session)
-            local_gate_status = structure_ai_review_gate_status(session)
-            structure_ready = bool(
-                stage_facts.get("structure_ready")
-                or gate_status.get("ready")
-                or local_gate_status.get("ready")
-            )
-            if not structure_ready:
+            if not stage_facts.get("structure_ready"):
                 return "retry_structure_ai_review"
             return "run_rules"
         if kind == GENERATE_DOCUMENT_ACTION:

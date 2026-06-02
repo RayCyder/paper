@@ -176,6 +176,7 @@ def workflow_structure_gate_status(session: dict[str, Any]) -> dict[str, Any]:
 
     merged_gate = dict(structure_gate)
     merged_gate.update(local_gate)
+    merged_gate["status"] = gate_status or ("pending" if pending else None)
     merged_gate["gate_status"] = gate_status or ("pending" if pending else None)
     merged_gate["summary"] = merged_summary
     if review_path:
@@ -233,6 +234,34 @@ def _has_structure_application_ready(session: dict[str, Any]) -> bool:
     application = session.get("structure_application") if isinstance(session.get("structure_application"), dict) else {}
     gate_status = str(application.get("gate_status") or "").strip()
     return gate_status in {"ready", "applied"}
+
+
+def _has_structure_confirmation_or_application(session: dict[str, Any]) -> bool:
+    return _has_structure_application_ready(session) or _has_structure_confirmation_ready(session)
+
+
+def _structure_parse_needs_review_count(session: dict[str, Any]) -> int:
+    parse = session.get("parse") if isinstance(session.get("parse"), dict) else {}
+    summary = parse.get("summary") if isinstance(parse.get("summary"), dict) else {}
+    content_summary = summary.get("content") if isinstance(summary.get("content"), dict) else {}
+    chapter_summary = summary.get("chapter") if isinstance(summary.get("chapter"), dict) else {}
+    if "needs_review_count" in parse:
+        return _safe_int(parse.get("needs_review_count"))
+    if "needs_review_count" in summary:
+        return _safe_int(summary.get("needs_review_count"))
+    return _safe_int(content_summary.get("needs_review_count")) + _safe_int(chapter_summary.get("needs_review_count"))
+
+
+def _structure_confirmation_required(session: dict[str, Any]) -> bool:
+    parse = session.get("parse") if isinstance(session.get("parse"), dict) else {}
+    parse_status = str(parse.get("status") or "").strip()
+    if parse_status == "structure_confirming":
+        return not _has_structure_confirmation_or_application(session)
+    return _structure_parse_needs_review_count(session) > 0 and not _has_structure_confirmation_or_application(session)
+
+
+def _structure_pending_blocker(session: dict[str, Any]) -> str:
+    return "structure_confirmation_pending" if _structure_confirmation_required(session) else "structure_review_pending"
 
 
 def _has_usable_rule_report(session: dict[str, Any]) -> bool:
@@ -303,6 +332,8 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
     merged_facts = dict(facts)
     merged_facts.setdefault("status", str(session.get("status") or "").strip())
     local_structure_gate = structure_ai_review_gate_status(session)
+    confirmation_required = _structure_confirmation_required(session)
+    structure_blocker = _structure_pending_blocker(session)
     if (
         bool(merged_facts.get("parse_ready"))
         and local_structure_gate.get("gate")
@@ -320,7 +351,7 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
             {
                 "status": local_structure_gate.get("gate_status") or "blocked",
                 "ready": False,
-                "blockers": ["structure_review_pending"],
+                "blockers": [structure_blocker],
             }
         )
         if local_summary:
@@ -332,13 +363,20 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
         payload["gates"] = merged_gates
         blockers = payload.get("blockers") if isinstance(payload.get("blockers"), dict) else {}
         merged_blockers = dict(blockers)
-        merged_blockers["rules"] = sorted({*merged_blockers.get("rules", []), "structure_review_pending"})
-        merged_blockers["fixes"] = sorted({*merged_blockers.get("fixes", []), "structure_review_pending"})
+        merged_blockers["rules"] = sorted({*merged_blockers.get("rules", []), structure_blocker})
+        merged_blockers["fixes"] = sorted({*merged_blockers.get("fixes", []), structure_blocker})
         payload["blockers"] = merged_blockers
-        payload["allowed_stages"] = [item for item in (payload.get("allowed_stages") or ["structure"]) if item == "structure"]
+        allowed_stages = [item for item in (payload.get("allowed_stages") or ["structure"]) if item == "structure"]
+        payload["allowed_stages"] = allowed_stages or ["structure"]
         payload["current_stage"] = "structure"
         payload["recommended_stage"] = "structure"
-    if local_structure_gate.get("ready") and bool(merged_facts.get("parse_ready")):
+    if confirmation_required and bool(merged_facts.get("parse_ready")):
+        _force_structure_confirmation_pending(payload, merged_facts, session)
+    elif (
+        local_structure_gate.get("ready")
+        and bool(merged_facts.get("parse_ready"))
+        and _can_local_ready_structure_gate_promote_engine(payload)
+    ):
         merged_facts["structure_ready"] = True
         merged_facts["chapter_review_issue_count"] = 0
         merged_facts["chapter_content_review_issue_count"] = 0
@@ -379,11 +417,90 @@ def _engine_workflow_stage_state(session: dict[str, Any]) -> dict[str, Any] | No
         if payload.get("recommended_stage") == "structure":
             payload["recommended_stage"] = "rules"
     status = str(session.get("status") or "").strip()
-    if _is_fixes_or_later_status(status) and _has_fixes_workspace(session):
+    if _is_fixes_or_later_status(status) and _has_fixes_workspace(session) and bool(merged_facts.get("structure_ready")):
         _overlay_local_fixes_workspace_state(payload, session, merged_facts)
     payload["facts"] = merged_facts
     _sanitize_ready_structure_gate_summary(payload)
     return payload
+
+
+def _can_local_ready_structure_gate_promote_engine(payload: dict[str, Any]) -> bool:
+    gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
+    structure_gate = gates.get("structure") if isinstance(gates.get("structure"), dict) else {}
+    if not structure_gate:
+        return True
+    if bool(structure_gate.get("ready")):
+        return True
+    status = str(structure_gate.get("status") or structure_gate.get("gate_status") or "").strip()
+    return status not in {"blocked", "incomplete"}
+
+
+def _force_structure_confirmation_pending(
+    payload: dict[str, Any],
+    merged_facts: dict[str, Any],
+    session: dict[str, Any],
+) -> None:
+    merged_facts["structure_ready"] = False
+    merged_facts["rules_ready"] = False
+    merged_facts["fixes_ready"] = False
+    merged_facts["structure_parse_needs_review_count"] = _structure_parse_needs_review_count(session)
+
+    gates = payload.get("gates") if isinstance(payload.get("gates"), dict) else {}
+    merged_gates = dict(gates)
+    structure_gate = merged_gates.get("structure") if isinstance(merged_gates.get("structure"), dict) else {}
+    merged_structure_gate = dict(structure_gate)
+    blockers = [
+        item
+        for item in (merged_structure_gate.get("blockers") or [])
+        if item not in {"structure_review_pending", "structure_confirmation_pending"}
+    ]
+    blockers.append("structure_confirmation_pending")
+    summary = merged_structure_gate.get("summary") if isinstance(merged_structure_gate.get("summary"), dict) else {}
+    merged_summary = dict(summary)
+    merged_summary["structure_parse_needs_review_count"] = _structure_parse_needs_review_count(session)
+    merged_structure_gate.update(
+        {
+            "status": "pending",
+            "ready": False,
+            "blockers": blockers,
+            "summary": merged_summary,
+        }
+    )
+    merged_gates["structure"] = merged_structure_gate
+
+    for gate_name, blocker in (("rules", "structure_confirmation_pending"), ("fixes", "structure_confirmation_pending")):
+        gate = merged_gates.get(gate_name) if isinstance(merged_gates.get(gate_name), dict) else {}
+        merged_gate = dict(gate)
+        merged_gate["status"] = "pending"
+        merged_gate["ready"] = False
+        merged_gate["blockers"] = sorted(
+            {
+                *[str(item) for item in (merged_gate.get("blockers") or []) if isinstance(item, str)],
+                blocker,
+            }
+        )
+        merged_gates[gate_name] = merged_gate
+    payload["gates"] = merged_gates
+
+    merged_blockers = dict(payload.get("blockers") if isinstance(payload.get("blockers"), dict) else {})
+    merged_blockers.setdefault("structure", [])
+    merged_blockers["rules"] = sorted(
+        {
+            *[str(item) for item in (merged_blockers.get("rules") or []) if isinstance(item, str)],
+            "structure_confirmation_pending",
+        }
+    )
+    merged_blockers["fixes"] = sorted(
+        {
+            *[str(item) for item in (merged_blockers.get("fixes") or []) if isinstance(item, str)],
+            "structure_confirmation_pending",
+        }
+    )
+    payload["blockers"] = merged_blockers
+    allowed_stages = [item for item in (payload.get("allowed_stages") or ["structure"]) if item == "structure"]
+    payload["allowed_stages"] = allowed_stages or ["structure"]
+    payload["current_stage"] = "structure"
+    payload["recommended_stage"] = "structure"
 
 
 def _overlay_local_fixes_workspace_state(
@@ -615,12 +732,13 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
     parse_status = parse_artifacts_status(session)
     parse_ready = bool(parse_status.get("ready"))
     structure_gate = structure_ai_review_gate_status(session)
+    confirmation_required = _structure_confirmation_required(session)
+    has_confirmed_structure = _has_structure_confirmation_or_application(session)
     structure_ready = bool(
         parse_ready
         and (
-            structure_gate.get("ready")
-            or _has_structure_application_ready(session)
-            or _has_structure_confirmation_ready(session)
+            has_confirmed_structure
+            or (structure_gate.get("ready") and not confirmation_required)
         )
     )
     rules_ready = bool(structure_ready and _has_usable_rule_report(session))
@@ -638,8 +756,9 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
         blockers["rules"].append("parse_artifacts_missing")
         blockers["fixes"].append("parse_artifacts_missing")
     if not structure_ready:
-        blockers["rules"].append("structure_review_pending")
-        blockers["fixes"].append("structure_review_pending")
+        structure_blocker = _structure_pending_blocker(session)
+        blockers["rules"].append(structure_blocker)
+        blockers["fixes"].append(structure_blocker)
     if structure_ready and not rules_ready:
         blockers["fixes"].append("rule_report_pending")
 
@@ -691,11 +810,12 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
         "summary": {},
     }
     structure_gate_payload = {
-        "status": "ready" if structure_ready else (structure_gate.get("gate_status") or "blocked"),
+        "status": "ready" if structure_ready else ("pending" if confirmation_required else (structure_gate.get("gate_status") or "blocked")),
         "ready": structure_ready,
-        "blockers": list(blockers["structure"]),
+        "blockers": ["structure_confirmation_pending"] if confirmation_required and not structure_ready else list(blockers["structure"]),
         "summary": {
             "chapter_review_issue_count": int(structure_gate.get("issue_count") or 0),
+            "structure_parse_needs_review_count": _structure_parse_needs_review_count(session),
         },
     }
     if structure_gate.get("review_path"):
@@ -736,6 +856,7 @@ def workflow_stage_state(session: dict[str, Any]) -> dict[str, Any]:
             "fixes_ready": fixes_ready,
             "generated_comparison_status": generated_comparison_status,
             "chapter_review_issue_count": int(structure_gate.get("issue_count") or 0),
+            "structure_parse_needs_review_count": _structure_parse_needs_review_count(session),
         },
         "artifacts": {
             "results_dir": str(session.get("artifacts_dir") or ""),

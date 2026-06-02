@@ -8,7 +8,6 @@ from fastapi import APIRouter, Body, HTTPException
 from app.api.session_utils import (
     current_structure_tree_path,
     missing_parse_block_result,
-    structure_ai_review_gate_status,
     structure_ai_review_block_result,
     workflow_parse_status,
     workflow_stage_facts,
@@ -158,7 +157,7 @@ def _run_rules_for_session(
             )
             return result
         gate_status = workflow_structure_gate_status(current_session)
-        structure_ready = bool(stage_facts.get("structure_ready") or gate_status.get("ready"))
+        structure_ready = bool(stage_facts.get("structure_ready"))
         if not structure_ready:
             result = structure_ai_review_block_result(
                 current_session,
@@ -398,12 +397,7 @@ def submit_run_rules_for_session(session_id: str, session: dict[str, Any]) -> di
             }
         stage_facts = workflow_stage_facts(session)
         gate_status = workflow_structure_gate_status(session)
-        local_gate_status = structure_ai_review_gate_status(session)
-        structure_ready = bool(
-            stage_facts.get("structure_ready")
-            or gate_status.get("ready")
-            or local_gate_status.get("ready")
-        )
+        structure_ready = bool(stage_facts.get("structure_ready"))
         if not structure_ready:
             from app.services.parse_tasks import RUN_STRUCTURE_AI_REVIEW_BATCH_ACTION, _submit_structure_ai_review_task
 
