@@ -720,7 +720,7 @@ const checks = [
       assertIncludes(files.styles, ".generateRiskRow small");
       assertIncludes(files.structurePage, "type StructureSummaryLine");
       assertIncludes(files.structurePage, "summarizeStructureTree");
-      assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs)");
+      assertIncludes(files.structurePage, "changedBlockIndexesFromDiffs(diffs, compare)");
       assertIncludes(files.structurePage, 'const beforeValue = structureDiffSideValue(diff, compare, "before");');
       assertIncludes(files.structurePage, 'const afterValue = structureDiffSideValue(diff, compare, "after");');
       assertIncludes(files.structurePage, "beforeRoleRail: structureDiffRoleRail(beforeValue)");
@@ -1101,8 +1101,8 @@ const checks = [
       assertIncludes(files.structurePage, "hasStructurePayload && structureWorkspaceCandidates.length > 0");
       assertIncludes(files.structurePage, "isChapterStructureGateReady(structure)");
       assertNotIncludes(files.structurePage, "hasStructurePayload && chapterGateReady && structureWorkspaceCandidates.length > 0");
-      assertIncludes(files.structurePageGateSmoke, "章节内容复核需确认：模块硬件选型");
-      assertIncludes(files.structurePageGateSmoke, "2.3.3 软件总体设计");
+      assertIncludes(files.structurePageGateSmoke, "章节内容复核需确认：成绩统计分析模块实现");
+      assertIncludes(files.structurePageGateSmoke, "块 269");
       assertIncludes(files.structurePageGateSmoke, "assertNotIncludes(html, \"2.3.3 软件总体设计\")");
       assertIncludes(files.structurePage, "保留原结构");
       assertIncludes(files.structurePage, "采用 AI 结构");

@@ -82,25 +82,94 @@ const structurePayload = {
           issue_id: "structure-content-ai-review:paper_structure_tree:chapters[1].sections[2].subsections[1]",
           review_id: "paper_structure_tree:chapters[1].sections[2].subsections[1]",
           path: "chapters[1].sections[2].subsections[1]",
-          title: "章节内容复核需确认：模块硬件选型",
+          title: "章节内容复核需确认：成绩统计分析模块实现",
           status: "blocked_by_structure_ai_review",
-          block_indexes: [101, 104]
+          block_indexes: []
         }
       ]
     }
   },
   structure_ai_review_previews: {
     "content:paper_structure_tree:chapters[1].sections[2].subsections[1]": {
-      status: "ai_unavailable",
+      status: "suggested",
       suggestion: {
         review_id: "paper_structure_tree:chapters[1].sections[2].subsections[1]",
-        verdict: "needs_human_review",
-        reason: "No provider returned parseable single-structure-review JSON.",
+        review_kind: "chapter_content_node_role_review_v3",
+        verdict: "suggest_change",
+        result: "needs_change",
+        reason: "AI 返回结构区间树，已转换为本地结构段。",
         target: {
           source: "paper_structure_tree",
           path: "chapters[1].sections[2].subsections[1]",
           target_type: "subsection",
-          title: "模块硬件选型"
+          title: "成绩统计分析模块实现"
+        },
+        structure_tree_compare: {
+          status: "changed",
+          compare_mode: "tree_diff",
+          shared_source_content: {
+            block_range: [264, 272],
+            source_blocks: [
+              { block_index: 268, role: "body", visible_text: "成绩分析实现代码如下：" },
+              {
+                block_index: 269,
+                role: "body",
+                object_kind: "TABLE",
+                visible_text: "def get_exam_stats(exam_id): records = ExamRecord.query.filter_by(exam_id=exam_id).all()"
+              },
+              { block_index: 271, role: "figure_body", visible_text: "[image:obj-0271-001]" }
+            ]
+          },
+          before: {
+            structure_tree: {
+              unit: {
+                type: "subsection",
+                content: {
+                  children: [
+                    { type: "paragraph", source_refs: [{ block_index: 268, paragraph_id: "para-0268" }], text_hint: "成绩分析实现代码如下：" },
+                    {
+                      type: "table",
+                      source_refs: [{ block_index: 269, paragraph_id: "para-0269" }],
+                      text_hint: "def get_exam_stats(exam_id): records = ExamRecord.query.filter_by(exam_id=exam_id).all()"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          after: {
+            structure_tree: {
+              unit: {
+                type: "subsection",
+                content: {
+                  children: [
+                    { type: "paragraph", source_refs: [{ block_index: 268, paragraph_id: "para-0268" }], text_hint: "成绩分析实现代码如下：" },
+                    {
+                      type: "code_table",
+                      source_refs: [{ block_index: 269, paragraph_id: "para-0269" }],
+                      text_hint: "def get_exam_stats(exam_id): records = ExamRecord.query.filter_by(exam_id=exam_id).all()"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          diffs: [{ type: "field_changed", path: "$.children[1]", field: "type", before: "table", after: "code_table" }]
+        },
+        structure_tree: {
+          unit: {
+            type: "subsection",
+            content: {
+              children: [
+                { type: "paragraph", source_refs: [{ block_index: 268, paragraph_id: "para-0268" }], text_hint: "成绩分析实现代码如下：" },
+                {
+                  type: "code_table",
+                  source_refs: [{ block_index: 269, paragraph_id: "para-0269" }],
+                  text_hint: "def get_exam_stats(exam_id): records = ExamRecord.query.filter_by(exam_id=exam_id).all()"
+                }
+              ]
+            }
+          }
         }
       }
     }
@@ -139,9 +208,13 @@ const html = renderToStaticMarkup(
 );
 
 try {
-  assertIncludes(html, "章节内容复核需确认：模块硬件选型");
-  assertIncludes(html, "模块硬件选型");
+  assertIncludes(html, "章节内容复核需确认：成绩统计分析模块实现");
+  assertIncludes(html, "成绩统计分析模块实现");
   assertIncludes(html, "结构复核阻断：1 条");
+  assertIncludes(html, "块 269");
+  assertIncludes(html, "当前：表");
+  assertIncludes(html, "AI：代码表");
+  assertIncludes(html, "def get_exam_stats");
   assertNotIncludes(html, "2.3.3 软件总体设计");
   assertNotIncludes(html, "结构已确认并进入后续阶段，结构决策按钮已锁定。");
   console.log("structure page gate smoke passed.");

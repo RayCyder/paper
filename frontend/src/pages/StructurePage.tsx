@@ -768,7 +768,7 @@ function workspaceItemFromTreeFirstReview(
   decision: StructureDecision | undefined
 ): StructureWorkspaceItem {
   const diffs = Array.isArray(compare?.diffs) ? compare.diffs : [];
-  const changedBlocks = changedBlockIndexesFromDiffs(diffs);
+  const changedBlocks = changedBlockIndexesFromDiffs(diffs, compare);
   const rawCompareStatus = String(compare?.status || "pending");
   const compareStatus = effectiveStructureCompareStatus(suggestion, rawCompareStatus);
   const tone: StructureWorkspaceItem["tone"] = compareStatus === "changed" || compareStatus === "source_scope_mismatch"
@@ -1062,7 +1062,7 @@ function overlayStructureEvidence(item: StructureReviewItem) {
     (currentTree && ruleTree ? 1 : 0)
     + (currentTree && aiTree ? 1 : 0)
     + (ruleTree && aiTree ? 1 : 0);
-  const changedBlocks = changedBlockIndexesFromDiffs(compareDiffs);
+  const changedBlocks = changedBlockIndexesFromDiffs(compareDiffs, compare);
   return {
     currentTree,
     ruleTree,
@@ -1320,7 +1320,7 @@ function buildDiffLines(
   const contextLines = sourceBlockContextLines(compare);
   const sourceTextByBlock = sourceBlockTextByIndex(compare);
   return diffs.slice(0, 8).map((diff, index) => {
-    const blocks = diffBlockIndexes(diff);
+    const blocks = diffBlockIndexes(diff, compare);
     const block = blocks[0];
     const sourceText = block === undefined ? "" : sourceTextByBlock.get(block) ?? "";
     const beforeValue = structureDiffSideValue(diff, compare, "before");
@@ -1364,12 +1364,21 @@ function structureDiffSideValue(
 ) {
   const direct = side === "before" ? diff.before ?? diff.local : diff.after ?? diff.ai;
   if (asRecord(direct)) return direct;
-  const tree = side === "before"
-    ? readCompareTree(compare?.before?.structure_tree)
-    : readCompareTree(compare?.after?.structure_tree);
+  const tree = compareNodeForDiff(diff, compare, side)
+    ?? (side === "before"
+      ? readCompareTree(compare?.before?.structure_tree)
+      : readCompareTree(compare?.after?.structure_tree));
   if (!tree) return direct;
-  const role = firstText(tree.role, tree.type, direct);
+  const role = firstText(diffDirectValueCanRepresentRole(diff) ? direct : undefined, tree.role, tree.type);
   return role ? { ...tree, role } : tree;
+}
+
+function diffDirectValueCanRepresentRole(diff: Record<string, unknown>) {
+  const fields = [
+    firstText(diff.field),
+    ...(Array.isArray(diff.changed_fields) ? diff.changed_fields.map(firstText) : []),
+  ].map((value) => value.trim()).filter(Boolean);
+  return fields.some((field) => ["kind", "role", "type"].includes(field));
 }
 
 function naturalStructureDiffText(value: unknown, sourceText: string, side: "before" | "after", limit = 80) {
@@ -1416,22 +1425,105 @@ function stripLeadingHeadingNumber(text: string) {
   return text.trim().replace(/^\d+(?:[.．]\d+)*\s+/, "");
 }
 
-function diffBlockIndexes(diff: Record<string, unknown>) {
+function diffBlockIndexes(
+  diff: Record<string, unknown>,
+  compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+) {
   const values: number[] = [];
   const block = numericValue(diff.block_index ?? diff.block);
   if (block !== undefined) values.push(block);
   if (Array.isArray(diff.blocks)) {
     values.push(...diff.blocks.map(numericValue).filter((value): value is number => value !== undefined));
   }
+  if (values.length === 0) {
+    values.push(...compareDiffBlockIndexes(diff, compare));
+  }
   return Array.from(new Set(values)).sort((left, right) => left - right);
 }
 
-function changedBlockIndexesFromDiffs(diffs: Array<Record<string, unknown>>) {
+function changedBlockIndexesFromDiffs(
+  diffs: Array<Record<string, unknown>>,
+  compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+) {
   return Array.from(
     new Set(
-      diffs.flatMap((diff) => changedBlockIndexesFromValue(diff))
+      diffs.flatMap((diff) => {
+        const directBlocks = changedBlockIndexesFromValue(diff);
+        return directBlocks.length > 0 ? directBlocks : compareDiffBlockIndexes(diff, compare);
+      })
     )
   ).sort((left, right) => left - right);
+}
+
+function compareDiffBlockIndexes(
+  diff: Record<string, unknown>,
+  compare?: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"]
+) {
+  const nodes = [
+    compareNodeForDiff(diff, compare, "before"),
+    compareNodeForDiff(diff, compare, "after"),
+  ].filter((value): value is Record<string, unknown> => Boolean(value));
+  return nodes.flatMap((node) => blockIndexesFromStructureNode(node));
+}
+
+function compareNodeForDiff(
+  diff: Record<string, unknown>,
+  compare: NonNullable<StructureAiReviewPayload["suggestion"]>["structure_tree_compare"] | undefined,
+  side: "before" | "after"
+) {
+  const tree = side === "before"
+    ? readCompareTree(compare?.before?.structure_tree)
+    : readCompareTree(compare?.after?.structure_tree);
+  if (!tree) return undefined;
+  const path = firstText(diff.path);
+  const childIndexes = childIndexesFromDiffPath(path);
+  if (childIndexes.length === 0) return tree;
+  return childIndexes.reduce<Record<string, unknown> | undefined>((current, childIndex) => {
+    if (!current) return undefined;
+    const children = structureNodeChildren(current);
+    return asRecord(children[childIndex]);
+  }, tree);
+}
+
+function childIndexesFromDiffPath(path: string) {
+  const indexes: number[] = [];
+  const matcher = /children\[(\d+)\]/g;
+  let matched: RegExpExecArray | null;
+  while ((matched = matcher.exec(path))) {
+    const index = Number(matched[1]);
+    if (Number.isFinite(index)) indexes.push(index);
+  }
+  return indexes;
+}
+
+function structureNodeChildren(node: Record<string, unknown>) {
+  if (Array.isArray(node.children)) return node.children;
+  const content = asRecord(node.content);
+  return Array.isArray(content?.children) ? content.children : [];
+}
+
+function blockIndexesFromStructureNode(node: Record<string, unknown>) {
+  const values: number[] = [];
+  const directCandidates = [
+    node.block_index,
+    node.block,
+    node.start_block,
+    node.end_block,
+    asRecord(node.range)?.start_block,
+    asRecord(node.range)?.end_block,
+    asRecord(node.object_ref)?.block,
+  ];
+  directCandidates.forEach((candidate) => {
+    const parsed = numericValue(candidate);
+    if (parsed !== undefined) values.push(parsed);
+  });
+  const sourceRefs = Array.isArray(node.source_refs) ? node.source_refs : [];
+  sourceRefs.forEach((ref) => {
+    const record = asRecord(ref);
+    const parsed = numericValue(record?.block_index ?? record?.block);
+    if (parsed !== undefined) values.push(parsed);
+  });
+  return Array.from(new Set(values));
 }
 
 function changedBlockIndexesFromValue(value: unknown, keyHint = ""): number[] {
@@ -1522,6 +1614,7 @@ function structureRoleLabel(role: string) {
     table: "表",
     table_body: "表",
     table_caption: "表标题",
+    code_table: "代码表",
     formula: "公式",
     formula_body: "公式",
     formula_caption: "公式标题",
@@ -1539,6 +1632,7 @@ function structureTypeLabel(type: string) {
     list_item: "列表项",
     figure: "图",
     table: "表",
+    code_table: "代码表",
     formula: "公式",
   };
   return labels[type] ?? type;
